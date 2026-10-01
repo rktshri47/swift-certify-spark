@@ -377,6 +377,66 @@ export type Database = {
           },
         ]
       }
+      pending_registrations: {
+        Row: {
+          challenge_id: string
+          created_at: string
+          email: string
+          event_id: string
+          expires_at: string
+          id: string
+          mobile_number: string
+          name_devanagari: string | null
+          name_english: string
+          organization_or_school: string | null
+          resend_count: number
+          updated_at: string
+        }
+        Insert: {
+          challenge_id: string
+          created_at?: string
+          email: string
+          event_id: string
+          expires_at: string
+          id?: string
+          mobile_number: string
+          name_devanagari?: string | null
+          name_english: string
+          organization_or_school?: string | null
+          resend_count?: number
+          updated_at?: string
+        }
+        Update: {
+          challenge_id?: string
+          created_at?: string
+          email?: string
+          event_id?: string
+          expires_at?: string
+          id?: string
+          mobile_number?: string
+          name_devanagari?: string | null
+          name_english?: string
+          organization_or_school?: string | null
+          resend_count?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_registrations_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: true
+            referencedRelation: "otp_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_registrations_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_settings: {
         Row: {
           created_at: string
