@@ -9,7 +9,8 @@
   - [ ] Replace demo dashboard, roster, and settings data with live organization data
 - [ ] Add server workflows for public data, registration, certificate verification, OTP, and check-in sync
   - [x] Add public event, registration, and certificate verification workflows
-  - [ ] Add participant registration/download OTP and authoritative check-in sync
+  - [x] Add participant registration OTP with matching email/mobile delivery
+  - [ ] Add certificate download OTP and authoritative check-in sync
 - [x] Add client-side bilingual certificate rendering and offline roster cache
 - [x] Add PWA manifest/service worker and TWA readiness
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows

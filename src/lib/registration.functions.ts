@@ -1,0 +1,192 @@
+import { createHmac, timingSafeEqual } from "crypto";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const CODE_TTL_MS = 10 * 60 * 1000;
+const RESEND_DELAY_MS = 60 * 1000;
+const MAX_RESENDS = 3;
+
+const registrationSchema = z.object({
+  eventId: z.string().uuid(),
+  nameEnglish: z.string().trim().min(2).max(120),
+  nameLocal: z.string().trim().max(120).optional(),
+  mobile: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter a mobile number with country code."),
+  email: z.string().trim().email().max(200),
+  organization: z.string().trim().max(160).optional(),
+});
+
+const challengeSchema = z.object({
+  registrationId: z.string().uuid(),
+  challengeId: z.string().uuid(),
+});
+
+function createCode() {
+  const values = new Uint32Array(1);
+  crypto.getRandomValues(values);
+  return String((values[0] ?? 0) % 10000).padStart(4, "0");
+}
+
+function digestCode(code: string, challengeId: string, registrationId: string, pepper: string) {
+  return createHmac("sha256", pepper).update(`${challengeId}:${registrationId}:${code}`).digest("hex");
+}
+
+function contactDigest(email: string, mobile: string, pepper: string) {
+  return createHmac("sha256", pepper).update(`${email.toLowerCase()}:${mobile}`).digest("hex");
+}
+
+function maskEmail(email: string) {
+  const [name = "", domain = ""] = email.split("@");
+  return `${name.slice(0, 2)}${"•".repeat(Math.max(2, name.length - 2))}@${domain}`;
+}
+
+function maskMobile(mobile: string) {
+  return `${"•".repeat(Math.max(4, mobile.length - 4))}${mobile.slice(-4)}`;
+}
+
+async function deliverCode(email: string, mobile: string, code: string) {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const brevoKey = process.env["BREVO_API_KEY"];
+  if (!lovableKey || !brevoKey) return false;
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${lovableKey}`,
+    "X-Connection-Api-Key": brevoKey,
+  };
+  const [emailResponse, mobileResponse] = await Promise.all([
+    fetch("https://connector-gateway.lovable.dev/brevo/smtp/email", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        sender: { name: "CerGeMA", email: "cergema.support@gmail.com" },
+        to: [{ email }],
+        subject: "Confirm your CerGeMA registration",
+        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Confirm your registration</h1><p>Use this code to confirm your CerGeMA event registration:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
+      }),
+    }),
+    fetch("https://connector-gateway.lovable.dev/brevo/transactionalSMS/sms", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        sender: "CerGeMA",
+        recipient: mobile,
+        content: `Your CerGeMA registration code is ${code}. It expires in 10 minutes. Do not share it.`,
+        type: "transactional",
+      }),
+    }),
+  ]);
+  if (!emailResponse.ok || !mobileResponse.ok) {
+    console.error("Registration OTP delivery failed", { emailStatus: emailResponse.status, mobileStatus: mobileResponse.status });
+    return false;
+  }
+  return true;
+}
+
+export const startRegistration = createServerFn({ method: "POST" })
+  .inputValidator((input) => registrationSchema.parse(input))
+  .handler(async ({ data }) => {
+    const pepper = process.env["CERGEMA_OTP_PEPPER"];
+    if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published").eq("id", data.eventId).maybeSingle();
+    if (!eventResult.data?.is_published || !eventResult.data.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
+    const existingParticipant = await supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).maybeSingle();
+    if (existingParticipant.data) return { ok: false as const, message: "This mobile number is already registered for the event." };
+
+    const existingPending = await supabaseAdmin.from("pending_registrations").select("id,expires_at").eq("event_id", data.eventId).eq("mobile_number", data.mobile).maybeSingle();
+    if (existingPending.data) {
+      if (new Date(existingPending.data.expires_at).getTime() > Date.now()) return { ok: false as const, message: "A verification is already pending for this mobile number. Use the code already sent." };
+      await supabaseAdmin.from("pending_registrations").delete().eq("id", existingPending.data.id);
+    }
+
+    const registrationId = crypto.randomUUID();
+    const challengeId = crypto.randomUUID();
+    const code = createCode();
+    const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
+    const { error: challengeError } = await supabaseAdmin.from("otp_challenges").insert({
+      id: challengeId,
+      event_id: data.eventId,
+      purpose: "registration",
+      contact_digest: contactDigest(data.email, data.mobile, pepper),
+      otp_digest: digestCode(code, challengeId, registrationId, pepper),
+      expires_at: expiresAt,
+    });
+    if (challengeError) return { ok: false as const, message: "Registration verification could not be started." };
+    const { error: pendingError } = await supabaseAdmin.from("pending_registrations").insert({
+      id: registrationId,
+      event_id: data.eventId,
+      challenge_id: challengeId,
+      name_english: data.nameEnglish,
+      name_devanagari: data.nameLocal || null,
+      mobile_number: data.mobile,
+      email: data.email,
+      organization_or_school: data.organization || null,
+      expires_at: expiresAt,
+    });
+    if (pendingError) {
+      await supabaseAdmin.from("otp_challenges").delete().eq("id", challengeId);
+      return { ok: false as const, message: "Registration verification could not be started." };
+    }
+    const delivered = await deliverCode(data.email, data.mobile, code);
+    if (!delivered) {
+      await supabaseAdmin.from("pending_registrations").delete().eq("id", registrationId);
+      return { ok: false as const, message: "We could not deliver the code to both channels. Registration was not submitted." };
+    }
+    await supabaseAdmin.from("otp_challenges").update({ email_dispatched: true, mobile_dispatched: true }).eq("id", challengeId);
+    return { ok: true as const, registrationId, challengeId, emailHint: maskEmail(data.email), mobileHint: maskMobile(data.mobile), expiresInSeconds: CODE_TTL_MS / 1000 };
+  });
+
+export const resendRegistrationOtp = createServerFn({ method: "POST" })
+  .inputValidator((input) => challengeSchema.parse(input))
+  .handler(async ({ data }) => {
+    const pepper = process.env["CERGEMA_OTP_PEPPER"];
+    if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: pending } = await supabaseAdmin.from("pending_registrations").select("email,mobile_number,resend_count,updated_at,expires_at").eq("id", data.registrationId).eq("challenge_id", data.challengeId).maybeSingle();
+    if (!pending || new Date(pending.expires_at).getTime() <= Date.now()) return { ok: false as const, message: "This registration has expired. Start again." };
+    if (pending.resend_count >= MAX_RESENDS) return { ok: false as const, message: "The resend limit has been reached. Wait for this registration to expire, then start again." };
+    if (Date.now() - new Date(pending.updated_at).getTime() < RESEND_DELAY_MS) return { ok: false as const, message: "Please wait one minute before requesting another code." };
+    const code = createCode();
+    const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
+    const delivered = await deliverCode(pending.email, pending.mobile_number, code);
+    if (!delivered) return { ok: false as const, message: "We could not deliver a new code to both channels." };
+    const { error } = await supabaseAdmin.from("otp_challenges").update({ otp_digest: digestCode(code, data.challengeId, data.registrationId, pepper), expires_at: expiresAt, attempt_count: 0, consumed_at: null, email_dispatched: true, mobile_dispatched: true }).eq("id", data.challengeId).eq("purpose", "registration");
+    if (error) return { ok: false as const, message: "The new code could not be activated." };
+    await supabaseAdmin.from("pending_registrations").update({ resend_count: pending.resend_count + 1, expires_at: expiresAt }).eq("id", data.registrationId);
+    return { ok: true as const, expiresInSeconds: CODE_TTL_MS / 1000 };
+  });
+
+export const verifyRegistrationOtp = createServerFn({ method: "POST" })
+  .inputValidator((input) => challengeSchema.extend({ code: z.string().regex(/^\d{4}$/) }).parse(input))
+  .handler(async ({ data }) => {
+    const pepper = process.env["CERGEMA_OTP_PEPPER"];
+    if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: pending }, { data: challenge }] = await Promise.all([
+      supabaseAdmin.from("pending_registrations").select("*").eq("id", data.registrationId).eq("challenge_id", data.challengeId).maybeSingle(),
+      supabaseAdmin.from("otp_challenges").select("id,otp_digest,expires_at,attempt_count,consumed_at,email_dispatched,mobile_dispatched").eq("id", data.challengeId).eq("purpose", "registration").maybeSingle(),
+    ]);
+    if (!pending || !challenge || challenge.consumed_at || new Date(challenge.expires_at).getTime() <= Date.now() || new Date(pending.expires_at).getTime() <= Date.now() || challenge.attempt_count >= 5 || !challenge.email_dispatched || !challenge.mobile_dispatched) return { ok: false as const, message: "This code is invalid or expired. Request a new code." };
+    const expected = Buffer.from(challenge.otp_digest, "hex");
+    const supplied = Buffer.from(digestCode(data.code, challenge.id, pending.id, pepper), "hex");
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+      await supabaseAdmin.from("otp_challenges").update({ attempt_count: challenge.attempt_count + 1 }).eq("id", challenge.id);
+      return { ok: false as const, message: challenge.attempt_count >= 4 ? "Too many incorrect attempts. Request a new code." : "The code is incorrect." };
+    }
+    const tokenBytes = new Uint8Array(5);
+    crypto.getRandomValues(tokenBytes);
+    const token = Array.from(tokenBytes, (byte) => byte.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
+    const { error: participantError } = await supabaseAdmin.from("participants").insert({
+      event_id: pending.event_id,
+      certificate_id: `CGM-${new Date().getUTCFullYear()}-${token}`,
+      name_english: pending.name_english,
+      name_devanagari: pending.name_devanagari,
+      mobile_number: pending.mobile_number,
+      email: pending.email,
+      organization_or_school: pending.organization_or_school,
+    });
+    if (participantError?.code === "23505") return { ok: false as const, message: "This mobile number is already registered for the event." };
+    if (participantError) return { ok: false as const, message: "Registration could not be completed. Please try again." };
+    await supabaseAdmin.from("otp_challenges").update({ consumed_at: new Date().toISOString() }).eq("id", challenge.id).is("consumed_at", null);
+    await supabaseAdmin.from("pending_registrations").delete().eq("id", pending.id);
+    return { ok: true as const, message: "Registration confirmed. Your event badge is ready." };
+  });

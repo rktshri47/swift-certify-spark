@@ -52,21 +52,3 @@ export const verifyCertificate = createServerFn({ method: "GET" })
       organizationName: event.organizations.name, certificateHash: result.data.certificate_hash_sha256,
       issuedAt: result.data.certificate_issued_at };
   });
-
-const registrationSchema = z.object({
-  eventId: z.string().uuid(), nameEnglish: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).optional(),
-  mobile: z.string().trim().min(8).max(20), email: z.string().email().max(200), organization: z.string().trim().max(160).optional(),
-});
-
-export const registerParticipant = createServerFn({ method: "POST" }).inputValidator((input) => registrationSchema.parse(input)).handler(async ({ data }) => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published").eq("id", data.eventId).maybeSingle();
-  if (!eventResult.data?.is_published || !eventResult.data.is_registration_open) return { ok: false, message: "Registration is not open for this event." };
-  const tokenBytes = new Uint8Array(5); crypto.getRandomValues(tokenBytes);
-  const token = Array.from(tokenBytes, (byte) => byte.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-  const { error } = await supabaseAdmin.from("participants").insert({ event_id: data.eventId, certificate_id: `CGM-2026-${token}`, name_english: data.nameEnglish,
-    name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null });
-  if (error?.code === "23505") return { ok: false, message: "This mobile number is already registered for the event." };
-  if (error) return { ok: false, message: "Registration could not be completed. Please try again." };
-  return { ok: true, message: "Registration confirmed. Your digital badge will arrive after verification." };
-});
