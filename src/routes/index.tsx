@@ -1,24 +1,23 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, CalendarDays, CheckCircle2, MapPin, QrCode, ShieldCheck, Sparkles } from "lucide-react";
+import { listPublicEvents } from "@/lib/cergema.functions";
+import { PublicHeader } from "@/components/PublicHeader";
+import { MobileBar } from "@/components/MobileBar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import summitHero from "@/assets/summit-hero.jpg.asset.json";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  loader: () => listPublicEvents(),
+  head: () => ({ meta: [{ title: "CerGeMA — Smart Events, Instant Certificates" }, { name: "description", content: "Discover events, register in minutes, and access secure bilingual certificates." }, { property: "og:title", content: "CerGeMA — Smart Events, Instant Certificates" }, { property: "og:description", content: "A trusted event registration, check-in, and certificate platform." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  const events = Route.useLoaderData(); const featured = events[0];
+  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main>
+    <section className="relative min-h-[70vh] overflow-hidden bg-foreground text-background"><img src={summitHero.url} alt="Students and educators at a technology conference" className="absolute inset-0 size-full object-cover opacity-55"/><div className="absolute inset-0 bg-hero-scrim"/><div className="relative mx-auto flex min-h-[70vh] max-w-7xl items-end px-4 pb-14 pt-24 md:px-8 md:pb-20"><div className="max-w-3xl"><Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent"><Sparkles/> Smart events. Trusted credentials.</Badge><h1 className="font-display text-4xl font-semibold leading-tight sm:text-6xl md:text-7xl">Your next event starts here.</h1><p className="mt-5 max-w-2xl text-base leading-7 text-background/80 md:text-lg">Register once, check in faster, and keep every verified certificate within reach—in English and your language.</p><div className="mt-8 flex flex-wrap gap-3"><Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90"><Link to="/events/$slug" params={{ slug: featured?.slug ?? "future-skills-summit-2026" }}>Explore featured event <ArrowRight/></Link></Button><Button asChild size="lg" variant="outline" className="border-background/30 bg-background/10 text-background hover:bg-background/20 hover:text-background"><Link to="/download"><QrCode/>Find my certificate</Link></Button></div></div></div></section>
+    <section className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20"><div className="mb-8 flex items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase text-primary">Upcoming & live</p><h2 className="mt-2 font-display text-3xl font-semibold">Events worth showing up for</h2></div><span className="hidden text-sm text-muted-foreground sm:block">{events.length} curated event{events.length === 1 ? "" : "s"}</span></div><div className="grid gap-5 lg:grid-cols-2">{events.map((event) => <Link key={event.id} to="/events/$slug" params={{slug:event.slug}} className="group overflow-hidden rounded-md border bg-card transition hover:-translate-y-1 hover:shadow-xl"><div className="aspect-[16/7] overflow-hidden bg-muted"><img src={event.heroImageUrl ?? summitHero.url} alt="" className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/></div><div className="p-5 md:p-6"><div className="flex items-center justify-between gap-3"><Badge variant="secondary" className="capitalize">{event.eventType.replace("_"," ")}</Badge><span className="text-xs text-muted-foreground">{event.organizationName}</span></div><h3 className="mt-4 font-display text-2xl font-semibold">{event.title}</h3><p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{event.description.en}</p><div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{new Date(event.startDate).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div></Link>)}</div></section>
+    <section className="border-y bg-muted/50"><div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 md:grid-cols-3 md:px-8">{[{icon:CheckCircle2,title:"One smooth journey",text:"From registration to the gate, every step stays connected."},{icon:ShieldCheck,title:"Credentials you can trust",text:"Every certificate carries an independently verifiable record."},{icon:QrCode,title:"Ready even offline",text:"Gate teams keep moving when venue connectivity drops."}].map(({icon:Icon,title,text})=><div key={title} className="flex gap-4"><span className="grid size-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Icon/></span><div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div></div>)}</div></section>
+  </main><MobileBar/></div>;
 }

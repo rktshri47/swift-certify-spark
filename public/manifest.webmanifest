@@ -1,0 +1,11 @@
+{
+  "name": "CerGeMA — Smart Events, Instant Certificates",
+  "short_name": "CerGeMA",
+  "description": "Event registration, offline check-in, and verifiable certificates.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#17211d",
+  "theme_color": "#17674f",
+  "orientation": "any",
+  "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/pwa-512.png", "sizes": "512x512", "type": "image/png" }]
+}

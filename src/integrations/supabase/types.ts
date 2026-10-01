@@ -14,7 +14,472 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_logs: {
+        Row: {
+          action: string
+          created_at: string
+          event_id: string | null
+          id: string
+          metadata: Json
+          organization_id: string | null
+          performed_by: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          metadata?: Json
+          organization_id?: string | null
+          performed_by?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          metadata?: Json
+          organization_id?: string | null
+          performed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      certificate_templates: {
+        Row: {
+          background_image_url: string | null
+          canvas_schema: Json
+          created_at: string
+          event_id: string | null
+          id: string
+          organization_id: string
+          orientation: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          background_image_url?: string | null
+          canvas_schema: Json
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          organization_id: string
+          orientation?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          background_image_url?: string | null
+          canvas_schema?: Json
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          organization_id?: string
+          orientation?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificate_templates_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificate_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          attachment_pdf_url: string | null
+          co_hosts: Json
+          created_at: string
+          description_bilingual: Json
+          end_date: string
+          event_page_content: Json
+          event_type: Database["public"]["Enums"]["event_type"]
+          hero_image_url: string | null
+          id: string
+          is_completed: boolean
+          is_published: boolean
+          is_registration_open: boolean
+          organization_id: string
+          rules_and_guidelines: string | null
+          slug: string
+          sponsors: Json
+          start_date: string
+          title: string
+          updated_at: string
+          venue_map_url: string | null
+          venue_name: string | null
+          virtual_meeting_url: string | null
+        }
+        Insert: {
+          attachment_pdf_url?: string | null
+          co_hosts?: Json
+          created_at?: string
+          description_bilingual?: Json
+          end_date: string
+          event_page_content?: Json
+          event_type?: Database["public"]["Enums"]["event_type"]
+          hero_image_url?: string | null
+          id?: string
+          is_completed?: boolean
+          is_published?: boolean
+          is_registration_open?: boolean
+          organization_id: string
+          rules_and_guidelines?: string | null
+          slug: string
+          sponsors?: Json
+          start_date: string
+          title: string
+          updated_at?: string
+          venue_map_url?: string | null
+          venue_name?: string | null
+          virtual_meeting_url?: string | null
+        }
+        Update: {
+          attachment_pdf_url?: string | null
+          co_hosts?: Json
+          created_at?: string
+          description_bilingual?: Json
+          end_date?: string
+          event_page_content?: Json
+          event_type?: Database["public"]["Enums"]["event_type"]
+          hero_image_url?: string | null
+          id?: string
+          is_completed?: boolean
+          is_published?: boolean
+          is_registration_open?: boolean
+          organization_id?: string
+          rules_and_guidelines?: string | null
+          slug?: string
+          sponsors?: Json
+          start_date?: string
+          title?: string
+          updated_at?: string
+          venue_map_url?: string | null
+          venue_name?: string | null
+          virtual_meeting_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          custom_certificate_quota: number | null
+          custom_rate_per_credit: number | null
+          id: string
+          is_verified: boolean
+          logo_url: string | null
+          name: string
+          primary_email: string
+          primary_mobile: string
+          slug: string
+          tier: Database["public"]["Enums"]["organization_tier"]
+          updated_at: string
+          wallet_balance_credits: number
+          white_label_domain: string | null
+        }
+        Insert: {
+          created_at?: string
+          custom_certificate_quota?: number | null
+          custom_rate_per_credit?: number | null
+          id?: string
+          is_verified?: boolean
+          logo_url?: string | null
+          name: string
+          primary_email: string
+          primary_mobile: string
+          slug: string
+          tier?: Database["public"]["Enums"]["organization_tier"]
+          updated_at?: string
+          wallet_balance_credits?: number
+          white_label_domain?: string | null
+        }
+        Update: {
+          created_at?: string
+          custom_certificate_quota?: number | null
+          custom_rate_per_credit?: number | null
+          id?: string
+          is_verified?: boolean
+          logo_url?: string | null
+          name?: string
+          primary_email?: string
+          primary_mobile?: string
+          slug?: string
+          tier?: Database["public"]["Enums"]["organization_tier"]
+          updated_at?: string
+          wallet_balance_credits?: number
+          white_label_domain?: string | null
+        }
+        Relationships: []
+      }
+      otp_challenges: {
+        Row: {
+          attempt_count: number
+          consumed_at: string | null
+          contact_digest: string
+          created_at: string
+          event_id: string | null
+          expires_at: string
+          id: string
+          otp_digest: string
+          purpose: string
+        }
+        Insert: {
+          attempt_count?: number
+          consumed_at?: string | null
+          contact_digest: string
+          created_at?: string
+          event_id?: string | null
+          expires_at: string
+          id?: string
+          otp_digest: string
+          purpose: string
+        }
+        Update: {
+          attempt_count?: number
+          consumed_at?: string | null
+          contact_digest?: string
+          created_at?: string
+          event_id?: string | null
+          expires_at?: string
+          id?: string
+          otp_digest?: string
+          purpose?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "otp_challenges_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      participants: {
+        Row: {
+          apaar_id: string | null
+          certificate_hash_sha256: string | null
+          certificate_id: string
+          certificate_issued_at: string | null
+          checkin_operator_id: string | null
+          checkin_status: boolean
+          checkin_timestamp: string | null
+          created_at: string
+          designation_or_grade: string | null
+          email: string
+          event_id: string
+          feedback_rating: number | null
+          feedback_text: string | null
+          id: string
+          is_locked: boolean
+          mobile_number: string
+          name_devanagari: string | null
+          name_english: string
+          organization_or_school: string | null
+          updated_at: string
+          user_type: string
+        }
+        Insert: {
+          apaar_id?: string | null
+          certificate_hash_sha256?: string | null
+          certificate_id: string
+          certificate_issued_at?: string | null
+          checkin_operator_id?: string | null
+          checkin_status?: boolean
+          checkin_timestamp?: string | null
+          created_at?: string
+          designation_or_grade?: string | null
+          email: string
+          event_id: string
+          feedback_rating?: number | null
+          feedback_text?: string | null
+          id?: string
+          is_locked?: boolean
+          mobile_number: string
+          name_devanagari?: string | null
+          name_english: string
+          organization_or_school?: string | null
+          updated_at?: string
+          user_type?: string
+        }
+        Update: {
+          apaar_id?: string | null
+          certificate_hash_sha256?: string | null
+          certificate_id?: string
+          certificate_issued_at?: string | null
+          checkin_operator_id?: string | null
+          checkin_status?: boolean
+          checkin_timestamp?: string | null
+          created_at?: string
+          designation_or_grade?: string | null
+          email?: string
+          event_id?: string
+          feedback_rating?: number | null
+          feedback_text?: string | null
+          id?: string
+          is_locked?: boolean
+          mobile_number?: string
+          name_devanagari?: string | null
+          name_english?: string
+          organization_or_school?: string | null
+          updated_at?: string
+          user_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participants_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_settings: {
+        Row: {
+          created_at: string
+          credit_recharge_packs: Json
+          credit_to_inr_rate: number
+          default_free_tier_monthly_quota: number
+          default_institutional_pro_quota: number
+          default_pay_per_event_quota: number
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          credit_recharge_packs?: Json
+          credit_to_inr_rate?: number
+          default_free_tier_monthly_quota?: number
+          default_institutional_pro_quota?: number
+          default_pay_per_event_quota?: number
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          credit_recharge_packs?: Json
+          credit_to_inr_rate?: number
+          default_free_tier_monthly_quota?: number
+          default_institutional_pro_quota?: number
+          default_pay_per_event_quota?: number
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          organization_id: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          organization_id?: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organization_id?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallet_transactions: {
+        Row: {
+          amount_minor: number | null
+          created_at: string
+          credits: number
+          currency: string | null
+          description: string | null
+          id: string
+          organization_id: string
+          payment_provider: string | null
+          provider_reference: string | null
+          transaction_type: Database["public"]["Enums"]["wallet_transaction_type"]
+        }
+        Insert: {
+          amount_minor?: number | null
+          created_at?: string
+          credits: number
+          currency?: string | null
+          description?: string | null
+          id?: string
+          organization_id: string
+          payment_provider?: string | null
+          provider_reference?: string | null
+          transaction_type: Database["public"]["Enums"]["wallet_transaction_type"]
+        }
+        Update: {
+          amount_minor?: number | null
+          created_at?: string
+          credits?: number
+          currency?: string | null
+          description?: string | null
+          id?: string
+          organization_id?: string
+          payment_provider?: string | null
+          provider_reference?: string | null
+          transaction_type?: Database["public"]["Enums"]["wallet_transaction_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +488,14 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      app_role: "platform_admin" | "org_admin" | "event_manager" | "volunteer"
+      event_type: "in_person" | "virtual" | "hybrid"
+      organization_tier:
+        | "free_community"
+        | "pay_per_event"
+        | "institutional_pro"
+        | "enterprise"
+      wallet_transaction_type: "recharge" | "usage" | "adjustment" | "refund"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +622,16 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["platform_admin", "org_admin", "event_manager", "volunteer"],
+      event_type: ["in_person", "virtual", "hybrid"],
+      organization_tier: [
+        "free_community",
+        "pay_per_event",
+        "institutional_pro",
+        "enterprise",
+      ],
+      wallet_transaction_type: ["recharge", "usage", "adjustment", "refund"],
+    },
   },
 } as const

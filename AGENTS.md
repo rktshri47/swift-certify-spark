@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep all CerGeMA app-internal data operations in TanStack server functions; use raw server routes only for external HTTP contracts, because the deployed runtime is TanStack Start.
+- Keep public event and certificate pages outside the authenticated layout, while staff operations live under the integration-managed `_authenticated` layout, because public sharing and staff authorization have different caching and security needs.
+- Treat certificate integrity as server-issued: the browser renders stored hashes but never receives signing secrets, because client-visible secrets cannot prove authenticity.
+- Store only minimal attendee roster fields offline and reconcile check-ins through authenticated server functions, because offline devices are not authoritative.

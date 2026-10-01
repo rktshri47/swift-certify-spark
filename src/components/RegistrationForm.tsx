@@ -1,0 +1,13 @@
+import { useState } from "react";
+import { CheckCircle2, LoaderCircle } from "lucide-react";
+import { registerParticipant } from "@/lib/cergema.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function RegistrationForm({ eventId }: { eventId: string }) {
+  const [busy,setBusy]=useState(false); const [result,setResult]=useState<{ok:boolean;message:string}|null>(null);
+  async function submit(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); const form=new FormData(event.currentTarget); const response=await registerParticipant({data:{eventId,nameEnglish:String(form.get("nameEnglish")),nameLocal:String(form.get("nameLocal")),mobile:String(form.get("mobile")),email:String(form.get("email")),organization:String(form.get("organization"))}}); setResult(response); setBusy(false); }
+  if(result?.ok)return <div className="rounded-md bg-primary/10 p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary"/><h3 className="mt-3 font-semibold">You're on the list</h3><p className="mt-2 text-sm text-muted-foreground">{result.message}</p></div>;
+  return <form onSubmit={submit} className="space-y-4"><div><Label htmlFor="nameEnglish">Full name</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} className="mt-1.5 h-11" placeholder="As it should appear on your certificate"/></div><div><Label htmlFor="nameLocal">Name in Hindi / local language</Label><Input id="nameLocal" name="nameLocal" className="mt-1.5 h-11" placeholder="Optional"/></div><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="mobile">Mobile</Label><Input id="mobile" name="mobile" type="tel" required className="mt-1.5 h-11" placeholder="+91 98…"/></div><div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required className="mt-1.5 h-11" placeholder="you@example.com"/></div></div><div><Label htmlFor="organization">School or organization</Label><Input id="organization" name="organization" className="mt-1.5 h-11"/></div>{result&&!result.ok&&<p className="text-sm text-destructive">{result.message}</p>}<Button type="submit" size="lg" className="w-full" disabled={busy}>{busy?<LoaderCircle className="animate-spin"/>:null}Complete registration</Button><p className="text-center text-xs leading-5 text-muted-foreground">By registering, you consent to event communication and certificate issuance.</p></form>;
+}

@@ -1,0 +1,43 @@
+export type BilingualText = { en?: string; hi?: string; ar?: string };
+
+export type Speaker = { name: string; role: string };
+export type ScheduleItem = { time: string; title: string };
+
+export type EventContent = {
+  show_speakers?: boolean;
+  speakers?: Speaker[];
+  show_schedule?: boolean;
+  schedule?: ScheduleItem[];
+  show_downloads?: boolean;
+  video_teaser_url?: string;
+};
+
+export type PublicEvent = {
+  id: string;
+  title: string;
+  slug: string;
+  eventType: "in_person" | "virtual" | "hybrid";
+  startDate: string;
+  endDate: string;
+  venueName: string | null;
+  heroImageUrl: string | null;
+  description: BilingualText;
+  rules: string | null;
+  content: EventContent;
+  coHosts: { name: string }[];
+  sponsors: { name: string }[];
+  registrationOpen: boolean;
+  completed: boolean;
+  organizationName: string;
+};
+
+export type CertificateVerification = {
+  certificateId: string;
+  participantName: string;
+  participantNameLocal: string | null;
+  eventTitle: string;
+  eventDate: string;
+  organizationName: string;
+  certificateHash: string;
+  issuedAt: string;
+};

@@ -10,33 +10,174 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as DownloadRouteImport } from './routes/download'
+import { Route as GateRouteImport } from './routes/gate'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminRosterRouteImport } from './routes/admin/roster'
+import { Route as AdminScanRouteImport } from './routes/admin/scan'
+import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as EventsSlugRouteImport } from './routes/events/$slug'
+import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
+import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GateRoute = GateRouteImport.update({
+  id: '/gate',
+  path: '/gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRosterRoute = AdminRosterRouteImport.update({
+  id: '/roster',
+  path: '/roster',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminScanRoute = AdminScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const EventsSlugRoute = EventsSlugRouteImport.update({
+  id: '/events/$slug',
+  path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
+  id: '/verify/$certificateId',
+  path: '/verify/$certificateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
+  id: '/embed/events/$slug',
+  path: '/embed/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/download': typeof DownloadRoute
+  '/gate': typeof GateRoute
+  '/admin/roster': typeof AdminRosterRoute
+  '/admin/scan': typeof AdminScanRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/verify/$certificateId': typeof VerifyCertificateIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/embed/events/$slug': typeof EmbedEventsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/download': typeof DownloadRoute
+  '/gate': typeof GateRoute
+  '/admin/roster': typeof AdminRosterRoute
+  '/admin/scan': typeof AdminScanRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/verify/$certificateId': typeof VerifyCertificateIdRoute
+  '/admin': typeof AdminIndexRoute
+  '/embed/events/$slug': typeof EmbedEventsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/download': typeof DownloadRoute
+  '/gate': typeof GateRoute
+  '/admin/roster': typeof AdminRosterRoute
+  '/admin/scan': typeof AdminScanRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/verify/$certificateId': typeof VerifyCertificateIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/embed/events/$slug': typeof EmbedEventsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/download'
+    | '/gate'
+    | '/admin/roster'
+    | '/admin/scan'
+    | '/admin/settings'
+    | '/events/$slug'
+    | '/verify/$certificateId'
+    | '/admin/'
+    | '/embed/events/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/download'
+    | '/gate'
+    | '/admin/roster'
+    | '/admin/scan'
+    | '/admin/settings'
+    | '/events/$slug'
+    | '/verify/$certificateId'
+    | '/admin'
+    | '/embed/events/$slug'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/download'
+    | '/gate'
+    | '/admin/roster'
+    | '/admin/scan'
+    | '/admin/settings'
+    | '/events/$slug'
+    | '/verify/$certificateId'
+    | '/admin/'
+    | '/embed/events/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  DownloadRoute: typeof DownloadRoute
+  GateRoute: typeof GateRoute
+  EventsSlugRoute: typeof EventsSlugRoute
+  VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
+  EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +189,111 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gate': {
+      id: '/gate'
+      path: '/gate'
+      fullPath: '/gate'
+      preLoaderRoute: typeof GateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/roster': {
+      id: '/admin/roster'
+      path: '/roster'
+      fullPath: '/admin/roster'
+      preLoaderRoute: typeof AdminRosterRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/scan': {
+      id: '/admin/scan'
+      path: '/scan'
+      fullPath: '/admin/scan'
+      preLoaderRoute: typeof AdminScanRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/events/$slug': {
+      id: '/events/$slug'
+      path: '/events/$slug'
+      fullPath: '/events/$slug'
+      preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify/$certificateId': {
+      id: '/verify/$certificateId'
+      path: '/verify/$certificateId'
+      fullPath: '/verify/$certificateId'
+      preLoaderRoute: typeof VerifyCertificateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/events/$slug': {
+      id: '/embed/events/$slug'
+      path: '/embed/events/$slug'
+      fullPath: '/embed/events/$slug'
+      preLoaderRoute: typeof EmbedEventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AdminRouteChildren {
+  AdminRosterRoute: typeof AdminRosterRoute
+  AdminScanRoute: typeof AdminScanRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminRosterRoute: AdminRosterRoute,
+  AdminScanRoute: AdminScanRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
+  AuthRoute: AuthRoute,
+  DownloadRoute: DownloadRoute,
+  GateRoute: GateRoute,
+  EventsSlugRoute: EventsSlugRoute,
+  VerifyCertificateIdRoute: VerifyCertificateIdRoute,
+  EmbedEventsSlugRoute: EmbedEventsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
