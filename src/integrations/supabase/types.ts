@@ -485,31 +485,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      can_manage_organization: {
-        Args: { _organization_id: string; _user_id: string }
-        Returns: boolean
-      }
-      has_role: {
-        Args: {
-          _organization_id?: string
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
-      verify_certificate: {
-        Args: { _certificate_id: string }
-        Returns: {
-          certificate_hash: string
-          certificate_id: string
-          event_date: string
-          event_title: string
-          issued_at: string
-          organization_name: string
-          participant_name: string
-          participant_name_local: string
-        }[]
-      }
+      [_ in never]: never
     }
     Enums: {
       app_role: "platform_admin" | "org_admin" | "event_manager" | "volunteer"

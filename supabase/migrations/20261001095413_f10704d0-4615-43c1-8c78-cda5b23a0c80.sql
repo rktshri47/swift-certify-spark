@@ -1,0 +1,11 @@
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+ALTER FUNCTION public.has_role(uuid, public.app_role, uuid) SET SCHEMA private;
+ALTER FUNCTION public.can_manage_organization(uuid, uuid) SET SCHEMA private;
+REVOKE ALL ON FUNCTION private.has_role(uuid, public.app_role, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.can_manage_organization(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.has_role(uuid, public.app_role, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.can_manage_organization(uuid, uuid) TO authenticated, service_role;
+DROP FUNCTION public.verify_certificate(text);
+CREATE POLICY "OTP challenges are server only" ON public.otp_challenges FOR ALL TO authenticated USING (false) WITH CHECK (false);
