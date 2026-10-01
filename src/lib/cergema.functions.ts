@@ -1,23 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { CertificateVerification, EventContent, PublicEvent } from "./cergema.types";
-
-function publicClient() {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!url || !key) throw new Error("Event service is unavailable.");
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: (input, init) => {
-      const headers = new Headers(init?.headers);
-      if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
-      headers.set("apikey", key);
-      return fetch(input, { ...init, headers });
-    } },
-  });
-}
 
 function asObjects(value: Json): { name: string }[] {
   if (!Array.isArray(value)) return [];
@@ -39,7 +23,8 @@ function mapEvent(row: Database["public"]["Tables"]["events"]["Row"] & { organiz
 }
 
 export const listPublicEvents = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient().from("events").select("*, organizations(name)").eq("is_published", true).order("start_date");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).order("start_date");
   if (error) throw new Error("Events could not be loaded.");
   return data.map(mapEvent);
 });
@@ -47,7 +32,8 @@ export const listPublicEvents = createServerFn({ method: "GET" }).handler(async 
 export const getPublicEvent = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(150) }).parse(input))
   .handler(async ({ data }) => {
-    const result = await publicClient().from("events").select("*, organizations(name)").eq("slug", data.slug).eq("is_published", true).maybeSingle();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.from("events").select("*, organizations(name)").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (result.error || !result.data) return null;
     return mapEvent(result.data);
   });
