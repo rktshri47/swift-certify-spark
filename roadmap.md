@@ -2,10 +2,14 @@
 
 - [x] Enable Lovable Cloud
 - [x] Create secure event, participant, OTP, wallet, role, and audit schema
-- [ ] Build shared design system and responsive shell
-- [ ] Build public home, event, embed, download, verification, and auth pages
+- [x] Build shared design system and responsive shell
+- [x] Build public home, event, embed, download, verification, and auth pages
 - [ ] Build protected dashboard, scanner, certificate editor, wallet, and admin settings
+  - [x] Protect the staff workspace with assigned roles and same-code email/mobile OTP
+  - [ ] Replace demo dashboard, roster, and settings data with live organization data
 - [ ] Add server workflows for public data, registration, certificate verification, OTP, and check-in sync
-- [ ] Add client-side bilingual certificate rendering and offline roster cache
-- [ ] Add PWA manifest/service worker and TWA readiness
+  - [x] Add public event, registration, and certificate verification workflows
+  - [ ] Add participant registration/download OTP and authoritative check-in sync
+- [x] Add client-side bilingual certificate rendering and offline roster cache
+- [x] Add PWA manifest/service worker and TWA readiness
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
