@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
@@ -10,16 +11,16 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const VERIFIED_SESSION_MS = 12 * 60 * 60 * 1000;
 
 async function getStaffIdentity(context: {
-  supabase: Parameters<Parameters<typeof requireSupabaseAuth>[0]>[0] extends never ? never : any;
+  supabase: SupabaseClient<Database>;
   userId: string;
-  claims: Record<string, unknown>;
+  claims: { [key: string]: unknown };
 }) {
   const [{ data: roles, error: rolesError }, { data: contact, error: contactError }] = await Promise.all([
     context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId),
     context.supabase.from("staff_contacts").select("mobile_number,is_active").eq("user_id", context.userId).maybeSingle(),
   ]);
   if (rolesError || contactError) throw new Error("Staff access could not be checked.");
-  const email = typeof context.claims.email === "string" ? context.claims.email : "";
+  const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
   return { roles: roles ?? [], contact, email };
 }
 
