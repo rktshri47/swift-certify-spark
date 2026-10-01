@@ -10,16 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as GateRouteImport } from './routes/gate'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminRosterRouteImport } from './routes/admin/roster'
-import { Route as AdminScanRouteImport } from './routes/admin/scan'
-import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
+import { Route as AuthenticatedAdminRosterRouteImport } from './routes/_authenticated/admin/roster'
+import { Route as AuthenticatedAdminScanRouteImport } from './routes/_authenticated/admin/scan'
+import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -27,9 +28,8 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -47,25 +47,10 @@ const GateRoute = GateRouteImport.update({
   path: '/gate',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRosterRoute = AdminRosterRouteImport.update({
-  id: '/roster',
-  path: '/roster',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminScanRoute = AdminScanRouteImport.update({
-  id: '/scan',
-  path: '/scan',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminRoute,
+const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const EventsSlugRoute = EventsSlugRouteImport.update({
   id: '/events/$slug',
@@ -77,6 +62,28 @@ const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
   path: '/verify/$certificateId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
+const AuthenticatedAdminRosterRoute =
+  AuthenticatedAdminRosterRouteImport.update({
+    id: '/roster',
+    path: '/roster',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminScanRoute = AuthenticatedAdminScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
+const AuthenticatedAdminSettingsRoute =
+  AuthenticatedAdminSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
   id: '/embed/events/$slug',
   path: '/embed/events/$slug',
@@ -85,93 +92,95 @@ const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
-  '/admin/roster': typeof AdminRosterRoute
-  '/admin/scan': typeof AdminScanRoute
-  '/admin/settings': typeof AdminSettingsRoute
+  '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
-  '/admin/': typeof AdminIndexRoute
+  '/admin/roster': typeof AuthenticatedAdminRosterRoute
+  '/admin/scan': typeof AuthenticatedAdminScanRoute
+  '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
-  '/admin/roster': typeof AdminRosterRoute
-  '/admin/scan': typeof AdminScanRoute
-  '/admin/settings': typeof AdminSettingsRoute
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
-  '/admin': typeof AdminIndexRoute
+  '/admin/roster': typeof AuthenticatedAdminRosterRoute
+  '/admin/scan': typeof AuthenticatedAdminScanRoute
+  '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
-  '/admin/roster': typeof AdminRosterRoute
-  '/admin/scan': typeof AdminScanRoute
-  '/admin/settings': typeof AdminSettingsRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
-  '/admin/': typeof AdminIndexRoute
+  '/_authenticated/admin/roster': typeof AuthenticatedAdminRosterRoute
+  '/_authenticated/admin/scan': typeof AuthenticatedAdminScanRoute
+  '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
     | '/auth'
     | '/download'
     | '/gate'
+    | '/admin'
+    | '/events/$slug'
+    | '/verify/$certificateId'
     | '/admin/roster'
     | '/admin/scan'
     | '/admin/settings'
-    | '/events/$slug'
-    | '/verify/$certificateId'
-    | '/admin/'
     | '/embed/events/$slug'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/download'
     | '/gate'
+    | '/events/$slug'
+    | '/verify/$certificateId'
     | '/admin/roster'
     | '/admin/scan'
     | '/admin/settings'
-    | '/events/$slug'
-    | '/verify/$certificateId'
-    | '/admin'
     | '/embed/events/$slug'
+    | '/admin'
   id:
     | '__root__'
     | '/'
-    | '/admin'
+    | '/_authenticated'
     | '/auth'
     | '/download'
     | '/gate'
-    | '/admin/roster'
-    | '/admin/scan'
-    | '/admin/settings'
+    | '/_authenticated/admin'
     | '/events/$slug'
     | '/verify/$certificateId'
-    | '/admin/'
+    | '/_authenticated/admin/roster'
+    | '/_authenticated/admin/scan'
+    | '/_authenticated/admin/settings'
     | '/embed/events/$slug'
+    | '/_authenticated/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRouteWithChildren
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   DownloadRoute: typeof DownloadRoute
   GateRoute: typeof GateRoute
@@ -189,11 +198,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -217,33 +226,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/roster': {
-      id: '/admin/roster'
-      path: '/roster'
-      fullPath: '/admin/roster'
-      preLoaderRoute: typeof AdminRosterRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/scan': {
-      id: '/admin/scan'
-      path: '/scan'
-      fullPath: '/admin/scan'
-      preLoaderRoute: typeof AdminScanRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/settings': {
-      id: '/admin/settings'
-      path: '/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
-      parentRoute: typeof AdminRoute
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/events/$slug': {
       id: '/events/$slug'
@@ -259,6 +247,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyCertificateIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/roster': {
+      id: '/_authenticated/admin/roster'
+      path: '/roster'
+      fullPath: '/admin/roster'
+      preLoaderRoute: typeof AuthenticatedAdminRosterRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/scan': {
+      id: '/_authenticated/admin/scan'
+      path: '/scan'
+      fullPath: '/admin/scan'
+      preLoaderRoute: typeof AuthenticatedAdminScanRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/settings': {
+      id: '/_authenticated/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/embed/events/$slug': {
       id: '/embed/events/$slug'
       path: '/embed/events/$slug'
@@ -269,25 +285,40 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AdminRouteChildren {
-  AdminRosterRoute: typeof AdminRosterRoute
-  AdminScanRoute: typeof AdminScanRoute
-  AdminSettingsRoute: typeof AdminSettingsRoute
-  AdminIndexRoute: typeof AdminIndexRoute
+interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminRosterRoute: typeof AuthenticatedAdminRosterRoute
+  AuthenticatedAdminScanRoute: typeof AuthenticatedAdminScanRoute
+  AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
-const AdminRouteChildren: AdminRouteChildren = {
-  AdminRosterRoute: AdminRosterRoute,
-  AdminScanRoute: AdminScanRoute,
-  AdminSettingsRoute: AdminSettingsRoute,
-  AdminIndexRoute: AdminIndexRoute,
+const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
+  {
+    AuthenticatedAdminRosterRoute: AuthenticatedAdminRosterRoute,
+    AuthenticatedAdminScanRoute: AuthenticatedAdminScanRoute,
+    AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+    AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+  }
+
+const AuthenticatedAdminRouteRouteWithChildren =
+  AuthenticatedAdminRouteRoute._addFileChildren(
+    AuthenticatedAdminRouteRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
 }
 
-const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRouteWithChildren,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   DownloadRoute: DownloadRoute,
   GateRoute: GateRoute,
