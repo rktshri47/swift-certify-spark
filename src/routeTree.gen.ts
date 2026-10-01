@@ -10,33 +10,102 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DownloadRouteImport } from './routes/download'
+import { Route as GateRouteImport } from './routes/gate'
+import { Route as EventsSlugRouteImport } from './routes/events/$slug'
+import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
+import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GateRoute = GateRouteImport.update({
+  id: '/gate',
+  path: '/gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsSlugRoute = EventsSlugRouteImport.update({
+  id: '/events/$slug',
+  path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
+  id: '/verify/$certificateId',
+  path: '/verify/$certificateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
+  id: '/embed/events/$slug',
+  path: '/embed/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/download': typeof DownloadRoute
+  '/gate': typeof GateRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/verify/$certificateId': typeof VerifyCertificateIdRoute
+  '/embed/events/$slug': typeof EmbedEventsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/download': typeof DownloadRoute
+  '/gate': typeof GateRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/verify/$certificateId': typeof VerifyCertificateIdRoute
+  '/embed/events/$slug': typeof EmbedEventsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/download': typeof DownloadRoute
+  '/gate': typeof GateRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/verify/$certificateId': typeof VerifyCertificateIdRoute
+  '/embed/events/$slug': typeof EmbedEventsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/download'
+    | '/gate'
+    | '/events/$slug'
+    | '/verify/$certificateId'
+    | '/embed/events/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/download'
+    | '/gate'
+    | '/events/$slug'
+    | '/verify/$certificateId'
+    | '/embed/events/$slug'
+  id:
+    | '__root__'
+    | '/'
+    | '/download'
+    | '/gate'
+    | '/events/$slug'
+    | '/verify/$certificateId'
+    | '/embed/events/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DownloadRoute: typeof DownloadRoute
+  GateRoute: typeof GateRoute
+  EventsSlugRoute: typeof EventsSlugRoute
+  VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
+  EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +117,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gate': {
+      id: '/gate'
+      path: '/gate'
+      fullPath: '/gate'
+      preLoaderRoute: typeof GateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$slug': {
+      id: '/events/$slug'
+      path: '/events/$slug'
+      fullPath: '/events/$slug'
+      preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify/$certificateId': {
+      id: '/verify/$certificateId'
+      path: '/verify/$certificateId'
+      fullPath: '/verify/$certificateId'
+      preLoaderRoute: typeof VerifyCertificateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/events/$slug': {
+      id: '/embed/events/$slug'
+      path: '/embed/events/$slug'
+      fullPath: '/embed/events/$slug'
+      preLoaderRoute: typeof EmbedEventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DownloadRoute: DownloadRoute,
+  GateRoute: GateRoute,
+  EventsSlugRoute: EventsSlugRoute,
+  VerifyCertificateIdRoute: VerifyCertificateIdRoute,
+  EmbedEventsSlugRoute: EmbedEventsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
