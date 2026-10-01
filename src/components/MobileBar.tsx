@@ -1,0 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { CalendarDays, QrCode, Search, UserRound } from "lucide-react";
+
+const items = [{ to: "/" as const, label: "Events", icon: CalendarDays }, { to: "/download" as const, label: "Find", icon: Search }, { to: "/gate" as const, label: "Scan", icon: QrCode }, { to: "/auth" as const, label: "Staff", icon: UserRound }];
+export function MobileBar() { return <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">{items.map(({to,label,icon:Icon}) => <Link key={to} to={to} className="flex h-16 flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground" activeProps={{ className: "text-primary" }}><Icon className="size-5"/><span>{label}</span></Link>)}</nav>; }
