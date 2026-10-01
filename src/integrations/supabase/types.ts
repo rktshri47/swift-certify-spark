@@ -250,33 +250,42 @@ export type Database = {
           consumed_at: string | null
           contact_digest: string
           created_at: string
+          email_dispatched: boolean
           event_id: string | null
           expires_at: string
           id: string
+          mobile_dispatched: boolean
           otp_digest: string
           purpose: string
+          user_id: string | null
         }
         Insert: {
           attempt_count?: number
           consumed_at?: string | null
           contact_digest: string
           created_at?: string
+          email_dispatched?: boolean
           event_id?: string | null
           expires_at: string
           id?: string
+          mobile_dispatched?: boolean
           otp_digest: string
           purpose: string
+          user_id?: string | null
         }
         Update: {
           attempt_count?: number
           consumed_at?: string | null
           contact_digest?: string
           created_at?: string
+          email_dispatched?: boolean
           event_id?: string | null
           expires_at?: string
           id?: string
+          mobile_dispatched?: boolean
           otp_digest?: string
           purpose?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -398,6 +407,30 @@ export type Database = {
           default_pay_per_event_quota?: number
           id?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      staff_contacts: {
+        Row: {
+          created_at: string
+          is_active: boolean
+          mobile_number: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          is_active?: boolean
+          mobile_number: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          is_active?: boolean
+          mobile_number?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
