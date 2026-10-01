@@ -1,0 +1,7 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, QrCode, ShieldCheck, WifiOff } from "lucide-react";
+import { PublicHeader } from "@/components/PublicHeader";
+import { MobileBar } from "@/components/MobileBar";
+import { Button } from "@/components/ui/button";
+export const Route=createFileRoute("/gate")({component:Gate});
+function Gate(){return <div className="min-h-screen pb-20"><PublicHeader/><main className="mx-auto max-w-xl px-4 py-20 text-center"><span className="mx-auto grid size-16 place-items-center rounded-md bg-primary/10 text-primary"><QrCode className="size-8"/></span><h1 className="mt-6 font-display text-4xl font-semibold">Volunteer gate scanner</h1><p className="mt-4 leading-7 text-muted-foreground">Sign in with an authorized volunteer account to cache your roster and verify badges—even offline.</p><div className="mt-8 grid gap-3 text-left sm:grid-cols-2"><div className="rounded-md border p-4"><WifiOff className="text-primary"/><h2 className="mt-3 font-semibold">Offline ready</h2><p className="mt-1 text-sm text-muted-foreground">Queued check-ins sync when your signal returns.</p></div><div className="rounded-md border p-4"><ShieldCheck className="text-primary"/><h2 className="mt-3 font-semibold">Staff protected</h2><p className="mt-1 text-sm text-muted-foreground">Only assigned event teams can access rosters.</p></div></div><Button asChild size="lg" className="mt-8"><Link to="/auth">Staff sign in <ArrowRight/></Link></Button></main><MobileBar/></div>}
