@@ -21,7 +21,7 @@ function publicClient() {
 
 function asObjects(value: Json): { name: string }[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" ? [{ name: item.name }] : []);
+  return value.flatMap((item) => item && typeof item === "object" && !Array.isArray(item) && typeof item["name"] === "string" ? [{ name: item["name"] }] : []);
 }
 
 function mapEvent(row: Database["public"]["Tables"]["events"]["Row"] & { organizations: { name: string } | null }): PublicEvent {
