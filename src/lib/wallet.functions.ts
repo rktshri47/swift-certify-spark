@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
 
-async function scopeFor(context: { supabase: any; userId: string }) {
+export async function scopeFor(context: { supabase: any; userId: string }) {
   const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
