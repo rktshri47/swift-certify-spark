@@ -25,7 +25,7 @@ export function StaffAccessGate({ children }: { children: React.ReactNode }) {
   async function sendCode() {
     setBusy(true); setMessage("");
     const result = await sendStaffOtp();
-    if (result.ok) { setChallengeId(result.challengeId); setMessage("The same code was sent to both channels."); }
+    if (result.ok) { setChallengeId(result.challengeId); setMessage("The code was sent to your email. Text messages are not active yet."); }
     else setMessage(result.message);
     setBusy(false);
   }
