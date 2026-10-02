@@ -303,6 +303,7 @@ export type Database = {
           certificate_hash_sha256: string | null
           certificate_id: string
           certificate_issued_at: string | null
+          certificate_ready_notified_at: string | null
           checkin_operator_id: string | null
           checkin_status: boolean
           checkin_timestamp: string | null
@@ -326,6 +327,7 @@ export type Database = {
           certificate_hash_sha256?: string | null
           certificate_id: string
           certificate_issued_at?: string | null
+          certificate_ready_notified_at?: string | null
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
@@ -349,6 +351,7 @@ export type Database = {
           certificate_hash_sha256?: string | null
           certificate_id?: string
           certificate_issued_at?: string | null
+          certificate_ready_notified_at?: string | null
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
