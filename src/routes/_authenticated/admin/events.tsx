@@ -30,7 +30,7 @@ function EventsAdmin() {
 
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
-    const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string };
+    const d = (e.description_bilingual ?? {}) as { en?: string; hi?: string; ar?: string }; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string };
     setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptionEn: d.en ?? "", descriptionHi: d.hi ?? "", descriptionAr: d.ar ?? "", rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
