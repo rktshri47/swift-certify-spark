@@ -79,7 +79,7 @@ export const startCertificateDownload = createServerFn({ method: "POST" })
 
 export const verifyCertificateDownload = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ certificateId: idSchema, challengeId: z.string().uuid(), code: z.string().regex(/^\d{4}$/) }).parse(input))
-  .handler(async ({ data }): Promise<{ ok: true; certificate: IssuedCertificate } | { ok: false; message: string }> => {
+  .handler(async ({ data }): Promise<{ ok: true; certificate: IssuedCertificate; template: import("./certificate-template").CertificateTemplate | null } | { ok: false; message: string }> => {
     const pepper = process.env["CERGEMA_OTP_PEPPER"]; const signingKey = process.env["CERGEMA_CERTIFICATE_SIGNING_KEY"];
     if (!pepper || !signingKey) return { ok: false, message: "Certificate downloads are temporarily unavailable." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
