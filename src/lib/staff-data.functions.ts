@@ -407,6 +407,6 @@ export const saveEvent = createServerFn({ method: "POST" })
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
       : await scope.supabaseAdmin.from("events").insert(row).select("id,slug").single();
     if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
-    await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, actor_id: context.userId, metadata: { title: data.title } });
+    await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { title: data.title } });
     return { ok: true as const, id: res.data.id, slug: res.data.slug };
   });
