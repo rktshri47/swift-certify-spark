@@ -110,9 +110,11 @@ export const sendStaffOtp = createServerFn({ method: "POST" })
       }),
     });
     const [emailResponse, smsResponse] = await Promise.all([emailRequest, smsRequest]);
-    if (!emailResponse.ok || !smsResponse.ok) {
-      console.error("Staff OTP delivery failed", { emailStatus: emailResponse.status, smsStatus: smsResponse.status });
-      return { ok: false as const, message: "We could not deliver the code to both channels. No code was activated." };
+    // Email-only mode: SMS is attempted but optional until SMS credits exist.
+    if (!smsResponse.ok) console.warn("Staff SMS delivery failed", { smsStatus: smsResponse.status });
+    if (!emailResponse.ok) {
+      console.error("Staff OTP email delivery failed", { emailStatus: emailResponse.status, emailBody: await emailResponse.text() });
+      return { ok: false as const, message: "We could not email the verification code. No code was activated." };
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
