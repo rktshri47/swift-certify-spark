@@ -74,8 +74,10 @@ async function deliverCode(email: string, mobile: string, code: string) {
       }),
     }),
   ]);
-  if (!emailResponse.ok || !mobileResponse.ok) {
-    console.error("Registration OTP delivery failed", { emailStatus: emailResponse.status, mobileStatus: mobileResponse.status });
+  // Email-only mode: email delivery is required; SMS is attempted but optional until SMS credits exist.
+  if (!mobileResponse.ok) console.warn("Registration SMS delivery failed", { mobileStatus: mobileResponse.status });
+  if (!emailResponse.ok) {
+    console.error("Registration OTP email delivery failed", { emailStatus: emailResponse.status, mobileStatus: mobileResponse.status });
     return false;
   }
   return true;
