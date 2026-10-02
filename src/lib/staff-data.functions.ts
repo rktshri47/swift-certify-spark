@@ -206,13 +206,13 @@ export const assignStaffRole = createServerFn({ method: "POST" })
     });
     if (contactError) throw new Error("The staff mobile number could not be saved.");
 
-    const { data: existingRole, error: existingError } = await scope.supabaseAdmin
+    let existingQuery = scope.supabaseAdmin
       .from("user_roles")
       .select("id")
       .eq("user_id", user.id)
-      .eq("role", data.role)
-      .is("organization_id", organizationId)
-      .maybeSingle();
+      .eq("role", data.role);
+    existingQuery = organizationId ? existingQuery.eq("organization_id", organizationId) : existingQuery.is("organization_id", null);
+    const { data: existingRole, error: existingError } = await existingQuery.maybeSingle();
     if (existingError) throw new Error("The staff role could not be checked.");
     if (!existingRole) {
       const { error: roleError } = await scope.supabaseAdmin.from("user_roles").insert({
