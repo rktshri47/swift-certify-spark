@@ -13,7 +13,7 @@
   - [x] Add public event, registration, and certificate verification workflows
   - [x] Add participant registration OTP with matching email/mobile delivery
   - [x] Add camera scanning, offline guest list, and authoritative check-in sync
-  - [ ] Add certificate download OTP
+  - [x] Certificate download by Registration ID or email (list), certificate-ready emails on event completion
 - [x] Add client-side bilingual certificate rendering and offline roster cache
 - [x] Add PWA manifest/service worker and TWA readiness
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
