@@ -340,3 +340,73 @@ export const syncCheckins = createServerFn({ method: "POST" })
     }
     return { results };
   });
+
+const managerRoles: StaffRole[] = ["platform_admin", "org_admin", "event_manager"];
+
+function canManageOrg(scope: Awaited<ReturnType<typeof getScope>>, organizationId: string) {
+  return scope.platformAdmin || scope.roles.some((r) => r.organization_id === organizationId && managerRoles.includes(r.role));
+}
+
+export const getEventEditorData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const scope = await getScope(context);
+    const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
+    if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [] };
+    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name").order("name");
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed").order("start_date", { ascending: false });
+    if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
+    const [orgs, evs] = await Promise.all([orgQ, evQ]);
+    if (orgs.error || evs.error) throw new Error("Could not load events.");
+    return { organizations: orgs.data, events: evs.data };
+  });
+
+const eventSchema = z.object({
+  id: z.string().uuid().nullable(),
+  organizationId: z.string().uuid(),
+  title: z.string().trim().min(3).max(160),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes.").max(80),
+  eventType: z.enum(["in_person", "virtual", "hybrid"]),
+  startDate: z.string().min(10),
+  endDate: z.string().min(10),
+  venueName: z.string().trim().max(200).nullable(),
+  heroImageUrl: z.string().trim().url().max(500).nullable(),
+  descriptionEn: z.string().max(5000),
+  descriptionHi: z.string().max(5000),
+  descriptionAr: z.string().max(5000),
+  rules: z.string().max(5000).nullable(),
+  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(50),
+  schedule: z.array(z.object({ time: z.string().trim().min(1).max(40), title: z.string().trim().min(1).max(200) })).max(80),
+  videoTeaserUrl: z.string().trim().url().max(500).nullable(),
+  isPublished: z.boolean(),
+  isRegistrationOpen: z.boolean(),
+  isCompleted: z.boolean(),
+});
+
+export const saveEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => eventSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage events for this organization." };
+    if (new Date(data.endDate) < new Date(data.startDate)) return { ok: false as const, message: "End date must be after the start date." };
+    if (data.id) {
+      const existing = await scope.supabaseAdmin.from("events").select("organization_id").eq("id", data.id).maybeSingle();
+      if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
+    }
+    const row = {
+      organization_id: data.organizationId, title: data.title, slug: data.slug, event_type: data.eventType,
+      start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
+      venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
+      description_bilingual: { en: data.descriptionEn, hi: data.descriptionHi, ar: data.descriptionAr },
+      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "" },
+      rules_and_guidelines: data.rules || null,
+      is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
+    };
+    const res = data.id
+      ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
+      : await scope.supabaseAdmin.from("events").insert(row).select("id,slug").single();
+    if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, actor_id: context.userId, metadata: { title: data.title } });
+    return { ok: true as const, id: res.data.id, slug: res.data.slug };
+  });
