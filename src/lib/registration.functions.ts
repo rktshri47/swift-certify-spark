@@ -56,7 +56,7 @@ async function emailBadge(email: string, name: string, eventTitle: string, certi
     body: JSON.stringify({
       sender: { name: "CerGeMA", email: "cergema.support@gmail.com" }, to: [{ email }],
       subject: `Your badge for ${eventTitle}`,
-      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">You're registered, ${esc(name)}</h1><p>Event: <b>${esc(eventTitle)}</b></p><p>Your badge / certificate ID:</p><p style="font-size:26px;font-weight:700;letter-spacing:2px;font-family:monospace">${certificateId}</p><p>Show this QR code at the entry gate:</p><img alt="Badge QR" src="cid:badge.png" width="200" height="200"/><p style="color:#555;font-size:13px">After the event, use this ID and this email address on the Certificates page to download your certificate. Keep this email safe.</p></div>`,
+      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">You're registered, ${esc(name)}</h1><p>Event: <b>${esc(eventTitle)}</b></p><p>Your Registration ID:</p><p style="font-size:26px;font-weight:700;letter-spacing:2px;font-family:monospace">${certificateId}</p><p>Show this QR code at the entry gate:</p><img alt="Badge QR" src="cid:badge.png" width="200" height="200"/><p style="color:#555;font-size:13px">After the event we will email you when your certificate is ready. You can then download it on the Certificates page using this Registration ID or this email address. Keep this email safe.</p></div>`,
       attachment: [{ name: "badge.png", content: qr.split(",")[1] }],
     }),
   });
