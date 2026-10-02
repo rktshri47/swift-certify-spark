@@ -9,9 +9,9 @@ export interface CachedParticipant {
   checkinStatus: boolean;
   /** 1 = confirmed by the server, 0 = waiting to sync. Numbers because IndexedDB cannot index booleans. */
   synced: 0 | 1;
-  checkedInAt?: string;
+  checkedInAt?: string | undefined;
   /** Set when the server reported this badge was already checked in elsewhere. */
-  conflict?: string;
+  conflict?: string | undefined;
 }
 
 export interface CachedEvent {
@@ -65,14 +65,14 @@ export async function unsyncedCount(eventId: string) {
   return db.participants.where("[eventId+synced]").equals([eventId, 0]).count();
 }
 
-export async function applySyncResults(results: { certificateId: string; status: "accepted" | "duplicate" | "unknown"; checkedInAt?: string }[]) {
+export async function applySyncResults(results: { certificateId: string; status: "accepted" | "duplicate" | "unknown"; checkedInAt?: string | undefined }[]) {
   await db.transaction("rw", db.participants, async () => {
     for (const r of results) {
       if (r.status === "unknown") await db.participants.update(r.certificateId, { checkinStatus: false, synced: 1, conflict: "Not found on server" });
       else await db.participants.update(r.certificateId, {
         synced: 1,
         checkinStatus: true,
-        checkedInAt: r.checkedInAt,
+        ...(r.checkedInAt ? { checkedInAt: r.checkedInAt } : {}),
         conflict: r.status === "duplicate" ? "Already checked in on another device" : undefined,
       });
     }

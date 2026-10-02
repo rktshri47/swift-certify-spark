@@ -297,7 +297,7 @@ export const syncCheckins = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const event = await requireEventAccess(scope, data.eventId);
-    const results: { certificateId: string; status: "accepted" | "duplicate" | "unknown"; checkedInAt?: string }[] = [];
+    const results: { certificateId: string; status: "accepted" | "duplicate" | "unknown"; checkedInAt?: string | undefined }[] = [];
     for (const item of data.checkins) {
       const certificateId = item.certificateId.toUpperCase();
       const scanned = new Date(item.checkedInAt).getTime();
