@@ -112,7 +112,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,checkin_status,checkin_timestamp,certificate_issued_at")
+      .select("id,certificate_id,name_english,name_devanagari,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -124,6 +124,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       checkedIn: participant.checkin_status,
       checkedInAt: participant.checkin_timestamp,
       certificateIssued: Boolean(participant.certificate_issued_at),
+      readyNotified: Boolean(participant.certificate_ready_notified_at),
     }));
   });
 
@@ -409,4 +410,45 @@ export const saveEvent = createServerFn({ method: "POST" })
     if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
     await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { title: data.title } });
     return { ok: true as const, id: res.data.id, slug: res.data.slug };
+  });
+
+async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
+  const { sendCertificateReadyEmail } = await import("./mail.server");
+  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true);
+  q = participantId ? q.eq("id", participantId) : q.is("certificate_ready_notified_at", null);
+  const { data } = await q.limit(2000);
+  let sent = 0, failed = 0;
+  for (const p of data ?? []) {
+    if (!p.email) continue;
+    const ok = await sendCertificateReadyEmail({ email: p.email, name: p.name_english, eventTitle, registrationId: p.certificate_id, origin });
+    if (ok) { sent++; await scope.supabaseAdmin.from("participants").update({ certificate_ready_notified_at: new Date().toISOString() }).eq("id", p.id); }
+    else failed++;
+  }
+  return { sent, failed };
+}
+
+export const completeEventAndNotify = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), origin: z.string().url().max(200) }).parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context);
+    const ev = await scope.supabaseAdmin.from("events").select("id,title,organization_id").eq("id", data.eventId).maybeSingle();
+    if (!ev.data || !canManageOrg(scope, ev.data.organization_id)) return { ok: false as const, message: "You cannot manage this event." };
+    await scope.supabaseAdmin.from("events").update({ is_completed: true, is_registration_open: false }).eq("id", data.eventId);
+    const r = await notifyParticipants(scope, data.eventId, ev.data.title, data.origin);
+    await scope.supabaseAdmin.from("audit_logs").insert({ action: "certificate_ready_notified", event_id: data.eventId, organization_id: ev.data.organization_id, performed_by: context.userId, metadata: r });
+    return { ok: true as const, ...r };
+  });
+
+export const resendCertificateReady = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), origin: z.string().url().max(200) }).parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context);
+    const p = await scope.supabaseAdmin.from("participants").select("event_id,events!inner(title,organization_id,is_completed)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !canManageOrg(scope, p.data.events.organization_id)) return { ok: false as const, message: "Not permitted." };
+    if (!p.data.events.is_completed) return { ok: false as const, message: "Mark the event completed first." };
+    const r = await notifyParticipants(scope, p.data.event_id, p.data.events.title, data.origin, data.participantId);
+    await scope.supabaseAdmin.from("audit_logs").insert({ action: "certificate_ready_resent", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, ...r } });
+    return r.sent ? { ok: true as const } : { ok: false as const, message: "Email could not be sent (attendee must be checked in)." };
   });
