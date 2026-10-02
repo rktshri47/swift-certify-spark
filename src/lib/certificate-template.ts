@@ -7,7 +7,7 @@ export const signatureSchema = z.object({
   ...point,
   name: z.string().trim().max(80),
   title: z.string().trim().max(120),
-  imageUrl: z.string().url().max(500).nullable(),
+  imageUrl: z.string().max(500).nullable(),
 });
 
 export const layoutSchema = z.object({

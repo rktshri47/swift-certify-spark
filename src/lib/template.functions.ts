@@ -30,12 +30,16 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const { data: row } = await supabaseAdmin.from("certificate_templates")
       .select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const layout = parseLayout(row?.canvas_schema);
+    const { signRefs } = await import("./template-assets.server");
+    const signed = await signRefs(supabaseAdmin, [row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl)]);
     return {
+      signed,
       id: row?.id ?? null,
       title: row?.title ?? "Participation certificate",
       orientation: (row?.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",
       backgroundUrl: row?.background_image_url ?? null,
-      layout: parseLayout(row?.canvas_schema),
+      layout,
     };
   });
 
@@ -43,7 +47,7 @@ export const saveEventTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
     eventId: z.string().uuid(), id: z.string().uuid().nullable(), title: z.string().trim().min(2).max(120),
-    orientation: z.enum(["landscape", "portrait"]), backgroundUrl: z.string().url().max(500).nullable(), layout: layoutSchema,
+    orientation: z.enum(["landscape", "portrait"]), backgroundUrl: z.string().max(500).nullable(), layout: layoutSchema,
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
@@ -70,5 +74,6 @@ export const uploadTemplateImage = createServerFn({ method: "POST" })
     const path = `${data.eventId}/${data.kind}-${crypto.randomUUID()}.${ext}`;
     const up = await supabaseAdmin.storage.from("certificate-assets").upload(path, bytes, { contentType: data.contentType });
     if (up.error) return { ok: false as const, message: "The picture could not be uploaded." };
-    return { ok: true as const, url: supabaseAdmin.storage.from("certificate-assets").getPublicUrl(path).data.publicUrl };
+    const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
   });

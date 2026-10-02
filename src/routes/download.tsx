@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
+import type { CertificateTemplate } from "@/lib/certificate-template";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -28,6 +29,7 @@ function DownloadPage() {
   const [challengeId, setChallengeId] = useState<string | null>(null); const [hint, setHint] = useState("");
   const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [cert, setCert] = useState<IssuedCertificate | null>(null);
+  const [template, setTemplate] = useState<CertificateTemplate | null>(null);
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault(); setBusy(true); setMsg("");
@@ -38,7 +40,7 @@ function DownloadPage() {
   async function confirm(e: React.FormEvent) {
     e.preventDefault(); if (!challengeId) return; setBusy(true); setMsg("");
     try { const r = await verify({ data: { certificateId: id, challengeId, code } });
-      if (r.ok) setCert(r.certificate); else setMsg(r.message);
+      if (r.ok) { setCert(r.certificate); setTemplate(r.template ?? null); } else setMsg(r.message);
     } catch { setMsg("Something went wrong. Please try again."); } finally { setBusy(false); }
   }
 
@@ -50,7 +52,7 @@ function DownloadPage() {
 
     {cert ? <div className="mt-10 space-y-4 rounded-md border bg-card p-5 shadow-xl sm:p-7">
       <h2 className="text-xl font-semibold">{cert.nameEnglish} — {cert.eventTitle}</h2>
-      <CertificateRenderer participant={cert} />
+      <CertificateRenderer participant={cert} template={template} />
       <Link to="/verify/$certificateId" params={{ certificateId: cert.certificateId }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">View public verification page <ArrowRight className="size-4" /></Link>
     </div> : !challengeId ? <form onSubmit={send} className="mt-10 space-y-4 rounded-md border bg-card p-5 shadow-xl sm:p-7">
       <div><label htmlFor="cid" className="text-sm font-semibold">Certificate ID</label>
