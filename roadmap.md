@@ -7,6 +7,7 @@
 - [ ] Build protected dashboard, scanner, certificate editor, wallet, and admin settings
   - [x] Protect the staff workspace with assigned roles and same-code email/mobile OTP
   - [x] Add secure Platform SuperAdmin staff role assignment
+  - [ ] Re-enable required SMS codes (blocked: Brevo account has no SMS credits)
   - [x] Replace demo dashboard, roster, and settings data with live organization data
 - [ ] Add server workflows for public data, registration, certificate verification, OTP, and check-in sync
   - [x] Add public event, registration, and certificate verification workflows
