@@ -21,6 +21,7 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminRosterRouteImport } from './routes/_authenticated/admin/roster'
 import { Route as AuthenticatedAdminScanRouteImport } from './routes/_authenticated/admin/scan'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
+import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -84,6 +85,11 @@ const AuthenticatedAdminSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminStaffRoute = AuthenticatedAdminStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
 const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
   id: '/embed/events/$slug',
   path: '/embed/events/$slug',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/admin/scan': typeof AuthenticatedAdminScanRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
 }
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/admin/scan': typeof AuthenticatedAdminScanRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
 }
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/_authenticated/admin/scan': typeof AuthenticatedAdminScanRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
 }
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/admin/roster'
     | '/admin/scan'
     | '/admin/settings'
+    | '/admin/staff'
     | '/embed/events/$slug'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/admin/roster'
     | '/admin/scan'
     | '/admin/settings'
+    | '/admin/staff'
     | '/embed/events/$slug'
     | '/admin'
   id:
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/roster'
     | '/_authenticated/admin/scan'
     | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/staff'
     | '/embed/events/$slug'
     | '/_authenticated/admin/'
   fileRoutesById: FileRoutesById
@@ -275,6 +287,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/staff': {
+      id: '/_authenticated/admin/staff'
+      path: '/staff'
+      fullPath: '/admin/staff'
+      preLoaderRoute: typeof AuthenticatedAdminStaffRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/embed/events/$slug': {
       id: '/embed/events/$slug'
       path: '/embed/events/$slug'
@@ -289,6 +308,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminRosterRoute: typeof AuthenticatedAdminRosterRoute
   AuthenticatedAdminScanRoute: typeof AuthenticatedAdminScanRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminStaffRoute: typeof AuthenticatedAdminStaffRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
@@ -297,6 +317,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminRosterRoute: AuthenticatedAdminRosterRoute,
     AuthenticatedAdminScanRoute: AuthenticatedAdminScanRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+    AuthenticatedAdminStaffRoute: AuthenticatedAdminStaffRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   }
 

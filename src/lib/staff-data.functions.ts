@@ -10,6 +10,14 @@ type StaffContext = {
 };
 
 type StaffRoleRow = Database["public"]["Tables"]["user_roles"]["Row"];
+type StaffRole = Database["public"]["Enums"]["app_role"];
+
+const assignStaffSchema = z.object({
+  email: z.string().email().transform((value) => value.trim().toLowerCase()),
+  mobileNumber: z.string().regex(/^\+[1-9]\d{7,14}$/, "Use an international mobile number, for example +919876543210."),
+  role: z.enum(["platform_admin", "org_admin", "event_manager", "volunteer"]),
+  organizationId: z.string().uuid().nullable(),
+});
 
 async function requireVerifiedStaff(context: StaffContext) {
   const [{ data: roles, error: rolesError }, { data: contact, error: contactError }] = await Promise.all([
@@ -148,6 +156,103 @@ export const updatePlatformSettings = createServerFn({ method: "POST" })
       action: "platform_settings_updated",
       performed_by: context.userId,
       metadata: { quota: data.quota, rate: data.rate },
+    });
+    return { ok: true as const };
+  });
+
+export const getStaffManagement = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const scope = await getScope(context);
+    if (!scope.platformAdmin) throw new Error("Platform administrator access is required.");
+    const [{ data: organizations, error: organizationsError }, { data: roleRows, error: rolesError }, usersResult] = await Promise.all([
+      scope.supabaseAdmin.from("organizations").select("id,name").order("name"),
+      scope.supabaseAdmin.from("user_roles").select("id,user_id,role,organization_id,organizations(name)").order("created_at"),
+      scope.supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    ]);
+    if (organizationsError || rolesError || usersResult.error) throw new Error("Staff assignments could not be loaded.");
+    const usersById = new Map(usersResult.data.users.map((user) => [user.id, user.email ?? "Unknown account"]));
+    return {
+      organizations: organizations ?? [],
+      assignments: (roleRows ?? []).map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        email: usersById.get(row.user_id) ?? "Unknown account",
+        role: row.role,
+        organizationId: row.organization_id,
+        organizationName: row.organizations?.name ?? null,
+      })),
+    };
+  });
+
+export const assignStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => assignStaffSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!scope.platformAdmin) throw new Error("Platform administrator access is required.");
+    const organizationId = data.role === "platform_admin" ? null : data.organizationId;
+    if (data.role !== "platform_admin" && !organizationId) throw new Error("Choose an organization for this role.");
+
+    const usersResult = await scope.supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (usersResult.error) throw new Error("The account could not be checked.");
+    const user = usersResult.data.users.find((candidate) => candidate.email?.toLowerCase() === data.email);
+    if (!user) throw new Error("No confirmed staff account uses this email. Ask the person to sign up first.");
+
+    const { error: contactError } = await scope.supabaseAdmin.from("staff_contacts").upsert({
+      user_id: user.id,
+      mobile_number: data.mobileNumber,
+      is_active: true,
+    });
+    if (contactError) throw new Error("The staff mobile number could not be saved.");
+
+    const { data: existingRole, error: existingError } = await scope.supabaseAdmin
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("role", data.role)
+      .is("organization_id", organizationId)
+      .maybeSingle();
+    if (existingError) throw new Error("The staff role could not be checked.");
+    if (!existingRole) {
+      const { error: roleError } = await scope.supabaseAdmin.from("user_roles").insert({
+        user_id: user.id,
+        role: data.role as StaffRole,
+        organization_id: organizationId,
+      });
+      if (roleError) throw new Error("The staff role could not be assigned.");
+    }
+    await scope.supabaseAdmin.from("audit_logs").insert({
+      organization_id: organizationId,
+      action: "staff_role_assigned",
+      performed_by: context.userId,
+      metadata: { assigned_user_id: user.id, role: data.role },
+    });
+    return { ok: true as const };
+  });
+
+export const revokeStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ assignmentId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!scope.platformAdmin) throw new Error("Platform administrator access is required.");
+    const { data: assignment, error: assignmentError } = await scope.supabaseAdmin
+      .from("user_roles")
+      .select("id,user_id,role,organization_id")
+      .eq("id", data.assignmentId)
+      .maybeSingle();
+    if (assignmentError || !assignment) throw new Error("The staff assignment was not found.");
+    if (assignment.user_id === context.userId && assignment.role === "platform_admin") {
+      throw new Error("You cannot remove your own Platform SuperAdmin role.");
+    }
+    const { error } = await scope.supabaseAdmin.from("user_roles").delete().eq("id", assignment.id);
+    if (error) throw new Error("The staff role could not be removed.");
+    await scope.supabaseAdmin.from("audit_logs").insert({
+      organization_id: assignment.organization_id,
+      action: "staff_role_revoked",
+      performed_by: context.userId,
+      metadata: { assigned_user_id: assignment.user_id, role: assignment.role },
     });
     return { ok: true as const };
   });
