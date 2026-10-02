@@ -110,7 +110,7 @@ export const verifyCertificateDownload = createServerFn({ method: "POST" })
         const again = await supabaseAdmin.from("participants").select("certificate_hash_sha256,certificate_issued_at").eq("id", p.data.id).single();
         hash = again.data?.certificate_hash_sha256 ?? hash; issuedAt = again.data?.certificate_issued_at ?? issuedAt;
       }
-      await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", entity_type: "participant", entity_id: p.data.id } as never);
+      await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id } });
     }
     return { ok: true, certificate: {
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
