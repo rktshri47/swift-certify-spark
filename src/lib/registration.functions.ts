@@ -43,6 +43,27 @@ function maskMobile(mobile: string) {
   return `${"•".repeat(Math.max(4, mobile.length - 4))}${mobile.slice(-4)}`;
 }
 
+async function emailBadge(email: string, name: string, eventTitle: string, certificateId: string) {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const brevoKey = process.env["BREVO_API_KEY"];
+  if (!lovableKey || !brevoKey) return false;
+  const QRCode = (await import("qrcode")).default;
+  const qr = await QRCode.toDataURL(certificateId, { margin: 1, width: 240 });
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const res = await fetch("https://connector-gateway.lovable.dev/brevo/smtp/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": brevoKey },
+    body: JSON.stringify({
+      sender: { name: "CerGeMA", email: "cergema.support@gmail.com" }, to: [{ email }],
+      subject: `Your badge for ${eventTitle}`,
+      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">You're registered, ${esc(name)}</h1><p>Event: <b>${esc(eventTitle)}</b></p><p>Your badge / certificate ID:</p><p style="font-size:26px;font-weight:700;letter-spacing:2px;font-family:monospace">${certificateId}</p><p>Show this QR code at the entry gate:</p><img alt="Badge QR" src="cid:badge.png" width="200" height="200"/><p style="color:#555;font-size:13px">After the event, use this ID and this email address on the Certificates page to download your certificate. Keep this email safe.</p></div>`,
+      attachment: [{ name: "badge.png", content: qr.split(",")[1] }],
+    }),
+  });
+  if (!res.ok) console.error("Badge email failed", { status: res.status });
+  return res.ok;
+}
+
 async function deliverCode(email: string, mobile: string, code: string) {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const brevoKey = process.env["BREVO_API_KEY"];
@@ -190,5 +211,8 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
     if (participantError) return { ok: false as const, message: "Registration could not be completed. Please try again." };
     await supabaseAdmin.from("otp_challenges").update({ consumed_at: new Date().toISOString() }).eq("id", challenge.id).is("consumed_at", null);
     await supabaseAdmin.from("pending_registrations").delete().eq("id", pending.id);
-    return { ok: true as const, message: "Registration confirmed. Your event badge is ready." };
+    const certificateId = `CGM-${new Date().getUTCFullYear()}-${token}`;
+    const ev = await supabaseAdmin.from("events").select("title").eq("id", pending.event_id).maybeSingle();
+    await emailBadge(pending.email, pending.name_english, ev.data?.title ?? "your event", certificateId);
+    return { ok: true as const, certificateId, message: "Registration confirmed. Your badge ID has also been emailed to you." };
   });
