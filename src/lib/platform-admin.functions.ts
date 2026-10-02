@@ -38,7 +38,7 @@ export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([
 
 export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const s = await requirePlatformAdmin(context);
-  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit").order("name");
+  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,slug,primary_email,is_verified,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit").order("name");
   const { data: used } = await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").gte("certificate_issued_at", monthStartIST());
   const counts = new Map<string, number>();
   for (const u of used ?? []) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
@@ -66,3 +66,24 @@ export const adjustWalletCredits = createServerFn({ method: "POST" }).middleware
   });
 
 export { monthStartIST };
+
+export const createOrganization = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ name: z.string().trim().min(2).max(120), slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60),
+    email: z.string().trim().toLowerCase().email(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), tier: z.enum(TIERS) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await requirePlatformAdmin(context);
+    const { data: row, error } = await s.supabaseAdmin.from("organizations").insert({ name: data.name, slug: data.slug, primary_email: data.email, primary_mobile: data.mobile, tier: data.tier }).select("id").single();
+    if (error) return { ok: false as const, message: error.code === "23505" ? "That web address is already taken." : "Organization could not be created." };
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_created", performed_by: context.userId, metadata: { organizationId: row.id, ...data } } as any);
+    return { ok: true as const, id: row.id };
+  });
+
+export const setOrganizationVerified = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), verified: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await requirePlatformAdmin(context);
+    const { error } = await s.supabaseAdmin.from("organizations").update({ is_verified: data.verified }).eq("id", data.organizationId);
+    if (error) throw new Error("Could not update.");
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_verified_changed", performed_by: context.userId, metadata: data } as any);
+    return { ok: true };
+  });
