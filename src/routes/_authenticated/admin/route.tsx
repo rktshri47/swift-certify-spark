@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarCog, LogOut, QrCode, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { Award, BarChart3, CalendarCog, LogOut, QrCode, Settings, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
