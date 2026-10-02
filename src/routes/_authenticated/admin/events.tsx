@@ -1,0 +1,95 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { ExternalLink, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getEventEditorData, saveEvent } from "@/lib/staff-data.functions";
+
+export const Route = createFileRoute("/_authenticated/admin/events")({
+  head: () => ({ meta: [{ title: "Manage events — CerGeMA" }, { name: "description", content: "Create and edit CerGeMA event pages." }, { property: "og:title", content: "Manage events — CerGeMA" }, { property: "og:description", content: "Create and edit CerGeMA event pages." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
+  component: EventsAdmin,
+});
+
+type Speaker = { name: string; role: string }; type Slot = { time: string; title: string };
+type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptionEn: string; descriptionHi: string; descriptionAr: string; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean };
+const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptionEn: "", descriptionHi: "", descriptionAr: "", rules: "", speakers: [], schedule: [], videoTeaserUrl: "", isPublished: false, isRegistrationOpen: true, isCompleted: false });
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+
+function EventsAdmin() {
+  const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() });
+  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  useEffect(() => { if (data && !form) { const e = data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
+
+  function pick(id: string) {
+    const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
+    const d = (e.description_bilingual ?? {}) as { en?: string; hi?: string; ar?: string }; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string };
+    setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptionEn: d.en ?? "", descriptionHi: d.hi ?? "", descriptionAr: d.ar ?? "", rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
+  }
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
+
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
+    try {
+      const r = await save({ data: { ...form, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()) } });
+      if (r.ok) { setMsg("Saved."); set("id", r.id); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+    } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
+  }
+
+  if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
+  if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
+
+  return <main className="mx-auto max-w-5xl p-4 pb-24 md:p-8">
+    <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">Events</h1>
+      <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
+    </div>
+    {form && <form onSubmit={submit} className="mt-6 space-y-6">
+      <section className="grid gap-4 rounded-md border bg-card p-5 sm:grid-cols-2">
+        <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
+        <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>
+        <Field label="Organization"><Select value={form.organizationId} onValueChange={(v) => set("organizationId", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.organizations.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select></Field>
+        <Field label="Format"><Select value={form.eventType} onValueChange={(v) => set("eventType", v as Form["eventType"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></Field>
+        <Field label="Starts"><Input required type="datetime-local" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} /></Field>
+        <Field label="Ends"><Input required type="datetime-local" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} /></Field>
+        <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
+        <Field label="Cover image link (https://…)"><Input type="url" value={form.heroImageUrl} onChange={(e) => set("heroImageUrl", e.target.value)} /></Field>
+      </section>
+      <section className="rounded-md border bg-card p-5"><h2 className="font-semibold">Description</h2>
+        <Tabs defaultValue="en" className="mt-3"><TabsList><TabsTrigger value="en">English</TabsTrigger><TabsTrigger value="hi">हिन्दी</TabsTrigger><TabsTrigger value="ar">العربية</TabsTrigger></TabsList>
+          <TabsContent value="en"><Textarea rows={6} value={form.descriptionEn} onChange={(e) => set("descriptionEn", e.target.value)} /></TabsContent>
+          <TabsContent value="hi"><Textarea lang="hi" rows={6} value={form.descriptionHi} onChange={(e) => set("descriptionHi", e.target.value)} /></TabsContent>
+          <TabsContent value="ar"><Textarea lang="ar" dir="rtl" rows={6} value={form.descriptionAr} onChange={(e) => set("descriptionAr", e.target.value)} /></TabsContent>
+        </Tabs>
+        <div className="mt-4"><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
+        <div className="mt-4"><Field label="Teaser video link"><Input type="url" value={form.videoTeaserUrl} onChange={(e) => set("videoTeaserUrl", e.target.value)} /></Field></div>
+      </section>
+      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
+      <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} onChange={(v) => set("schedule", v as Slot[])} />
+      <section className="grid gap-3 rounded-md border bg-card p-5 sm:grid-cols-3">
+        <Toggle label="Visible to public" checked={form.isPublished} onChange={(v) => set("isPublished", v)} />
+        <Toggle label="Registration open" checked={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onChange={(v) => set("isRegistrationOpen", v)} />
+        <Toggle label="Event finished (certificates)" checked={form.isCompleted} onChange={(v) => set("isCompleted", v)} />
+      </section>
+      <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
+        <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+        {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
+        {msg && <p className={`text-sm ${msg === "Saved." ? "text-primary" : "text-destructive"}`}>{msg}</p>}
+      </div>
+    </form>}
+  </main>;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
+function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm"><span>{label}</span><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} /></label>; }
+function ListEditor({ title, items, keys, labels, onChange }: { title: string; items: Record<string, string>[]; keys: [string, string]; labels: [string, string]; onChange: (v: Record<string, string>[]) => void }) {
+  return <section className="rounded-md border bg-card p-5"><div className="flex items-center"><h2 className="mr-auto font-semibold">{title}</h2><Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, { [keys[0]]: "", [keys[1]]: "" }])}><Plus />Add</Button></div>
+    <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet — this section stays hidden on the event page.</p>}
+      {items.map((it, i) => <div key={i} className="flex gap-2">{keys.map((k, j) => <Input key={k} placeholder={labels[j]} value={it[k] ?? ""} className={j === 0 ? "w-40 shrink-0" : ""} onChange={(e) => onChange(items.map((x, xi) => xi === i ? { ...x, [k]: e.target.value } : x))} />)}<Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, xi) => xi !== i))}><Trash2 /></Button></div>)}</div></section>;
+}
