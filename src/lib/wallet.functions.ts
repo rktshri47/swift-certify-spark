@@ -1,0 +1,66 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+type Pack = { amount_inr: number; credits: number; bonus_label: string };
+
+async function scopeFor(context: { supabase: any; userId: string }) {
+  const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+  const { data: v } = await supabaseAdmin.from("otp_challenges").select("id").eq("user_id", context.userId)
+    .eq("purpose", "staff_auth").not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
+  if (!roles?.length || !v) throw new Error("Staff verification is required.");
+  const platformAdmin = roles.some((r: any) => r.role === "platform_admin");
+  const orgIds: string[] = roles.filter((r: any) => r.role === "org_admin" && r.organization_id).map((r: any) => r.organization_id);
+  return { supabaseAdmin, platformAdmin, orgIds };
+}
+
+export const getWallet = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const s = await scopeFor(context);
+    let q = s.supabaseAdmin.from("organizations").select("id,name,wallet_balance_credits").order("name");
+    if (!s.platformAdmin) { if (!s.orgIds.length) return { demo: true, orgs: [], packs: [], history: [] }; q = q.in("id", s.orgIds); }
+    const [{ data: orgs }, { data: settings }] = await Promise.all([q,
+      s.supabaseAdmin.from("platform_settings").select("credit_recharge_packs").eq("id", "global_config").single()]);
+    const ids = (orgs ?? []).map((o) => o.id);
+    const { data: history } = ids.length ? await s.supabaseAdmin.from("wallet_transactions")
+      .select("id,organization_id,credits,amount_minor,transaction_type,payment_provider,provider_reference,description,created_at")
+      .in("organization_id", ids).order("created_at", { ascending: false }).limit(50) : { data: [] };
+    return { demo: !process.env["RAZORPAY_KEY_SECRET"], orgs: orgs ?? [], packs: (settings?.credit_recharge_packs ?? []) as Pack[], history: history ?? [] };
+  });
+
+export const createRechargeOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), packIndex: z.number().int().min(0).max(10) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await scopeFor(context);
+    if (!s.platformAdmin && !s.orgIds.includes(data.organizationId)) throw new Error("Not allowed.");
+    const { data: settings } = await s.supabaseAdmin.from("platform_settings").select("credit_recharge_packs").eq("id", "global_config").single();
+    const pack = ((settings?.credit_recharge_packs ?? []) as Pack[])[data.packIndex];
+    if (!pack) throw new Error("Pack not found.");
+    // Demo mode: a simulated order id; real Razorpay order creation is added when keys are provided.
+    return { orderId: `demo_order_${crypto.randomUUID().slice(0, 12)}`, amountInr: pack.amount_inr, credits: pack.credits, demo: true };
+  });
+
+export const confirmDemoPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), packIndex: z.number().int().min(0).max(10), orderId: z.string().regex(/^demo_order_[a-f0-9-]{12}$/) }).parse(i))
+  .handler(async ({ data, context }) => {
+    if (process.env["RAZORPAY_KEY_SECRET"]) throw new Error("Demo payments are disabled.");
+    const s = await scopeFor(context);
+    if (!s.platformAdmin && !s.orgIds.includes(data.organizationId)) throw new Error("Not allowed.");
+    const { data: settings } = await s.supabaseAdmin.from("platform_settings").select("credit_recharge_packs").eq("id", "global_config").single();
+    const pack = ((settings?.credit_recharge_packs ?? []) as Pack[])[data.packIndex];
+    if (!pack) throw new Error("Pack not found.");
+    const dup = await s.supabaseAdmin.from("wallet_transactions").select("id").eq("provider_reference", data.orderId).maybeSingle();
+    if (dup.data) return { ok: true };
+    const { data: org } = await s.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).single();
+    if (!org) throw new Error("Organization not found.");
+    await s.supabaseAdmin.from("wallet_transactions").insert({ organization_id: data.organizationId, credits: pack.credits, amount_minor: pack.amount_inr * 100,
+      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay_demo", provider_reference: data.orderId, description: `Demo recharge: ${pack.credits} credits` });
+    await s.supabaseAdmin.from("organizations").update({ wallet_balance_credits: org.wallet_balance_credits + pack.credits }).eq("id", data.organizationId);
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge_demo", performed_by: context.userId, metadata: { organizationId: data.organizationId, orderId: data.orderId, credits: pack.credits } } as any);
+    return { ok: true };
+  });
