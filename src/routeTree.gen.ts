@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as GateRouteImport } from './routes/gate'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
@@ -50,6 +51,11 @@ const DownloadRoute = DownloadRouteImport.update({
 const GateRoute = GateRouteImport.update({
   id: '/gate',
   path: '/gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/download'
     | '/gate'
+    | '/reset-password'
     | '/admin'
     | '/events/$slug'
     | '/verify/$certificateId'
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/download'
     | '/gate'
+    | '/reset-password'
     | '/events/$slug'
     | '/verify/$certificateId'
     | '/admin/certificates'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/download'
     | '/gate'
+    | '/reset-password'
     | '/_authenticated/admin'
     | '/events/$slug'
     | '/verify/$certificateId'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DownloadRoute: typeof DownloadRoute
   GateRoute: typeof GateRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   EventsSlugRoute: typeof EventsSlugRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
@@ -288,6 +301,13 @@ declare module '@tanstack/react-router' {
       path: '/gate'
       fullPath: '/gate'
       preLoaderRoute: typeof GateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -431,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DownloadRoute: DownloadRoute,
   GateRoute: GateRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   EventsSlugRoute: EventsSlugRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
