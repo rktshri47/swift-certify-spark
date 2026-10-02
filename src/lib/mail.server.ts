@@ -1,0 +1,24 @@
+export const escapeHtml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+export async function sendEmail(to: string, subject: string, htmlContent: string) {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const brevoKey = process.env["BREVO_API_KEY"];
+  if (!lovableKey || !brevoKey) return false;
+  const res = await fetch("https://connector-gateway.lovable.dev/brevo/smtp/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": brevoKey },
+    body: JSON.stringify({ sender: { name: "CerGeMA", email: "cergema.support@gmail.com" }, to: [{ email: to }], subject, htmlContent }),
+  });
+  if (!res.ok) console.error("Email send failed", { status: res.status, subject });
+  return res.ok;
+}
+
+export async function sendCertificateReadyEmail(p: { email: string; name: string; eventTitle: string; registrationId: string; origin: string }) {
+  const link = `${p.origin}/download`;
+  return sendEmail(
+    p.email,
+    `Your certificate for ${p.eventTitle} is ready`,
+    `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Your certificate is ready, ${escapeHtml(p.name)}</h1><p>Thank you for attending <b>${escapeHtml(p.eventTitle)}</b>.</p><p>Your Registration ID:</p><p style="font-size:24px;font-weight:700;letter-spacing:2px;font-family:monospace">${p.registrationId}</p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Download certificate</a></p><p style="color:#555;font-size:13px">Use this Registration ID or this email address. We'll email you a 4-digit code to open your certificate.</p></div>`,
+  );
+}

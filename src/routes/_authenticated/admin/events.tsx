@@ -2,14 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ExternalLink, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import { ExternalLink, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getEventEditorData, saveEvent } from "@/lib/staff-data.functions";
+import { completeEventAndNotify, getEventEditorData, saveEvent } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
   head: () => ({ meta: [{ title: "Manage events — CerGeMA" }, { name: "description", content: "Create and edit CerGeMA event pages." }, { property: "og:title", content: "Manage events — CerGeMA" }, { property: "og:description", content: "Create and edit CerGeMA event pages." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -23,7 +23,7 @@ const blank = (org: string): Form => ({ id: null, organizationId: org, title: ""
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 function EventsAdmin() {
-  const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const qc = useQueryClient();
+  const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() });
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   useEffect(() => { if (data && !form) { const e = data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
@@ -34,6 +34,16 @@ function EventsAdmin() {
     setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptionEn: d.en ?? "", descriptionHi: d.hi ?? "", descriptionAr: d.ar ?? "", rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
+
+  async function finish() {
+    if (!form?.id) return;
+    if (!window.confirm("Mark this event as completed? Registration will close and every checked-in attendee who hasn't been notified will get a \"certificate ready\" email.")) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await complete({ data: { eventId: form.id, origin: window.location.origin } });
+      if (r.ok) { setForm((f) => f && { ...f, isCompleted: true, isRegistrationOpen: false }); setMsg(`Saved. Emails sent: ${r.sent}${r.failed ? `, failed: ${r.failed}` : ""}.`); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+    } catch { setMsg("Could not complete the event."); } finally { setBusy(false); }
+  }
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
@@ -80,7 +90,8 @@ function EventsAdmin() {
       <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
         <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
         {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
-        {msg && <p className={`text-sm ${msg === "Saved." ? "text-primary" : "text-destructive"}`}>{msg}</p>}
+        {form.id && <Button type="button" variant="secondary" disabled={busy} onClick={() => void finish()}><MailCheck />{form.isCompleted ? "Notify remaining attendees" : "Mark event completed and notify attendees"}</Button>}
+        {msg && <p className={`text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
       </div>
     </form>}
   </main>;
