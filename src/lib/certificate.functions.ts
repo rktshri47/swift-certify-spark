@@ -112,8 +112,15 @@ export const verifyCertificateDownload = createServerFn({ method: "POST" })
       }
       await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id } });
     }
+    const { parseLayout } = await import("./certificate-template");
+    const tpl = await supabaseAdmin.from("certificate_templates").select("orientation,background_image_url,canvas_schema")
+      .eq("event_id", p.data.event_id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const template = tpl.data ? {
+      orientation: (tpl.data.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",
+      backgroundUrl: tpl.data.background_image_url, layout: parseLayout(tpl.data.canvas_schema),
+    } : null;
     return { ok: true, certificate: {
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.events.organizations.name, hash, issuedAt,
-    } };
+    }, template };
   });
