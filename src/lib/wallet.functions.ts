@@ -61,6 +61,6 @@ export const confirmDemoPayment = createServerFn({ method: "POST" })
     await s.supabaseAdmin.from("wallet_transactions").insert({ organization_id: data.organizationId, credits: pack.credits, amount_minor: pack.amount_inr * 100,
       currency: "INR", transaction_type: "recharge", payment_provider: "razorpay_demo", provider_reference: data.orderId, description: `Demo recharge: ${pack.credits} credits` });
     await s.supabaseAdmin.from("organizations").update({ wallet_balance_credits: org.wallet_balance_credits + pack.credits }).eq("id", data.organizationId);
-    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge_demo", actor_id: context.userId, metadata: { organizationId: data.organizationId, orderId: data.orderId, credits: pack.credits } } as any);
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge_demo", performed_by: context.userId, metadata: { organizationId: data.organizationId, orderId: data.orderId, credits: pack.credits } } as any);
     return { ok: true };
   });
