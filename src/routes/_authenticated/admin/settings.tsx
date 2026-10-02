@@ -1,28 +1,47 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { LoaderCircle, Save, WalletCards } from "lucide-react";
+import { LoaderCircle, Plus, Save, Trash2, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { useStaffAccess } from "@/components/StaffAccessGate";
-import { getPlatformSettings, updatePlatformSettings } from "@/lib/staff-data.functions";
+import { getAdminSettings, saveAdminSettings } from "@/lib/platform-admin.functions";
 
-export const Route=createFileRoute("/_authenticated/admin/settings")({
-  head:()=>({meta:[{title:"Platform settings | CerGeMA"},{name:"description",content:"Manage CerGeMA certificate quotas and credit rates."},{property:"og:title",content:"CerGeMA Platform Settings"},{property:"og:description",content:"Manage certificate quotas and credit rates."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),
-  component:SettingsPage,
+export const Route = createFileRoute("/_authenticated/admin/settings")({
+  head: () => ({ meta: [{ title: "Platform settings | CerGeMA" }, { name: "description", content: "Manage CerGeMA certificate quotas, credit rates and recharge packs." }, { property: "og:title", content: "CerGeMA Platform Settings" }, { property: "og:description", content: "Manage certificate quotas and credit rates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  component: SettingsPage,
 });
 
-function SettingsPage(){
-  const{roles}=useStaffAccess();
-  const canConfigure=roles.includes("platform_admin");
-  const queryClient=useQueryClient();
-  const settingsQuery=useQuery({queryKey:["platform-settings"],queryFn:()=>getPlatformSettings(),enabled:canConfigure});
-  const[quota,setQuota]=useState([1000]);
-  const[rate,setRate]=useState([1]);
-  const[saving,setSaving]=useState(false);
-  const[message,setMessage]=useState("");
-  useEffect(()=>{if(settingsQuery.data){setQuota([settingsQuery.data.quota]);setRate([settingsQuery.data.rate])}},[settingsQuery.data]);
-  async function save(){setSaving(true);setMessage("");try{await updatePlatformSettings({data:{quota:quota[0]??1000,rate:rate[0]??1}});await queryClient.invalidateQueries({queryKey:["platform-settings"]});setMessage("Settings saved.")}catch{setMessage("Settings could not be saved.")}finally{setSaving(false)}}
-  if(!canConfigure)return <main className="max-w-3xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-destructive">Restricted</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform administrator required</h1><p className="mt-3 text-muted-foreground">Your staff role does not permit access to platform settings.</p></main>;
-  return <main className="max-w-3xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform settings</h1>{settingsQuery.isLoading?<p className="mt-8 text-sm text-muted-foreground">Loading settings…</p>:settingsQuery.isError?<p role="alert" className="mt-8 text-sm text-destructive">Settings could not be loaded.</p>:<section className="mt-8 rounded-md border bg-card p-6"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-md bg-primary/10 text-primary"><WalletCards/></span><div><h2 className="font-semibold">Certificate allocation</h2><p className="text-sm text-muted-foreground">Institutional Pro plan defaults</p></div></div><div className="mt-8"><div className="flex justify-between text-sm"><label>Monthly certificate quota</label><strong>{(quota[0]??1000).toLocaleString()}</strong></div><Slider value={quota} onValueChange={setQuota} min={100} max={15000} step={100} className="mt-4"/></div><div className="mt-8"><div className="flex justify-between text-sm"><label>Credit to INR rate</label><strong>₹{(rate[0]??1).toFixed(2)}</strong></div><Slider value={rate} onValueChange={setRate} min={0.5} max={2} step={0.05} className="mt-4"/></div><Button className="mt-8" disabled={saving} onClick={()=>void save()}>{saving?<LoaderCircle className="animate-spin"/>:<Save/>}Save changes</Button>{message&&<p role="status" className="mt-3 text-sm text-muted-foreground">{message}</p>}<p className="mt-3 text-xs text-muted-foreground">Platform-level changes require a platform administrator role.</p></section>}</main>
+type Pack = { amount_inr: number; credits: number; bonus_label: string };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; rate: number; packs: Pack[] };
+
+function Row({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; fmt?: (n: number) => string }) {
+  return <div className="mt-6"><div className="flex justify-between text-sm"><label>{label}</label><strong>{fmt ? fmt(value) : value.toLocaleString()}</strong></div><Slider value={[value]} onValueChange={(v) => onChange(v[0] ?? value)} min={min} max={max} step={step} className="mt-3" /></div>;
+}
+
+function SettingsPage() {
+  const { roles } = useStaffAccess(); const canConfigure = roles.includes("platform_admin");
+  const load = useServerFn(getAdminSettings); const save = useServerFn(saveAdminSettings); const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin-settings"], queryFn: () => load(), enabled: canConfigure });
+  const [s, setS] = useState<S | null>(null); const [saving, setSaving] = useState(false); const [msg, setMsg] = useState("");
+  useEffect(() => { if (q.data) setS(q.data); }, [q.data]);
+  const set = (patch: Partial<S>) => setS((c) => (c ? { ...c, ...patch } : c));
+  const setPack = (i: number, patch: Partial<Pack>) => s && set({ packs: s.packs.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+  async function submit() { if (!s) return; setSaving(true); setMsg(""); try { await save({ data: s }); await qc.invalidateQueries({ queryKey: ["admin-settings"] }); setMsg("Settings saved."); } catch { setMsg("Settings could not be saved. Check the pack values."); } finally { setSaving(false); } }
+  if (!canConfigure) return <main className="max-w-3xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-destructive">Restricted</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform administrator required</h1></main>;
+  return <main className="max-w-3xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform settings</h1>
+    {!s ? <p className="mt-8 text-sm text-muted-foreground">{q.isError ? "Settings could not be loaded." : "Loading settings…"}</p> : <>
+      <section className="mt-8 rounded-md border bg-card p-6"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-md bg-primary/10 text-primary"><WalletCards /></span><div><h2 className="font-semibold">Free certificates per month, by plan</h2><p className="text-sm text-muted-foreground">Beyond this, each certificate uses 1 credit.</p></div></div>
+        <Row label="Free Community" value={s.free} min={0} max={1000} step={10} onChange={(n) => set({ free: n })} />
+        <Row label="Pay per Event" value={s.payPerEvent} min={0} max={5000} step={50} onChange={(n) => set({ payPerEvent: n })} />
+        <Row label="Institutional Pro" value={s.pro} min={0} max={15000} step={100} onChange={(n) => set({ pro: n })} />
+        <Row label="Enterprise" value={s.enterprise} min={0} max={100000} step={500} onChange={(n) => set({ enterprise: n })} />
+        <Row label="Credit to INR rate" value={s.rate} min={0.5} max={2} step={0.05} onChange={(n) => set({ rate: n })} fmt={(n) => `₹${n.toFixed(2)}`} />
+      </section>
+      <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Recharge packs</h2><div className="mt-4 space-y-3">{s.packs.map((p, i) => <div key={i} className="grid grid-cols-[1fr_1fr_1.3fr_auto] items-end gap-2"><label className="text-xs">Price ₹<Input type="number" value={p.amount_inr} onChange={(e) => setPack(i, { amount_inr: Number(e.target.value) })} /></label><label className="text-xs">Credits<Input type="number" value={p.credits} onChange={(e) => setPack(i, { credits: Number(e.target.value) })} /></label><label className="text-xs">Label<Input value={p.bonus_label} maxLength={40} onChange={(e) => setPack(i, { bonus_label: e.target.value })} /></label><Button variant="ghost" size="icon" aria-label="Remove pack" disabled={s.packs.length <= 1} onClick={() => set({ packs: s.packs.filter((_, j) => j !== i) })}><Trash2 /></Button></div>)}</div>
+        <Button variant="outline" className="mt-3" disabled={s.packs.length >= 6} onClick={() => set({ packs: [...s.packs, { amount_inr: 100, credits: 100, bonus_label: "" }] })}><Plus />Add pack</Button></section>
+      <Button className="mt-6" disabled={saving} onClick={() => void submit()}>{saving ? <LoaderCircle className="animate-spin" /> : <Save />}Save changes</Button>{msg && <p role="status" className="mt-3 text-sm text-muted-foreground">{msg}</p>}
+    </>}</main>;
 }
