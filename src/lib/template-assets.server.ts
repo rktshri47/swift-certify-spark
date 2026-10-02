@@ -1,0 +1,20 @@
+import type { CertificateTemplate } from "./certificate-template";
+
+export const ASSET_PREFIX = "asset:";
+
+// Resolve private storage references into short-lived signed URLs for rendering.
+export async function signRefs(admin: any, refs: (string | null | undefined)[]) {
+  const map: Record<string, string> = {};
+  const paths = [...new Set(refs.filter((r): r is string => !!r && r.startsWith(ASSET_PREFIX)))];
+  await Promise.all(paths.map(async (ref) => {
+    const { data } = await admin.storage.from("certificate-assets").createSignedUrl(ref.slice(ASSET_PREFIX.length), 3600);
+    if (data?.signedUrl) map[ref] = data.signedUrl;
+  }));
+  return map;
+}
+
+export async function resolveTemplate(admin: any, t: CertificateTemplate): Promise<CertificateTemplate> {
+  const map = await signRefs(admin, [t.backgroundUrl, ...t.layout.signatures.map((s) => s.imageUrl)]);
+  const r = (v: string | null) => (v && v.startsWith(ASSET_PREFIX) ? map[v] ?? null : v);
+  return { ...t, backgroundUrl: r(t.backgroundUrl), layout: { ...t.layout, signatures: t.layout.signatures.map((s) => ({ ...s, imageUrl: r(s.imageUrl) })) } };
+}

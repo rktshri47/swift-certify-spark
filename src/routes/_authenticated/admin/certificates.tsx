@@ -1,0 +1,144 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { LoaderCircle, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Slider } from "@/components/ui/slider";
+import { CertificateRenderer } from "@/components/CertificateRenderer";
+import { StaffEventSelect } from "@/components/StaffEventSelect";
+import { getStaffEvents } from "@/lib/staff-data.functions";
+import { getEventTemplate, saveEventTemplate, uploadTemplateImage } from "@/lib/template.functions";
+import { defaultLayout, type TemplateLayout } from "@/lib/certificate-template";
+
+export const Route = createFileRoute("/_authenticated/admin/certificates")({
+  head: () => ({ meta: [
+    { title: "Certificate designs — CerGeMA staff" },
+    { name: "description", content: "Design certificate backgrounds, name placement, QR codes and signatures for each event." },
+    { property: "og:title", content: "Certificate designs — CerGeMA staff" },
+    { property: "og:description", content: "Design certificate layouts for CerGeMA events." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
+  component: DesignerPage,
+});
+
+type Target = "name" | "secondary" | "qr" | `sig${number}`;
+
+function fileToBase64(file: File) {
+  return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
+}
+
+function DesignerPage() {
+  const fetchEvents = useServerFn(getStaffEvents);
+  const fetchTemplate = useServerFn(getEventTemplate);
+  const save = useServerFn(saveEventTemplate);
+  const upload = useServerFn(uploadTemplateImage);
+  const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
+  const events = eventsQuery.data ?? [];
+  const [eventId, setEventId] = useState("");
+  useEffect(() => { if (!eventId && events[0]) setEventId(events[0].id); }, [events, eventId]);
+  const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId });
+
+  const [id, setId] = useState<string | null>(null);
+  const [title, setTitle] = useState("Participation certificate");
+  const [orientation, setOrientation] = useState<"landscape" | "portrait">("landscape");
+  const [background, setBackground] = useState<string | null>(null);
+  const [layout, setLayout] = useState<TemplateLayout>(defaultLayout);
+  const [signed, setSigned] = useState<Record<string, string>>({});
+  const [target, setTarget] = useState<Target>("name");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    const t = tplQuery.data; if (!t) return;
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout(t.layout); setSigned(t.signed); setMsg("");
+  }, [tplQuery.data]);
+
+  const event = events.find((e) => e.id === eventId);
+  const resolve = (v: string | null) => (v && v.startsWith("asset:") ? signed[v] ?? null : v);
+  const previewTemplate = useMemo(() => ({
+    orientation, backgroundUrl: resolve(background),
+    layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })) },
+  }), [orientation, background, layout, signed]);
+
+  function place(x: number, y: number) {
+    setLayout((l) => {
+      if (target === "name") return { ...l, name: { ...l.name, x, y } };
+      if (target === "secondary") return { ...l, secondary: { ...l.secondary, x, y } };
+      if (target === "qr") return { ...l, qr: { ...l.qr, x, y } };
+      const i = Number(target.slice(3));
+      return { ...l, signatures: l.signatures.map((s, j) => (j === i ? { ...s, x, y } : s)) };
+    });
+  }
+
+  async function uploadImage(file: File, kind: "background" | "signature", sigIndex?: number) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return setMsg("Use a PNG, JPG or WebP picture.");
+    if (file.size > 3 * 1024 * 1024) return setMsg("Pictures must be under 3 MB.");
+    setBusy(true); setMsg("");
+    try {
+      const r = await upload({ data: { eventId, kind, contentType: file.type as "image/png", base64: await fileToBase64(file) } });
+      if (!r.ok) return setMsg(r.message);
+      setSigned((m) => ({ ...m, [r.ref]: r.url }));
+      if (kind === "background") setBackground(r.ref);
+      else setLayout((l) => ({ ...l, signatures: l.signatures.map((s, j) => (j === sigIndex ? { ...s, imageUrl: r.ref } : s)) }));
+    } catch { setMsg("The picture could not be uploaded."); } finally { setBusy(false); }
+  }
+
+  async function onSave() {
+    setBusy(true); setMsg("");
+    try {
+      const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout } });
+      if (r.ok) { setId(r.id); setMsg("Design saved. New downloads will use it."); } else setMsg(r.message);
+    } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
+  }
+
+  const targets: { key: Target; label: string }[] = [
+    { key: "name", label: "Name" }, { key: "secondary", label: "Line under name" }, { key: "qr", label: "QR code" },
+    ...layout.signatures.map((s, i) => ({ key: `sig${i}` as Target, label: s.name || `Signature ${i + 1}` })),
+  ];
+
+  return <main className="mx-auto max-w-7xl p-4 pb-24 md:p-8">
+    <h1 className="font-display text-3xl">Certificate designs</h1>
+    <p className="mt-1 text-sm text-muted-foreground">Upload a background, then pick an item and click on the preview to place it.</p>
+    <div className="mt-6">{events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}</div>
+    {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
+    {eventId && tplQuery.data && <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
+      <section className="space-y-3">
+        <div className="flex flex-wrap gap-2">{targets.map((t) => <Button key={t.key} size="sm" variant={target === t.key ? "default" : "outline"} onClick={() => setTarget(t.key)}>{t.label}</Button>)}</div>
+        <CertificateRenderer preview onPick={place} template={previewTemplate} participant={{ certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) }} />
+        <p className="text-xs text-muted-foreground">Placing: <strong>{targets.find((t) => t.key === target)?.label}</strong>. Click the preview to move it there.</p>
+      </section>
+      <aside className="space-y-5 rounded-md border bg-card p-5">
+        <div className="space-y-2"><Label htmlFor="tpl-title">Design name</Label><Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Page direction</Label><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
+        <div className="space-y-2"><Label>Background picture</Label>
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-3 text-sm"><Upload className="size-4" />{background ? "Replace picture" : "Upload picture"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, "background"); e.target.value = ""; }} /></label>
+          {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
+        </div>
+        <div className="space-y-2"><Label>Name size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
+          <Input type="color" className="h-9 w-20 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" /></div>
+        <div className="space-y-2"><Label htmlFor="tpl-sec">Line under name</Label>
+          <Textarea id="tpl-sec" rows={2} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
+          <p className="text-xs text-muted-foreground">Use {"{event}"} and {"{organization}"} to fill in names automatically.</p>
+          <Label>Text size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} /></div>
+        <div className="space-y-2"><Label>QR code size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /></div>
+        <div className="space-y-3"><div className="flex items-center justify-between"><Label>Signatures</Label>
+          <Button size="sm" variant="outline" disabled={layout.signatures.length >= 3} onClick={() => setLayout((l) => ({ ...l, signatures: [...l.signatures, { x: [0.25, 0.5, 0.75][l.signatures.length] ?? 0.5, y: 0.8, name: "", title: "", imageUrl: null }] }))}><Plus />Add</Button></div>
+          {layout.signatures.map((s, i) => <div key={i} className="space-y-2 rounded-md border p-3">
+            <Input placeholder="Name" value={s.name} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
+            <Input placeholder="Title, e.g. Director" value={s.title} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
+            <div className="flex items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-1 text-xs text-primary"><Upload className="size-3" />{s.imageUrl ? "Replace signature" : "Upload signature"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, "signature", i); e.target.value = ""; }} /></label>
+              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove</Button>
+            </div>
+          </div>)}
+        </div>
+        <Button className="w-full" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>
+        {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
+      </aside>
+    </div>}
+  </main>;
+}
