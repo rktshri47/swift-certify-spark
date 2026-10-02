@@ -12,7 +12,8 @@
 - [ ] Add server workflows for public data, registration, certificate verification, OTP, and check-in sync
   - [x] Add public event, registration, and certificate verification workflows
   - [x] Add participant registration OTP with matching email/mobile delivery
-  - [ ] Add certificate download OTP and authoritative check-in sync
+  - [x] Add camera scanning, offline guest list, and authoritative check-in sync
+  - [ ] Add certificate download OTP
 - [x] Add client-side bilingual certificate rendering and offline roster cache
 - [x] Add PWA manifest/service worker and TWA readiness
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows

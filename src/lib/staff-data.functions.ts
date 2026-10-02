@@ -256,3 +256,87 @@ export const revokeStaffRole = createServerFn({ method: "POST" })
     });
     return { ok: true as const };
   });
+async function requireEventAccess(scope: Awaited<ReturnType<typeof getScope>>, eventId: string) {
+  const { data: event } = await scope.supabaseAdmin.from("events").select("id,title,organization_id").eq("id", eventId).maybeSingle();
+  if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
+  return event;
+}
+
+export const getScanRoster = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { data: participants, error } = await scope.supabaseAdmin
+      .from("participants")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp")
+      .eq("event_id", data.eventId);
+    if (error) throw new Error("The roster could not be downloaded.");
+    return {
+      eventTitle: event.title,
+      downloadedAt: new Date().toISOString(),
+      participants: participants.map((p) => ({
+        id: p.id,
+        eventId: data.eventId,
+        certificateId: p.certificate_id.toUpperCase(),
+        name: p.name_english,
+        mobileSuffix: p.mobile_number.slice(-4),
+        checkinStatus: p.checkin_status,
+        checkedInAt: p.checkin_timestamp ?? undefined,
+      })),
+    };
+  });
+
+export const syncCheckins = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    eventId: z.string().uuid(),
+    checkins: z.array(z.object({ certificateId: z.string().min(3).max(24), checkedInAt: z.string().datetime() })).max(500),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const results: { certificateId: string; status: "accepted" | "duplicate" | "unknown"; checkedInAt?: string | undefined }[] = [];
+    for (const item of data.checkins) {
+      const certificateId = item.certificateId.toUpperCase();
+      const scanned = new Date(item.checkedInAt).getTime();
+      const checkedInAt = new Date(Math.min(scanned, Date.now())).toISOString();
+      const { data: updated, error } = await scope.supabaseAdmin
+        .from("participants")
+        .update({ checkin_status: true, checkin_timestamp: checkedInAt, checkin_operator_id: context.userId })
+        .eq("event_id", data.eventId)
+        .eq("certificate_id", certificateId)
+        .eq("checkin_status", false)
+        .select("id")
+        .maybeSingle();
+      if (error) throw new Error("Check-ins could not be synced.");
+      if (updated) {
+        results.push({ certificateId, status: "accepted", checkedInAt });
+        continue;
+      }
+      const { data: existing } = await scope.supabaseAdmin
+        .from("participants")
+        .select("checkin_timestamp")
+        .eq("event_id", data.eventId)
+        .eq("certificate_id", certificateId)
+        .maybeSingle();
+      results.push(existing
+        ? { certificateId, status: "duplicate", checkedInAt: existing.checkin_timestamp ?? undefined }
+        : { certificateId, status: "unknown" });
+    }
+    if (results.length) {
+      await scope.supabaseAdmin.from("audit_logs").insert({
+        organization_id: event.organization_id,
+        event_id: data.eventId,
+        action: "gate_checkins_synced",
+        performed_by: context.userId,
+        metadata: {
+          accepted: results.filter((r) => r.status === "accepted").length,
+          duplicates: results.filter((r) => r.status === "duplicate").map((r) => r.certificateId),
+          unknown: results.filter((r) => r.status === "unknown").map((r) => r.certificateId),
+        },
+      });
+    }
+    return { results };
+  });
