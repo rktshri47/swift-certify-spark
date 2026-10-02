@@ -16,4 +16,5 @@
   - [x] Certificate download by Registration ID or email (list), certificate-ready emails on event completion
 - [x] Add client-side bilingual certificate rendering and offline roster cache
 - [x] Add PWA manifest/service worker and TWA readiness
+- [ ] Wallet with Razorpay (demo mode first; real keys later)
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
