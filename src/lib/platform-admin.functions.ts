@@ -1,0 +1,68 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { scopeFor } from "./wallet.functions";
+
+const TIERS = ["free_community", "pay_per_event", "institutional_pro", "enterprise"] as const;
+const packSchema = z.object({ amount_inr: z.number().int().min(1).max(1000000), credits: z.number().int().min(1).max(10000000), bonus_label: z.string().max(40) });
+
+async function requirePlatformAdmin(context: any) {
+  const s = await scopeFor(context);
+  if (!s.platformAdmin) throw new Error("Platform administrator access is required.");
+  return s;
+}
+function monthStartIST() {
+  const now = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 5.5 * 3600 * 1000).toISOString();
+}
+
+export const getAdminSettings = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const s = await requirePlatformAdmin(context);
+  const { data, error } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
+  if (error) throw new Error("Settings could not be loaded.");
+  return { free: data.default_free_tier_monthly_quota, payPerEvent: data.default_pay_per_event_quota, pro: data.default_institutional_pro_quota,
+    enterprise: data.default_enterprise_quota, rate: Number(data.credit_to_inr_rate), packs: data.credit_recharge_packs as z.infer<typeof packSchema>[] };
+});
+
+export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
+    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await requirePlatformAdmin(context);
+    const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent,
+      default_institutional_pro_quota: data.pro, default_enterprise_quota: data.enterprise, credit_to_inr_rate: data.rate, credit_recharge_packs: data.packs }).eq("id", "global_config");
+    if (error) throw new Error("Settings could not be saved.");
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "platform_settings_updated", performed_by: context.userId, metadata: data } as any);
+    return { ok: true };
+  });
+
+export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const s = await requirePlatformAdmin(context);
+  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit").order("name");
+  const { data: used } = await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").gte("certificate_issued_at", monthStartIST());
+  const counts = new Map<string, number>();
+  for (const u of used ?? []) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
+  return (orgs ?? []).map((o) => ({ ...o, usedThisMonth: counts.get(o.id) ?? 0 }));
+});
+
+export const updateOrganizationPlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), tier: z.enum(TIERS), customQuota: z.number().int().min(0).max(1000000).nullable(), customRate: z.number().min(0.1).max(10).nullable() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await requirePlatformAdmin(context);
+    const { error } = await s.supabaseAdmin.from("organizations").update({ tier: data.tier, custom_certificate_quota: data.customQuota, custom_rate_per_credit: data.customRate }).eq("id", data.organizationId);
+    if (error) throw new Error("Organization could not be saved.");
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_plan_updated", performed_by: context.userId, metadata: data } as any);
+    return { ok: true };
+  });
+
+export const adjustWalletCredits = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), credits: z.number().int().min(-1000000).max(1000000).refine((n) => n !== 0), reason: z.string().trim().min(3).max(200) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await requirePlatformAdmin(context);
+    const { data: balance, error } = await s.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: data.credits, _reason: data.reason });
+    if (error) return { ok: false as const, message: "Balance cannot go below zero." };
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_adjusted", performed_by: context.userId, metadata: data } as any);
+    return { ok: true as const, balance };
+  });
+
+export { monthStartIST };

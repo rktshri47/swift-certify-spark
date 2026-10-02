@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
 
-async function scopeFor(context: { supabase: any; userId: string }) {
+export async function scopeFor(context: { supabase: any; userId: string }) {
   const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
@@ -20,15 +20,22 @@ export const getWallet = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const s = await scopeFor(context);
-    let q = s.supabaseAdmin.from("organizations").select("id,name,wallet_balance_credits").order("name");
+    let q = s.supabaseAdmin.from("organizations").select("id,name,wallet_balance_credits,tier,custom_certificate_quota").order("name");
     if (!s.platformAdmin) { if (!s.orgIds.length) return { demo: true, orgs: [], packs: [], history: [] }; q = q.in("id", s.orgIds); }
     const [{ data: orgs }, { data: settings }] = await Promise.all([q,
-      s.supabaseAdmin.from("platform_settings").select("credit_recharge_packs").eq("id", "global_config").single()]);
+      s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single()]);
     const ids = (orgs ?? []).map((o) => o.id);
     const { data: history } = ids.length ? await s.supabaseAdmin.from("wallet_transactions")
       .select("id,organization_id,credits,amount_minor,transaction_type,payment_provider,provider_reference,description,created_at")
       .in("organization_id", ids).order("created_at", { ascending: false }).limit(50) : { data: [] };
-    return { demo: !process.env["RAZORPAY_KEY_SECRET"], orgs: orgs ?? [], packs: (settings?.credit_recharge_packs ?? []) as Pack[], history: history ?? [] };
+    const now = new Date(Date.now() + 5.5 * 3600 * 1000);
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 5.5 * 3600 * 1000).toISOString();
+    const { data: used } = ids.length ? await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").in("events.organization_id", ids).gte("certificate_issued_at", monthStart) : { data: [] };
+    const counts = new Map<string, number>();
+    for (const u of (used ?? []) as any[]) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
+    const def: Record<string, number> = settings ? { free_community: settings.default_free_tier_monthly_quota, pay_per_event: settings.default_pay_per_event_quota, institutional_pro: settings.default_institutional_pro_quota, enterprise: settings.default_enterprise_quota } : {};
+    const enriched = (orgs ?? []).map((o) => { const quota = o.custom_certificate_quota ?? def[o.tier] ?? 0; const u = counts.get(o.id) ?? 0; return { id: o.id, name: o.name, wallet_balance_credits: o.wallet_balance_credits, quota, used: u, freeLeft: Math.max(0, quota - u) }; });
+    return { demo: !process.env["RAZORPAY_KEY_SECRET"], orgs: enriched, packs: (settings?.credit_recharge_packs ?? []) as Pack[], history: history ?? [] };
   });
 
 export const createRechargeOrder = createServerFn({ method: "POST" })

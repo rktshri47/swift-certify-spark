@@ -201,6 +201,7 @@ export type Database = {
           id: string
           is_verified: boolean
           logo_url: string | null
+          low_balance_notified_at: string | null
           name: string
           primary_email: string
           primary_mobile: string
@@ -217,6 +218,7 @@ export type Database = {
           id?: string
           is_verified?: boolean
           logo_url?: string | null
+          low_balance_notified_at?: string | null
           name: string
           primary_email: string
           primary_mobile: string
@@ -233,6 +235,7 @@ export type Database = {
           id?: string
           is_verified?: boolean
           logo_url?: string | null
+          low_balance_notified_at?: string | null
           name?: string
           primary_email?: string
           primary_mobile?: string
@@ -445,6 +448,7 @@ export type Database = {
           created_at: string
           credit_recharge_packs: Json
           credit_to_inr_rate: number
+          default_enterprise_quota: number
           default_free_tier_monthly_quota: number
           default_institutional_pro_quota: number
           default_pay_per_event_quota: number
@@ -455,6 +459,7 @@ export type Database = {
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
+          default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_institutional_pro_quota?: number
           default_pay_per_event_quota?: number
@@ -465,6 +470,7 @@ export type Database = {
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
+          default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_institutional_pro_quota?: number
           default_pay_per_event_quota?: number
@@ -581,7 +587,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      adjust_wallet: {
+        Args: { _credits: number; _org: string; _reason: string }
+        Returns: number
+      }
+      issue_certificate_with_credit: {
+        Args: { _hash: string; _issued_at: string; _participant: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "platform_admin" | "org_admin" | "event_manager" | "volunteer"

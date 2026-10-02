@@ -142,14 +142,23 @@ export const issueCertificate = createServerFn({ method: "POST" })
     if (!hash || !issuedAt) {
       issuedAt = new Date().toISOString();
       hash = hmac(signingKey, [p.data.certificate_id, p.data.name_english, p.data.name_devanagari ?? "", p.data.event_id, issuedAt].join("|"));
-      const upd = await supabaseAdmin.from("participants").update({ certificate_hash_sha256: hash, certificate_issued_at: issuedAt })
-        .eq("id", p.data.id).is("certificate_issued_at", null).select("certificate_hash_sha256,certificate_issued_at").maybeSingle();
-      if (upd.data) { hash = upd.data.certificate_hash_sha256!; issuedAt = upd.data.certificate_issued_at!; }
-      else {
-        const again = await supabaseAdmin.from("participants").select("certificate_hash_sha256,certificate_issued_at").eq("id", p.data.id).single();
-        hash = again.data?.certificate_hash_sha256 ?? hash; issuedAt = again.data?.certificate_issued_at ?? issuedAt;
+      const rpc = await supabaseAdmin.rpc("issue_certificate_with_credit", { _participant: p.data.id, _hash: hash, _issued_at: issuedAt });
+      const r = (rpc.data ?? {}) as { status?: string; hash?: string; issued_at?: string; charged?: boolean; organization_id?: string };
+      if (rpc.error || !r.status || r.status === "not_found") return { ok: false, message: "Certificate could not be issued. Please try again." };
+      if (r.status === "insufficient") {
+        const orgId = r.organization_id!;
+        const org = await supabaseAdmin.from("organizations").select("name,primary_email,low_balance_notified_at").eq("id", orgId).single();
+        const last = org.data?.low_balance_notified_at ? new Date(org.data.low_balance_notified_at).getTime() : 0;
+        if (org.data?.primary_email && Date.now() - last > 6 * 3600 * 1000) {
+          const { sendEmail, escapeHtml } = await import("./mail.server");
+          await sendEmail(org.data.primary_email, "CerGeMA: please recharge your wallet",
+            `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Wallet empty</h1><p>${escapeHtml(org.data.name)} has used its free certificates for this month and has no credits left. Attendees cannot open new certificates until you recharge in the CerGeMA Wallet.</p></div>`);
+          await supabaseAdmin.from("organizations").update({ low_balance_notified_at: new Date().toISOString() }).eq("id", orgId);
+        }
+        return { ok: false, message: "Certificate temporarily unavailable. The organizer has been notified." };
       }
-      await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id } });
+      hash = r.hash ?? hash; issuedAt = r.issued_at ?? issuedAt;
+      if (r.status === "issued") await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id, charged: !!r.charged } });
     }
     const { parseLayout } = await import("./certificate-template");
     const tpl = await supabaseAdmin.from("certificate_templates").select("orientation,background_image_url,canvas_schema")
