@@ -354,14 +354,16 @@ export const getEventEditorData = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const scope = await getScope(context);
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
-    if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [] };
+    if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
     let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
     const platformLanguages = resolveLanguages(null, (ps.data as any)?.default_languages);
-    return { platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
+    const { signRefs } = await import("./template-assets.server");
+    const coverUrls = await signRefs(scope.supabaseAdmin, evs.data.map((e) => e.hero_image_url));
+    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
@@ -386,7 +388,7 @@ const eventSchema = z.object({
   startDate: z.string().min(10),
   endDate: z.string().min(10),
   venueName: z.string().trim().max(200).nullable(),
-  heroImageUrl: z.string().trim().url().max(500).nullable(),
+  heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
   speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(50),
@@ -628,4 +630,60 @@ If only a date is given, use 10:00 for start and 17:00 for end on that date.`;
       if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
       return { ok: true as const, cost: flyerCost, balance: balance as number, event: result };
     } catch { return { ok: false as const, message: "The flyer could not be understood. Please try a clearer file." }; }
+  });
+
+// ---------- Event cover images ----------
+const coverCost = 5;
+async function storeCover(scope: Awaited<ReturnType<typeof getScope>>, orgId: string, bytes: Uint8Array, contentType: string) {
+  const ext = contentType.split("/")[1] === "jpeg" ? "jpg" : contentType.split("/")[1];
+  const path = `covers/${orgId}/${crypto.randomUUID()}.${ext}`;
+  const up = await scope.supabaseAdmin.storage.from("certificate-assets").upload(path, bytes, { contentType });
+  if (up.error) return null;
+  const signed = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
+  return { ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
+}
+
+export const uploadEventCover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(7_000_000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization's events." };
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.length > 5 * 1024 * 1024) return { ok: false as const, message: "The picture must be under 5 MB." };
+    const r = await storeCover(scope, data.organizationId, bytes, data.contentType);
+    if (!r) return { ok: false as const, message: "The picture could not be uploaded." };
+    return { ok: true as const, ...r };
+  });
+
+export const generateEventCover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), details: z.string().trim().min(3).max(1500) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "Only event organizers can make banners." };
+    const { data: org } = await scope.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
+    if (!org || org.wallet_balance_credits < coverCost) return { ok: false as const, message: `This uses ${coverCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "The banner maker is not set up yet." };
+    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Atmospheric, modern, high quality, suitable as a website header with space for overlaid text. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+    });
+    if (!res.ok) {
+      console.error("AI cover failed", res.status, await res.text().catch(() => ""));
+      return { ok: false as const, message: res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The banner could not be made. Please try again." };
+    }
+    const json = await res.json().catch(() => null) as any;
+    const url: string | undefined = json?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    const m = url?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return { ok: false as const, message: "The banner could not be made. Please try again." };
+    const type = ["image/png", "image/jpeg", "image/webp"].includes(m[1]!) ? m[1]! : "image/png";
+    const stored = await storeCover(scope, data.organizationId, Buffer.from(m[2]!, "base64"), type);
+    if (!stored) return { ok: false as const, message: "The banner could not be saved." };
+    const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -coverCost, _reason: "AI cover banner" });
+    if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+    return { ok: true as const, cost: coverCost, balance: balance as number, ...stored };
   });

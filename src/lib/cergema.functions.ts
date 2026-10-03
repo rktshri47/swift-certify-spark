@@ -22,11 +22,17 @@ function mapEvent(row: Database["public"]["Tables"]["events"]["Row"] & { organiz
   };
 }
 
+async function signCover(admin: any, e: PublicEvent): Promise<PublicEvent> {
+  if (!e.heroImageUrl?.startsWith("asset:")) return e;
+  const { data } = await admin.storage.from("certificate-assets").createSignedUrl(e.heroImageUrl.slice(6), 60 * 60 * 24 * 7);
+  return { ...e, heroImageUrl: data?.signedUrl ?? null };
+}
+
 export const listPublicEvents = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).order("start_date");
   if (error) throw new Error("Events could not be loaded.");
-  return data.map(mapEvent);
+  return Promise.all(data.map((r) => signCover(supabaseAdmin, mapEvent(r))));
 });
 
 export const getPublicEvent = createServerFn({ method: "GET" })
@@ -35,7 +41,7 @@ export const getPublicEvent = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("events").select("*, organizations(name)").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (result.error || !result.data) return null;
-    return mapEvent(result.data);
+    return signCover(supabaseAdmin, mapEvent(result.data));
   });
 
 export const verifyCertificate = createServerFn({ method: "GET" })
