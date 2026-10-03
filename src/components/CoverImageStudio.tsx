@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
 
-type Props = { organizationId: string; value: string; previewUrl?: string; details: string; onChange: (ref: string, previewUrl: string) => void };
+type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; onChange: (ref: string, previewUrl: string) => void };
 
 export function CoverImageStudio({ organizationId, value, previewUrl, details, onChange }: Props) {
   const upload = useServerFn(uploadEventCover); const generate = useServerFn(generateEventCover);
