@@ -2,19 +2,28 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { LoaderCircle, Plus, Save, Trash2, Upload } from "lucide-react";
+import { LoaderCircle, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { AiWriter } from "@/components/AiWriter";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
 import { getEventTemplate, saveEventTemplate, uploadTemplateImage } from "@/lib/template.functions";
-import { defaultLayout, type TemplateLayout } from "@/lib/certificate-template";
+import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type TemplateLayout } from "@/lib/certificate-template";
+
+function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
+  return <Select value={value} onValueChange={(v) => onChange(v as FontKey)}>
+    <SelectTrigger className="h-9 flex-1" aria-label={label}><SelectValue /></SelectTrigger>
+    <SelectContent>{(Object.keys(FONT_CHOICES) as FontKey[]).map((f) => <SelectItem key={f} value={f}><span style={{ fontFamily: FONT_CHOICES[f].stack }}>{FONT_CHOICES[f].label}</span></SelectItem>)}</SelectContent>
+  </Select>;
+}
 
 export const Route = createFileRoute("/_authenticated/admin/certificates")({
   head: () => ({ meta: [
@@ -98,6 +107,27 @@ function DesignerPage() {
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
+  function applyPreset(id: string) {
+    const p = PRESET_THEMES.find((t) => t.id === id); if (!p) return;
+    setBackground(PRESET_PREFIX + id);
+    setLayout((l) => ({ ...l, name: { ...l.name, color: p.ink, font: p.nameFont, y: 0.49 }, secondary: { ...l.secondary, color: p.muted, font: p.bodyFont, y: 0.57 } }));
+  }
+
+  function fillFromEvent() {
+    if (!event) return;
+    const date = event.startDate ? new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const text = `for participating in {event}${date ? `\nheld on ${date}` : ""}${event.venueName ? ` at ${event.venueName}` : ""}`.slice(0, 200);
+    setLayout((l) => {
+      const sigs = event.speakers.length ? event.speakers.map((s, i, a) => ({
+        x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
+      })) : l.signatures;
+      return { ...l, secondary: { ...l.secondary, text }, signatures: sigs };
+    });
+    setMsg(event.speakers.length ? "Filled the line under the name and signatures from the event's speakers. Check the titles and save." : "Filled the line under the name. Add speakers to the event to fill signatures too.");
+  }
+
+
+
   const targets: { key: Target; label: string }[] = [
     { key: "name", label: "Name" }, { key: "secondary", label: "Line under name" }, { key: "qr", label: "QR code" },
     ...layout.signatures.map((s, i) => ({ key: `sig${i}` as Target, label: s.name || `Signature ${i + 1}` })),
@@ -117,16 +147,32 @@ function DesignerPage() {
       <aside className="space-y-5 rounded-md border bg-card p-5">
         <div className="space-y-2"><Label htmlFor="tpl-title">Design name</Label><Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="space-y-2"><Label>Page direction</Label><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
-        <div className="space-y-2"><Label>Background picture</Label>
-          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-3 text-sm"><Upload className="size-4" />{background ? "Replace picture" : "Upload picture"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, "background"); e.target.value = ""; }} /></label>
-          {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
+        <div className="space-y-2"><Label>Background</Label>
+          <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
+            <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="preset">Ready designs</TabsTrigger><TabsTrigger value="upload">Upload my own</TabsTrigger></TabsList>
+            <TabsContent value="preset" className="grid grid-cols-2 gap-2">
+              {PRESET_THEMES.map((p) => { const on = background === PRESET_PREFIX + p.id; return <button key={p.id} type="button" onClick={() => applyPreset(p.id)} title={p.description}
+                className={`rounded-md border p-2 text-left text-xs transition ${on ? "border-primary ring-2 ring-primary" : "hover:border-primary/60"}`}>
+                <span className="mb-1.5 block h-10 rounded-sm border-4" style={{ background: `linear-gradient(135deg, ${p.paper[0]}, ${p.paper[1]})`, borderColor: p.frame, boxShadow: `inset 0 0 0 2px ${p.accent}` }} />
+                <span className="font-semibold">{p.label}</span></button>; })}
+              <p className="col-span-2 text-xs text-muted-foreground">Free. Drawn sharply for print. Picking one also sets matching colours and fonts.</p>
+            </TabsContent>
+            <TabsContent value="upload" className="space-y-2">
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-3 text-sm"><Upload className="size-4" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (no names)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, "background"); e.target.value = ""; }} /></label>
+              <p className="text-xs text-muted-foreground">Best size: 3508 × 2480 pixels (wide) or 2480 × 3508 (tall), under 3 MB.</p>
+              {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
+            </TabsContent>
+          </Tabs>
         </div>
+        <Button variant="secondary" className="w-full" onClick={fillFromEvent}><Wand2 />Fill from event details</Button>
         <div className="space-y-2"><Label>Name size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
-          <Input type="color" className="h-9 w-20 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" /></div>
+          <div className="flex gap-2"><Input type="color" className="h-9 w-20 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
+            <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div></div>
         <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
           <Textarea id="tpl-sec" rows={2} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
           <p className="text-xs text-muted-foreground">Use {"{event}"} and {"{organization}"} to fill in names automatically.</p>
-          <Label>Text size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} /></div>
+          <Label>Text size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
+          <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
         <div className="space-y-2"><Label>QR code size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /></div>
         <div className="space-y-3"><div className="flex items-center justify-between"><Label>Signatures</Label>
           <Button size="sm" variant="outline" disabled={layout.signatures.length >= 3} onClick={() => setLayout((l) => ({ ...l, signatures: [...l.signatures, { x: [0.25, 0.5, 0.75][l.signatures.length] ?? 0.5, y: 0.8, name: "", title: "", imageUrl: null }] }))}><Plus />Add</Button></div>
