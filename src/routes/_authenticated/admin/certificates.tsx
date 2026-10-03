@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { LoaderCircle, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
+import { AlignCenter, LoaderCircle, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
+import { CertificateDragLayer, type DragItem } from "@/components/CertificateDragLayer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -126,23 +127,45 @@ function DesignerPage() {
     setMsg(event.speakers.length ? "Filled the line under the name and signatures from the event's speakers. Check the titles and save." : "Filled the line under the name. Add speakers to the event to fill signatures too.");
   }
 
-
-
   const targets: { key: Target; label: string }[] = [
     { key: "name", label: "Name" }, { key: "secondary", label: "Line under name" }, { key: "qr", label: "QR code" },
     ...layout.signatures.map((s, i) => ({ key: `sig${i}` as Target, label: s.name || `Signature ${i + 1}` })),
   ];
 
+  // Approximate on-page boxes (fractions of the page) for the drag handles.
+  const PW = orientation === "portrait" ? 2480 : 3508, PH = orientation === "portrait" ? 3508 : 2480;
+  const secLines = Math.max(1, layout.secondary.text.split("\n").length);
+  const dragItems: DragItem[] = [
+    { key: "name", label: "Name", x: layout.name.x, y: layout.name.y, w: 0.7, h: (layout.name.size * 2 * 1.3) / PH, anchor: "baseline" },
+    { key: "secondary", label: "Line under name", x: layout.secondary.x, y: layout.secondary.y, w: 0.7, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
+    { key: "qr", label: "QR code", x: layout.qr.x, y: layout.qr.y, w: layout.qr.size, h: (layout.qr.size * PW) / PH, anchor: "center" },
+    ...layout.signatures.map((s, i) => ({ key: `sig${i}`, label: s.name || `Signature ${i + 1}`, x: s.x, y: s.y + 0.012, w: 300 * 2 / PW, h: 230 * 2 / PH, anchor: "center" as const })),
+  ];
+  function moveItem(key: string, x: number, y: number) {
+    setLayout((l) => {
+      if (key === "name") return { ...l, name: { ...l.name, x, y } };
+      if (key === "secondary") return { ...l, secondary: { ...l.secondary, x, y } };
+      if (key === "qr") return { ...l, qr: { ...l.qr, x, y } };
+      const i = Number(key.slice(3));
+      return { ...l, signatures: l.signatures.map((s, j) => (j === i ? { ...s, x, y: y - 0.012 } : s)) };
+    });
+  }
+  function centerSelected() { const it = dragItems.find((d) => d.key === target); if (it) moveItem(it.key, 0.5, it.y); }
+
   return <main className="mx-auto max-w-7xl p-4 pb-24 md:p-8">
     <h1 className="font-display text-3xl">Certificate designs</h1>
-    <p className="mt-1 text-sm text-muted-foreground">Upload a background, then pick an item and click on the preview to place it.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Choose a background, then drag the name, text, QR code and signatures where you want them.</p>
     <div className="mt-6">{events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}</div>
     {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
     {eventId && tplQuery.data && <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
-      <section className="space-y-3">
-        <div className="flex flex-wrap gap-2">{targets.map((t) => <Button key={t.key} size="sm" variant={target === t.key ? "default" : "outline"} onClick={() => setTarget(t.key)}>{t.label}</Button>)}</div>
-        <CertificateRenderer preview onPick={place} template={previewTemplate} participant={{ certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) }} />
-        <p className="text-xs text-muted-foreground">Placing: <strong>{targets.find((t) => t.key === target)?.label}</strong>. Click the preview to move it there.</p>
+      <section className="space-y-3 lg:sticky lg:top-4 lg:self-start">
+        <div className="flex flex-wrap items-center gap-2">{targets.map((t) => <Button key={t.key} size="sm" variant={target === t.key ? "default" : "outline"} onClick={() => setTarget(t.key)}>{t.label}</Button>)}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={centerSelected}><AlignCenter />Center</Button></div>
+        <div className="relative">
+          <CertificateRenderer preview template={previewTemplate} participant={{ certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) }} />
+          <CertificateDragLayer items={dragItems} selected={target} onSelect={(k) => setTarget(k as Target)} onMove={moveItem} />
+        </div>
+        <p className="text-xs text-muted-foreground">Drag a box to move it — it snaps to the middle line. Arrow keys nudge the selected item (hold Shift for bigger steps).</p>
       </section>
       <aside className="space-y-5 rounded-md border bg-card p-5">
         <div className="space-y-2"><Label htmlFor="tpl-title">Design name</Label><Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
