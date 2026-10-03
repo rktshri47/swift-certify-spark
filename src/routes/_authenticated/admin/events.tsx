@@ -56,7 +56,7 @@ function EventsAdmin() {
   async function submit(ev: React.FormEvent) {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
-      if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { toast.error("Please fix or clear the teaser video link."); return; }
+      if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
       const r = await save({ data: { ...form, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()) } });
       if (r.ok) { setMsg("Saved."); set("id", r.id); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
