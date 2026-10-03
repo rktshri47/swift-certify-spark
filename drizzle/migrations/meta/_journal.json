@@ -8,6 +8,13 @@
       "when": 1790961728616,
       "tag": "0000_credit_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791028231800,
+      "tag": "0001_language_preferences",
+      "breakpoints": true
     }
   ]
 }

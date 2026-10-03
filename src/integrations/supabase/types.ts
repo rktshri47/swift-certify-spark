@@ -203,6 +203,7 @@ export type Database = {
           logo_url: string | null
           low_balance_notified_at: string | null
           name: string
+          preferred_languages: Json | null
           primary_email: string
           primary_mobile: string
           slug: string
@@ -220,6 +221,7 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name: string
+          preferred_languages?: Json | null
           primary_email: string
           primary_mobile: string
           slug: string
@@ -237,6 +239,7 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name?: string
+          preferred_languages?: Json | null
           primary_email?: string
           primary_mobile?: string
           slug?: string
@@ -451,6 +454,7 @@ export type Database = {
           default_enterprise_quota: number
           default_free_tier_monthly_quota: number
           default_institutional_pro_quota: number
+          default_languages: Json
           default_pay_per_event_quota: number
           id: string
           updated_at: string
@@ -462,6 +466,7 @@ export type Database = {
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_institutional_pro_quota?: number
+          default_languages?: Json
           default_pay_per_event_quota?: number
           id?: string
           updated_at?: string
@@ -473,6 +478,7 @@ export type Database = {
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_institutional_pro_quota?: number
+          default_languages?: Json
           default_pay_per_event_quota?: number
           id?: string
           updated_at?: string
