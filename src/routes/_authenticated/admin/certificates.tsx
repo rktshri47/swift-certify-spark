@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { AiWriter } from "@/components/AiWriter";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
+import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
 import { getEventTemplate, saveEventTemplate, uploadTemplateImage } from "@/lib/template.functions";
@@ -172,7 +173,12 @@ function DesignerPage() {
         <div className="space-y-2"><Label>Page direction</Label><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
         <div className="space-y-2"><Label>Background</Label>
           <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
-            <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="preset">Ready designs</TabsTrigger><TabsTrigger value="upload">Upload my own</TabsTrigger></TabsList>
+            <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="preset">Ready</TabsTrigger><TabsTrigger value="upload">Upload</TabsTrigger><TabsTrigger value="ai">AI studio</TabsTrigger></TabsList>
+            <TabsContent value="ai">
+              <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
+                suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme.`}
+                onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
+            </TabsContent>
             <TabsContent value="preset" className="grid grid-cols-2 gap-2">
               {PRESET_THEMES.map((p) => { const on = background === PRESET_PREFIX + p.id; return <button key={p.id} type="button" onClick={() => applyPreset(p.id)} title={p.description}
                 className={`rounded-md border p-2 text-left text-xs transition ${on ? "border-primary ring-2 ring-primary" : "hover:border-primary/60"}`}>
