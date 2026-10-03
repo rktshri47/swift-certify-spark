@@ -77,3 +77,49 @@ export const uploadTemplateImage = createServerFn({ method: "POST" })
     const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
   });
+
+const AI_BG_COST = 5;
+
+// AI background tools: "clean" wipes old names/dates/signatures from an uploaded certificate; "border" designs a new blank frame.
+export const aiCertificateBackground = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    eventId: z.string().uuid(), mode: z.enum(["clean", "border"]), orientation: z.enum(["landscape", "portrait"]),
+    prompt: z.string().trim().max(1500).default(""),
+    contentType: z.enum(["image/png", "image/jpeg", "image/webp"]).optional(), base64: z.string().max(4_200_000).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const orgId = event!.organization_id as string;
+    if (data.mode === "clean" && !data.base64) return { ok: false as const, message: "Choose a certificate picture first." };
+    if (data.mode === "border" && data.prompt.length < 3) return { ok: false as const, message: "Describe the border you want." };
+    const { data: org } = await supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", orgId).maybeSingle();
+    if (!org || org.wallet_balance_credits < AI_BG_COST) return { ok: false as const, message: `This uses ${AI_BG_COST} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "The AI design tool is not set up yet." };
+    const shape = data.orientation === "portrait" ? "tall A4 portrait (2480x3508)" : "wide A4 landscape (3508x2480)";
+    const content = data.mode === "clean"
+      ? [{ type: "text", text: `This is a certificate. Remove ALL personal and variable text: recipient names, dates, signatures, signatory names, serial numbers, QR codes and filled-in lines. Keep the border, ornaments, logos, seals, background texture and fixed headings such as "Certificate of Participation". Fill removed areas seamlessly with the matching background so it becomes a clean blank template. Keep it ${shape}. ${data.prompt}` },
+         { type: "image_url", image_url: { url: `data:${data.contentType ?? "image/png"};base64,${data.base64}` } }]
+      : `Design a blank, elegant, print-quality certificate background, ${shape}. Decorative border and ornaments around the edges only; the large centre area must be plain and empty for text. Do NOT write any words, letters, names, numbers, logos or watermarks. Style: ${data.prompt}`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content }], modalities: ["image", "text"] }),
+    });
+    if (!res.ok) {
+      console.error("AI certificate background failed", res.status, await res.text().catch(() => ""));
+      return { ok: false as const, message: res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The design could not be made. Please try again." };
+    }
+    const json = await res.json().catch(() => null) as any;
+    const m = (json?.choices?.[0]?.message?.images?.[0]?.image_url?.url as string | undefined)?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return { ok: false as const, message: "The design could not be made. Please try again." };
+    const type = ["image/png", "image/jpeg", "image/webp"].includes(m[1]!) ? m[1]! : "image/png";
+    const path = `${data.eventId}/background-ai-${crypto.randomUUID()}.${type.split("/")[1]}`;
+    const up = await supabaseAdmin.storage.from("certificate-assets").upload(path, Buffer.from(m[2]!, "base64"), { contentType: type });
+    if (up.error) return { ok: false as const, message: "The design could not be saved." };
+    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: data.mode === "clean" ? "AI certificate cleanup" : "AI certificate border" });
+    if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: data.mode } });
+    const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "", cost: AI_BG_COST, balance: balance as number };
+  });
