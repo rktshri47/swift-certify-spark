@@ -19,5 +19,6 @@
 - [x] Wallet with Razorpay demo mode
 - [x] SuperAdmin tier limits, client deals, manual credits, credit use per certificate
 - [x] AI writing assistant (descriptions, rules, WhatsApp invite, citations) and signature cleaner
+- [x] Self-service mobile update (/update-contact) and CSV attendee import with checks
 - [ ] Real Razorpay payments (blocked: waiting for live keys)
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
