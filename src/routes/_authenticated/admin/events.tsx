@@ -1,3 +1,5 @@
+import { parseVideoUrl } from "@/lib/video-utils";
+import { TeaserVideoField } from "@/components/TeaserVideo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -54,6 +56,7 @@ function EventsAdmin() {
   async function submit(ev: React.FormEvent) {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
+      if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
       const r = await save({ data: { ...form, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()) } });
       if (r.ok) { setMsg("Saved."); set("id", r.id); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
@@ -127,7 +130,7 @@ function EventsAdmin() {
           {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
         </Tabs>
         <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
-        <div className="mt-4"><Field label="Teaser video link"><Input type="url" value={form.videoTeaserUrl} onChange={(e) => set("videoTeaserUrl", e.target.value)} /></Field></div>
+        <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
       </section>
       <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} onChange={(v) => set("schedule", v as Slot[])} />
