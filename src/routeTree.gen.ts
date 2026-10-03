@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as GateRouteImport } from './routes/gate'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as UpdateContactRouteImport } from './routes/update-contact'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
@@ -56,6 +57,11 @@ const GateRoute = GateRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpdateContactRoute = UpdateContactRouteImport.update({
+  id: '/update-contact',
+  path: '/update-contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/update-contact': typeof UpdateContactRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/update-contact': typeof UpdateContactRoute
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/update-contact': typeof UpdateContactRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/reset-password'
+    | '/update-contact'
     | '/admin'
     | '/events/$slug'
     | '/verify/$certificateId'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/reset-password'
+    | '/update-contact'
     | '/events/$slug'
     | '/verify/$certificateId'
     | '/admin/certificates'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/reset-password'
+    | '/update-contact'
     | '/_authenticated/admin'
     | '/events/$slug'
     | '/verify/$certificateId'
@@ -261,6 +273,7 @@ export interface RootRouteChildren {
   DownloadRoute: typeof DownloadRoute
   GateRoute: typeof GateRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
@@ -308,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/update-contact': {
+      id: '/update-contact'
+      path: '/update-contact'
+      fullPath: '/update-contact'
+      preLoaderRoute: typeof UpdateContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -452,6 +472,7 @@ const rootRouteChildren: RootRouteChildren = {
   DownloadRoute: DownloadRoute,
   GateRoute: GateRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
