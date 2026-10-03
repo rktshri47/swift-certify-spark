@@ -22,7 +22,7 @@ export function AiWriter({ kind, eventTitle, organizationId, onApply, label, con
     try { const r = await gen({ data: { kind, keywords: notes, eventTitle, audience: kind === "citation" ? audience : "", organizationId, languages } }); if (r.ok) setRes(r); else setErr(r.message); }
     catch { setErr("The writing assistant could not answer. Please try again."); } finally { setBusy(false); }
   }
-  const preview = res ? (kind === "description" ? Object.entries(res.descriptions).map(([c, t]) => `[${langInfo(c).name}]\n${t}`).join("\n\n— — —\n\n") : res.text) : "";
+  const preview = res ? (kind === "description" ? Object.entries(res.descriptions ?? {}).map(([c, t]) => `[${langInfo(c).name}]\n${t}`).join("\n\n— — —\n\n") : (res.text ?? "")) : "";
   function onOpenChange(v: boolean) { if (v && context && !notes.trim()) setNotes(context); setOpen(v); }
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogTrigger asChild><Button type="button" size="sm" variant="outline"><Sparkles />{label ?? "AI"}</Button></DialogTrigger>
