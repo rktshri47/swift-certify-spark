@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
+import { AiWriter } from "@/components/AiWriter";
+import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
 import { getEventTemplate, saveEventTemplate, uploadTemplateImage } from "@/lib/template.functions";
@@ -51,6 +53,7 @@ function DesignerPage() {
   const [target, setTarget] = useState<Target>("name");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [pendingSig, setPendingSig] = useState<{ file: File; index: number } | null>(null);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
@@ -120,7 +123,7 @@ function DesignerPage() {
         </div>
         <div className="space-y-2"><Label>Name size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
           <Input type="color" className="h-9 w-20 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" /></div>
-        <div className="space-y-2"><Label htmlFor="tpl-sec">Line under name</Label>
+        <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
           <Textarea id="tpl-sec" rows={2} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
           <p className="text-xs text-muted-foreground">Use {"{event}"} and {"{organization}"} to fill in names automatically.</p>
           <Label>Text size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} /></div>
@@ -131,7 +134,7 @@ function DesignerPage() {
             <Input placeholder="Name" value={s.name} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
             <Input placeholder="Title, e.g. Director" value={s.title} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
             <div className="flex items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-1 text-xs text-primary"><Upload className="size-3" />{s.imageUrl ? "Replace signature" : "Upload signature"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, "signature", i); e.target.value = ""; }} /></label>
+              <label className="flex cursor-pointer items-center gap-1 text-xs text-primary"><Upload className="size-3" />{s.imageUrl ? "Replace signature" : "Upload signature"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingSig({ file: f, index: i }); e.target.value = ""; }} /></label>
               <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove</Button>
             </div>
           </div>)}
@@ -140,5 +143,6 @@ function DesignerPage() {
         {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
       </aside>
     </div>}
+    <SignatureCleaner file={pendingSig?.file ?? null} onCancel={() => setPendingSig(null)} onDone={(f) => { const i = pendingSig?.index; setPendingSig(null); if (i !== undefined) void uploadImage(f, "signature", i); }} />
   </main>;
 }

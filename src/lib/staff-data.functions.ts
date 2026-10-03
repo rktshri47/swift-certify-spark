@@ -452,3 +452,54 @@ export const resendCertificateReady = createServerFn({ method: "POST" })
     await scope.supabaseAdmin.from("audit_logs").insert({ action: "certificate_ready_resent", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, ...r } });
     return r.sent ? { ok: true as const } : { ok: false as const, message: "Email could not be sent (attendee must be checked in)." };
   });
+
+const copySchema = z.object({
+  kind: z.enum(["description", "rules", "invite", "citation"]),
+  keywords: z.string().trim().min(3).max(1500),
+  eventTitle: z.string().max(200).default(""),
+  audience: z.string().max(60).default(""),
+});
+
+export const generateEventCopy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => copySchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!scope.platformAdmin && !scope.roles.some((r) => managerRoles.includes(r.role))) return { ok: false as const, message: "Only event organizers can use the writing assistant." };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "The writing assistant is not set up yet." };
+    const tasks = {
+      description: 'Write an engaging event description. Return JSON {"en": string, "hi": string, "ar": string} with English, natural Hindi (Devanagari) and Arabic versions, each 90-140 words, plain text paragraphs.',
+      rules: 'Write clear, formal rules and guidelines for attendees (entry timing, ID, QR badge at the gate, conduct, certificate eligibility requires check-in). Return JSON {"text": string} with 6-9 short numbered lines.',
+      invite: 'Write a friendly WhatsApp invitation message with a few emojis, under 80 words, ending with the placeholder {link}. Return JSON {"text": string}.',
+      citation: 'Write one formal certificate citation line (max 25 words) for the given recipient category. You may use the placeholders {event} and {organization}. Return JSON {"text": string}.',
+    } as const;
+    const prompt = `${tasks[data.kind]}\nEvent: ${data.eventTitle || "(untitled)"}\n${data.audience ? `Recipient category: ${data.audience}\n` : ""}Organizer notes: ${data.keywords}\nReturn only the JSON object.`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
+      body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, instructions: "You are a professional event copywriter for Indian institutions. Be accurate; never invent dates, prices or names not given.", input: prompt }),
+    });
+    if (!res.ok || !res.body) {
+      console.error("AI copy failed", res.status, await res.text().catch(() => ""));
+      const message = res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The writing assistant could not answer. Please try again.";
+      return { ok: false as const, message };
+    }
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim(); if (payload === "[DONE]") continue;
+        try { const ev = JSON.parse(payload) as { type?: string; delta?: string }; if (ev.type === "response.output_text.delta" && ev.delta) out += ev.delta; } catch { /* partial */ }
+      }
+    }
+    const match = out.match(/\{[\s\S]*\}/);
+    try {
+      const parsed = JSON.parse(match?.[0] ?? "") as { en?: string; hi?: string; ar?: string; text?: string };
+      return { ok: true as const, en: parsed.en ?? "", hi: parsed.hi ?? "", ar: parsed.ar ?? "", text: parsed.text ?? "" };
+    } catch { return { ok: false as const, message: "The assistant's answer was incomplete. Please try again." }; }
+  });
