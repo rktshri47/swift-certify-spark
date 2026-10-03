@@ -29,7 +29,7 @@ function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: Fo
 }
 
 export const Route = createFileRoute("/_authenticated/admin/certificates")({
-  validateSearch: (s) => z.object({ eventId: z.string().uuid().optional() }).parse({ eventId: typeof s.eventId === "string" ? s.eventId : undefined }),
+  validateSearch: (s) => z.object({ eventId: z.string().uuid().optional() }).parse({ eventId: typeof s["eventId"] === "string" ? s["eventId"] : undefined }),
   head: () => ({ meta: [
     { title: "Certificate designs — CerGeMA staff" },
     { name: "description", content: "Design each event's certificate in three simple steps: background, content and logos, then placement." },
@@ -297,7 +297,7 @@ function DesignerPage() {
   </main>;
 }
 
-function LogoRow({ label, url, checked, disabled, onToggle, action }: { label: string; url?: string; checked: boolean; disabled?: boolean; onToggle: (v: boolean) => void; action?: React.ReactNode }) {
+function LogoRow({ label, url, checked, disabled, onToggle, action }: { label: string; url?: string | undefined; checked: boolean; disabled?: boolean; onToggle: (v: boolean) => void; action?: React.ReactNode }) {
   return <div className="flex items-center gap-2 rounded-md border p-2">
     <input type="checkbox" className="size-4 accent-primary" checked={checked} disabled={disabled} onChange={(e) => onToggle(e.target.checked)} aria-label={`Show ${label}`} />
     <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded border bg-background">{url ? <img src={url} alt="" className="size-full object-contain" /> : <ImagePlus className="size-4 text-muted-foreground" />}</span>
