@@ -133,7 +133,7 @@ function ListEditor({ title, items, keys, labels, onChange }: { title: string; i
 }
 
 type LangOrg = { id: string; name: string; customLanguages: string[] | null; languages: string[] };
-function OrgLanguages({ org, platformLanguages, canEdit }: { org?: LangOrg; platformLanguages: string[]; canEdit: boolean }) {
+function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | undefined; platformLanguages: string[]; canEdit: boolean }) {
   const saveLangs = useServerFn(setOrganizationLanguages); const qc = useQueryClient();
   const [open, setOpen] = useState(false); const [useDefault, setUseDefault] = useState(true); const [pick, setPick] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   useEffect(() => { setUseDefault(!org?.customLanguages); setPick(org?.customLanguages ?? platformLanguages); setMsg(""); }, [org?.id, org?.customLanguages?.join()]);
