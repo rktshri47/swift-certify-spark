@@ -36,7 +36,7 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
       const W = portrait ? 2480 : 3508, H = portrait ? 3508 : 2480, k = 2;
       canvas.width = W; canvas.height = H;
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-      const preset = presetFromRef(template?.backgroundUrl) ?? (template?.backgroundUrl ? null : undefined);
+      const preset = presetFromRef(template?.backgroundUrl);
       if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName });
       else { try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ } }
       ctx.textAlign = "center";
@@ -89,6 +89,6 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
       {rendering && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><LoaderCircle className="size-7 animate-spin text-primary" /></div>}
     </div>
     {error && <p className="text-sm text-destructive">{error}</p>}
-    {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering}><Download />Download PDF</Button><Button variant="outline" onClick={png} disabled={rendering}><ImageDown />Save PNG</Button></div>}
+    {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering}><Download />Download PDF (print, 300 DPI)</Button><Button variant="outline" onClick={png} disabled={rendering}><ImageDown />Save PNG</Button></div>}
   </div>;
 }
