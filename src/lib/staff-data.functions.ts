@@ -55,7 +55,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     let query = scope.supabaseAdmin
       .from("events")
-      .select("id,title,start_date,end_date,is_completed,organization_id,organizations(name)")
+      .select("id,title,start_date,end_date,is_completed,organization_id,venue_name,event_page_content,organizations(name)")
       .order("start_date", { ascending: false });
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return [];
@@ -63,15 +63,22 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     }
     const { data, error } = await query;
     if (error) throw new Error("Events could not be loaded.");
-    return data.map((event) => ({
-      id: event.id,
-      title: event.title,
-      startDate: event.start_date,
-      endDate: event.end_date,
-      completed: event.is_completed,
-      organizationId: event.organization_id,
-      organizationName: event.organizations?.name ?? "Organization",
-    }));
+    return data.map((event) => {
+      const content = (event.event_page_content ?? {}) as { speakers?: { name?: string; role?: string }[] };
+      return {
+        id: event.id,
+        title: event.title,
+        startDate: event.start_date,
+        endDate: event.end_date,
+        completed: event.is_completed,
+        organizationId: event.organization_id,
+        organizationName: event.organizations?.name ?? "Organization",
+        venueName: event.venue_name ?? "",
+        speakers: (Array.isArray(content.speakers) ? content.speakers : [])
+          .filter((s) => s && typeof s.name === "string" && s.name.trim())
+          .slice(0, 3).map((s) => ({ name: String(s.name).slice(0, 80), role: String(s.role ?? "").slice(0, 120) })),
+      };
+    });
   });
 
 export const getStaffDashboard = createServerFn({ method: "GET" })
