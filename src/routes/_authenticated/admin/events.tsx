@@ -54,6 +54,27 @@ function EventsAdmin() {
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
   }
 
+  function aiContext(kind: "description" | "rules" | "invite"): string {
+    if (!form) return "";
+    const org = data?.organizations.find((o) => o.id === form.organizationId)?.name;
+    const fmt = { in_person: "In person", virtual: "Online", hybrid: "Hybrid (in person + online)" }[form.eventType];
+    const fd = (s: string) => s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+    const when = [fd(form.startDate), fd(form.endDate)].filter(Boolean).join(" to ");
+    const speakers = form.speakers.filter((s) => s.name.trim()).map((s) => s.role ? `${s.name} (${s.role})` : s.name).join(", ");
+    const sessions = form.schedule.filter((s) => s.title.trim()).map((s) => `${s.time} ${s.title}`.trim()).join("; ");
+    const lines = [
+      form.title && `Event: ${form.title}${org ? ` by ${org}` : ""}`,
+      `Format: ${fmt}`,
+      form.venueName && form.eventType !== "virtual" && `Venue: ${form.venueName}`,
+      when && `Dates: ${when}`,
+      speakers && `Speakers: ${speakers}`,
+      kind !== "rules" && sessions && `Sessions: ${sessions}`,
+      kind === "rules" && `Include: ${form.eventType === "virtual" ? "joining on time, muting, camera etiquette" : "carrying the QR entry pass, arriving early, venue decorum"}${form.eventType === "hybrid" ? ", online etiquette" : ""}, attendance needed for certificate`,
+      kind === "invite" && "Call to action: register early, get a QR entry pass and digital certificate",
+    ].filter(Boolean);
+    return lines.join("\n");
+  }
+
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
@@ -72,13 +93,13 @@ function EventsAdmin() {
         <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
         <Field label="Cover image link (https://…)"><Input type="url" value={form.heroImageUrl} onChange={(e) => set("heroImageUrl", e.target.value)} /></Field>
       </section>
-      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" label="AI write (3 languages)" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptionEn: r.en || f.descriptionEn, descriptionHi: r.hi || f.descriptionHi, descriptionAr: r.ar || f.descriptionAr })} /><AiWriter kind="invite" label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
+      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label="AI write (3 languages)" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptionEn: r.en || f.descriptionEn, descriptionHi: r.hi || f.descriptionHi, descriptionAr: r.ar || f.descriptionAr })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
         <Tabs defaultValue="en" className="mt-3"><TabsList><TabsTrigger value="en">English</TabsTrigger><TabsTrigger value="hi">हिन्दी</TabsTrigger><TabsTrigger value="ar">العربية</TabsTrigger></TabsList>
           <TabsContent value="en"><Textarea rows={6} value={form.descriptionEn} onChange={(e) => set("descriptionEn", e.target.value)} /></TabsContent>
           <TabsContent value="hi"><Textarea lang="hi" rows={6} value={form.descriptionHi} onChange={(e) => set("descriptionHi", e.target.value)} /></TabsContent>
           <TabsContent value="ar"><Textarea lang="ar" dir="rtl" rows={6} value={form.descriptionAr} onChange={(e) => set("descriptionAr", e.target.value)} /></TabsContent>
         </Tabs>
-        <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
+        <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
         <div className="mt-4"><Field label="Teaser video link"><Input type="url" value={form.videoTeaserUrl} onChange={(e) => set("videoTeaserUrl", e.target.value)} /></Field></div>
       </section>
       <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
