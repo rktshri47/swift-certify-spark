@@ -13,6 +13,7 @@ import { AiWriter } from "@/components/AiWriter";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
+import { CoverImageStudio } from "@/components/CoverImageStudio";
 import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages } from "@/lib/staff-data.functions";
 
@@ -30,7 +31,7 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 function EventsAdmin() {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess();
-  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState("");
+  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
   useEffect(() => { if (data && !form) { const e = data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
 
   function pick(id: string) {
@@ -118,8 +119,8 @@ function EventsAdmin() {
         <Field label="Starts"><Input required type="datetime-local" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} /></Field>
         <Field label="Ends"><Input required type="datetime-local" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} /></Field>
         <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
-        <Field label="Cover image link (https://…)"><Input type="url" value={form.heroImageUrl} onChange={(e) => set("heroImageUrl", e.target.value)} /></Field>
       </section>
+      <CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} onChange={(ref, url) => { set("heroImageUrl", ref); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} />
       <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
         <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
         <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
