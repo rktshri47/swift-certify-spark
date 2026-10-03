@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AiWriter } from "@/components/AiWriter";
 import { completeEventAndNotify, getEventEditorData, saveEvent } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
@@ -71,13 +72,13 @@ function EventsAdmin() {
         <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
         <Field label="Cover image link (https://…)"><Input type="url" value={form.heroImageUrl} onChange={(e) => set("heroImageUrl", e.target.value)} /></Field>
       </section>
-      <section className="rounded-md border bg-card p-5"><h2 className="font-semibold">Description</h2>
+      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" label="AI write (3 languages)" eventTitle={form.title} onApply={(r) => setForm((f) => f && { ...f, descriptionEn: r.en || f.descriptionEn, descriptionHi: r.hi || f.descriptionHi, descriptionAr: r.ar || f.descriptionAr })} /><AiWriter kind="invite" label="WhatsApp invite" eventTitle={form.title} /></div>
         <Tabs defaultValue="en" className="mt-3"><TabsList><TabsTrigger value="en">English</TabsTrigger><TabsTrigger value="hi">हिन्दी</TabsTrigger><TabsTrigger value="ar">العربية</TabsTrigger></TabsList>
           <TabsContent value="en"><Textarea rows={6} value={form.descriptionEn} onChange={(e) => set("descriptionEn", e.target.value)} /></TabsContent>
           <TabsContent value="hi"><Textarea lang="hi" rows={6} value={form.descriptionHi} onChange={(e) => set("descriptionHi", e.target.value)} /></TabsContent>
           <TabsContent value="ar"><Textarea lang="ar" dir="rtl" rows={6} value={form.descriptionAr} onChange={(e) => set("descriptionAr", e.target.value)} /></TabsContent>
         </Tabs>
-        <div className="mt-4"><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
+        <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" label="AI rules" eventTitle={form.title} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
         <div className="mt-4"><Field label="Teaser video link"><Input type="url" value={form.videoTeaserUrl} onChange={(e) => set("videoTeaserUrl", e.target.value)} /></Field></div>
       </section>
       <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
