@@ -564,3 +564,68 @@ export const importParticipants = createServerFn({ method: "POST" })
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped: data.rows.length - fresh.length } });
     return { ok: true as const, added, skipped: data.rows.length - fresh.length };
   });
+
+const flyerCost = 5;
+export const extractEventFromFlyer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    organizationId: z.string().uuid(),
+    fileName: z.string().max(200),
+    contentType: z.enum(["application/pdf", "image/png", "image/jpeg", "image/webp"]),
+    base64: z.string().min(10).max(8_000_000),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "Only event organizers can scan flyers." };
+    const { data: org } = await scope.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
+    if (!org || org.wallet_balance_credits < flyerCost) return { ok: false as const, message: `This uses ${flyerCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "The flyer reader is not set up yet." };
+    const dataUrl = `data:${data.contentType};base64,${data.base64}`;
+    const filePart = data.contentType === "application/pdf"
+      ? { type: "input_file", filename: data.fileName || "flyer.pdf", file_data: dataUrl }
+      : { type: "input_image", image_url: dataUrl };
+    const prompt = `Read this event flyer/brochure and extract event details. Return ONLY a JSON object with these keys (use "" or [] when not stated; never invent):
+{"title": string, "eventType": "in_person"|"virtual"|"hybrid", "startDate": "YYYY-MM-DDTHH:mm" local time or "", "endDate": "YYYY-MM-DDTHH:mm" or "", "venueName": string, "speakers": [{"name": string, "role": string}], "schedule": [{"time": string, "title": string}], "rules": string (eligibility/rules as short numbered lines), "highlights": string (key topics, audience, theme, contact info in 2-5 short lines)}
+If only a date is given, use 10:00 for start and 17:00 for end on that date.`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
+      body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, input: [{ role: "user", content: [{ type: "input_text", text: prompt }, filePart] }] }),
+    });
+    if (!res.ok || !res.body) {
+      console.error("Flyer read failed", res.status, await res.text().catch(() => ""));
+      const message = res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The flyer could not be read. Please try another file.";
+      return { ok: false as const, message };
+    }
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim(); if (payload === "[DONE]") continue;
+        try { const ev = JSON.parse(payload) as { type?: string; delta?: string }; if (ev.type === "response.output_text.delta" && ev.delta) out += ev.delta; } catch { /* partial */ }
+      }
+    }
+    const str = (v: unknown, max = 4000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+    const dt = (v: unknown) => { const s = str(v, 20); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) ? s : ""; };
+    try {
+      const p = JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] ?? "") as Record<string, unknown>;
+      const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object").slice(0, 30) : []);
+      const result = {
+        title: str(p["title"], 200),
+        eventType: (["in_person", "virtual", "hybrid"] as const).find((t) => t === p["eventType"]) ?? null,
+        startDate: dt(p["startDate"]), endDate: dt(p["endDate"]),
+        venueName: str(p["venueName"], 200),
+        speakers: arr(p["speakers"]).map((s) => ({ name: str(s["name"], 120), role: str(s["role"], 120) })).filter((s) => s.name),
+        schedule: arr(p["schedule"]).map((s) => ({ time: str(s["time"], 40), title: str(s["title"], 200) })).filter((s) => s.title),
+        rules: str(p["rules"]), highlights: str(p["highlights"], 1500),
+      };
+      const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -flyerCost, _reason: "AI flyer reader" });
+      if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+      return { ok: true as const, cost: flyerCost, balance: balance as number, event: result };
+    } catch { return { ok: false as const, message: "The flyer could not be understood. Please try a clearer file." }; }
+  });
