@@ -100,8 +100,8 @@ function EventsAdmin() {
         <Field label="Cover image link (https://…)"><Input type="url" value={form.heroImageUrl} onChange={(e) => set("heroImageUrl", e.target.value)} /></Field>
       </section>
       <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
-        <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages} canEdit={canEditLangs} />
-        <Tabs key={langs.join()} defaultValue={langs[0]} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
+        <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
+        <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
           {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
         </Tabs>
         <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>

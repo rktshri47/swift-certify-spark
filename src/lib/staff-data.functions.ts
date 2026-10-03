@@ -525,7 +525,7 @@ export const generateEventCopy = createServerFn({ method: "POST" })
       if (data.kind === "description") for (const c of langs) if (typeof parsed[c] === "string") descriptions[c] = parsed[c] as string;
       const { data: balance, error: chargeError } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: `AI writing assistant: ${data.kind}` });
       if (chargeError) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
-      return { ok: true as const, cost, balance: balance as number, descriptions, text: typeof parsed.text === "string" ? parsed.text : "" };
+      return { ok: true as const, cost, balance: balance as number, descriptions, text: typeof parsed["text"] === "string" ? parsed["text"] as string : "" };
     } catch { return { ok: false as const, message: "The assistant's answer was incomplete. Please try again." }; }
   });
 
