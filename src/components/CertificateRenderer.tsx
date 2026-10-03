@@ -39,6 +39,10 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
       const preset = presetFromRef(template?.backgroundUrl);
       if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName });
       else { try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ } }
+      for (const logo of layout.logos ?? []) {
+        if (!logo.imageUrl) continue;
+        try { const img = await loadImage(logo.imageUrl); const w = logo.size * W, h = (img.height / img.width) * w; ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
+      }
       ctx.textAlign = "center";
       const n = layout.name;
       const nStack = FONT_CHOICES[n.font ?? "serif"].stack;

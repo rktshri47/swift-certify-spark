@@ -363,13 +363,14 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
     const platformLanguages = resolveLanguages(null, (ps.data as any)?.default_languages);
     const { signRefs } = await import("./template-assets.server");
-    const coverUrls = await signRefs(scope.supabaseAdmin, evs.data.map((e) => e.hero_image_url));
+    const partnerRefs = evs.data.flatMap((e) => (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => (typeof p?.logoUrl === "string" ? p.logoUrl : null)));
+    const coverUrls = await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs]);
     return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
@@ -401,6 +402,7 @@ const eventSchema = z.object({
   speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(50),
   schedule: z.array(z.object({ time: z.string().trim().min(1).max(40), title: z.string().trim().min(1).max(200) })).max(80),
   videoTeaserUrl: z.string().trim().url().max(500).nullable(),
+  partners: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(80), logoUrl: z.string().regex(/^asset:partners\/[\w\-./]+$/).max(300).nullable() })).max(8).default([]),
   isPublished: z.boolean(),
   isRegistrationOpen: z.boolean(),
   isCompleted: z.boolean(),
@@ -424,6 +426,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
       event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "" },
       rules_and_guidelines: data.rules || null,
+      sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
     };
     const res = data.id
@@ -693,4 +696,20 @@ export const generateEventCover = createServerFn({ method: "POST" })
     const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -coverCost, _reason: "AI cover banner" });
     if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
     return { ok: true as const, cost: coverCost, balance: balance as number, ...stored };
+  });
+
+/** Upload a sponsor / co-host logo for an event (stored privately, signed when shown). */
+export const uploadPartnerLogo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ organizationId: z.string().uuid(), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(2_800_000) }).parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization." };
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.length > 2 * 1024 * 1024) return { ok: false as const, message: "Logos must be under 2 MB." };
+    const path = `partners/${data.organizationId}/${crypto.randomUUID()}.${data.contentType.split("/")[1]}`;
+    const up = await scope.supabaseAdmin.storage.from("certificate-assets").upload(path, bytes, { contentType: data.contentType });
+    if (up.error) return { ok: false as const, message: "The logo could not be uploaded." };
+    const signed = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
   });

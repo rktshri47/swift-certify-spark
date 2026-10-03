@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ExternalLink, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { Award, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,17 +17,17 @@ import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
 import { CoverImageStudio } from "@/components/CoverImageStudio";
 import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
-import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages } from "@/lib/staff-data.functions";
+import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
   head: () => ({ meta: [{ title: "Manage events — CerGeMA" }, { name: "description", content: "Create and edit CerGeMA event pages." }, { property: "og:title", content: "Manage events — CerGeMA" }, { property: "og:description", content: "Create and edit CerGeMA event pages." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: EventsAdmin,
 });
 
-type Speaker = { name: string; role: string }; type Slot = { time: string; title: string };
-type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean };
+type Speaker = { name: string; role: string }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
+type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean };
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", isPublished: false, isRegistrationOpen: true, isCompleted: false });
+const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 function EventsAdmin() {
@@ -39,7 +39,7 @@ function EventsAdmin() {
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
     const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string };
-    setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
+    setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
 
@@ -57,7 +57,7 @@ function EventsAdmin() {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
-      const r = await save({ data: { ...form, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()) } });
+      const r = await save({ data: { ...form, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()) } });
       if (r.ok) { setMsg("Saved."); set("id", r.id); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
   }
@@ -133,6 +133,7 @@ function EventsAdmin() {
         <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
       </section>
       <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
+      <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} onChange={(v) => set("schedule", v as Slot[])} />
       <section className="grid gap-3 rounded-md border bg-card p-5 sm:grid-cols-3">
         <Toggle label="Visible to public" checked={form.isPublished} onChange={(v) => set("isPublished", v)} />
@@ -141,6 +142,7 @@ function EventsAdmin() {
       </section>
       <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
         <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+        {form.id && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
         {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
         {form.id && <Button type="button" variant="secondary" disabled={busy} onClick={() => void finish()}><MailCheck />{form.isCompleted ? "Notify remaining attendees" : "Mark event completed and notify attendees"}</Button>}
         {msg && <p className={`text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
@@ -171,4 +173,35 @@ function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | unde
     {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
       {!useDefault && <LangPickers value={pick} onChange={setPick} />}
       <div className="flex gap-2"><Button type="button" size="sm" disabled={busy || (!useDefault && !pick.length)} onClick={() => void save()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save languages</Button><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div></div>}</div>;
+}
+
+const PARTNER_ROLES = ["Co-host", "Sponsor", "Knowledge partner", "Supported by"];
+function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { organizationId: string; items: Partner[]; urls: Record<string, string>; onUrl: (ref: string, url: string) => void; onChange: (v: Partner[]) => void }) {
+  const upload = useServerFn(uploadPartnerLogo); const [busy, setBusy] = useState<number | null>(null); const [msg, setMsg] = useState("");
+  const update = (i: number, p: Partial<Partner>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  async function onFile(i: number, f: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) return setMsg("Use a PNG, JPG or WebP logo (PNG with a clear background looks best).");
+    if (f.size > 2 * 1024 * 1024) return setMsg("Logos must be under 2 MB.");
+    setBusy(i); setMsg("");
+    try {
+      const base64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
+      const r = await upload({ data: { organizationId, contentType: f.type as "image/png", base64 } });
+      if (!r.ok) return setMsg(r.message);
+      onUrl(r.ref, r.url); update(i, { logoUrl: r.ref });
+    } catch { setMsg("The logo could not be uploaded."); } finally { setBusy(null); }
+  }
+  return <section className="rounded-md border bg-card p-5">
+    <div className="flex items-center"><div className="mr-auto"><h2 className="font-semibold">Co-hosts and sponsors</h2><p className="text-xs text-muted-foreground">Their logos can be placed on this event's certificate with one click.</p></div>
+      <Button type="button" variant="outline" size="sm" disabled={items.length >= 8} onClick={() => onChange([...items, { name: "", role: "Co-host", logoUrl: null }])}><Plus />Add</Button></div>
+    <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
+      {items.map((p, i) => <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+        <label className="grid size-14 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-dashed bg-background" title="Upload logo">
+          {busy === i ? <LoaderCircle className="size-4 animate-spin" /> : p.logoUrl && urls[p.logoUrl] ? <img src={urls[p.logoUrl]} alt={`${p.name} logo`} className="size-full object-contain" /> : <ImagePlus className="size-5 text-muted-foreground" />}
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(i, f); e.target.value = ""; }} /></label>
+        <Input placeholder="Organization name" value={p.name} className="min-w-40 flex-1" onChange={(e) => update(i, { name: e.target.value })} />
+        <Select value={PARTNER_ROLES.includes(p.role) ? p.role : "Co-host"} onValueChange={(v) => update(i, { role: v })}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{PARTNER_ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
+        <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 /></Button>
+      </div>)}</div>
+    {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
+  </section>;
 }

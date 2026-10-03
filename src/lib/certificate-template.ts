@@ -19,11 +19,20 @@ export const signatureSchema = z.object({
   imageUrl: z.string().max(500).nullable(),
 });
 
+export const logoSchema = z.object({
+  ...point,
+  size: z.number().min(0.03).max(0.4), // width as a fraction of the page width
+  label: z.string().trim().max(80),
+  imageUrl: z.string().max(500),
+});
+export type LogoItem = z.infer<typeof logoSchema>;
+
 export const layoutSchema = z.object({
   name: z.object({ ...point, size: z.number().min(16).max(120), color, font: fontKey.optional() }),
   secondary: z.object({ ...point, size: z.number().min(10).max(60), color, text: z.string().max(200), font: fontKey.optional() }),
   qr: z.object({ ...point, size: z.number().min(0.05).max(0.3) }),
   signatures: z.array(signatureSchema).max(3),
+  logos: z.array(logoSchema).max(6).default([]),
 });
 
 export type TemplateLayout = z.infer<typeof layoutSchema>;
@@ -34,6 +43,7 @@ export const defaultLayout: TemplateLayout = {
   secondary: { x: 0.5, y: 0.57, size: 28, color: "#4e5b55", text: "for participating in {event}", font: "serif" },
   qr: { x: 0.87, y: 0.8, size: 0.085 },
   signatures: [],
+  logos: [],
 };
 
 export function parseLayout(value: unknown): TemplateLayout {
