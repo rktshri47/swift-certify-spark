@@ -15,6 +15,13 @@
       "when": 1791028231800,
       "tag": "0001_language_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791055647943,
+      "tag": "0002_restrict_platform_settings_read",
+      "breakpoints": true
     }
   ]
 }

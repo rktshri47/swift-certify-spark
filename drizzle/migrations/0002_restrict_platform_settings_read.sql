@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS "Authenticated users read settings" ON public.platform_settings;
+CREATE POLICY "Platform admins read settings" ON public.platform_settings FOR SELECT TO authenticated USING (private.has_role(auth.uid(), 'platform_admin'::app_role, NULL::uuid));
