@@ -510,3 +510,39 @@ export const generateEventCopy = createServerFn({ method: "POST" })
       return { ok: true as const, cost, balance: balance as number, en: parsed.en ?? "", hi: parsed.hi ?? "", ar: parsed.ar ?? "", text: parsed.text ?? "" };
     } catch { return { ok: false as const, message: "The assistant's answer was incomplete. Please try again." }; }
   });
+
+const importRow = z.object({
+  name: z.string().trim().min(2).max(120),
+  nameLocal: z.string().trim().max(120).nullable(),
+  mobile: z.string().regex(/^\+[1-9]\d{7,14}$/),
+  email: z.string().trim().toLowerCase().email().max(200),
+  organization: z.string().trim().max(160).nullable(),
+  designation: z.string().trim().max(120).nullable(),
+  userType: z.enum(["student", "professional", "delegate", "volunteer"]),
+});
+
+export const importParticipants = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can import attendees." };
+    const { data: existing } = await scope.supabaseAdmin.from("participants").select("mobile_number").eq("event_id", data.eventId).limit(20000);
+    const taken = new Set((existing ?? []).map((p) => p.mobile_number));
+    const year = new Date().getUTCFullYear();
+    const fresh = data.rows.filter((r) => { if (taken.has(r.mobile)) return false; taken.add(r.mobile); return true; });
+    const records = fresh.map((r) => {
+      const b = new Uint8Array(5); crypto.getRandomValues(b);
+      const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType };
+    });
+    let added = 0;
+    for (let i = 0; i < records.length; i += 500) {
+      const { error, count } = await scope.supabaseAdmin.from("participants").insert(records.slice(i, i + 500), { count: "exact" });
+      if (error) { console.error("import failed", error); return { ok: false as const, message: `Saved ${added} attendees, then the import stopped. Please try the rest again.` }; }
+      added += count ?? 0;
+    }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped: data.rows.length - fresh.length } });
+    return { ok: true as const, added, skipped: data.rows.length - fresh.length };
+  });
