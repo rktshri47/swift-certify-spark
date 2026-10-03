@@ -123,7 +123,7 @@ function DesignerPage() {
         </div>
         <div className="space-y-2"><Label>Name size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
           <Input type="color" className="h-9 w-20 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" /></div>
-        <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organization_id ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
+        <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
           <Textarea id="tpl-sec" rows={2} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
           <p className="text-xs text-muted-foreground">Use {"{event}"} and {"{organization}"} to fill in names automatically.</p>
           <Label>Text size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} /></div>
