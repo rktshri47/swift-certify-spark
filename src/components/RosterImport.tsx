@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { FileUp, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { importParticipants } from "@/lib/staff-data.functions";
+
+type UserType = "student" | "professional" | "delegate" | "volunteer";
+type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; problems: string[]; fixes: string[] };
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = []; let cell = ""; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+
+const aliases: Record<string, string[]> = {
+  name: ["name", "full name", "name english", "participant name", "name_english"],
+  nameLocal: ["hindi name", "name hindi", "name devanagari", "name_devanagari", "local name"],
+  mobile: ["mobile", "phone", "mobile number", "mobile_number", "contact", "whatsapp"],
+  email: ["email", "email address", "e-mail", "mail"],
+  organization: ["organization", "organisation", "school", "college", "institution", "organization_or_school"],
+  designation: ["designation", "grade", "class", "role", "designation_or_grade"],
+  userType: ["type", "user type", "category", "user_type"],
+};
+
+function lint(cells: string[][]): Row[] {
+  const header = (cells[0] ?? []).map((h) => h.trim().toLowerCase());
+  const col = (k: string) => header.findIndex((h) => aliases[k]!.includes(h));
+  const idx = Object.fromEntries(Object.keys(aliases).map((k) => [k, col(k)])) as Record<keyof typeof aliases, number>;
+  const seenM = new Set<string>(); const seenE = new Map<string, number>();
+  return cells.slice(1).map((r, i) => {
+    const get = (k: string) => (idx[k]! >= 0 ? (r[idx[k]!] ?? "").trim() : "");
+    const problems: string[] = []; const fixes: string[] = [];
+    const rawName = get("name").replace(/\s+/g, " ");
+    const name = rawName === rawName.toUpperCase() || rawName === rawName.toLowerCase() ? rawName.toLowerCase().replace(/\b\p{L}/gu, (m) => m.toUpperCase()) : rawName;
+    if (name !== rawName && rawName) fixes.push("name capitalised");
+    if (name.length < 2) problems.push("name missing");
+    let mobile = get("mobile").replace(/[\s\-().]/g, "");
+    if (/^0\d{10}$/.test(mobile)) mobile = mobile.slice(1);
+    if (/^91\d{10}$/.test(mobile)) mobile = `+${mobile}`;
+    if (/^[6-9]\d{9}$/.test(mobile)) { mobile = `+91${mobile}`; fixes.push("+91 added"); }
+    if (!/^\+[1-9]\d{7,14}$/.test(mobile)) problems.push("mobile invalid");
+    else if (seenM.has(mobile)) problems.push("duplicate mobile in file"); else seenM.add(mobile);
+    const email = get("email").toLowerCase().replace(/\s/g, "");
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) problems.push("email invalid");
+    else if (/@(gmial|gamil|gmai|gmal)\.com$/.test(email)) problems.push("email looks misspelt (gmail?)");
+    if (email) seenE.set(email, (seenE.get(email) ?? 0) + 1);
+    const t = get("userType").toLowerCase();
+    const userType: UserType = (["student", "professional", "delegate", "volunteer"] as const).find((x) => t.startsWith(x)) ?? "delegate";
+    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, problems, fixes };
+  });
+}
+
+export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () => void }) {
+  const run = useServerFn(importParticipants);
+  const [open, setOpen] = useState(false); const [rows, setRows] = useState<Row[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length);
+  async function onFile(f: File) {
+    setMsg("");
+    if (!/\.csv$/i.test(f.name)) return setMsg("Please choose a CSV file. In Excel use File → Save As → CSV.");
+    const parsed = lint(parseCsv(await f.text()));
+    if (!parsed.length) return setMsg("No attendee rows found. The first row must be the column titles.");
+    setRows(parsed);
+  }
+  async function submit() {
+    setBusy(true); setMsg("");
+    try {
+      const r = await run({ data: { eventId, rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType }) => ({ name, nameLocal, mobile, email, organization, designation, userType })) } });
+      if (r.ok) { setMsg(`Added ${r.added} attendees.${r.skipped ? ` Skipped ${r.skipped} already registered.` : ""}`); setRows([]); onDone(); } else setMsg(r.message);
+    } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
+  }
+  function template() {
+    const csv = "Name,Hindi name,Mobile,Email,Organization,Designation,Type\nAarav Sharma,आरव शर्मा,9876543210,aarav@example.com,Delhi Public School,Class 10,student\n";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
+  }
+  return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
+    <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import attendees</Button></DialogTrigger>
+    <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
+      <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
+      <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type (optional). Each person gets a Registration ID. No emails are sent.</p>
+      <div className="flex flex-wrap gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm"><FileUp className="size-4" />Choose CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} /></label>
+        <Button type="button" variant="ghost" size="sm" onClick={template}>Download sample file</Button>
+      </div>
+      {rows.length > 0 && <>
+        <p className="text-sm"><strong className="text-primary">{good.length} ready</strong>{bad.length > 0 && <> · <strong className="text-destructive">{bad.length} need fixing</strong> (will be left out)</>}</p>
+        <div className="max-h-80 overflow-auto rounded-md border text-xs">
+          {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
+            <span className="text-muted-foreground">#{r.line}</span>
+            <span className="min-w-0 truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>
+            <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : r.fixes.join(", ") || "OK"}</span>
+          </div>)}
+        </div>
+        <Button disabled={busy || !good.length} onClick={() => void submit()}>{busy && <LoaderCircle className="animate-spin" />}Add {good.length} attendees</Button>
+      </>}
+      {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
+    </DialogContent>
+  </Dialog>;
+}
