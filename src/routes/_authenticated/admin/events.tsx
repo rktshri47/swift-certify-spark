@@ -13,6 +13,7 @@ import { AiWriter } from "@/components/AiWriter";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
+import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
@@ -29,7 +30,7 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 function EventsAdmin() {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess();
-  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState("");
   useEffect(() => { if (data && !form) { const e = data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
 
   function pick(id: string) {
@@ -74,9 +75,28 @@ function EventsAdmin() {
       kind !== "rules" && sessions && `Sessions: ${sessions}`,
       kind === "rules" && `Include: ${form.eventType === "virtual" ? "joining on time, muting, camera etiquette" : "carrying the QR entry pass, arriving early, venue decorum"}${form.eventType === "hybrid" ? ", online etiquette" : ""}, attendance needed for certificate`,
       kind === "invite" && "Call to action: register early, get a QR entry pass and digital certificate",
+      kind !== "rules" && flyerNotes && `From flyer: ${flyerNotes}`,
     ].filter(Boolean);
     return lines.join("\n");
   }
+
+  function applyFlyer(x: FlyerEvent) {
+    if (x.highlights) setFlyerNotes(x.highlights);
+    setForm((f) => {
+      if (!f) return f;
+      const pickStr = (cur: string, v: string) => (cur.trim() ? cur : v);
+      const title = pickStr(f.title, x.title);
+      return {
+        ...f, title, slug: f.id || f.slug ? f.slug : slugify(title),
+        eventType: x.eventType ?? f.eventType,
+        startDate: pickStr(f.startDate, x.startDate), endDate: pickStr(f.endDate, x.endDate),
+        venueName: pickStr(f.venueName, x.venueName), rules: pickStr(f.rules, x.rules),
+        speakers: f.speakers.some((s) => s.name.trim()) ? f.speakers : x.speakers,
+        schedule: f.schedule.some((s) => s.title.trim()) ? f.schedule : x.schedule,
+      };
+    });
+  }
+
 
   const currentOrg = data?.organizations.find((o) => o.id === form?.organizationId);
   const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi", "ar"];
@@ -89,6 +109,7 @@ function EventsAdmin() {
       <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
     </div>
     {form && <form onSubmit={submit} className="mt-6 space-y-6">
+      <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} />
       <section className="grid gap-4 rounded-md border bg-card p-5 sm:grid-cols-2">
         <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
         <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>
