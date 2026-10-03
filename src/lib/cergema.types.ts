@@ -1,4 +1,4 @@
-export type BilingualText = { en?: string; hi?: string; ar?: string };
+export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
 export type Speaker = { name: string; role: string };
 export type ScheduleItem = { time: string; title: string };
