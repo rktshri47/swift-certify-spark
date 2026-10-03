@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { FALLBACK_LANGUAGES, LANGUAGE_CODES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
 
 type StaffContext = {
@@ -354,12 +355,26 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [] };
-    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name").order("name");
+    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
     let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
-    const [orgs, evs] = await Promise.all([orgQ, evQ]);
+    const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
-    return { organizations: orgs.data, events: evs.data };
+    const platformLanguages = resolveLanguages(null, (ps.data as any)?.default_languages);
+    return { platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
+  });
+
+export const setOrganizationLanguages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length).nullable() }).parse(i))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context);
+    const allowed = scope.platformAdmin || scope.roles.some((r) => r.organization_id === data.organizationId && r.role === "org_admin");
+    if (!allowed) return { ok: false as const, message: "Only the organization admin can change languages." };
+    const { error } = await scope.supabaseAdmin.from("organizations").update({ preferred_languages: data.languages } as any).eq("id", data.organizationId);
+    if (error) return { ok: false as const, message: "Languages could not be saved." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ action: "organization_languages_updated", organization_id: data.organizationId, performed_by: context.userId, metadata: { languages: data.languages } } as any);
+    return { ok: true as const };
   });
 
 const eventSchema = z.object({
@@ -372,9 +387,7 @@ const eventSchema = z.object({
   endDate: z.string().min(10),
   venueName: z.string().trim().max(200).nullable(),
   heroImageUrl: z.string().trim().url().max(500).nullable(),
-  descriptionEn: z.string().max(5000),
-  descriptionHi: z.string().max(5000),
-  descriptionAr: z.string().max(5000),
+  descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
   speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(50),
   schedule: z.array(z.object({ time: z.string().trim().min(1).max(40), title: z.string().trim().min(1).max(200) })).max(80),
@@ -399,7 +412,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       organization_id: data.organizationId, title: data.title, slug: data.slug, event_type: data.eventType,
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
-      description_bilingual: { en: data.descriptionEn, hi: data.descriptionHi, ar: data.descriptionAr },
+      description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
       event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "" },
       rules_and_guidelines: data.rules || null,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
@@ -459,6 +472,7 @@ const copySchema = z.object({
   eventTitle: z.string().max(200).default(""),
   audience: z.string().max(60).default(""),
   organizationId: z.string().uuid(),
+  languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).optional(),
 });
 const aiCost = { description: 5, rules: 3, invite: 3, citation: 3 } as const;
 
@@ -473,8 +487,10 @@ export const generateEventCopy = createServerFn({ method: "POST" })
     if (!org || org.wallet_balance_credits < cost) return { ok: false as const, message: `This uses ${cost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "The writing assistant is not set up yet." };
+    const langs = data.languages?.length ? data.languages : FALLBACK_LANGUAGES;
+    const langList = langs.map((c) => `"${c}" = ${langInfo(c).name} (written in its native script)`).join(", ");
     const tasks = {
-      description: 'Write an engaging event description. Return JSON {"en": string, "hi": string, "ar": string} with English, natural Hindi (Devanagari) and Arabic versions, each 90-140 words, plain text paragraphs.',
+      description: `Write an engaging event description in each of these languages: ${langList}. Each version 90-140 words, natural and fluent (not word-for-word), plain text paragraphs. Return JSON whose keys are exactly these language codes: ${JSON.stringify(Object.fromEntries(langs.map((c) => [c, "string"])))}.`,
       rules: 'Write clear, formal rules and guidelines for attendees (entry timing, ID, QR badge at the gate, conduct, certificate eligibility requires check-in). Return JSON {"text": string} with 6-9 short numbered lines.',
       invite: 'Write a friendly WhatsApp invitation message with a few emojis, under 80 words, ending with the placeholder {link}. Return JSON {"text": string}.',
       citation: 'Write one formal certificate citation line (max 25 words) for the given recipient category. You may use the placeholders {event} and {organization}. Return JSON {"text": string}.',
@@ -504,10 +520,12 @@ export const generateEventCopy = createServerFn({ method: "POST" })
     }
     const match = out.match(/\{[\s\S]*\}/);
     try {
-      const parsed = JSON.parse(match?.[0] ?? "") as { en?: string; hi?: string; ar?: string; text?: string };
+      const parsed = JSON.parse(match?.[0] ?? "") as Record<string, unknown>;
+      const descriptions: Record<string, string> = {};
+      if (data.kind === "description") for (const c of langs) if (typeof parsed[c] === "string") descriptions[c] = parsed[c] as string;
       const { data: balance, error: chargeError } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: `AI writing assistant: ${data.kind}` });
       if (chargeError) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
-      return { ok: true as const, cost, balance: balance as number, en: parsed.en ?? "", hi: parsed.hi ?? "", ar: parsed.ar ?? "", text: parsed.text ?? "" };
+      return { ok: true as const, cost, balance: balance as number, descriptions, text: typeof parsed.text === "string" ? parsed.text : "" };
     } catch { return { ok: false as const, message: "The assistant's answer was incomplete. Please try again." }; }
   });
 
