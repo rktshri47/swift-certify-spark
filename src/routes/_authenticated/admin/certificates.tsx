@@ -77,7 +77,7 @@ function DesignerPage() {
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout(t.layout); setSigned(t.signed); setOrgLogo(t.orgLogo); setMsg("");
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [] }); setSigned(t.signed); setOrgLogo(t.orgLogo); setMsg("");
     setStep(t.id ? 2 : 0);
   }, [tplQuery.data]);
 
@@ -87,7 +87,7 @@ function DesignerPage() {
   const resolve = (v: string | null) => (v && v.startsWith("asset:") ? signed[v] ?? null : v);
   const previewTemplate = useMemo(() => ({
     orientation, backgroundUrl: resolve(background),
-    layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })), logos: layout.logos.map((l) => ({ ...l, imageUrl: resolve(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) },
+    layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })), logos: (layout.logos ?? []).map((l) => ({ ...l, imageUrl: resolve(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) },
   }), [orientation, background, layout, signed]);
 
   async function uploadImage(file: File, kind: "background" | "signature" | "logo", sigIndex?: number) {
@@ -118,7 +118,7 @@ function DesignerPage() {
     try {
       const r = await copyFrom({ data: { eventId, sourceEventId } });
       if (!r.ok) return setMsg(r.message);
-      setSigned((m) => ({ ...m, ...r.signed })); setLayout(r.layout); setBackground(r.backgroundUrl); setOrientation(r.orientation);
+      setSigned((m) => ({ ...m, ...r.signed })); setLayout({ ...r.layout, logos: r.layout.logos ?? [] }); setBackground(r.backgroundUrl); setOrientation(r.orientation);
       setMsg("Design copied. Update the text and logos for this event, then save."); setStep(1);
     } catch { setMsg("The design could not be copied."); } finally { setBusy(false); }
   }
@@ -129,13 +129,13 @@ function DesignerPage() {
     setLayout((l) => ({ ...l, name: { ...l.name, color: p.ink, font: p.nameFont, y: 0.49 }, secondary: { ...l.secondary, color: p.muted, font: p.bodyFont, y: 0.57 } }));
   }
 
-  const hasLogo = (ref: string) => layout.logos.some((l) => l.imageUrl === ref);
+  const hasLogo = (ref: string) => (layout.logos ?? []).some((l) => l.imageUrl === ref);
   function toggleLogo(ref: string, label: string, on: boolean) {
     setLayout((l) => {
-      if (!on) return { ...l, logos: l.logos.filter((x) => x.imageUrl !== ref) };
-      if (l.logos.length >= 6 || l.logos.some((x) => x.imageUrl === ref)) return l;
-      const free = LOGO_SLOTS.find((s) => !l.logos.some((x) => Math.abs(x.x - s.x) < 0.05 && Math.abs(x.y - s.y) < 0.05)) ?? LOGO_SLOTS[0]!;
-      return { ...l, logos: [...l.logos, { ...free, size: 0.1, label, imageUrl: ref }] };
+      if (!on) return { ...l, logos: (l.logos ?? []).filter((x) => x.imageUrl !== ref) };
+      if ((l.logos ?? []).length >= 6 || (l.logos ?? []).some((x) => x.imageUrl === ref)) return l;
+      const free = LOGO_SLOTS.find((s) => !(l.logos ?? []).some((x) => Math.abs(x.x - s.x) < 0.05 && Math.abs(x.y - s.y) < 0.05)) ?? LOGO_SLOTS[0]!;
+      return { ...l, logos: [...(l.logos ?? []), { ...free, size: 0.1, label, imageUrl: ref }] };
     });
   }
 
@@ -162,20 +162,20 @@ function DesignerPage() {
     { key: "secondary", label: "Line under name", x: layout.secondary.x, y: layout.secondary.y, w: 0.7, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
     { key: "qr", label: "QR code", x: layout.qr.x, y: layout.qr.y, w: layout.qr.size, h: (layout.qr.size * PW) / PH, anchor: "center" },
     ...layout.signatures.map((s, i) => ({ key: `sig${i}`, label: s.name || `Signature ${i + 1}`, x: s.x, y: s.y + 0.012, w: 300 * 2 / PW, h: 230 * 2 / PH, anchor: "center" as const })),
-    ...layout.logos.map((l, i) => ({ key: `logo${i}`, label: l.label || `Logo ${i + 1}`, x: l.x, y: l.y, w: l.size, h: (l.size * PW * 0.6) / PH, anchor: "center" as const })),
+    ...(layout.logos ?? []).map((l, i) => ({ key: `logo${i}`, label: l.label || `Logo ${i + 1}`, x: l.x, y: l.y, w: l.size, h: (l.size * PW * 0.6) / PH, anchor: "center" as const })),
   ];
   function moveItem(key: string, x: number, y: number) {
     setLayout((l) => {
       if (key === "name") return { ...l, name: { ...l.name, x, y } };
       if (key === "secondary") return { ...l, secondary: { ...l.secondary, x, y } };
       if (key === "qr") return { ...l, qr: { ...l.qr, x, y } };
-      if (key.startsWith("logo")) { const i = Number(key.slice(4)); return { ...l, logos: l.logos.map((g, j) => (j === i ? { ...g, x, y } : g)) }; }
+      if (key.startsWith("logo")) { const i = Number(key.slice(4)); return { ...l, logos: (l.logos ?? []).map((g, j) => (j === i ? { ...g, x, y } : g)) }; }
       const i = Number(key.slice(3));
       return { ...l, signatures: l.signatures.map((s, j) => (j === i ? { ...s, x, y: y - 0.012 } : s)) };
     });
   }
   function centerSelected() { const it = dragItems.find((d) => d.key === target); if (it) moveItem(it.key, 0.5, it.y); }
-  const setLogo = (i: number, p: Partial<LogoItem>) => setLayout((l) => ({ ...l, logos: l.logos.map((g, j) => (j === i ? { ...g, ...p } : g)) }));
+  const setLogo = (i: number, p: Partial<LogoItem>) => setLayout((l) => ({ ...l, logos: (l.logos ?? []).map((g, j) => (j === i ? { ...g, ...p } : g)) }));
 
   const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) };
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
@@ -241,11 +241,11 @@ function DesignerPage() {
               <p className="text-xs text-muted-foreground">{"{event}"} and {"{organization}"} are replaced automatically.</p></div>
 
             <div className="space-y-2"><Label>Logos on the certificate</Label>
-              <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && layout.logos.length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
+              <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
                 action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); setMsg("Main logo saved for all events of this organization."); }} /></label>} />
-              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && layout.logos.length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <span className="text-xs text-muted-foreground">No logo</span> : null} />)}
-              {layout.logos.filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
-              <label className={`flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-2 text-xs ${layout.logos.length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add another logo for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
+              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <span className="text-xs text-muted-foreground">No logo</span> : null} />)}
+              {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
+              <label className={`flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-2 text-xs ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add another logo for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
               <p className="text-xs text-muted-foreground">Add co-hosts and sponsors with their logos on the Events page — they appear here automatically. PNG with a clear background looks best. Up to 6 logos.</p>
             </div>
 
@@ -276,7 +276,7 @@ function DesignerPage() {
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
                 <p className="text-xs text-muted-foreground">Change the wording in step 2.</p></>}
               {target === "qr" && <><Label>Size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /><p className="text-xs text-muted-foreground">Scanning it opens the certificate's verification page.</p></>}
-              {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = layout.logos[i]; return g ? <><Label>Size</Label><Slider min={0.03} max={0.4} step={0.005} value={[g.size]} onValueChange={(v) => setLogo(i, { size: v[0] ?? 0.1 })} />
+              {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = (layout.logos ?? [])[i]; return g ? <><Label>Size</Label><Slider min={0.03} max={0.4} step={0.005} value={[g.size]} onValueChange={(v) => setLogo(i, { size: v[0] ?? 0.1 })} />
                 <Button size="sm" variant="ghost" onClick={() => { setTarget("name"); toggleLogo(g.imageUrl, "", false); }}><Trash2 />Remove logo</Button></> : null; })()}
               {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Drag to move. Edit the name, title or signature picture in step 2.</p>}
             </div>
