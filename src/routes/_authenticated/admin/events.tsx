@@ -10,7 +10,10 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AiWriter } from "@/components/AiWriter";
-import { completeEventAndNotify, getEventEditorData, saveEvent } from "@/lib/staff-data.functions";
+import { useStaffAccess } from "@/components/StaffAccessGate";
+import { langInfo } from "@/lib/languages";
+import { LangPickers } from "@/components/LanguagePickers";
+import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
   head: () => ({ meta: [{ title: "Manage events — CerGeMA" }, { name: "description", content: "Create and edit CerGeMA event pages." }, { property: "og:title", content: "Manage events — CerGeMA" }, { property: "og:description", content: "Create and edit CerGeMA event pages." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -18,21 +21,21 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
 });
 
 type Speaker = { name: string; role: string }; type Slot = { time: string; title: string };
-type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptionEn: string; descriptionHi: string; descriptionAr: string; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean };
+type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean };
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptionEn: "", descriptionHi: "", descriptionAr: "", rules: "", speakers: [], schedule: [], videoTeaserUrl: "", isPublished: false, isRegistrationOpen: true, isCompleted: false });
+const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", isPublished: false, isRegistrationOpen: true, isCompleted: false });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 function EventsAdmin() {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() });
+  const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess();
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   useEffect(() => { if (data && !form) { const e = data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
 
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
-    const d = (e.description_bilingual ?? {}) as { en?: string; hi?: string; ar?: string }; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string };
-    setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptionEn: d.en ?? "", descriptionHi: d.hi ?? "", descriptionAr: d.ar ?? "", rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
+    const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string };
+    setForm({ id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed });
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
 
@@ -75,6 +78,9 @@ function EventsAdmin() {
     return lines.join("\n");
   }
 
+  const currentOrg = data?.organizations.find((o) => o.id === form?.organizationId);
+  const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi", "ar"];
+  const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
@@ -93,11 +99,10 @@ function EventsAdmin() {
         <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
         <Field label="Cover image link (https://…)"><Input type="url" value={form.heroImageUrl} onChange={(e) => set("heroImageUrl", e.target.value)} /></Field>
       </section>
-      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label="AI write (3 languages)" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptionEn: r.en || f.descriptionEn, descriptionHi: r.hi || f.descriptionHi, descriptionAr: r.ar || f.descriptionAr })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
-        <Tabs defaultValue="en" className="mt-3"><TabsList><TabsTrigger value="en">English</TabsTrigger><TabsTrigger value="hi">हिन्दी</TabsTrigger><TabsTrigger value="ar">العربية</TabsTrigger></TabsList>
-          <TabsContent value="en"><Textarea rows={6} value={form.descriptionEn} onChange={(e) => set("descriptionEn", e.target.value)} /></TabsContent>
-          <TabsContent value="hi"><Textarea lang="hi" rows={6} value={form.descriptionHi} onChange={(e) => set("descriptionHi", e.target.value)} /></TabsContent>
-          <TabsContent value="ar"><Textarea lang="ar" dir="rtl" rows={6} value={form.descriptionAr} onChange={(e) => set("descriptionAr", e.target.value)} /></TabsContent>
+      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
+        <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
+        <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
+          {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
         </Tabs>
         <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
         <div className="mt-4"><Field label="Teaser video link"><Input type="url" value={form.videoTeaserUrl} onChange={(e) => set("videoTeaserUrl", e.target.value)} /></Field></div>
@@ -125,4 +130,20 @@ function ListEditor({ title, items, keys, labels, onChange }: { title: string; i
   return <section className="rounded-md border bg-card p-5"><div className="flex items-center"><h2 className="mr-auto font-semibold">{title}</h2><Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, { [keys[0]]: "", [keys[1]]: "" }])}><Plus />Add</Button></div>
     <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet — this section stays hidden on the event page.</p>}
       {items.map((it, i) => <div key={i} className="flex gap-2">{keys.map((k, j) => <Input key={k} placeholder={labels[j]} value={it[k] ?? ""} className={j === 0 ? "w-40 shrink-0" : ""} onChange={(e) => onChange(items.map((x, xi) => xi === i ? { ...x, [k]: e.target.value } : x))} />)}<Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, xi) => xi !== i))}><Trash2 /></Button></div>)}</div></section>;
+}
+
+type LangOrg = { id: string; name: string; customLanguages: string[] | null; languages: string[] };
+function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | undefined; platformLanguages: string[]; canEdit: boolean }) {
+  const saveLangs = useServerFn(setOrganizationLanguages); const qc = useQueryClient();
+  const [open, setOpen] = useState(false); const [useDefault, setUseDefault] = useState(true); const [pick, setPick] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  useEffect(() => { setUseDefault(!org?.customLanguages); setPick(org?.customLanguages ?? platformLanguages); setMsg(""); }, [org?.id, org?.customLanguages?.join()]);
+  if (!org) return null;
+  async function save() { if (!org) return; setBusy(true); setMsg("");
+    try { const r = await saveLangs({ data: { organizationId: org.id, languages: useDefault ? null : pick } }); if (r.ok) { setMsg("Languages saved."); setOpen(false); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message); }
+    catch { setMsg("Languages could not be saved."); } finally { setBusy(false); } }
+  return <div className="mt-2 text-xs text-muted-foreground"><span>Languages for {org.name}: {org.languages.map((c) => langInfo(c).name).join(", ")}{org.customLanguages ? "" : " (platform default)"}</span>
+    {canEdit && !open && <Button type="button" variant="link" size="sm" className="h-auto px-2 text-xs" onClick={() => setOpen(true)}>Change</Button>}{msg && <span className="ml-2">{msg}</span>}
+    {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
+      {!useDefault && <LangPickers value={pick} onChange={setPick} />}
+      <div className="flex gap-2"><Button type="button" size="sm" disabled={busy || (!useDefault && !pick.length)} onClick={() => void save()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save languages</Button><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div></div>}</div>;
 }

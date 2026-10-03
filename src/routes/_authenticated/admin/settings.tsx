@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { getAdminSettings, saveAdminSettings } from "@/lib/platform-admin.functions";
+import { LangPickers } from "@/components/LanguagePickers";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({ meta: [{ title: "Platform settings | CerGeMA" }, { name: "description", content: "Manage CerGeMA certificate quotas, credit rates and recharge packs." }, { property: "og:title", content: "CerGeMA Platform Settings" }, { property: "og:description", content: "Manage certificate quotas and credit rates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; rate: number; packs: Pack[] };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; rate: number; packs: Pack[]; languages: string[] };
 
 function Row({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; fmt?: (n: number) => string }) {
   return <div className="mt-6"><div className="flex justify-between text-sm"><label>{label}</label><strong>{fmt ? fmt(value) : value.toLocaleString()}</strong></div><Slider value={[value]} onValueChange={(v) => onChange(v[0] ?? value)} min={min} max={max} step={step} className="mt-3" /></div>;
@@ -40,6 +41,7 @@ function SettingsPage() {
         <Row label="Enterprise" value={s.enterprise} min={0} max={100000} step={500} onChange={(n) => set({ enterprise: n })} />
         <Row label="Credit to INR rate" value={s.rate} min={0.5} max={2} step={0.05} onChange={(n) => set({ rate: n })} fmt={(n) => `₹${n.toFixed(2)}`} />
       </section>
+      <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Default languages</h2><p className="mb-4 text-sm text-muted-foreground">Used for event descriptions and the AI writer everywhere, unless an organization picks its own.</p><LangPickers value={s.languages} onChange={(v) => set({ languages: v })} /></section>
       <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Recharge packs</h2><div className="mt-4 space-y-3">{s.packs.map((p, i) => <div key={i} className="grid grid-cols-[1fr_1fr_1.3fr_auto] items-end gap-2"><label className="text-xs">Price ₹<Input type="number" value={p.amount_inr} onChange={(e) => setPack(i, { amount_inr: Number(e.target.value) })} /></label><label className="text-xs">Credits<Input type="number" value={p.credits} onChange={(e) => setPack(i, { credits: Number(e.target.value) })} /></label><label className="text-xs">Label<Input value={p.bonus_label} maxLength={40} onChange={(e) => setPack(i, { bonus_label: e.target.value })} /></label><Button variant="ghost" size="icon" aria-label="Remove pack" disabled={s.packs.length <= 1} onClick={() => set({ packs: s.packs.filter((_, j) => j !== i) })}><Trash2 /></Button></div>)}</div>
         <Button variant="outline" className="mt-3" disabled={s.packs.length >= 6} onClick={() => set({ packs: [...s.packs, { amount_inr: 100, credits: 100, bonus_label: "" }] })}><Plus />Add pack</Button></section>
       <Button className="mt-6" disabled={saving} onClick={() => void submit()}>{saving ? <LoaderCircle className="animate-spin" /> : <Save />}Save changes</Button>{msg && <p role="status" className="mt-3 text-sm text-muted-foreground">{msg}</p>}

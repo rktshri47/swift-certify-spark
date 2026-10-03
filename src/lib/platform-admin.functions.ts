@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { scopeFor } from "./wallet.functions";
+import { LANGUAGE_CODES, resolveLanguages } from "./languages";
 
 const TIERS = ["free_community", "pay_per_event", "institutional_pro", "enterprise"] as const;
 const packSchema = z.object({ amount_inr: z.number().int().min(1).max(1000000), credits: z.number().int().min(1).max(10000000), bonus_label: z.string().max(40) });
@@ -21,16 +22,16 @@ export const getAdminSettings = createServerFn({ method: "GET" }).middleware([re
   const { data, error } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   if (error) throw new Error("Settings could not be loaded.");
   return { free: data.default_free_tier_monthly_quota, payPerEvent: data.default_pay_per_event_quota, pro: data.default_institutional_pro_quota,
-    enterprise: data.default_enterprise_quota, rate: Number(data.credit_to_inr_rate), packs: data.credit_recharge_packs as z.infer<typeof packSchema>[] };
+    enterprise: data.default_enterprise_quota, rate: Number(data.credit_to_inr_rate), packs: data.credit_recharge_packs as z.infer<typeof packSchema>[], languages: resolveLanguages(null, (data as any).default_languages) };
 });
 
 export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
-    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6) }).parse(i))
+    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length, "Pick different languages.") }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
     const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent,
-      default_institutional_pro_quota: data.pro, default_enterprise_quota: data.enterprise, credit_to_inr_rate: data.rate, credit_recharge_packs: data.packs }).eq("id", "global_config");
+      default_institutional_pro_quota: data.pro, default_enterprise_quota: data.enterprise, credit_to_inr_rate: data.rate, credit_recharge_packs: data.packs, default_languages: data.languages } as any).eq("id", "global_config");
     if (error) throw new Error("Settings could not be saved.");
     await s.supabaseAdmin.from("audit_logs").insert({ action: "platform_settings_updated", performed_by: context.userId, metadata: data } as any);
     return { ok: true };

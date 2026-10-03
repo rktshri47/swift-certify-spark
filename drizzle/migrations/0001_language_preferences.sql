@@ -1,0 +1,2 @@
+ALTER TABLE public.platform_settings ADD COLUMN IF NOT EXISTS default_languages jsonb NOT NULL DEFAULT '["en","hi","ar"]'::jsonb;
+ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS preferred_languages jsonb;
