@@ -13,3 +13,4 @@
 - Keep public event and certificate pages outside the authenticated layout, while staff operations live under the integration-managed `_authenticated` layout, because public sharing and staff authorization have different caching and security needs.
 - Treat certificate integrity as server-issued: the browser renders stored hashes but never receives signing secrets, because client-visible secrets cannot prove authenticity.
 - Store only minimal attendee roster fields offline and reconcile check-ins through authenticated server functions, because offline devices are not authoritative.
+- Event co-hosts/sponsors (name, role, private logo ref) live in events.sponsors and the organization's main logo in organizations.logo_url; certificate layouts reference logos by storage ref so one upload feeds every event's design.
