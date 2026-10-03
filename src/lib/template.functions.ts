@@ -22,25 +22,68 @@ async function requireManager(supabase: any, userId: string, eventId: string) {
   return { supabaseAdmin, event };
 }
 
+type Partner = { name: string; role: string; logoUrl: string | null };
+export function readPartners(v: unknown): Partner[] {
+  return (Array.isArray(v) ? v : []).filter((p) => p && typeof p.name === "string").slice(0, 8)
+    .map((p: any) => ({ name: String(p.name).slice(0, 120), role: String(p.role ?? "").slice(0, 80), logoUrl: typeof p.logoUrl === "string" ? p.logoUrl : null }));
+}
+
 export const getEventTemplate = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await requireManager(context.supabase, context.userId, data.eventId);
-    const { data: row } = await supabaseAdmin.from("certificate_templates")
-      .select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
-      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const [{ data: row }, { data: ev }, { data: org }, { data: siblings }] = await Promise.all([
+      supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
+        .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
+      supabaseAdmin.from("organizations").select("logo_url").eq("id", event!.organization_id).maybeSingle(),
+      supabaseAdmin.from("certificate_templates").select("event_id,title,events!inner(title)").eq("organization_id", event!.organization_id).neq("event_id", data.eventId).order("updated_at", { ascending: false }).limit(50),
+    ]);
     const layout = parseLayout(row?.canvas_schema);
+    const partners = readPartners(ev?.sponsors);
+    const orgLogo = (org?.logo_url ?? null) as string | null;
     const { signRefs } = await import("./template-assets.server");
-    const signed = await signRefs(supabaseAdmin, [row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl)]);
+    const signed = await signRefs(supabaseAdmin, [row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
+    const seen = new Set<string>();
+    const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
-      signed,
+      signed, partners, orgLogo, otherDesigns,
       id: row?.id ?? null,
       title: row?.title ?? "Participation certificate",
       orientation: (row?.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",
       backgroundUrl: row?.background_image_url ?? null,
       layout,
     };
+  });
+
+/** Copy another event's design (same organization) into the editor. Nothing is saved until the user clicks Save. */
+export const copyEventTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), sourceEventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const target = await requireManager(context.supabase, context.userId, data.eventId);
+    const source = await requireManager(context.supabase, context.userId, data.sourceEventId);
+    if (target.event!.organization_id !== source.event!.organization_id) return { ok: false as const, message: "You can only copy designs within the same organization." };
+    const { data: row } = await source.supabaseAdmin.from("certificate_templates").select("orientation,background_image_url,canvas_schema").eq("event_id", data.sourceEventId)
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (!row) return { ok: false as const, message: "That event has no saved design yet." };
+    const layout = parseLayout(row.canvas_schema);
+    const { signRefs } = await import("./template-assets.server");
+    const signed = await signRefs(source.supabaseAdmin, [row.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl)]);
+    return { ok: true as const, signed, layout, backgroundUrl: row.background_image_url as string | null, orientation: (row.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait" };
+  });
+
+/** Save the organization's main logo so every event can reuse it. */
+export const setOrganizationLogo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), ref: z.string().regex(/^asset:[\w\-./]+$/).max(300) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const { error } = await supabaseAdmin.from("organizations").update({ logo_url: data.ref }).eq("id", event!.organization_id);
+    if (error) return { ok: false as const, message: "The logo could not be saved." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "organization_logo_updated", organization_id: event!.organization_id, performed_by: context.userId, metadata: {} });
+    return { ok: true as const };
   });
 
 export const saveEventTemplate = createServerFn({ method: "POST" })
@@ -63,7 +106,7 @@ export const saveEventTemplate = createServerFn({ method: "POST" })
 export const uploadTemplateImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
-    eventId: z.string().uuid(), kind: z.enum(["background", "signature"]),
+    eventId: z.string().uuid(), kind: z.enum(["background", "signature", "logo"]),
     contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(4_200_000),
   }).parse(input))
   .handler(async ({ data, context }) => {
