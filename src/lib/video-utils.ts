@@ -16,7 +16,7 @@ export function parseVideoUrl(raw: string | null | undefined): ParsedVideo | nul
   }
   if (host.endsWith("youtube.com") || host === "youtube-nocookie.com") {
     const parts = url.pathname.split("/").filter(Boolean);
-    const id = ytId(url.searchParams.get("v")) ?? (["shorts", "embed", "live", "v"].includes(parts[0]) ? ytId(parts[1]) : null);
+    const id = ytId(url.searchParams.get("v")) ?? (["shorts", "embed", "live", "v"].includes(parts[0] ?? "") ? ytId(parts[1]) : null);
     if (id) return { kind: "iframe", provider: "YouTube", src: `https://www.youtube-nocookie.com/embed/${id}` };
     return { kind: "invalid", reason: "Open the YouTube video itself and copy its link." };
   }
