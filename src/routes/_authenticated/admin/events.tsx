@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AiWriter } from "@/components/AiWriter";
 import { useStaffAccess } from "@/components/StaffAccessGate";
-import { LANGUAGES, langInfo } from "@/lib/languages";
+import { langInfo } from "@/lib/languages";
+import { LangPickers } from "@/components/LanguagePickers";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
@@ -132,11 +133,6 @@ function ListEditor({ title, items, keys, labels, onChange }: { title: string; i
 }
 
 type LangOrg = { id: string; name: string; customLanguages: string[] | null; languages: string[] };
-function LangPickers({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const labels = ["Language 1 (primary)", "Language 2", "Language 3"];
-  return <div className="grid gap-2 sm:grid-cols-3">{labels.map((l, i) => <label key={l} className="text-xs text-muted-foreground">{l}<Select value={value[i] ?? "none"} onValueChange={(v) => { const n = [...value]; if (v === "none") n.splice(i, 1); else n[i] = v; onChange(n.filter(Boolean)); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{i > 0 && <SelectItem value="none">— None —</SelectItem>}{LANGUAGES.filter((x) => x.code === value[i] || !value.includes(x.code)).map((x) => <SelectItem key={x.code} value={x.code}>{x.name} · {x.native}</SelectItem>)}</SelectContent></Select></label>)}</div>;
-}
-export { LangPickers };
 function OrgLanguages({ org, platformLanguages, canEdit }: { org?: LangOrg; platformLanguages: string[]; canEdit: boolean }) {
   const saveLangs = useServerFn(setOrganizationLanguages); const qc = useQueryClient();
   const [open, setOpen] = useState(false); const [useDefault, setUseDefault] = useState(true); const [pick, setPick] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
