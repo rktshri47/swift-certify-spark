@@ -22,3 +22,4 @@
 - [x] Self-service mobile update (/update-contact) and CSV attendee import with checks
 - [ ] Real Razorpay payments (blocked: waiting for live keys)
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
+- [ ] AI teaser video generation (credits) — deferred by user
