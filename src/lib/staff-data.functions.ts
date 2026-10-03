@@ -458,14 +458,19 @@ const copySchema = z.object({
   keywords: z.string().trim().min(3).max(1500),
   eventTitle: z.string().max(200).default(""),
   audience: z.string().max(60).default(""),
+  organizationId: z.string().uuid(),
 });
+const aiCost = { description: 5, rules: 3, invite: 3, citation: 3 } as const;
 
 export const generateEventCopy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => copySchema.parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
-    if (!scope.platformAdmin && !scope.roles.some((r) => managerRoles.includes(r.role))) return { ok: false as const, message: "Only event organizers can use the writing assistant." };
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "Only event organizers can use the writing assistant." };
+    const cost = aiCost[data.kind];
+    const { data: org } = await scope.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
+    if (!org || org.wallet_balance_credits < cost) return { ok: false as const, message: `This uses ${cost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "The writing assistant is not set up yet." };
     const tasks = {
@@ -500,6 +505,8 @@ export const generateEventCopy = createServerFn({ method: "POST" })
     const match = out.match(/\{[\s\S]*\}/);
     try {
       const parsed = JSON.parse(match?.[0] ?? "") as { en?: string; hi?: string; ar?: string; text?: string };
-      return { ok: true as const, en: parsed.en ?? "", hi: parsed.hi ?? "", ar: parsed.ar ?? "", text: parsed.text ?? "" };
+      const { data: balance, error: chargeError } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: `AI writing assistant: ${data.kind}` });
+      if (chargeError) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+      return { ok: true as const, cost, balance: balance as number, en: parsed.en ?? "", hi: parsed.hi ?? "", ar: parsed.ar ?? "", text: parsed.text ?? "" };
     } catch { return { ok: false as const, message: "The assistant's answer was incomplete. Please try again." }; }
   });
