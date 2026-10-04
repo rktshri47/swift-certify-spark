@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Staff sign in — CerGeMA" }, { name: "description", content: "Sign in to manage CerGeMA events and certificates." }] }),
+  head: () => ({ meta: [{ title: "Sign in — CerGeMA" }, { name: "description", content: "Sign in to see your CerGeMA events, entry passes and certificates." }, { property: "og:title", content: "Sign in — CerGeMA" }, { property: "og:description", content: "Your events, entry passes and certificates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AuthPage,
 });
 
@@ -30,10 +30,10 @@ function AuthPage() {
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setMessage(error.message);
-      else void navigate({ to: "/admin" });
+      else void navigate({ to: "/dashboard" });
     } else if (mode === "signup") {
       const { error } = await supabase.auth.signUp({ email, password });
-      setMessage(error ? error.message : "Check your email to confirm your staff account.");
+      setMessage(error ? error.message : "Check your email to confirm your account.");
     } else {
       await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
       setMessage("If an account uses this email, a password reset link has been sent. Check your inbox.");
@@ -42,7 +42,7 @@ function AuthPage() {
   }
 
   const switchTo = (m: Mode) => { setMode(m); setMessage(""); };
-  const title = mode === "login" ? "Welcome back" : mode === "signup" ? "Create staff account" : "Reset your password";
+  const title = mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";
 
   return (
     <main className="grid min-h-screen place-items-center bg-muted/50 px-4 py-10">
@@ -52,12 +52,12 @@ function AuthPage() {
           <span className="grid size-11 place-items-center rounded-md bg-primary/10 text-primary"><LockKeyhole /></span>
           <h1 className="mt-4 font-display text-3xl font-semibold">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {mode === "forgot" ? "Enter your email and we'll send you a reset link." : "Authorized organizers and volunteers only."}
+            {mode === "forgot" ? "Enter your email and we'll send you a reset link." : "Participants see their events and certificates; organizers also get the staff workspace."}
           </p>
         </div>
         <form onSubmit={submit} className="mt-7 space-y-4">
           <div>
-            <Label htmlFor="email">Work email</Label>
+            <Label htmlFor="email">Email</Label>
             <Input id="email" name="email" type="email" required className="mt-1.5 h-11" />
           </div>
           {mode !== "forgot" && (
@@ -81,7 +81,7 @@ function AuthPage() {
           <button className="mt-5 w-full text-sm text-primary" onClick={() => switchTo("login")}>Back to sign in</button>
         ) : (
           <button className="mt-5 w-full text-sm text-primary" onClick={() => switchTo(mode === "login" ? "signup" : "login")}>
-            {mode === "login" ? "Need a staff account? Sign up" : "Already registered? Sign in"}
+            {mode === "login" ? "New here? Create an account" : "Already registered? Sign in"}
           </button>
         )}
       </section>
