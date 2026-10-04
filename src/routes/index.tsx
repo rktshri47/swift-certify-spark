@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, CheckCircle2, MapPin, QrCode, ShieldCheck, Sparkles } from "lucide-react";
 import { listPublicEvents } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
@@ -11,6 +11,10 @@ export const Route = createFileRoute("/")({
   loader: () => listPublicEvents(),
   head: () => ({ meta: [{ title: "CerGeMA — Smart Events, Instant Certificates" }, { name: "description", content: "Discover events, register in minutes, and access secure bilingual certificates." }, { property: "og:title", content: "CerGeMA — Smart Events, Instant Certificates" }, { property: "og:description", content: "A trusted event registration, check-in, and certificate platform." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Index,
+  errorComponent: ({ reset }) => {
+    const router = useRouter();
+    return <div className="min-h-screen pb-20"><PublicHeader/><main className="mx-auto max-w-md px-4 py-20 text-center"><h1 className="font-display text-2xl font-semibold">Events couldn't load</h1><p className="mt-2 text-sm text-muted-foreground">Check your connection and try again.</p><Button className="mt-6" onClick={() => { reset(); void router.invalidate(); }}>Try again</Button></main><MobileBar/></div>;
+  },
 });
 
 function Index() {
