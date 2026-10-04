@@ -198,13 +198,13 @@ export const getMyAccount = createServerFn({ method: "GET" })
     if (!email) return { email, roles, registrations: [] as MyRegistration[] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,email,name_english,checkin_status,certificate_issued_at,events!inner(title,slug,start_date,end_date,venue,is_completed,is_published,organizations!inner(name))")
+      .select("id,certificate_id,email,name_english,checkin_status,certificate_issued_at,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,organizations!inner(name))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
       .order("created_at", { ascending: false }).limit(200);
     const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
-      startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue,
+      startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue_name,
       checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
     }));
     return { email, roles, registrations };
