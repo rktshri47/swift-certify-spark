@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { CertificateTemplate } from "./certificate-template";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -133,10 +134,13 @@ export const issueCertificate = createServerFn({ method: "POST" })
     if (!item) return { ok: false, message: "Certificate not found." };
     if (item.status === "event_not_completed") return { ok: false, message: "Your certificate will be available after the event ends." };
     if (item.status === "not_checked_in") return { ok: false, message: "Certificates are issued only to attendees who checked in." };
+    return issueForParticipant(supabaseAdmin, data.participantId, signingKey);
+  });
 
+async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
       .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,events!inner(title,organizations!inner(name))")
-      .eq("id", data.participantId).single();
+      .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
     let hash = p.data.certificate_hash_sha256; let issuedAt = p.data.certificate_issued_at;
     if (!hash || !issuedAt) {
@@ -172,4 +176,51 @@ export const issueCertificate = createServerFn({ method: "POST" })
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.events.organizations.name, hash, issuedAt,
     }, template };
+}
+
+export type MyRegistration = {
+  participantId: string; registrationId: string; name: string; eventTitle: string; eventSlug: string;
+  organizationName: string; startDate: string; endDate: string; venue: string | null;
+  checkedIn: boolean; isCompleted: boolean; issued: boolean;
+};
+
+function claimEmail(claims: Record<string, unknown>) {
+  return typeof claims["email"] === "string" ? claims["email"].toLowerCase() : "";
+}
+
+/** Signed-in user's own registrations, matched by their verified account email. */
+export const getMyAccount = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const email = claimEmail(context.claims);
+    const { data: roleRows } = await context.supabase.from("user_roles").select("role,organization_id,organizations(name)").eq("user_id", context.userId);
+    const roles = (roleRows ?? []).map((r) => ({ role: r.role, organization: (r.organizations as { name: string } | null)?.name ?? null }));
+    if (!email) return { email, roles, registrations: [] as MyRegistration[] };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("participants")
+      .select("id,certificate_id,email,name_english,checkin_status,certificate_issued_at,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,organizations!inner(name))")
+      .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
+      .order("created_at", { ascending: false }).limit(200);
+    const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
+      participantId: p.id, registrationId: p.certificate_id, name: p.name_english,
+      eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
+      startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue_name,
+      checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
+    }));
+    return { email, roles, registrations };
+  });
+
+export const openMyCertificate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const signingKey = process.env["CERGEMA_CERTIFICATE_SIGNING_KEY"];
+    if (!signingKey) return { ok: false as const, message: "Certificate downloads are temporarily unavailable." };
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const p = await supabaseAdmin.from("participants").select("email,checkin_status,events!inner(is_completed,is_published)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email || !p.data.events.is_published) return { ok: false as const, message: "Certificate not found." };
+    if (!p.data.events.is_completed) return { ok: false as const, message: "Your certificate will be available after the event ends." };
+    if (!p.data.checkin_status) return { ok: false as const, message: "Certificates are issued only to attendees who checked in." };
+    return issueForParticipant(supabaseAdmin, data.participantId, signingKey);
   });

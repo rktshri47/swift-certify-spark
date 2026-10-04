@@ -17,6 +17,7 @@ import { Route as GateRouteImport } from './routes/gate'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UpdateContactRouteImport } from './routes/update-contact'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
@@ -67,6 +68,11 @@ const UpdateContactRoute = UpdateContactRouteImport.update({
 const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const EventsSlugRoute = EventsSlugRouteImport.update({
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/dashboard': typeof AuthenticatedDashboardRoute
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/gate': typeof GateRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/events/$slug': typeof EventsSlugRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/_authenticated/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/update-contact'
     | '/admin'
+    | '/dashboard'
     | '/events/$slug'
     | '/verify/$certificateId'
     | '/admin/certificates'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/gate'
     | '/reset-password'
     | '/update-contact'
+    | '/dashboard'
     | '/events/$slug'
     | '/verify/$certificateId'
     | '/admin/certificates'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/update-contact'
     | '/_authenticated/admin'
+    | '/_authenticated/dashboard'
     | '/events/$slug'
     | '/verify/$certificateId'
     | '/_authenticated/admin/certificates'
@@ -335,6 +347,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/events/$slug': {
@@ -456,10 +475,12 @@ const AuthenticatedAdminRouteRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
