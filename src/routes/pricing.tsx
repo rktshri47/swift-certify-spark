@@ -9,7 +9,7 @@ const n = (v: number | null, suffix: string) => (v == null ? "—" : `${v.toLoca
 function compareRows(l: PlanLimits): { label: string; values: (string | boolean)[] }[] {
   return [
     { label: "Free certificates", values: [n(l.free, "/ month"), n(l.payPerEvent, "for the event"), n(l.pro, "/ month"), l.enterprise == null ? "Custom" : `${n(l.enterprise, "+ / month")}`] },
-    { label: "Price", values: ["₹0", "₹799 per event", "₹9,999 per year", "Custom"] },
+    { label: "Price", values: ["₹0", `${rupees(l.pricePayPerEvent)} per event`, `${rupees(l.pricePro)} per year`, "Custom"] },
     { label: "Number of events", values: ["Unlimited", "One", "Unlimited", "Unlimited"] },
     { label: "Online registration & phone-scan entry", values: [true, true, true, true] },
     { label: "Certificates anyone can check online", values: [true, true, true, true] },

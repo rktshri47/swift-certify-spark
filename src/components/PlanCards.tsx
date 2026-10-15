@@ -3,16 +3,17 @@ import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export type PlanLimits = { free: number | null; payPerEvent: number | null; pro: number | null; enterprise: number | null };
+export type PlanLimits = { free: number | null; payPerEvent: number | null; pro: number | null; enterprise: number | null; pricePayPerEvent?: number | null; pricePro?: number | null };
 const fmt = (n: number | null) => (n == null ? null : n.toLocaleString("en-IN"));
+export const rupees = (n: number | null | undefined) => (n == null ? "—" : `₹${n.toLocaleString("en-IN")}`);
 
 export function PlanCards({ limits }: { limits: PlanLimits }) {
   const plans = [
     { name: "Free", price: "₹0", per: "forever", for: "Students, clubs, NGOs and small workshops", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
       items: ["Unlimited events", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
-    { name: "Pay per event", price: "₹799", per: "per event", for: "A single seminar, workshop or fest", limit: fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`,
+    { name: "Pay per event", price: rupees(limits.pricePayPerEvent), per: "per event", for: "A single seminar, workshop or fest", limit: fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`,
       items: ["Everything in Free", "No CerGeMA mark", "Your logo and partner logos", "Up to 3 signatures"], cta: "Plan an event", highlight: false },
-    { name: "Institution Pro", price: "₹9,999", per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,
+    { name: "Institution Pro", price: rupees(limits.pricePro), per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,
       items: ["Unlimited events all year", "Team of coordinators", "Registration form on your own website", "Saved designs for every department", "Bonus AI credits"], cta: "Choose Pro", highlight: true },
     { name: "Enterprise", price: "Custom", per: "yearly agreement", for: "Universities, government and large networks", limit: fmt(limits.enterprise) && `${fmt(limits.enterprise)}+ certificates every month`,
       items: ["Everything in Pro", "Your own web address", "Dedicated onboarding & support", "Custom limits"], cta: "Talk to us", highlight: false },
