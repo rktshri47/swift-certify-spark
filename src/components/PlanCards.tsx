@@ -1,0 +1,29 @@
+import { Link } from "@tanstack/react-router";
+import { Check } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+export type PlanLimits = { free: number | null; payPerEvent: number | null; pro: number | null; enterprise: number | null };
+const fmt = (n: number | null) => (n == null ? null : n.toLocaleString("en-IN"));
+
+export function PlanCards({ limits }: { limits: PlanLimits }) {
+  const plans = [
+    { name: "Free", price: "₹0", per: "forever", for: "Students, clubs, NGOs and small workshops", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
+      items: ["Unlimited events", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
+    { name: "Pay per event", price: "₹799", per: "per event", for: "A single seminar, workshop or fest", limit: fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`,
+      items: ["Everything in Free", "No CerGeMA mark", "Your logo and partner logos", "Up to 3 signatures"], cta: "Plan an event", highlight: false },
+    { name: "Institution Pro", price: "₹9,999", per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,
+      items: ["Unlimited events all year", "Team of coordinators", "Registration form on your own website", "Saved designs for every department", "Bonus AI credits"], cta: "Choose Pro", highlight: true },
+    { name: "Enterprise", price: "Custom", per: "yearly agreement", for: "Universities, government and large networks", limit: fmt(limits.enterprise) && `${fmt(limits.enterprise)}+ certificates every month`,
+      items: ["Everything in Pro", "Your own web address", "Dedicated onboarding & support", "Custom limits"], cta: "Talk to us", highlight: false },
+  ];
+  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{plans.map((p) => <div key={p.name} className={`flex flex-col rounded-md border bg-card p-6 ${p.highlight ? "border-primary shadow-xl ring-1 ring-primary" : ""}`}>
+    {p.highlight && <Badge className="mb-3 w-fit">Most popular</Badge>}
+    <h3 className="text-lg font-semibold">{p.name}</h3>
+    <p className="mt-1 text-sm text-muted-foreground">{p.for}</p>
+    <p className="mt-4"><span className="font-display text-3xl font-semibold">{p.price}</span> <span className="text-sm text-muted-foreground">{p.per}</span></p>
+    {p.limit && <p className="mt-3 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary">{p.limit}</p>}
+    <ul className="mt-4 flex-1 space-y-2 text-sm">{p.items.map((it) => <li key={it} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary"/>{it}</li>)}</ul>
+    <Button asChild className="mt-6" variant={p.highlight ? "default" : "outline"}><Link to="/auth">{p.cta}</Link></Button>
+  </div>)}</div>;
+}
