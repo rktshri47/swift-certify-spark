@@ -3,6 +3,7 @@ import { HeartHandshake, Languages, ShieldCheck, Users } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { Button } from "@/components/ui/button";
+import { AiShowcase } from "@/components/AiShowcase";
 
 export const Route = createFileRoute("/about")({
   head: () => ({ meta: [{ title: "About CerGeMA — by Mangal Hands" }, { name: "description", content: "CerGeMA helps colleges, NGOs and organizers run events and give every participant a genuine, verifiable certificate." }, { property: "og:title", content: "About CerGeMA — by Mangal Hands" }, { property: "og:description", content: "Why we built CerGeMA and how it helps institutions run events with less effort." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://cergema.mangalhands.com/about" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://cergema.mangalhands.com/about" }] }),
