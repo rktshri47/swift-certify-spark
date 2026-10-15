@@ -2,13 +2,38 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
-import { PlanCards } from "@/components/PlanCards";
+import { PlanCards, type PlanLimits } from "@/components/PlanCards";
+import { Check, Minus } from "lucide-react";
+
+const n = (v: number | null, suffix: string) => (v == null ? "—" : `${v.toLocaleString("en-IN")} ${suffix}`);
+function compareRows(l: PlanLimits): { label: string; values: (string | boolean)[] }[] {
+  return [
+    { label: "Free certificates", values: [n(l.free, "/ month"), n(l.payPerEvent, "for the event"), n(l.pro, "/ month"), l.enterprise == null ? "Custom" : `${n(l.enterprise, "+ / month")}`] },
+    { label: "Price", values: ["₹0", "₹799 per event", "₹9,999 per year", "Custom"] },
+    { label: "Number of events", values: ["Unlimited", "One", "Unlimited", "Unlimited"] },
+    { label: "Online registration & phone-scan entry", values: [true, true, true, true] },
+    { label: "Certificates anyone can check online", values: [true, true, true, true] },
+    { label: "English + Indian language names", values: [true, true, true, true] },
+    { label: "AI design helpers (with credits)", values: [true, true, true, true] },
+    { label: "Remove “Made with CerGeMA” mark", values: [false, true, true, true] },
+    { label: "Your logo and partner logos", values: [false, true, true, true] },
+    { label: "Team of coordinators", values: [false, false, true, true] },
+    { label: "Registration form on your website", values: [false, false, true, true] },
+    { label: "Saved designs for every department", values: [false, false, true, true] },
+    { label: "Bonus AI credits", values: [false, false, true, true] },
+    { label: "Your own web address", values: [false, false, false, true] },
+    { label: "Dedicated onboarding & support", values: [false, false, false, true] },
+  ];
+}
 
 const FAQ = [
   { q: "Do participants have to pay?", a: "Never. Registering for an event and downloading your certificate is always free." },
   { q: "Can I start free and upgrade later?", a: "Yes. You keep one account. Upgrade or raise your limit any time — your events and designs stay as they are." },
   { q: "What happens if I reach my monthly limit?", a: "You can top up, pay for a single event, or move to a bigger plan. Nothing already issued is affected." },
   { q: "What are AI credits?", a: "Optional helpers that write certificate text or design borders. They use prepaid credits on any plan." },
+  { q: "Do I need to be a college or institution?", a: "No. Anyone organizing an event — a teacher, a club, an NGO or a single person — can start free." },
+  { q: "Are certificates still valid if I stop my plan?", a: "Yes. Every certificate already given stays genuine and can be checked online forever." },
+  { q: "How do I pay?", a: "Pay easily by UPI, card or net banking. Large institutions can also ask us for an invoice." },
 ];
 
 export const Route = createFileRoute("/pricing")({
@@ -25,6 +50,15 @@ function PricingPage() {
     <p className="mt-3 max-w-2xl text-muted-foreground">One account for everything. Attending an event and downloading your certificate is always free.</p>
     <div className="mt-10"><PlanCards limits={limits}/></div>
     <p className="mt-4 text-xs text-muted-foreground">Optional AI helpers (writing text, designing borders) use prepaid credits on any plan.</p>
+    <section className="mt-16"><h2 className="font-display text-2xl font-semibold">Compare plans in detail</h2>
+      <div className="mt-6 overflow-x-auto rounded-md border bg-card"><table className="w-full min-w-[640px] text-sm">
+        <thead><tr className="border-b bg-muted/50 text-left">{["", "Free", "Pay per event", "Institution Pro", "Enterprise"].map((h) => <th key={h} className="p-4 font-semibold">{h}</th>)}</tr></thead>
+        <tbody>{compareRows(limits).map((r) => <tr key={r.label} className="border-b last:border-0">
+          <td className="p-4 font-medium">{r.label}</td>
+          {r.values.map((v, i) => <td key={i} className="p-4 text-muted-foreground">{v === true ? <Check className="size-4 text-primary" aria-label="Included"/> : v === false ? <Minus className="size-4" aria-label="Not included"/> : v}</td>)}
+        </tr>)}</tbody>
+      </table></div>
+    </section>
     <section className="mt-16 max-w-3xl"><h2 className="font-display text-2xl font-semibold">Common questions</h2>
       <div className="mt-6 divide-y rounded-md border bg-card">{FAQ.map((f) => <div key={f.q} className="p-5"><h3 className="font-semibold">{f.q}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{f.a}</p></div>)}</div>
     </section>
