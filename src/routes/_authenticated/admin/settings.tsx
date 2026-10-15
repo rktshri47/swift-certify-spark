@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; rate: number; packs: Pack[]; languages: string[] };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; rate: number; packs: Pack[]; languages: string[] };
 
 function Row({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; fmt?: (n: number) => string }) {
   return <div className="mt-6"><div className="flex justify-between text-sm"><label>{label}</label><strong>{fmt ? fmt(value) : value.toLocaleString()}</strong></div><Slider value={[value]} onValueChange={(v) => onChange(v[0] ?? value)} min={min} max={max} step={step} className="mt-3" /></div>;
@@ -40,6 +40,10 @@ function SettingsPage() {
         <Row label="Institutional Pro" value={s.pro} min={0} max={15000} step={100} onChange={(n) => set({ pro: n })} />
         <Row label="Enterprise" value={s.enterprise} min={0} max={100000} step={500} onChange={(n) => set({ enterprise: n })} />
         <Row label="Credit to INR rate" value={s.rate} min={0.5} max={2} step={0.05} onChange={(n) => set({ rate: n })} fmt={(n) => `₹${n.toFixed(2)}`} />
+      </section>
+      <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Plan prices</h2><p className="text-sm text-muted-foreground">Shown on the Pricing page and home page. Free is always ₹0; Enterprise is custom.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm">Pay per event (₹ per event)<Input type="number" min={0} value={s.pricePayPerEvent} onChange={(e) => set({ pricePayPerEvent: Math.max(0, Math.round(Number(e.target.value))) })} /></label>
+          <label className="text-sm">Institution Pro (₹ per year)<Input type="number" min={0} value={s.pricePro} onChange={(e) => set({ pricePro: Math.max(0, Math.round(Number(e.target.value))) })} /></label></div>
       </section>
       <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Default languages</h2><p className="mb-4 text-sm text-muted-foreground">Used for event descriptions and the AI writer everywhere, unless an organization picks its own.</p><LangPickers value={s.languages} onChange={(v) => set({ languages: v })} /></section>
       <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Recharge packs</h2><div className="mt-4 space-y-3">{s.packs.map((p, i) => <div key={i} className="grid grid-cols-[1fr_1fr_1.3fr_auto] items-end gap-2"><label className="text-xs">Price ₹<Input type="number" value={p.amount_inr} onChange={(e) => setPack(i, { amount_inr: Number(e.target.value) })} /></label><label className="text-xs">Credits<Input type="number" value={p.credits} onChange={(e) => setPack(i, { credits: Number(e.target.value) })} /></label><label className="text-xs">Label<Input value={p.bonus_label} maxLength={40} onChange={(e) => setPack(i, { bonus_label: e.target.value })} /></label><Button variant="ghost" size="icon" aria-label="Remove pack" disabled={s.packs.length <= 1} onClick={() => set({ packs: s.packs.filter((_, j) => j !== i) })}><Trash2 /></Button></div>)}</div>
