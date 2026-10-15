@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSessionEmail } from "@/hooks/use-session";
 import summitHero from "@/assets/summit-hero.jpg.asset.json";
+import { AiShowcase } from "@/components/AiShowcase";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
@@ -46,9 +47,9 @@ function Index() {
       <img src={summitHero.url} alt="Students and educators at a conference" className="absolute inset-0 size-full object-cover opacity-55"/>
       <div className="absolute inset-0 bg-hero-scrim"/>
       <div className="relative mx-auto flex min-h-[70vh] max-w-7xl items-end px-4 pb-14 pt-24 md:px-8 md:pb-20"><div className="max-w-3xl">
-        <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent"><Sparkles/> For colleges, NGOs & event organizers</Badge>
+        <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent"><Sparkles/> AI certificate design — ready in minutes</Badge>
         <h1 className="font-display text-4xl font-semibold leading-tight sm:text-6xl md:text-7xl">Smart events. Instant certificates.</h1>
-        <p className="mt-5 max-w-2xl text-base leading-7 text-background/80 md:text-lg">Take registrations, check people in at the gate and give everyone a beautiful certificate they can verify anytime — in English and their own language.</p>
+        <p className="mt-5 max-w-2xl text-base leading-7 text-background/80 md:text-lg">Take registrations, check people in at the gate and let AI design a beautiful certificate for everyone — verifiable anytime, in English and their own language.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">{email ? <Link to="/dashboard">Go to my account <ArrowRight/></Link> : <Link to="/auth">Start free <ArrowRight/></Link>}</Button>
           <Button asChild size="lg" variant="outline" className="border-background/30 bg-background/10 text-background hover:bg-background/20 hover:text-background"><Link to="/download"><QrCode/>Find my certificate</Link></Button>
@@ -63,6 +64,8 @@ function Index() {
         <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground font-semibold">{i + 1}</span><Icon className="size-5 text-primary"/></div>
         <h3 className="mt-4 text-lg font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div>)}</div>
     </section>
+
+    <AiShowcase/>
 
     <section className="border-y bg-muted/50"><div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
       <p className="text-sm font-semibold uppercase text-primary">What you get</p>

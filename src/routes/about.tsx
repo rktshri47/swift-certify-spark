@@ -25,6 +25,13 @@ function AboutPage() {
     <div className="mt-12 grid gap-6 sm:grid-cols-2">{VALUES.map(({ icon: Icon, title, text }) => <div key={title} className="flex gap-4 rounded-md border bg-card p-6">
       <span className="grid size-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Icon/></span>
       <div><h2 className="font-semibold">{title}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div></div>)}</div>
-    <div className="mt-12 flex flex-wrap gap-3"><Button asChild size="lg"><Link to="/auth">Start free</Link></Button><Button asChild size="lg" variant="outline"><Link to="/pricing">See plans</Link></Button></div>
-  </main><MobileBar/></div>;
+    <div className="mt-12 rounded-md border border-primary/30 bg-primary/5 p-6 md:p-8">
+      <p className="text-sm font-semibold uppercase text-primary">How we are different</p>
+      <h2 className="mt-2 font-display text-2xl font-semibold">Design tools make one certificate at a time. CerGeMA makes all of them.</h2>
+      <p className="mt-3 leading-7 text-muted-foreground">In regular design apps you type every name by hand. With CerGeMA, AI prepares the design from your event details, and every participant's certificate — even 500 or more — is ready in minutes, each one genuine and checkable online.</p>
+    </div>
+  </main>
+  <AiShowcase/>
+  <div className="mx-auto flex max-w-5xl flex-wrap gap-3 px-4 py-12 md:px-8"><Button asChild size="lg"><Link to="/auth">Start free</Link></Button><Button asChild size="lg" variant="outline"><Link to="/pricing">See plans</Link></Button></div>
+  <MobileBar/></div>;
 }
