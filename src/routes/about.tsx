@@ -1,0 +1,30 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { HeartHandshake, Languages, ShieldCheck, Users } from "lucide-react";
+import { PublicHeader } from "@/components/PublicHeader";
+import { MobileBar } from "@/components/MobileBar";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/about")({
+  head: () => ({ meta: [{ title: "About CerGeMA — by Mangal Hands" }, { name: "description", content: "CerGeMA helps colleges, NGOs and organizers run events and give every participant a genuine, verifiable certificate." }, { property: "og:title", content: "About CerGeMA — by Mangal Hands" }, { property: "og:description", content: "Why we built CerGeMA and how it helps institutions run events with less effort." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://cergema.mangalhands.com/about" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://cergema.mangalhands.com/about" }] }),
+  component: AboutPage,
+});
+
+const VALUES = [
+  { icon: Users, title: "Made for institutions", text: "Colleges, schools, NGOs and clubs run many events. CerGeMA keeps registrations, entry and certificates in one place." },
+  { icon: ShieldCheck, title: "Genuine, for life", text: "Every certificate can be checked online by anyone, anytime — so fake copies are easy to spot." },
+  { icon: Languages, title: "In your language", text: "Names and text in English and Indian languages, side by side, so every participant feels respected." },
+  { icon: HeartHandshake, title: "Mangal Hands", text: "Built with care by Mangal Hands — helping hands that make good work simple for everyone." },
+];
+
+function AboutPage() {
+  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main className="mx-auto max-w-5xl px-4 py-14 md:px-8 md:py-20">
+    <p className="text-sm font-semibold uppercase text-primary">About us</p>
+    <h1 className="mt-2 font-display text-4xl font-semibold">What is CerGeMA?</h1>
+    <p className="mt-4 max-w-3xl text-lg leading-8 text-muted-foreground">CerGeMA is a simple tool for anyone who organizes events — a seminar, a workshop, a fest or a training camp. Participants register with one link, are welcomed at the gate with a phone scan, and receive a beautiful certificate the moment the event is done.</p>
+    <p className="mt-4 max-w-3xl leading-7 text-muted-foreground">No more typing hundreds of names, printing late at night, or answering "Is this certificate real?" calls. You focus on the event; CerGeMA takes care of the rest.</p>
+    <div className="mt-12 grid gap-6 sm:grid-cols-2">{VALUES.map(({ icon: Icon, title, text }) => <div key={title} className="flex gap-4 rounded-md border bg-card p-6">
+      <span className="grid size-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Icon/></span>
+      <div><h2 className="font-semibold">{title}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div></div>)}</div>
+    <div className="mt-12 flex flex-wrap gap-3"><Button asChild size="lg"><Link to="/auth">Start free</Link></Button><Button asChild size="lg" variant="outline"><Link to="/pricing">See plans</Link></Button></div>
+  </main><MobileBar/></div>;
+}
