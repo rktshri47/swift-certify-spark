@@ -2,12 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, QrCode, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, QrCode, ShieldCheck, X } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
-import { getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
+import { Input } from "@/components/ui/input";
+import { correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 
@@ -31,6 +32,7 @@ function Dashboard() {
   const signOut = useSignOut();
   const q = useQuery({ queryKey: ["my-account"], queryFn: () => fetchAccount() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
+  const [fix, setFix] = useState<MyRegistration | null>(null);
   const [cert, setCert] = useState<{ c: IssuedCertificate; t: CertificateTemplate | null } | null>(null);
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
 
@@ -77,12 +79,38 @@ function Dashboard() {
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
       </>} />
       <Section title="My certificates" empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn
-        ? <Button size="sm" disabled={!!busy} onClick={() => void openCert(r.participantId)}>{busy === r.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}{r.issued ? "Open certificate" : "Get certificate"}</Button>
+        ? <>{r.correctionUntil && <Button size="sm" variant="outline" onClick={() => setFix(r)}><Pencil />Fix name ({hoursLeft(r.correctionUntil)}h left)</Button>}
+          <Button size="sm" disabled={!!busy} onClick={() => { if (r.correctionUntil && !window.confirm(`Your certificate will show "${r.name}". After you open it, the name is locked permanently. Continue?`)) return; void openCert(r.participantId); }}>{busy === r.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}{r.issued ? "Open certificate" : "Get certificate"}</Button></>
         : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />Not checked in</span>} />
     </>}
   </main>
   {pass && <PassDialog reg={pass} onClose={() => setPass(null)} />}
+  {fix && <FixNameDialog reg={fix} onClose={() => setFix(null)} onSaved={() => { setFix(null); setMsg("Your name was corrected."); void q.refetch(); }} />}
   <MobileBar /></div>;
+}
+
+const hoursLeft = (iso: string) => Math.max(1, Math.ceil((new Date(iso).getTime() - Date.now()) / 3600000));
+
+function FixNameDialog({ reg, onClose, onSaved }: { reg: MyRegistration; onClose: () => void; onSaved: () => void }) {
+  const save = useServerFn(correctMyName);
+  const [en, setEn] = useState(reg.name); const [local, setLocal] = useState(reg.nameLocal ?? "");
+  const [err, setErr] = useState(""); const [saving, setSaving] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true); setErr("");
+    try { const r = await save({ data: { participantId: reg.participantId, nameEnglish: en, nameLocal: local } }); if (r.ok) onSaved(); else setErr(r.message); }
+    catch { setErr("Please enter a valid name and try again."); } finally { setSaving(false); }
+  }
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-label="Fix name spelling">
+    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-md border bg-card p-5 shadow-lg">
+      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Fix name spelling</h2>
+        <p className="text-sm text-muted-foreground">{reg.eventTitle} · open for {hoursLeft(reg.correctionUntil!)} more hours, until you open the certificate.</p></div>
+        <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close"><X /></Button></div>
+      <label className="block text-sm font-medium">Name in English<Input className="mt-1" value={en} onChange={(e) => setEn(e.target.value)} required minLength={2} maxLength={120} /></label>
+      <label className="block text-sm font-medium">Name in your language (optional)<Input className="mt-1" value={local} onChange={(e) => setLocal(e.target.value)} maxLength={120} /></label>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={saving}>{saving && <LoaderCircle className="animate-spin" />}Save name</Button></div>
+    </form></div>;
 }
 
 function Section({ title, empty, items, render }: { title: string; empty: string; items: MyRegistration[]; render: (r: MyRegistration) => React.ReactNode }) {
