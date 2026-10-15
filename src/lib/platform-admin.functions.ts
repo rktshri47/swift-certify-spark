@@ -41,18 +41,22 @@ export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middlewar
   const s = await requirePlatformAdmin(context);
   const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,slug,primary_email,is_verified,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit").order("name");
   const { data: used } = await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").gte("certificate_issued_at", monthStartIST());
+  const { data: st } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   const counts = new Map<string, number>();
   for (const u of used ?? []) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
-  return (orgs ?? []).map((o) => ({ ...o, usedThisMonth: counts.get(o.id) ?? 0 }));
+  const defaults = { free_community: st?.default_free_tier_monthly_quota ?? 0, pay_per_event: st?.default_pay_per_event_quota ?? 0,
+    institutional_pro: st?.default_institutional_pro_quota ?? 0, enterprise: st?.default_enterprise_quota ?? 0 };
+  return { defaults, rate: Number(st?.credit_to_inr_rate ?? 1), orgs: (orgs ?? []).map((o) => ({ ...o, usedThisMonth: counts.get(o.id) ?? 0 })) };
 });
 
 export const updateOrganizationPlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), tier: z.enum(TIERS), customQuota: z.number().int().min(0).max(1000000).nullable(), customRate: z.number().min(0.1).max(10).nullable() }).parse(i))
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), tier: z.enum(TIERS), customQuota: z.number().int().min(0).max(1000000).nullable(), customRate: z.number().min(0.1).max(10).nullable(), reason: z.string().trim().max(200).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
+    const { data: before } = await s.supabaseAdmin.from("organizations").select("tier,custom_certificate_quota,custom_rate_per_credit").eq("id", data.organizationId).single();
     const { error } = await s.supabaseAdmin.from("organizations").update({ tier: data.tier, custom_certificate_quota: data.customQuota, custom_rate_per_credit: data.customRate }).eq("id", data.organizationId);
     if (error) throw new Error("Organization could not be saved.");
-    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_plan_updated", performed_by: context.userId, metadata: data } as any);
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_plan_updated", organization_id: data.organizationId, performed_by: context.userId, metadata: { ...data, before } } as any);
     return { ok: true };
   });
 
