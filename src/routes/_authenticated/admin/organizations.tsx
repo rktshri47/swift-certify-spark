@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { adjustWalletCredits, createOrganization, getOrganizationsAdmin, setOrganizationVerified, updateOrganizationPlan } from "@/lib/platform-admin.functions";
+import { effectiveQuota, type TierDefaults } from "@/lib/quota";
 
 export const Route = createFileRoute("/_authenticated/admin/organizations")({
   head: () => ({ meta: [{ title: "Organizations | CerGeMA" }, { name: "description", content: "Manage organization plans, special deals and wallet credits." }, { property: "og:title", content: "CerGeMA Organizations" }, { property: "og:description", content: "Manage organization plans and credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/_authenticated/admin/organizations")({
 const TIERS = [["free_community", "Free Community"], ["pay_per_event", "Pay per Event"], ["institutional_pro", "Institutional Pro"], ["enterprise", "Enterprise"]] as const;
 type Tier = (typeof TIERS)[number][0];
 type Org = { id: string; name: string; slug: string; primary_email: string; is_verified: boolean; tier: Tier; wallet_balance_credits: number; custom_certificate_quota: number | null; custom_rate_per_credit: number | null; usedThisMonth: number };
+type Ctx = { defaults: TierDefaults; rate: number };
+const PRESETS = [1000, 5000, 25000, 50000, 100000];
 
 function OrganizationsPage() {
   const { roles } = useStaffAccess(); const ok = roles.includes("platform_admin");
@@ -24,8 +27,8 @@ function OrganizationsPage() {
   const q = useQuery({ queryKey: ["admin-orgs"], queryFn: () => load(), enabled: ok });
   if (!ok) return <main className="p-4 md:p-8"><h1 className="font-display text-3xl font-semibold">Platform administrator required</h1></main>;
   return <main className="max-w-5xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">Organizations</h1>
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p className="mt-8 text-sm text-destructive">Organizations could not be loaded.</p> :
-      <><NewOrg /><div className="mt-6 space-y-4">{(q.data as Org[]).map((o) => <OrgCard key={o.id} org={o} />)}</div></>}</main>;
+    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Organizations could not be loaded.</p> :
+      <><NewOrg /><div className="mt-6 space-y-4">{(q.data.orgs as Org[]).map((o) => <OrgCard key={o.id} org={o} ctx={q.data} />)}</div></>}</main>;
 }
 
 function NewOrg() {
@@ -46,17 +49,28 @@ function NewOrg() {
     {msg && <p role="status" className="text-sm text-destructive sm:col-span-2">{msg}</p>}</form>;
 }
 
-function OrgCard({ org }: { org: Org }) {
+function OrgCard({ org, ctx }: { org: Org; ctx: Ctx }) {
   const savePlan = useServerFn(updateOrganizationPlan); const adjust = useServerFn(adjustWalletCredits); const verify = useServerFn(setOrganizationVerified); const qc = useQueryClient();
   const [tier, setTier] = useState<Tier>(org.tier); const [quota, setQuota] = useState(org.custom_certificate_quota?.toString() ?? ""); const [rate, setRate] = useState(org.custom_rate_per_credit?.toString() ?? "");
+  const [note, setNote] = useState("");
   const [credits, setCredits] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  async function plan() { setBusy(true); setMsg(""); try { await savePlan({ data: { organizationId: org.id, tier, customQuota: quota === "" ? null : Number(quota), customRate: rate === "" ? null : Number(rate) } }); setMsg("Plan saved."); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } catch { setMsg("Plan could not be saved. Check the values."); } finally { setBusy(false); } }
+  async function plan() { setBusy(true); setMsg(""); try { await savePlan({ data: { organizationId: org.id, tier, customQuota: quota === "" ? null : Number(quota), customRate: rate === "" ? null : Number(rate), reason: note || undefined } }); setMsg("Plan saved."); setNote(""); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } catch { setMsg("Plan could not be saved. Check the values."); } finally { setBusy(false); } }
   async function credit() { setBusy(true); setMsg(""); try { const r = await adjust({ data: { organizationId: org.id, credits: Number(credits), reason } }); if (r.ok) { setMsg(`Balance is now ${r.balance}.`); setCredits(""); setReason(""); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } else setMsg(r.message); } catch { setMsg("Enter a non-zero amount and a reason."); } finally { setBusy(false); } }
-  return <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="flex items-center gap-1.5 text-lg font-semibold">{org.name}{org.is_verified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}</h2><p className="text-xs text-muted-foreground">{org.primary_email}</p><label className="mt-2 flex items-center gap-2 text-xs"><Switch checked={org.is_verified} onCheckedChange={(v) => void verify({ data: { organizationId: org.id, verified: v } }).then(() => qc.invalidateQueries({ queryKey: ["admin-orgs"] }))} />Verified</label></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">{org.wallet_balance_credits.toLocaleString()}</strong> credits · {org.usedThisMonth.toLocaleString()} certificates this month</p></div>
-    <div className="mt-4 grid gap-3 sm:grid-cols-[1.3fr_1fr_1fr_auto] sm:items-end"><label className="text-xs">Plan<select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm">{TIERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-      <label className="text-xs">Special monthly limit<Input type="number" min={0} value={quota} onChange={(e) => setQuota(e.target.value)} placeholder="Plan default" className="mt-1" /></label>
-      <label className="text-xs">Special ₹ per credit<Input type="number" step="0.05" min={0.1} value={rate} onChange={(e) => setRate(e.target.value)} placeholder="Platform rate" className="mt-1" /></label>
-      <Button disabled={busy} onClick={() => void plan()}>Save plan</Button></div>
+  const limit = effectiveQuota(org.tier, org.custom_certificate_quota, ctx.defaults);
+  const pct = limit > 0 ? Math.min(100, (org.usedThisMonth / limit) * 100) : 100;
+  const preview = effectiveQuota(tier, quota === "" ? null : Number(quota), ctx.defaults);
+  return <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="flex items-center gap-1.5 text-lg font-semibold">{org.name}{org.is_verified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}</h2><p className="text-xs text-muted-foreground">{org.primary_email}</p><label className="mt-2 flex items-center gap-2 text-xs"><Switch checked={org.is_verified} onCheckedChange={(v) => void verify({ data: { organizationId: org.id, verified: v } }).then(() => qc.invalidateQueries({ queryKey: ["admin-orgs"] }))} />Verified</label></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">{org.wallet_balance_credits.toLocaleString()}</strong> credits</p></div>
+    <div className="mt-4 rounded-md bg-muted/50 p-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span><strong>{org.usedThisMonth.toLocaleString("en-IN")}</strong> / {limit.toLocaleString("en-IN")} free certificates this month</span>
+      <span className="flex gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${org.custom_certificate_quota != null ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}`}>{org.custom_certificate_quota != null ? "Special limit" : "Plan default"}</span>
+        {org.custom_rate_per_credit != null && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">₹{org.custom_rate_per_credit} / credit</span>}</span></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><div className={`h-full ${pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-accent" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
+      <p className="mt-1 text-xs text-muted-foreground">{Math.max(0, limit - org.usedThisMonth).toLocaleString("en-IN")} left · after that, each certificate uses 1 wallet credit</p></div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-[1.3fr_1fr_1fr] sm:items-end"><label className="text-xs">Plan<select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm">{TIERS.map(([v, l]) => <option key={v} value={v}>{l} ({ctx.defaults[v].toLocaleString("en-IN")}/mo)</option>)}</select></label>
+      <label className="text-xs">Special monthly limit<Input type="number" min={0} value={quota} onChange={(e) => setQuota(e.target.value)} placeholder={`Plan default (${ctx.defaults[tier].toLocaleString("en-IN")})`} className="mt-1" /></label>
+      <label className="text-xs">Special ₹ per credit<Input type="number" step="0.05" min={0.1} value={rate} onChange={(e) => setRate(e.target.value)} placeholder={`Platform rate (₹${ctx.rate})`} className="mt-1" /></label></div>
+    <div className="mt-2 flex flex-wrap gap-1.5"><Button size="sm" variant={quota === "" ? "secondary" : "outline"} onClick={() => setQuota("")}>Plan default</Button>{PRESETS.map((n) => <Button key={n} size="sm" variant={quota === String(n) ? "secondary" : "outline"} onClick={() => setQuota(String(n))}>{n.toLocaleString("en-IN")}</Button>)}</div>
+    <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_auto] sm:items-end"><label className="text-xs">Note / agreement reference (optional)<Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. University MOU 2026-27" className="mt-1" /></label>
+      <Button disabled={busy} onClick={() => void plan()}>Save plan · {preview.toLocaleString("en-IN")}/mo</Button></div>
     <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end"><label className="text-xs">Add / remove credits<Input type="number" value={credits} onChange={(e) => setCredits(e.target.value)} placeholder="e.g. 100 or -50" className="mt-1" /></label>
       <label className="text-xs">Reason<Input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Goodwill, correction…" className="mt-1" /></label>
       <Button variant="outline" disabled={busy || !credits || reason.trim().length < 3} onClick={() => void credit()}>{busy && <LoaderCircle className="animate-spin" />}Apply</Button></div>
