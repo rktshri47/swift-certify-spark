@@ -1,0 +1,47 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const MAX_OWNED_WORKSPACES = 3;
+
+const slugify = (s: string) =>
+  s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "org";
+
+/** Lets any signed-in user start their own free organizer workspace and become its admin. */
+export const createMyWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({
+    name: z.string().trim().min(2).max(120),
+    mobile: z.string().trim().regex(/^[6-9]\d{9}$/),
+  }))
+  .handler(async ({ data, context }) => {
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    if (!email) return { ok: false as const, message: "Your account needs an email address first." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { count } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId).eq("role", "org_admin");
+    if ((count ?? 0) >= MAX_OWNED_WORKSPACES) {
+      return { ok: false as const, message: "You already manage the maximum number of free workspaces." };
+    }
+
+    const slug = `${slugify(data.name)}-${crypto.randomUUID().slice(0, 6)}`;
+    const { data: org, error } = await supabaseAdmin.from("organizations")
+      .insert({ name: data.name, slug, primary_email: email, primary_mobile: data.mobile, tier: "free_community" })
+      .select("id").single();
+    if (error || !org) return { ok: false as const, message: "Your workspace could not be created. Please try again." };
+
+    const { error: roleErr } = await supabaseAdmin.from("user_roles")
+      .insert({ user_id: context.userId, organization_id: org.id, role: "org_admin" });
+    if (roleErr) return { ok: false as const, message: "Your workspace could not be created. Please try again." };
+
+    const { data: contact } = await supabaseAdmin.from("staff_contacts").select("user_id").eq("user_id", context.userId).maybeSingle();
+    if (!contact) {
+      await supabaseAdmin.from("staff_contacts").insert({ user_id: context.userId, mobile_number: data.mobile, is_active: true });
+    }
+
+    await supabaseAdmin.from("audit_logs").insert({
+      organization_id: org.id, action: "workspace_self_created", performed_by: context.userId, metadata: { name: data.name },
+    });
+    return { ok: true as const, organizationId: org.id };
+  });
