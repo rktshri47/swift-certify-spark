@@ -11,6 +11,10 @@ import { Input } from "@/components/ui/input";
 import { correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
+import { createMyWorkspace } from "@/lib/onboarding.functions";
+import { getPublicPlanLimits } from "@/lib/cergema.functions";
+import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -47,6 +51,8 @@ function Dashboard() {
   const upcoming = regs.filter((r) => !r.isCompleted);
   const past = regs.filter((r) => r.isCompleted);
   const isStaff = (data?.roles.length ?? 0) > 0;
+  const ownsWorkspace = data?.roles.some((r) => r.role === "org_admin" || r.role === "platform_admin") ?? false;
+  const [startWs, setStartWs] = useState(false);
 
   return <div className="min-h-screen pb-24"><PublicHeader /><main className="mx-auto max-w-4xl px-4 py-8 md:py-12">
     <section className="rounded-md border bg-card p-5 sm:p-7">
@@ -64,6 +70,8 @@ function Dashboard() {
         <Button variant="outline" onClick={() => void signOut()}><LogOut />Sign out</Button>
       </div>
     </section>
+
+    {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
 
@@ -84,6 +92,7 @@ function Dashboard() {
         : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />Not checked in</span>} />
     </>}
   </main>
+  {startWs && <WorkspaceDialog onClose={() => setStartWs(false)} />}
   {pass && <PassDialog reg={pass} onClose={() => setPass(null)} />}
   {fix && <FixNameDialog reg={fix} onClose={() => setFix(null)} onSaved={() => { setFix(null); setMsg("Your name was corrected."); void q.refetch(); }} />}
   <MobileBar /></div>;
@@ -137,4 +146,44 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
       <p className="mt-4 font-mono text-lg font-semibold tracking-widest">{reg.registrationId}</p>
       <p className="mt-1 text-xs text-muted-foreground">Show this at the gate to check in.</p>
     </div></div>;
+}
+
+function HostCard({ onStart }: { onStart: () => void }) {
+  const limits = useServerFn(getPublicPlanLimits);
+  const q = useQuery({ queryKey: ["public-plan-limits"], queryFn: () => limits() });
+  const free = q.data?.free;
+  return <section className="mt-6 rounded-md border border-primary/30 bg-primary/5 p-5 sm:p-6">
+    <p className="text-sm font-semibold text-primary">Host your own event</p>
+    <h2 className="mt-1 font-display text-xl font-semibold">Give certificates to your own participants — free</h2>
+    <p className="mt-2 text-sm text-muted-foreground">Create a free workspace for your school, college, club or group{free != null ? ` and issue up to ${free.toLocaleString("en-IN")} certificates every month at no cost` : ""}. It takes less than a minute.</p>
+    <Button className="mt-4" onClick={onStart}><Building2 />Start my free workspace</Button>
+  </section>;
+}
+
+function WorkspaceDialog({ onClose }: { onClose: () => void }) {
+  const create = useServerFn(createMyWorkspace);
+  const navigate = useNavigate(); const qc = useQueryClient();
+  const [name, setName] = useState(""); const [mobile, setMobile] = useState("");
+  const [err, setErr] = useState(""); const [saving, setSaving] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true); setErr("");
+    try {
+      const r = await create({ data: { name, mobile: mobile.replace(/\D/g, "").slice(-10) } });
+      if (!r.ok) { setErr(r.message); return; }
+      await qc.invalidateQueries();
+      void navigate({ to: "/admin/events" });
+    } catch { setErr("Please check the name and a valid 10-digit mobile number."); } finally { setSaving(false); }
+  }
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-label="Start your free workspace">
+    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-md border bg-card p-5 shadow-lg">
+      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Start your free workspace</h2>
+        <p className="text-sm text-muted-foreground">You can add your logo and team members later.</p></div>
+        <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close"><X /></Button></div>
+      <label className="block text-sm font-medium">Name of your school, college, club or group<Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} placeholder="e.g. Green Valley Public School" /></label>
+      <label className="block text-sm font-medium">Your mobile number<Input className="mt-1" inputMode="numeric" value={mobile} onChange={(e) => setMobile(e.target.value)} required placeholder="10-digit mobile number" />
+        <span className="mt-1 block text-xs font-normal text-muted-foreground">We send a one-time code here when you open your workspace, to keep it safe.</span></label>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={saving}>{saving && <LoaderCircle className="animate-spin" />}Create workspace</Button></div>
+    </form></div>;
 }
