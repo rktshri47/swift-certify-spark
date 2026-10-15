@@ -179,9 +179,9 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
 }
 
 export type MyRegistration = {
-  participantId: string; registrationId: string; name: string; eventTitle: string; eventSlug: string;
+  participantId: string; registrationId: string; name: string; nameLocal: string | null; eventTitle: string; eventSlug: string;
   organizationName: string; startDate: string; endDate: string; venue: string | null;
-  checkedIn: boolean; isCompleted: boolean; issued: boolean;
+  checkedIn: boolean; isCompleted: boolean; issued: boolean; correctionUntil: string | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -197,17 +197,51 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const roles = (roleRows ?? []).map((r) => ({ role: r.role, organization: (r.organizations as { name: string } | null)?.name ?? null }));
     if (!email) return { email, roles, registrations: [] as MyRegistration[] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { typoWindowUntil } = await import("./typo-window");
     const { data } = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,email,name_english,checkin_status,certificate_issued_at,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,organizations!inner(name))")
+      .select("id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,organizations!inner(name))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
       .order("created_at", { ascending: false }).limit(200);
     const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
-      participantId: p.id, registrationId: p.certificate_id, name: p.name_english,
+      participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
       startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue_name,
       checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
+      correctionUntil: p.events.is_completed && p.checkin_status
+        ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
     }));
     return { email, roles, registrations };
+  });
+
+/** Attendee self-correction of their name during the 24-hour window, before issuance. */
+export const correctMyName = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    participantId: z.string().uuid(),
+    nameEnglish: z.string().trim().min(2).max(120),
+    nameLocal: z.string().trim().max(120).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { typoWindowUntil } = await import("./typo-window");
+    const p = await supabaseAdmin.from("participants")
+      .select("email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,event_id,events!inner(end_date,is_completed,is_published,organization_id)")
+      .eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email || !p.data.events.is_published)
+      return { ok: false as const, message: "Registration not found." };
+    const until = p.data.events.is_completed && p.data.checkin_status
+      ? typoWindowUntil(p.data.events.end_date, { issued: Boolean(p.data.certificate_issued_at), locked: p.data.is_locked }) : null;
+    if (!until) return { ok: false as const, message: "The name correction window has closed for this certificate." };
+    const upd = await supabaseAdmin.from("participants")
+      .update({ name_english: data.nameEnglish, name_devanagari: data.nameLocal || null })
+      .eq("id", data.participantId).is("certificate_issued_at", null);
+    if (upd.error) return { ok: false as const, message: "Could not save the correction. Please try again." };
+    await supabaseAdmin.from("audit_logs").insert({
+      action: "participant_typo_corrected", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId,
+      metadata: { participantId: data.participantId, from: { en: p.data.name_english, local: p.data.name_devanagari }, to: { en: data.nameEnglish, local: data.nameLocal || null } },
+    });
+    return { ok: true as const };
   });
 
 export const openMyCertificate = createServerFn({ method: "POST" })
