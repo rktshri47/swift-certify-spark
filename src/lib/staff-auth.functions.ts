@@ -99,19 +99,9 @@ export const sendStaffOtp = createServerFn({ method: "POST" })
         htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Staff verification</h1><p>Use this code to access the CerGeMA staff workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
       }),
     });
-    const smsRequest = fetch("https://connector-gateway.lovable.dev/brevo/transactionalSMS/sms", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        sender: "CerGeMA",
-        recipient: identity.contact.mobile_number,
-        content: `Your CerGeMA staff verification code is ${code}. It expires in 10 minutes. Do not share it.`,
-        type: "transactional",
-      }),
-    });
-    const [emailResponse, smsResponse] = await Promise.all([emailRequest, smsRequest]);
-    // Email-only mode: SMS is attempted but optional until SMS credits exist.
-    if (!smsResponse.ok) console.warn("Staff SMS delivery failed", { smsStatus: smsResponse.status });
+    const { sendOtpSms } = await import("./sms.server");
+    const [emailResponse, smsOk] = await Promise.all([emailRequest, sendOtpSms(identity.contact.mobile_number ?? "", code)]);
+    if (!smsOk) console.warn("Staff SMS delivery failed");
     if (!emailResponse.ok) {
       console.error("Staff OTP email delivery failed", { emailStatus: emailResponse.status, emailBody: await emailResponse.text() });
       return { ok: false as const, message: "We could not email the verification code. No code was activated." };

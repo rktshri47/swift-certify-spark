@@ -84,19 +84,10 @@ async function deliverCode(email: string, mobile: string, code: string) {
         htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Confirm your registration</h1><p>Use this code to confirm your CerGeMA event registration:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
       }),
     }),
-    fetch("https://connector-gateway.lovable.dev/brevo/transactionalSMS/sms", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        sender: "CerGeMA",
-        recipient: mobile,
-        content: `Your CerGeMA registration code is ${code}. It expires in 10 minutes. Do not share it.`,
-        type: "transactional",
-      }),
-    }),
+    (await import("./sms.server")).sendOtpSms(mobile, code).then((ok) => ({ ok, status: ok ? 200 : 502 })),
   ]);
-  // Email-only mode: email delivery is required; SMS is attempted but optional until SMS credits exist.
-  if (!mobileResponse.ok) console.warn("Registration SMS delivery failed", { mobileStatus: mobileResponse.status });
+  // Email is required; SMS (MSG91) is a parallel convenience channel.
+  if (!mobileResponse.ok) console.warn("Registration SMS delivery failed");
   if (!emailResponse.ok) {
     console.error("Registration OTP email delivery failed", { emailStatus: emailResponse.status, mobileStatus: mobileResponse.status });
     return false;
