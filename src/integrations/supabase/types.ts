@@ -457,6 +457,8 @@ export type Database = {
           default_languages: Json
           default_pay_per_event_quota: number
           id: string
+          price_institutional_pro_inr: number
+          price_pay_per_event_inr: number
           updated_at: string
         }
         Insert: {
@@ -469,6 +471,8 @@ export type Database = {
           default_languages?: Json
           default_pay_per_event_quota?: number
           id?: string
+          price_institutional_pro_inr?: number
+          price_pay_per_event_inr?: number
           updated_at?: string
         }
         Update: {
@@ -481,6 +485,8 @@ export type Database = {
           default_languages?: Json
           default_pay_per_event_quota?: number
           id?: string
+          price_institutional_pro_inr?: number
+          price_pay_per_event_inr?: number
           updated_at?: string
         }
         Relationships: []
