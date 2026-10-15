@@ -35,6 +35,15 @@ export const listPublicEvents = createServerFn({ method: "GET" }).handler(async 
   return Promise.all(data.map((r) => signCover(supabaseAdmin, mapEvent(r))));
 });
 
+/** Small, fast list for the home page: next few upcoming published events only. */
+export const listFeaturedEvents = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const today = new Date().toISOString().slice(0, 10);
+  const { data, error } = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).gte("end_date", today).order("start_date").limit(4);
+  if (error) throw new Error("Events could not be loaded.");
+  return Promise.all(data.map((r) => signCover(supabaseAdmin, mapEvent(r))));
+});
+
 export const getPublicEvent = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(150) }).parse(input))
   .handler(async ({ data }) => {
