@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
-import { PlanCards, type PlanLimits } from "@/components/PlanCards";
+import { PlanCards, rupees, type PlanLimits } from "@/components/PlanCards";
 import { Check, Minus } from "lucide-react";
 
 const n = (v: number | null, suffix: string) => (v == null ? "—" : `${v.toLocaleString("en-IN")} ${suffix}`);
