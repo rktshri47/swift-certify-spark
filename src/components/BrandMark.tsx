@@ -1,5 +1,10 @@
-import { BadgeCheck } from "lucide-react";
+import logo from "@/assets/cergema-logo.png";
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
-  return <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground"><BadgeCheck className="size-5" /></span>{!compact && <span className="font-display text-xl font-semibold">CerGeMA</span>}</div>;
+  return (
+    <div className="flex items-center gap-2.5">
+      <img src={logo} alt="CerGeMA logo" width={36} height={36} className="size-9 object-contain" />
+      {!compact && <span className="font-display text-xl font-semibold">CerGeMA</span>}
+    </div>
+  );
 }
