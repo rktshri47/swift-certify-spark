@@ -22,18 +22,18 @@ export const getAdminSettings = createServerFn({ method: "GET" }).middleware([re
   const { data, error } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   if (error) throw new Error("Settings could not be loaded.");
   return { free: data.default_free_tier_monthly_quota, payPerEvent: data.default_pay_per_event_quota, pro: data.default_institutional_pro_quota,
-    pricePayPerEvent: data.price_pay_per_event_inr, pricePro: data.price_institutional_pro_inr,
+    pricePayPerEvent: data.price_pay_per_event_inr, pricePro: data.price_institutional_pro_inr, welcomeCredits: data.default_welcome_ai_credits,
     enterprise: data.default_enterprise_quota, rate: Number(data.credit_to_inr_rate), packs: data.credit_recharge_packs as z.infer<typeof packSchema>[], languages: resolveLanguages(null, (data as any).default_languages) };
 });
 
 export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
-    pricePayPerEvent: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000),
+    pricePayPerEvent: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000), welcomeCredits: z.number().int().min(0).max(1000),
     enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length, "Pick different languages.") }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
     const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent,
-      price_pay_per_event_inr: data.pricePayPerEvent, price_institutional_pro_inr: data.pricePro,
+      price_pay_per_event_inr: data.pricePayPerEvent, price_institutional_pro_inr: data.pricePro, default_welcome_ai_credits: data.welcomeCredits,
       default_institutional_pro_quota: data.pro, default_enterprise_quota: data.enterprise, credit_to_inr_rate: data.rate, credit_recharge_packs: data.packs, default_languages: data.languages } as any).eq("id", "global_config");
     if (error) throw new Error("Settings could not be saved.");
     await s.supabaseAdmin.from("audit_logs").insert({ action: "platform_settings_updated", performed_by: context.userId, metadata: data } as any);

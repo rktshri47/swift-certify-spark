@@ -43,7 +43,25 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
     await supabaseAdmin.from("audit_logs").insert({
       organization_id: org.id, action: "workspace_self_created", performed_by: context.userId, metadata: { name: data.name },
     });
-    return { ok: true as const, organizationId: org.id };
+
+    // Welcome AI credits: only on the user's first workspace, ever.
+    let welcomeCredits = 0;
+    const { count: prior } = await supabaseAdmin.from("audit_logs").select("id", { count: "exact", head: true })
+      .eq("performed_by", context.userId).eq("action", "welcome_credits_granted");
+    if ((count ?? 0) === 0 && (prior ?? 0) === 0) {
+      const { data: st } = await supabaseAdmin.from("platform_settings").select("default_welcome_ai_credits").eq("id", "global_config").maybeSingle();
+      const amount = st?.default_welcome_ai_credits ?? 0;
+      if (amount > 0) {
+        const { error: wErr } = await supabaseAdmin.rpc("adjust_wallet", { _org: org.id, _credits: amount, _reason: "Welcome AI credits" });
+        if (!wErr) {
+          welcomeCredits = amount;
+          await supabaseAdmin.from("audit_logs").insert({
+            organization_id: org.id, action: "welcome_credits_granted", performed_by: context.userId, metadata: { credits: amount },
+          });
+        }
+      }
+    }
+    return { ok: true as const, organizationId: org.id, welcomeCredits };
   });
 
 /** Workspaces the signed-in user runs, with their events and registration counts. */
