@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { importParticipants } from "@/lib/staff-data.functions";
+import { useAutoLocalName } from "@/hooks/use-auto-local-name";
 
 function normMobile(v: string) {
   let m = v.replace(/[\s\-().]/g, "");
@@ -19,6 +20,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
   const run = useServerFn(importParticipants);
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [f, setF] = useState({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: true });
+  const auto = useAutoLocalName(eventId, f.name, open);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setMsg("");
     const mobile = normMobile(f.mobile); const email = f.email.trim().toLowerCase();
@@ -27,9 +29,9 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return setMsg("Please enter a valid email.");
     setBusy(true);
     try {
-      const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: f.nameLocal.trim() || null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate" }] } });
+      const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: auto.needed ? auto.local.trim() || null : null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate" }] } });
       if (!r.ok) setMsg(r.message);
-      else if (r.added) { setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: f.attended }); onDone(); }
+      else if (r.added) { setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: f.attended }); auto.reset(); onDone(); }
       else { setMsg(r.markedExisting ? "This person was already registered and is now marked attended." : "This person is already registered for this event."); onDone(); }
     } catch { setMsg("Could not add. Please try again."); } finally { setBusy(false); }
   }
@@ -39,7 +41,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
       <DialogHeader><DialogTitle>Add a missed attendee</DialogTitle></DialogHeader>
       <form onSubmit={(e) => void submit(e)} className="grid gap-3">
         <div className="grid gap-1"><Label htmlFor="aa-name">Name</Label><Input id="aa-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-        <div className="grid gap-1"><Label htmlFor="aa-local">Name in Hindi (optional)</Label><Input id="aa-local" lang="hi" value={f.nameLocal} onChange={(e) => setF({ ...f, nameLocal: e.target.value })} /></div>
+        {auto.needed && <div className="grid gap-1"><Label htmlFor="aa-local">Name in {auto.languageName}</Label><Input id="aa-local" value={auto.local} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Filled in automatically. You can correct it if needed."}</p></div>}
         <div className="grid gap-1"><Label htmlFor="aa-mobile">Mobile</Label><Input id="aa-mobile" inputMode="tel" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="aa-email">Email</Label><Input id="aa-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="aa-org">Organization (optional)</Label><Input id="aa-org" value={f.organization} onChange={(e) => setF({ ...f, organization: e.target.value })} /></div>
