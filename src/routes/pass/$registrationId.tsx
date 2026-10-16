@@ -42,7 +42,7 @@ function PassPage() {
     } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
   }
   return <main className="min-h-screen bg-muted/40 px-4 py-6">
-    <EntryPassCard ref={cardRef} pass={data} /></div>} />
+    <EntryPassCard ref={cardRef} pass={data} />
     <div className="mx-auto mt-4 grid max-w-[20rem] grid-cols-3 gap-2 print:hidden">
       <Button size="sm" onClick={() => void savePng()} disabled={saving}>{saving ? <LoaderCircle className="animate-spin" /> : <ImageDown />}Save image</Button>
       <Button size="sm" variant="outline" onClick={() => window.print()}><Printer />Print</Button>
