@@ -122,7 +122,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -142,6 +142,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       readyNotified: Boolean(participant.certificate_ready_notified_at),
       role: participant.participant_role,
       roleDetail: participant.role_detail,
+      hasPhoto: Boolean(participant.photo_url),
       certificateEnabled: participant.certificate_enabled,
     }));
   });
@@ -289,7 +290,7 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
     return {
@@ -303,6 +304,9 @@ export const getScanRoster = createServerFn({ method: "GET" })
         mobileSuffix: p.mobile_number.slice(-4),
         checkinStatus: p.checkin_status,
         checkedInAt: p.checkin_timestamp ?? undefined,
+        organization: p.organization_or_school ?? undefined,
+        role: p.participant_role,
+        roleDetail: p.role_detail ?? undefined,
       })),
     };
   });
@@ -776,4 +780,50 @@ export const uploadPartnerLogo = createServerFn({ method: "POST" })
     if (up.error) return { ok: false as const, message: "The logo could not be uploaded." };
     const signed = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
+  });
+
+// ---------- Entry pass: attendee photo + manual check-in ----------
+export const uploadParticipantPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid(), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(2_800_000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can add photos." };
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.length > 2 * 1024 * 1024) return { ok: false as const, message: "The photo must be under 2 MB." };
+    const path = `photos/${event.organization_id}/${p.id}-${crypto.randomUUID()}.${data.contentType.split("/")[1]}`;
+    const up = await scope.supabaseAdmin.storage.from("certificate-assets").upload(path, bytes, { contentType: data.contentType });
+    if (up.error) return { ok: false as const, message: "The photo could not be uploaded." };
+    await scope.supabaseAdmin.from("participants").update({ photo_url: `asset:${path}` }).eq("id", p.id);
+    return { ok: true as const };
+  });
+
+export const removeParticipantPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can remove photos." };
+    await scope.supabaseAdmin.from("participants").update({ photo_url: null }).eq("id", p.id);
+    return { ok: true as const };
+  });
+
+export const manualCheckIn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,name_english,checkin_status").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (p.checkin_status) return { ok: false as const, message: `${p.name_english} is already checked in.` };
+    await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }).eq("id", p.id);
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "manual_checkin", performed_by: context.userId, metadata: { participantId: p.id } });
+    return { ok: true as const, message: `${p.name_english} checked in.` };
   });
