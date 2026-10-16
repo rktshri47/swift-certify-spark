@@ -27,7 +27,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return setMsg("Please enter a valid email.");
     setBusy(true);
     try {
-      const r = await run({ data: { eventId, markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: f.nameLocal.trim() || null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate" }] } });
+      const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: f.nameLocal.trim() || null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate" }] } });
       if (!r.ok) setMsg(r.message);
       else if (r.added) { setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: f.attended }); onDone(); }
       else { setMsg(r.markedExisting ? "This person was already registered and is now marked attended." : "This person is already registered for this event."); onDone(); }

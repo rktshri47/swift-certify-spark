@@ -1,3 +1,4 @@
+import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -120,7 +121,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -129,6 +130,11 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       certificateId: participant.certificate_id,
       name: participant.name_english,
       localName: participant.name_devanagari,
+      mobile: participant.mobile_number,
+      email: participant.email,
+      organization: participant.organization_or_school,
+      designation: participant.designation_or_grade,
+      source: participant.registration_source as "web" | "excel" | "manual",
       checkedIn: participant.checkin_status,
       checkedInAt: participant.checkin_timestamp,
       certificateIssued: Boolean(participant.certificate_issued_at),
@@ -554,7 +560,7 @@ const importRow = z.object({
 
 export const importParticipants = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000), markAttended: z.boolean().default(false) }).parse(input))
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000), markAttended: z.boolean().default(false), source: z.enum(["excel", "manual"]).default("excel") }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const event = await requireEventAccess(scope, data.eventId);
@@ -574,7 +580,7 @@ export const importParticipants = createServerFn({ method: "POST" })
     const records = fresh.map((r) => {
       const b = new Uint8Array(5); crypto.getRandomValues(b);
       const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
@@ -590,6 +596,65 @@ export const importParticipants = createServerFn({ method: "POST" })
     const skipped = data.rows.length - fresh.length;
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting } });
     return { ok: true as const, added, skipped, markedExisting, skippedNames: skippedNames.slice(0, 50) };
+  });
+
+export const updateParticipantByStaff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,certificate_issued_at").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can edit attendees." };
+    const { data: clash } = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).or(`mobile_number.eq.${data.mobile},email.eq.${data.email}`).limit(1);
+    if (clash?.length) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
+    const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null };
+    let reissued = false;
+    const nameChanged = p.name_english !== data.name || (p.name_devanagari ?? "") !== (data.nameLocal ?? "");
+    if (p.certificate_issued_at && nameChanged) {
+      const key = process.env["CERGEMA_CERTIFICATE_SIGNING_KEY"];
+      if (!key) return { ok: false as const, message: "Certificate signing is not set up, so the name cannot be changed now." };
+      update.certificate_hash_sha256 = createHmac("sha256", key).update([p.certificate_id, data.name, data.nameLocal ?? "", p.event_id, p.certificate_issued_at].join("|")).digest("hex");
+      reissued = true;
+    }
+    const { error } = await scope.supabaseAdmin.from("participants").update(update).eq("id", p.id);
+    if (error) { console.error("participant edit failed", error); return { ok: false as const, message: "Could not save the changes. Please try again." }; }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "participant_edited_by_staff", performed_by: context.userId, metadata: { participantId: p.id, from: { en: p.name_english, local: p.name_devanagari, mobile: p.mobile_number, email: p.email }, to: { en: data.name, local: data.nameLocal, mobile: data.mobile, email: data.email }, reissued } });
+    return { ok: true as const, reissued };
+  });
+
+export const transliterateNames = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ language: z.enum(LANGUAGE_CODES), names: z.array(z.string().trim().min(1).max(120)).min(1).max(300) }).parse(input))
+  .handler(async ({ data }) => {
+    if (data.language === "en") return { ok: true as const, names: data.names };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "Automatic name writing is not set up yet." };
+    const lang = langInfo(data.language);
+    const prompt = `Transliterate each person's name below from English (Latin letters) into ${lang.name} script (${lang.native}), exactly as it would be pronounced and commonly written by native speakers. Do NOT translate meanings; keep the sound. Keep initials as their spoken letter form. Return ONLY a JSON array of strings, same order and same count (${data.names.length}).\n${JSON.stringify(data.names)}`;
+    try {
+      const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+        method: "POST", headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
+        body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, input: prompt }),
+      });
+      if (!res.ok || !res.body) { console.error("transliterate failed", res.status, await res.text().catch(() => "")); return { ok: false as const, message: res.status === 429 ? "Too many requests right now. Please try again in a minute." : "Names could not be converted right now. Please try again." }; }
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i: number;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim(); if (payload === "[DONE]") continue;
+          try { const ev = JSON.parse(payload) as { type?: string; delta?: string }; if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta; } catch { /* partial */ }
+        }
+      }
+      const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)) as unknown;
+      if (!Array.isArray(arr) || arr.length !== data.names.length) return { ok: false as const, message: "Names could not be converted. Please try again." };
+      return { ok: true as const, names: arr.map((x) => String(x ?? "").trim().slice(0, 120)) };
+    } catch (e) { console.error("transliterate error", e); return { ok: false as const, message: "Names could not be converted right now. Please try again." }; }
   });
 
 const flyerCost = 5;

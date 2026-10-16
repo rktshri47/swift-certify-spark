@@ -36,3 +36,6 @@ function clean(v: unknown): string[] | null {
 export function resolveLanguages(orgLanguages: unknown, platformLanguages: unknown): string[] {
   return clean(orgLanguages) ?? clean(platformLanguages) ?? FALLBACK_LANGUAGES;
 }
+
+/** Languages a name can be auto-written in (non-Latin scripts). */
+export const NAME_LANGUAGES = LANGUAGES.filter((l) => !["en", "fr", "es", "de"].includes(l.code));

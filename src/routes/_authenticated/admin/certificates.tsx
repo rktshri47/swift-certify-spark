@@ -18,6 +18,7 @@ import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
+import { NAME_LANGUAGES } from "@/lib/languages";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, setOrganizationLogo, uploadTemplateImage } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 
@@ -270,7 +271,18 @@ function DesignerPage() {
               <div className="flex items-center justify-between"><p className="text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button></div>
               {target === "name" && <><Label>Size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
-                  <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div></>}
+                  <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div>
+                <Label>How the name is printed</Label>
+                <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
+                  <SelectTrigger className="h-9" aria-label="Name printing"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="english_only">English only</SelectItem><SelectItem value="bilingual">English + another language</SelectItem><SelectItem value="local_only">Only the other language</SelectItem></SelectContent>
+                </Select>
+                {layout.nameMode !== "english_only" && <><Label>Other language</Label>
+                  <Select value={layout.nameLanguage ?? "hi"} onValueChange={(v) => setLayout((l) => ({ ...l, nameLanguage: v }))}>
+                    <SelectTrigger className="h-9" aria-label="Name language"><SelectValue /></SelectTrigger>
+                    <SelectContent>{NAME_LANGUAGES.map((g) => <SelectItem key={g.code} value={g.code}>{g.name} · {g.native}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Names are written in this language automatically when you upload the attendee list. You can correct any name in the roster.</p></>}</>}
               {target === "secondary" && <><Label>Size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, ImageDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
-import { defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
+import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string };
@@ -46,7 +46,7 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
       ctx.textAlign = "center";
       const n = layout.name;
       const nStack = FONT_CHOICES[n.font ?? "serif"].stack;
-      const nameText = participant.nameLocal ? `${participant.nameEnglish} · ${participant.nameLocal}` : participant.nameEnglish;
+      const nameText = certificateName(layout.nameMode, participant.nameEnglish, participant.nameLocal);
       fitFont(ctx, nameText, "700", n.size * k, nStack, W * 0.78);
       ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
       const s = layout.secondary;
