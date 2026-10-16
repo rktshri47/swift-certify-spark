@@ -372,6 +372,7 @@ export type Database = {
           name_english: string
           organization_or_school: string | null
           participant_role: string
+          photo_url: string | null
           registration_source: string
           role_detail: string | null
           updated_at: string
@@ -400,6 +401,7 @@ export type Database = {
           name_english: string
           organization_or_school?: string | null
           participant_role?: string
+          photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
           updated_at?: string
@@ -428,6 +430,7 @@ export type Database = {
           name_english?: string
           organization_or_school?: string | null
           participant_role?: string
+          photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
           updated_at?: string
