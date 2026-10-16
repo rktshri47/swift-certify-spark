@@ -95,6 +95,29 @@ async function deliverCode(email: string, mobile: string, code: string) {
   return true;
 }
 
+async function eventNameLanguage(eventId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await supabaseAdmin.from("certificate_templates").select("canvas_schema").eq("event_id", eventId).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  const { parseLayout } = await import("./certificate-template");
+  const layout = parseLayout(row?.canvas_schema);
+  const { langInfo } = await import("./languages");
+  return { mode: layout.nameMode, language: layout.nameLanguage, languageName: langInfo(layout.nameLanguage).name };
+}
+
+export const getRegistrationNameLanguage = createServerFn({ method: "GET" })
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => eventNameLanguage(data.eventId));
+
+export const suggestLocalName = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), name: z.string().trim().min(2).max(80) }).parse(input))
+  .handler(async ({ data }) => {
+    const info = await eventNameLanguage(data.eventId);
+    if (info.mode === "english_only" || info.language === "en") return { name: "" };
+    const { aiTransliterate } = await import("./transliterate.server");
+    const r = await aiTransliterate(info.language, [data.name]);
+    return { name: r.ok ? r.names[0] ?? "" : "" };
+  });
+
 export const startRegistration = createServerFn({ method: "POST" })
   .inputValidator((input) => registrationSchema.parse(input))
   .handler(async ({ data }) => {
