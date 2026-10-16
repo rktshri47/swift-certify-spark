@@ -36,6 +36,13 @@
       "when": 1792131113581,
       "tag": "0004_fix_can_manage_organization",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792133065670,
+      "tag": "0005_welcome_ai_credits",
+      "breakpoints": true
     }
   ]
 }
