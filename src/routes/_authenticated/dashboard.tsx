@@ -16,6 +16,7 @@ import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { confirmDemoPlanPayment, startPlanCheckout } from "@/lib/plan.functions";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { AccountPhoto } from "@/components/AccountPhoto";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -59,6 +60,7 @@ function Dashboard() {
     <section className="rounded-md border bg-card p-5 sm:p-7">
       <p className="text-sm font-semibold uppercase text-primary">My CerGeMA</p>
       <h1 className="mt-1 break-all font-display text-2xl font-semibold sm:text-3xl">{data?.email ?? "Your account"}</h1>
+      <div className="mt-4"><AccountPhoto /></div>
       <div className="mt-4 flex flex-wrap gap-2">
         {isStaff ? data!.roles.map((r, i) => <span key={i} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><ShieldCheck className="size-3.5" />{ROLE_LABEL[r.role] ?? r.role}{r.organization ? ` · ${r.organization}` : ""}</span>)
           : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
