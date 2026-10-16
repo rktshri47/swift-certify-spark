@@ -452,7 +452,7 @@ export const saveEvent = createServerFn({ method: "POST" })
 
 async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
   const { sendCertificateReadyEmail } = await import("./mail.server");
-  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true);
+  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true).eq("certificate_enabled", true);
   q = participantId ? q.eq("id", participantId) : q.is("certificate_ready_notified_at", null);
   const { data } = await q.limit(2000);
   let sent = 0, failed = 0;
