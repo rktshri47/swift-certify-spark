@@ -14,7 +14,8 @@ export function EditAttendee({ person, eventId, onDone }: { person: EditablePers
   const save = useServerFn(updateParticipantByStaff);
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [f, setF] = useState(person);
-  const changed = f.name.trim() !== person.name.trim();
+  const badLocal = !person.localName?.trim() || /\?/.test(person.localName);
+  const changed = f.name.trim() !== person.name.trim() || badLocal;
   const auto = useAutoLocalName(eventId, changed ? f.name : "", open);
   const localValue = changed || auto.edited ? auto.local : (f.localName ?? "");
   const set = (k: keyof EditablePerson) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
@@ -35,7 +36,7 @@ export function EditAttendee({ person, eventId, onDone }: { person: EditablePers
       <form className="space-y-3" onSubmit={submit}>
         {person.certificateIssued && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">This person already has a certificate. If you change the name, their certificate will show the new name. The certificate number stays the same.</p>}
         <div className="space-y-1"><Label htmlFor="ea-name">Name (English)</Label><Input id="ea-name" required minLength={2} value={f.name} onChange={set("name")} /></div>
-        {auto.needed && <div className="space-y-1"><Label htmlFor="ea-local">Name in {auto.languageName}</Label><Input id="ea-local" value={localValue} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Changes automatically when you correct the English name. You can also correct it here."}</p></div>}
+        {auto.needed && <div className="space-y-1"><div className="flex items-center justify-between"><Label htmlFor="ea-local">Name in {auto.languageName}</Label><Button type="button" size="sm" variant="ghost" className="h-7 text-xs" disabled={auto.busy || f.name.trim().length < 2} onClick={() => { setF((p) => ({ ...p, name: p.name })); auto.regenerate(); if (!changed) setF((p) => ({ ...p, localName: "?" })); }}>Write again</Button></div><Input id="ea-local" value={localValue} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Changes automatically when you correct the English name. You can also correct it here."}</p></div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label htmlFor="ea-mobile">Mobile</Label><Input id="ea-mobile" required value={f.mobile} onChange={set("mobile")} /></div>
           <div className="space-y-1"><Label htmlFor="ea-email">Email</Label><Input id="ea-email" type="email" required value={f.email} onChange={set("email")} /></div>
