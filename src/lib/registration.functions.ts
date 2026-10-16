@@ -148,12 +148,23 @@ export const startRegistration = createServerFn({ method: "POST" })
       expires_at: expiresAt,
     });
     if (challengeError) return { ok: false as const, message: "Registration verification could not be started." };
+    let localName = data.nameLocal || null;
+    if (!localName) {
+      try {
+        const info = await eventNameLanguage(data.eventId);
+        if (info.mode !== "english_only" && info.language !== "en") {
+          const { aiTransliterate } = await import("./transliterate.server");
+          const r = await aiTransliterate(info.language, [data.nameEnglish]);
+          if (r.ok && r.names[0]) localName = r.names[0];
+        }
+      } catch (e) { console.error("auto local name failed", e); }
+    }
     const { error: pendingError } = await supabaseAdmin.from("pending_registrations").insert({
       id: registrationId,
       event_id: data.eventId,
       challenge_id: challengeId,
       name_english: data.nameEnglish,
-      name_devanagari: data.nameLocal || null,
+      name_devanagari: localName,
       mobile_number: data.mobile,
       email: data.email,
       organization_or_school: data.organization || null,
