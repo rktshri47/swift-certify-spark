@@ -30,7 +30,7 @@ function PassPage() {
   const router = useRouter(); const navigate = useNavigate();
   if (!data) return <main className="mx-auto max-w-md px-4 py-20 text-center"><h1 className="font-display text-2xl font-semibold">Pass not found</h1><p className="mt-2 text-sm text-muted-foreground">Please check your Registration ID.</p><Button asChild className="mt-6"><Link to="/events">See events</Link></Button></main>;
   async function goBack() {
-    if (window.history.length > 1 && document.referrer && new URL(document.referrer).origin === window.location.origin) { router.history.back(); return; }
+    if (router.history.canGoBack()) { router.history.back(); return; }
     const { supabase } = await import("@/integrations/supabase/client");
     const { data: s } = await supabase.auth.getSession();
     void navigate({ to: s.session ? "/dashboard" : "/" });
