@@ -290,9 +290,16 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
+    // Photo links last a full event day so the gate can match faces after one download.
+    const photoMap: Record<string, string> = {};
+    const refs = [...new Set(participants.map((p) => p.photo_url).filter((r): r is string => !!r && r.startsWith("asset:")))];
+    await Promise.all(refs.map(async (ref) => {
+      const { data: s } = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(ref.slice(6), 43200);
+      if (s?.signedUrl) photoMap[ref] = s.signedUrl;
+    }));
     return {
       eventTitle: event.title,
       downloadedAt: new Date().toISOString(),
@@ -307,6 +314,7 @@ export const getScanRoster = createServerFn({ method: "GET" })
         organization: p.organization_or_school ?? undefined,
         role: p.participant_role,
         roleDetail: p.role_detail ?? undefined,
+        photoUrl: p.photo_url ? photoMap[p.photo_url] : undefined,
       })),
     };
   });

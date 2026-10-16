@@ -24,7 +24,25 @@ export const Route = createFileRoute("/_authenticated/admin/scan")({
   component: Scanner,
 });
 
-type Result = { success: boolean; message: string; person?: { name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string } };
+type Result = { success: boolean; kind: "ok" | "duplicate" | "invalid"; message: string; person?: { name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string; photoUrl?: string | undefined } };
+
+// Short audible cue so volunteers at a noisy gate know the result without reading.
+function playTone(ok: boolean) {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const notes = ok ? [880, 1320] : [220, 220];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = ok ? "sine" : "square"; o.frequency.value = f;
+      const t = ctx.currentTime + i * 0.18;
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.17);
+    });
+    window.setTimeout(() => void ctx.close(), 800);
+  } catch { /* sound is optional */ }
+}
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 
 function Scanner() {
@@ -90,11 +108,16 @@ function Scanner() {
     finally { setBusy(""); await refresh(); }
   }
 
+  const clearTimer = useRef(0);
   const check = useCallback(async (value: string) => {
     if (!eventId || !value.trim()) return;
     const response = await processGateCheckin(eventId, value);
     setResult(response);
+    playTone(response.success);
     if (navigator.vibrate) navigator.vibrate(response.success ? 80 : [60, 60, 60]);
+    // Clear the result automatically so the next person in line can be scanned.
+    window.clearTimeout(clearTimer.current);
+    clearTimer.current = window.setTimeout(() => setResult(null), response.success ? 3000 : 5000);
     await refresh();
     if (response.success) void sync();
   }, [eventId, refresh, sync]);
@@ -152,7 +175,19 @@ function Scanner() {
     </div>
     <Button className="mt-3 w-full" size="lg" variant={cameraOn ? "outline" : "default"} disabled={!ready} onClick={() => { setCameraError(""); setCameraOn(!cameraOn); }}>{cameraOn ? <><CameraOff />Stop camera</> : <><Camera />Start camera</>}</Button>
     <form onSubmit={(e) => { e.preventDefault(); void check(token); setToken(""); }} className="mt-3 flex gap-2"><Input value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Or type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" disabled={!ready}>Check in</Button></form>
-    {result && <div role="status" className={`mt-4 flex items-center gap-3 rounded-md p-4 ${result.success ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{result.success ? <CheckCircle2 className="size-8 shrink-0" /> : <XCircle className="size-8 shrink-0" />}<div className="min-w-0"><strong className="block text-lg">{result.message}</strong>{result.person && <><p className="text-sm text-foreground">{[result.person.organization, result.person.certificateId].filter(Boolean).join(" · ")}</p>{result.person.role && <span className="mt-1 inline-block rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{roleLabel(result.person.role)}{result.person.roleDetail ? ` · ${result.person.roleDetail}` : ""}</span>}</>}</div></div>}
+    {result && <div role="status" aria-live="assertive" className={`mt-4 rounded-md border-2 p-4 ${result.success ? "border-primary bg-primary/10" : "border-destructive bg-destructive/10"}`}>
+      <div className={`flex items-center gap-2 ${result.success ? "text-primary" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
+      {result.person ? <div className="mt-3 flex items-center gap-4">
+        <div className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden rounded-md bg-muted ring-2 ring-border">{result.person.photoUrl ? <img src={result.person.photoUrl} alt={`Photo of ${result.person.name}`} className="size-full object-cover" /> : <span className="px-1 text-center text-xs text-muted-foreground">No photo on file</span>}</div>
+        <div className="min-w-0">
+          <p className="text-2xl font-bold leading-tight">{result.person.name}</p>
+          {result.person.organization && <p className="mt-1 text-sm text-muted-foreground">{result.person.organization}</p>}
+          {result.person.role && <span className="mt-2 inline-block rounded-md bg-accent px-2 py-0.5 text-sm font-semibold text-accent-foreground">{roleLabel(result.person.role)}{result.person.roleDetail ? ` · ${result.person.roleDetail}` : ""}</span>}
+          <p className="mt-2 font-mono text-xs text-muted-foreground">{result.person.certificateId}</p>
+          {result.person.photoUrl && result.success && <p className="mt-1 text-xs font-medium">Match the face with the photo before letting them in.</p>}
+        </div>
+      </div> : <p className="mt-2 text-sm">Ask the attendee to show the pass from their registration, or check their name in the roster.</p>}
+    </div>}
     <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} check-in{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
     {note && <p className="mt-2 rounded-md bg-muted p-3 text-sm">{note}</p>}
   </main>;
