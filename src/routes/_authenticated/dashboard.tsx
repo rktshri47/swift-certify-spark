@@ -158,6 +158,7 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
       <div className="mx-auto mt-5 aspect-square w-64 rounded-md bg-card p-2">{src ? <img src={src} alt="Entry QR code" className="size-full" /> : <LoaderCircle className="mx-auto mt-24 animate-spin" />}</div>
       <p className="mt-4 font-mono text-lg font-semibold tracking-widest">{reg.registrationId}</p>
       <p className="mt-1 text-xs text-muted-foreground">Show this at the gate to check in.</p>
+      <Button asChild className="mt-4 w-full"><Link to="/pass/$registrationId" params={{ registrationId: reg.registrationId }}>Open full pass (print / save)</Link></Button>
     </div></div>;
 }
 

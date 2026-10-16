@@ -23,6 +23,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedEnterpriseRouteImport } from './routes/_authenticated/enterprise'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
+import { Route as PassRegistrationIdRouteImport } from './routes/pass/$registrationId'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminCertificatesRouteImport } from './routes/_authenticated/admin/certificates'
@@ -104,6 +105,11 @@ const EventsSlugRoute = EventsSlugRouteImport.update({
   path: '/events/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PassRegistrationIdRoute = PassRegistrationIdRouteImport.update({
+  id: '/pass/$registrationId',
+  path: '/pass/$registrationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
   id: '/verify/$certificateId',
   path: '/verify/$certificateId',
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events/': typeof EventsIndexRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events': typeof EventsIndexRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -232,6 +240,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events/': typeof EventsIndexRoute
   '/_authenticated/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -260,6 +269,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/enterprise'
     | '/events/$slug'
+    | '/pass/$registrationId'
     | '/verify/$certificateId'
     | '/events/'
     | '/admin/certificates'
@@ -285,6 +295,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/enterprise'
     | '/events/$slug'
+    | '/pass/$registrationId'
     | '/verify/$certificateId'
     | '/events'
     | '/admin/certificates'
@@ -312,6 +323,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/enterprise'
     | '/events/$slug'
+    | '/pass/$registrationId'
     | '/verify/$certificateId'
     | '/events/'
     | '/_authenticated/admin/certificates'
@@ -337,6 +349,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
+  PassRegistrationIdRoute: typeof PassRegistrationIdRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
@@ -440,6 +453,13 @@ declare module '@tanstack/react-router' {
       path: '/events/$slug'
       fullPath: '/events/$slug'
       preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pass/$registrationId': {
+      id: '/pass/$registrationId'
+      path: '/pass/$registrationId'
+      fullPath: '/pass/$registrationId'
+      preLoaderRoute: typeof PassRegistrationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify/$certificateId': {
@@ -578,6 +598,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,
+  PassRegistrationIdRoute: PassRegistrationIdRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
