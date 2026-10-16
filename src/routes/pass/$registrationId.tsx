@@ -39,7 +39,7 @@ function PassPage() {
     if (!cardRef.current) return; setSaving(true);
     try {
       const { toPng } = await import("html-to-image");
-      const url = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && n.dataset.noExport === "true") });
+      const url = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && n.dataset["noExport"] === "true") });
       const a = document.createElement("a"); a.href = url; a.download = `entry-pass-${data!.registrationId}.png`; a.click();
     } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
   }
