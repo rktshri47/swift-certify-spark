@@ -26,6 +26,19 @@ export const submitEnterpriseEnquiry = createServerFn({ method: "POST" })
       city: data.city || null, branches: data.branches ?? null, yearly_certificates: data.yearlyCertificates ?? null, message: data.message || null,
     });
     if (error) throw new Error("Enquiry could not be saved.");
+    try {
+      const { sendEmail, escapeHtml: h } = await import("./mail.server");
+      const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "platform_admin");
+      const ids = [...new Set((admins ?? []).map((a) => a.user_id))];
+      const rows = [["Institution", data.institutionName], ["City", data.city], ["Contact", data.contactName], ["Email", data.email], ["Mobile", data.mobile],
+        ["Branches", data.branches?.toString()], ["Certificates / year", data.yearlyCertificates?.toLocaleString("en-IN")], ["Message", data.message]]
+        .filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#555">${k}</td><td style="padding:4px 0"><b>${h(String(v))}</b></td></tr>`).join("");
+      const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px"><h1 style="font-size:20px">New Enterprise enquiry</h1><table>${rows}</table><p style="color:#555;font-size:13px;margin-top:16px">You can also see all enquiries on the Orgs page in CerGeMA.</p></div>`;
+      for (const id of ids) {
+        const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
+        if (u.user?.email) await sendEmail(u.user.email, `New Enterprise enquiry: ${data.institutionName}`, html);
+      }
+    } catch (e) { console.error("Enterprise enquiry email failed", e); }
     return { ok: true };
   });
 
