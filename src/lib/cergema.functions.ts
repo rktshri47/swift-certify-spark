@@ -41,7 +41,12 @@ export const listFeaturedEvents = createServerFn({ method: "GET" }).handler(asyn
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).gte("end_date", today).order("start_date").limit(4);
   if (error) throw new Error("Events could not be loaded.");
-  return Promise.all(data.map((r) => signCover(supabaseAdmin, mapEvent(r))));
+  let rows = data;
+  if (rows.length < 4) {
+    const past = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).lt("end_date", today).order("end_date", { ascending: false }).limit(4 - rows.length);
+    if (!past.error) rows = [...rows, ...past.data];
+  }
+  return Promise.all(rows.map(async (r) => ({ ...(await signCover(supabaseAdmin, mapEvent(r))), isConcluded: r.end_date < today })));
 });
 
 export const getPublicEvent = createServerFn({ method: "GET" })

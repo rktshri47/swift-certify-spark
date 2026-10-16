@@ -81,11 +81,11 @@ function Index() {
     </div></section>
 
     {events.length > 0 && <section className="border-t bg-muted/30"><div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
-      <div className="mb-8 flex items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase text-primary">Live on CerGeMA</p><h2 className="mt-2 font-display text-3xl font-semibold">Events happening now</h2></div>
+      <div className="mb-8 flex items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase text-primary">Live on CerGeMA</p><h2 className="mt-2 font-display text-3xl font-semibold">Featured events</h2></div>
         <Link to="/events" className="text-sm font-medium text-primary">See all events →</Link></div>
       <div className="grid gap-5 lg:grid-cols-2">{events.map((event) => <Link key={event.id} to="/events/$slug" params={{ slug: event.slug }} className="group overflow-hidden rounded-md border bg-card transition hover:-translate-y-1 hover:shadow-xl">
         <div className="aspect-[16/7] overflow-hidden bg-muted"><img src={event.heroImageUrl ?? summitHero.url} alt="" onError={(e) => { if (e.currentTarget.src !== summitHero.url) e.currentTarget.src = summitHero.url; }} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/></div>
-        <div className="p-5 md:p-6"><div className="flex items-center justify-between gap-3"><Badge variant="secondary" className="capitalize">{event.eventType.replace("_", " ")}</Badge><span className="text-xs text-muted-foreground">{event.organizationName}</span></div>
+        <div className="p-5 md:p-6"><div className="flex items-center justify-between gap-3"><div className="flex flex-wrap gap-2"><Badge variant="secondary" className="capitalize">{event.eventType.replace("_", " ")}</Badge>{event.isConcluded && <Badge variant="outline">Concluded · Certificates issued</Badge>}</div><span className="text-xs text-muted-foreground">{event.organizationName}</span></div>
           <h3 className="mt-4 font-display text-2xl font-semibold">{event.title}</h3><p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{event.description.en}</p>
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div>
       </Link>)}</div>
