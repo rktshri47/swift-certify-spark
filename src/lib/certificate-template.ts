@@ -3,11 +3,13 @@ import { z } from "zod";
 const point = { x: z.number().min(0).max(1), y: z.number().min(0).max(1) };
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
+/** Every Indian script, so a name in any chosen language prints correctly. */
+const SCRIPTS = "'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu'";
 export const FONT_CHOICES = {
-  sans: { label: "Clean (Noto Sans)", stack: "'Noto Sans', 'Noto Sans Devanagari', sans-serif" },
-  serif: { label: "Classic (Noto Serif)", stack: "'Noto Serif', 'Noto Serif Devanagari', serif" },
-  cinzel: { label: "Royal (Cinzel)", stack: "'Cinzel', 'Noto Serif Devanagari', serif" },
-  playfair: { label: "Elegant (Playfair)", stack: "'Playfair Display', 'Noto Serif Devanagari', serif" },
+  sans: { label: "Clean (Noto Sans)", stack: `'Noto Sans', ${SCRIPTS}, sans-serif` },
+  serif: { label: "Classic (Noto Serif)", stack: `'Noto Serif', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
+  cinzel: { label: "Royal (Cinzel)", stack: `'Cinzel', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
+  playfair: { label: "Elegant (Playfair)", stack: `'Playfair Display', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
 } as const;
 export type FontKey = keyof typeof FONT_CHOICES;
 const fontKey = z.enum(["sans", "serif", "cinzel", "playfair"]);
@@ -33,7 +35,18 @@ export const layoutSchema = z.object({
   qr: z.object({ ...point, size: z.number().min(0.05).max(0.3) }),
   signatures: z.array(signatureSchema).max(3),
   logos: z.array(logoSchema).max(6).default([]),
+  /** How the name is printed: English only, English + chosen language, or chosen language only. */
+  nameMode: z.enum(["english_only", "bilingual", "local_only"]).default("bilingual"),
+  /** Language the name is auto-written in for this event's certificate. */
+  nameLanguage: z.string().min(2).max(5).default("hi"),
 });
+export type NameMode = "english_only" | "bilingual" | "local_only";
+export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {
+  const l = local?.trim();
+  if (mode === "english_only" || !l) return english;
+  if (mode === "local_only") return l;
+  return `${english} · ${l}`;
+}
 
 export type TemplateLayout = z.infer<typeof layoutSchema>;
 export type CertificateTemplate = { orientation: "landscape" | "portrait"; backgroundUrl: string | null; layout: TemplateLayout };
@@ -44,6 +57,8 @@ export const defaultLayout: TemplateLayout = {
   qr: { x: 0.87, y: 0.8, size: 0.085 },
   signatures: [],
   logos: [],
+  nameMode: "bilingual",
+  nameLanguage: "hi",
 };
 
 export function parseLayout(value: unknown): TemplateLayout {
