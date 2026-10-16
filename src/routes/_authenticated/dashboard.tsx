@@ -72,6 +72,7 @@ function Dashboard() {
     </section>
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
+    {data && isStaff && !cert && <HostedEvents />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
 
@@ -146,6 +147,29 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
       <p className="mt-4 font-mono text-lg font-semibold tracking-widest">{reg.registrationId}</p>
       <p className="mt-1 text-xs text-muted-foreground">Show this at the gate to check in.</p>
     </div></div>;
+}
+
+const TIER_LABEL: Record<string, string> = { free_community: "Free", pay_per_event: "Pay per event", institutional_pro: "Institution Pro", enterprise: "Enterprise" };
+
+function HostedEvents() {
+  const fetchWs = useServerFn(getMyHostedWorkspaces);
+  const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
+  if (!q.data?.length) return null;
+  return <section className="mt-8"><h2 className="font-display text-xl font-semibold">Events I host</h2>
+    {q.data.map((w) => <div key={w.id} className="mt-3 rounded-md border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <div className="mr-auto"><p className="font-semibold">{w.name}</p><p className="text-xs text-muted-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan · {w.events.length} events</p></div>
+        <Button asChild size="sm"><Link to="/admin/events"><Plus />New event</Link></Button>
+        <Button asChild size="sm" variant="outline"><Link to="/admin"><Building2 />Manage</Link></Button>
+      </div>
+      {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
+        <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">
+          <div className="mr-auto min-w-0"><p className="font-medium">{e.title}</p>
+            <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(e.startDate)}</span><span className="inline-flex items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
+          <span className={`rounded-md px-2 py-1 text-xs font-medium ${e.isCompleted ? "bg-muted" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+        </li>)}</ul>}
+    </div>)}
+  </section>;
 }
 
 function HostCard({ onStart }: { onStart: () => void }) {
