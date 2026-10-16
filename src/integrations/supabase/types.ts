@@ -110,6 +110,51 @@ export type Database = {
           },
         ]
       }
+      enterprise_enquiries: {
+        Row: {
+          branches: number | null
+          city: string | null
+          contact_name: string
+          created_at: string
+          email: string
+          id: string
+          institution_name: string
+          message: string | null
+          mobile: string
+          status: string
+          user_id: string
+          yearly_certificates: number | null
+        }
+        Insert: {
+          branches?: number | null
+          city?: string | null
+          contact_name: string
+          created_at?: string
+          email: string
+          id?: string
+          institution_name: string
+          message?: string | null
+          mobile: string
+          status?: string
+          user_id: string
+          yearly_certificates?: number | null
+        }
+        Update: {
+          branches?: number | null
+          city?: string | null
+          contact_name?: string
+          created_at?: string
+          email?: string
+          id?: string
+          institution_name?: string
+          message?: string | null
+          mobile?: string
+          status?: string
+          user_id?: string
+          yearly_certificates?: number | null
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           attachment_pdf_url: string | null

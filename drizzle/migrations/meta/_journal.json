@@ -43,6 +43,13 @@
       "when": 1792133065670,
       "tag": "0005_welcome_ai_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792133965609,
+      "tag": "0006_enterprise_enquiries",
+      "breakpoints": true
     }
   ]
 }
