@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { ImageDown, LoaderCircle, Printer, Share2 } from "lucide-react";
 import { toast } from "sonner";
-import { SelfPhotoUpload } from "@/components/SelfPhotoUpload";
 import { getEntryPass } from "@/lib/pass.functions";
 import { EntryPassCard } from "@/components/EntryPassCard";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,6 @@ export const Route = createFileRoute("/pass/$registrationId")({
 function PassPage() {
   const { registrationId } = Route.useParams();
   const { data } = useSuspenseQuery(passQuery(registrationId));
-  const qc = useQueryClient();
   const cardRef = useRef<HTMLElement>(null);
   const [saving, setSaving] = useState(false);
   if (!data) return <main className="mx-auto max-w-md px-4 py-20 text-center"><h1 className="font-display text-2xl font-semibold">Pass not found</h1><p className="mt-2 text-sm text-muted-foreground">Please check your Registration ID.</p><Button asChild className="mt-6"><Link to="/events">See events</Link></Button></main>;
@@ -44,7 +42,7 @@ function PassPage() {
     } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
   }
   return <main className="min-h-screen bg-muted/40 px-4 py-6">
-    <EntryPassCard ref={cardRef} pass={data} photoSlot={<div data-no-export="true" className="print:hidden"><SelfPhotoUpload registrationId={data.registrationId} label="Add your photo" onSaved={() => void qc.invalidateQueries({ queryKey: ["entry-pass", registrationId] })} /></div>} />
+    <EntryPassCard ref={cardRef} pass={data} />
     <div className="mx-auto mt-4 grid max-w-[20rem] grid-cols-3 gap-2 print:hidden">
       <Button size="sm" onClick={() => void savePng()} disabled={saving}>{saving ? <LoaderCircle className="animate-spin" /> : <ImageDown />}Save image</Button>
       <Button size="sm" variant="outline" onClick={() => window.print()}><Printer />Print</Button>
