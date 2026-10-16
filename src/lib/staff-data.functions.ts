@@ -28,7 +28,7 @@ async function requireVerifiedStaff(context: StaffContext) {
   if (rolesError || contactError || !contact?.is_active || !roles?.length) throw new Error("Staff access is required.");
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+  const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
   const { data: verification } = await supabaseAdmin
     .from("otp_challenges")
     .select("id")
