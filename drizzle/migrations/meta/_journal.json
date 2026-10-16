@@ -29,6 +29,13 @@
       "when": 1792090854840,
       "tag": "0003_plan_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792131113581,
+      "tag": "0004_fix_can_manage_organization",
+      "breakpoints": true
     }
   ]
 }
