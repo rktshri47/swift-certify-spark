@@ -456,6 +456,7 @@ export type Database = {
           default_institutional_pro_quota: number
           default_languages: Json
           default_pay_per_event_quota: number
+          default_welcome_ai_credits: number
           id: string
           price_institutional_pro_inr: number
           price_pay_per_event_inr: number
@@ -470,6 +471,7 @@ export type Database = {
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_welcome_ai_credits?: number
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
@@ -484,6 +486,7 @@ export type Database = {
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_welcome_ai_credits?: number
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
