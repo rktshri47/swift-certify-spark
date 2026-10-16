@@ -15,3 +15,4 @@
 - Store only minimal attendee roster fields offline and reconcile check-ins through authenticated server functions, because offline devices are not authoritative.
 - Event co-hosts/sponsors (name, role, private logo ref) live in events.sponsors and the organization's main logo in organizations.logo_url; certificate layouts reference logos by storage ref so one upload feeds every event's design.
 - Self-serve organizer onboarding creates a free_community organization plus org_admin role and staff contact via one server function (privileged insert), because organization INSERT RLS is platform-admin only.
+- Certificate roles (participant_role, role_detail, certificate_enabled) live on participants; the role sentence comes from src/lib/participant-roles.ts so preview, download and batch print render identically.
