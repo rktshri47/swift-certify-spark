@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, ImageDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
-import { defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
+import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string };
