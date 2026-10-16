@@ -50,6 +50,13 @@
       "when": 1792133965609,
       "tag": "0006_enterprise_enquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792158662658,
+      "tag": "0007_participant_roles",
+      "breakpoints": true
     }
   ]
 }

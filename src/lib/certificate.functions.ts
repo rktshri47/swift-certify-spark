@@ -13,6 +13,7 @@ const GENERIC = "If these details match a registration, a 4-digit code has been 
 export type IssuedCertificate = {
   certificateId: string; nameEnglish: string; nameLocal: string | null;
   eventTitle: string; organizationName: string; hash: string; issuedAt: string;
+  role?: string; roleDetail?: string | null;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -139,9 +140,10 @@ export const issueCertificate = createServerFn({ method: "POST" })
 
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,events!inner(title,organizations!inner(name))")
+      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,participant_role,role_detail,certificate_enabled,events!inner(title,organizations!inner(name))")
       .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
+    if (!p.data.certificate_enabled) return { ok: false, message: "The organizer has not set a certificate for this registration." };
     let hash = p.data.certificate_hash_sha256; let issuedAt = p.data.certificate_issued_at;
     if (!hash || !issuedAt) {
       issuedAt = new Date().toISOString();
@@ -175,6 +177,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
     return { ok: true, certificate: {
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.events.organizations.name, hash, issuedAt,
+      role: p.data.participant_role, roleDetail: p.data.role_detail,
     }, template };
 }
 
@@ -182,6 +185,7 @@ export type MyRegistration = {
   participantId: string; registrationId: string; name: string; nameLocal: string | null; eventTitle: string; eventSlug: string;
   organizationName: string; startDate: string; endDate: string; venue: string | null;
   checkedIn: boolean; isCompleted: boolean; issued: boolean; correctionUntil: string | null;
+  allowPapers: boolean; role: string; roleDetail: string | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -199,7 +203,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { typoWindowUntil } = await import("./typo-window");
     const { data } = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,organizations!inner(name))")
+      .select("id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,participant_role,role_detail,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,organizations!inner(name))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
       .order("created_at", { ascending: false }).limit(200);
     const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
@@ -209,6 +213,8 @@ export const getMyAccount = createServerFn({ method: "GET" })
       checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
       correctionUntil: p.events.is_completed && p.checkin_status
         ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
+      allowPapers: Boolean((p.events.event_page_content as { allow_papers?: boolean } | null)?.allow_papers),
+      role: p.participant_role, roleDetail: p.role_detail,
     }));
     return { email, roles, registrations };
   });
@@ -257,4 +263,47 @@ export const openMyCertificate = createServerFn({ method: "POST" })
     if (!p.data.events.is_completed) return { ok: false as const, message: "Your certificate will be available after the event ends." };
     if (!p.data.checkin_status) return { ok: false as const, message: "Certificates are issued only to attendees who checked in." };
     return issueForParticipant(supabaseAdmin, data.participantId, signingKey);
+  });
+
+/** Participant adds or clears their own paper / poster title, before their certificate is issued. */
+export const setMyPaperTitle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), title: z.string().trim().max(200) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const p = await supabaseAdmin.from("participants")
+      .select("email,participant_role,certificate_issued_at,event_id,events!inner(event_page_content,organization_id)")
+      .eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
+    if (!(p.data.events.event_page_content as { allow_papers?: boolean } | null)?.allow_papers) return { ok: false as const, message: "This event does not take paper titles." };
+    if (p.data.certificate_issued_at) return { ok: false as const, message: "Your certificate is already issued. Please contact the organizer." };
+    if (p.data.participant_role !== "participant" && p.data.participant_role !== "presenter") return { ok: false as const, message: "Your role was set by the organizer. Please contact them to change it." };
+    const title = data.title.trim();
+    const upd = await supabaseAdmin.from("participants").update({ participant_role: title ? "presenter" : "participant", role_detail: title || null }).eq("id", data.participantId);
+    if (upd.error) return { ok: false as const, message: "Could not save. Please try again." };
+    return { ok: true as const };
+  });
+
+/** Staff: issue (if needed) and return certificates for selected people, for printing on the spot. */
+export const issueCertificatesForPrint = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), participantIds: z.array(z.string().uuid()).min(1).max(100) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ev = await supabaseAdmin.from("events").select("organization_id").eq("id", data.eventId).maybeSingle();
+    if (!ev.data) return { ok: false as const, message: "Event not found." };
+    const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId);
+    const allowed = (roles ?? []).some((r) => r.role === "platform_admin" || (r.organization_id === ev.data!.organization_id && (r.role === "org_admin" || r.role === "event_manager")));
+    if (!allowed) return { ok: false as const, message: "Only organizers can print certificates." };
+    const signingKey = process.env["CERGEMA_CERTIFICATE_SIGNING_KEY"];
+    if (!signingKey) return { ok: false as const, message: "Certificate signing is not set up yet." };
+    const { data: rows } = await supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).in("id", data.participantIds);
+    const certificates: IssuedCertificate[] = []; const skipped: string[] = []; let template: CertificateTemplate | null = null;
+    for (const row of rows ?? []) {
+      const r = await issueForParticipant(supabaseAdmin, row.id, signingKey);
+      if (r.ok) { certificates.push(r.certificate); template = template ?? r.template; } else skipped.push(r.message);
+    }
+    if (certificates.length) await supabaseAdmin.from("audit_logs").insert({ action: "certificates_printed", event_id: data.eventId, organization_id: ev.data.organization_id, performed_by: context.userId, metadata: { count: certificates.length } });
+    return { ok: true as const, certificates, template, skipped: skipped.length };
   });

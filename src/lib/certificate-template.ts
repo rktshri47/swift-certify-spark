@@ -39,6 +39,8 @@ export const layoutSchema = z.object({
   nameMode: z.enum(["english_only", "bilingual", "local_only"]).default("bilingual"),
   /** Language the name is auto-written in for this event's certificate. */
   nameLanguage: z.string().min(2).max(5).default("hi"),
+  /** Change the sentence automatically for presenters, winners, guests etc. */
+  smartCitation: z.boolean().default(true),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";
 export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {
@@ -59,6 +61,7 @@ export const defaultLayout: TemplateLayout = {
   logos: [],
   nameMode: "bilingual",
   nameLanguage: "hi",
+  smartCitation: true,
 };
 
 export function parseLayout(value: unknown): TemplateLayout {

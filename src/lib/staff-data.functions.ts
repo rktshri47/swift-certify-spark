@@ -1,5 +1,6 @@
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -121,7 +122,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -139,6 +140,9 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       checkedInAt: participant.checkin_timestamp,
       certificateIssued: Boolean(participant.certificate_issued_at),
       readyNotified: Boolean(participant.certificate_ready_notified_at),
+      role: participant.participant_role,
+      roleDetail: participant.role_detail,
+      certificateEnabled: participant.certificate_enabled,
     }));
   });
 
@@ -413,6 +417,8 @@ const eventSchema = z.object({
   isPublished: z.boolean(),
   isRegistrationOpen: z.boolean(),
   isCompleted: z.boolean(),
+  allowPapers: z.boolean().default(false),
+  hasAwards: z.boolean().default(false),
 });
 
 export const saveEvent = createServerFn({ method: "POST" })
@@ -431,7 +437,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata" },
+      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
@@ -446,7 +452,7 @@ export const saveEvent = createServerFn({ method: "POST" })
 
 async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
   const { sendCertificateReadyEmail } = await import("./mail.server");
-  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true);
+  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true).eq("certificate_enabled", true);
   q = participantId ? q.eq("id", participantId) : q.is("certificate_ready_notified_at", null);
   const { data } = await q.limit(2000);
   let sent = 0, failed = 0;
@@ -556,6 +562,9 @@ const importRow = z.object({
   organization: z.string().trim().max(160).nullable(),
   designation: z.string().trim().max(120).nullable(),
   userType: z.enum(["student", "professional", "delegate", "volunteer"]),
+  role: z.enum(ROLE_IDS).optional(),
+  roleDetail: z.string().trim().max(200).nullable().optional(),
+  certificateEnabled: z.boolean().optional(),
 });
 
 export const importParticipants = createServerFn({ method: "POST" })
@@ -580,7 +589,7 @@ export const importParticipants = createServerFn({ method: "POST" })
     const records = fresh.map((r) => {
       const b = new Uint8Array(5); crypto.getRandomValues(b);
       const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.role ?? "participant", role_detail: r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
@@ -600,7 +609,7 @@ export const importParticipants = createServerFn({ method: "POST" })
 
 export const updateParticipantByStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable() }).parse(input))
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable(), role: z.enum(ROLE_IDS).default("participant"), roleDetail: z.string().trim().max(200).nullable().default(null), certificateEnabled: z.boolean().default(true) }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,certificate_issued_at").eq("id", data.participantId).maybeSingle();
@@ -609,7 +618,7 @@ export const updateParticipantByStaff = createServerFn({ method: "POST" })
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can edit attendees." };
     const { data: clash } = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).or(`mobile_number.eq.${data.mobile},email.eq.${data.email}`).limit(1);
     if (clash?.length) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
-    const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null };
+    const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null, participant_role: data.role, role_detail: data.roleDetail || null, certificate_enabled: data.certificateEnabled };
     let reissued = false;
     const nameChanged = p.name_english !== data.name || (p.name_devanagari ?? "") !== (data.nameLocal ?? "");
     if (p.certificate_issued_at && nameChanged) {

@@ -351,6 +351,7 @@ export type Database = {
       participants: {
         Row: {
           apaar_id: string | null
+          certificate_enabled: boolean
           certificate_hash_sha256: string | null
           certificate_id: string
           certificate_issued_at: string | null
@@ -370,12 +371,15 @@ export type Database = {
           name_devanagari: string | null
           name_english: string
           organization_or_school: string | null
+          participant_role: string
           registration_source: string
+          role_detail: string | null
           updated_at: string
           user_type: string
         }
         Insert: {
           apaar_id?: string | null
+          certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
           certificate_id: string
           certificate_issued_at?: string | null
@@ -395,12 +399,15 @@ export type Database = {
           name_devanagari?: string | null
           name_english: string
           organization_or_school?: string | null
+          participant_role?: string
           registration_source?: string
+          role_detail?: string | null
           updated_at?: string
           user_type?: string
         }
         Update: {
           apaar_id?: string | null
+          certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
           certificate_id?: string
           certificate_issued_at?: string | null
@@ -420,7 +427,9 @@ export type Database = {
           name_devanagari?: string | null
           name_english?: string
           organization_or_school?: string | null
+          participant_role?: string
           registration_source?: string
+          role_detail?: string | null
           updated_at?: string
           user_type?: string
         }

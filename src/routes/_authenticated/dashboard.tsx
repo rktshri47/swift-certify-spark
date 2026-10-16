@@ -8,7 +8,7 @@ import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
+import { correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 import { createMyWorkspace, getMyHostedWorkspaces } from "@/lib/onboarding.functions";
@@ -86,6 +86,7 @@ function Dashboard() {
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
       <Section title="My participation — upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
+        {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <PaperTitle reg={r} onSaved={(n) => { setMsg(n); void q.refetch(); }} />}
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
       </>} />
       <Section title="My certificates" empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn
@@ -98,6 +99,16 @@ function Dashboard() {
   {pass && <PassDialog reg={pass} onClose={() => setPass(null)} />}
   {fix && <FixNameDialog reg={fix} onClose={() => setFix(null)} onSaved={() => { setFix(null); setMsg("Your name was corrected."); void q.refetch(); }} />}
   <MobileBar /></div>;
+}
+
+function PaperTitle({ reg, onSaved }: { reg: MyRegistration; onSaved: (note: string) => void }) {
+  const save = useServerFn(setMyPaperTitle);
+  const [open, setOpen] = useState(false); const [title, setTitle] = useState(reg.roleDetail ?? ""); const [busy, setBusy] = useState(false);
+  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Pencil />{reg.roleDetail ? "Paper title" : "Presenting a paper? (optional)"}</Button>;
+  return <form className="flex w-full flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { const r = await save({ data: { participantId: reg.participantId, title } }); onSaved(r.ok ? (title.trim() ? "Paper title saved. It will appear on your certificate." : "Paper title removed.") : r.message); if (r.ok) setOpen(false); } finally { setBusy(false); } }}>
+    <Input className="h-9 min-w-0 flex-1" maxLength={200} placeholder="Title of your paper or poster" value={title} onChange={(e) => setTitle(e.target.value)} />
+    <Button size="sm" type="submit" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>
+  </form>;
 }
 
 const hoursLeft = (iso: string) => Math.max(1, Math.ceil((new Date(iso).getTime() - Date.now()) / 3600000));

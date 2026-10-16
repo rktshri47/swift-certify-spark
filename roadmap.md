@@ -23,3 +23,4 @@
 - [ ] Real Razorpay payments (blocked: waiting for live keys)
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
 - [ ] AI teaser video generation (credits) — deferred by user
+- [x] Certificate roles, event "special certificates" toggles, participant paper title, print selected PDF
