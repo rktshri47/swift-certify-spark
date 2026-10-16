@@ -4,6 +4,7 @@ import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, Refr
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { roleLabel } from "@/lib/participant-roles";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getScanRoster, getStaffEvents, syncCheckins } from "@/lib/staff-data.functions";
 import {
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/admin/scan")({
   component: Scanner,
 });
 
-type Result = { success: boolean; message: string };
+type Result = { success: boolean; message: string; person?: { name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string } };
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 
 function Scanner() {
@@ -151,7 +152,7 @@ function Scanner() {
     </div>
     <Button className="mt-3 w-full" size="lg" variant={cameraOn ? "outline" : "default"} disabled={!ready} onClick={() => { setCameraError(""); setCameraOn(!cameraOn); }}>{cameraOn ? <><CameraOff />Stop camera</> : <><Camera />Start camera</>}</Button>
     <form onSubmit={(e) => { e.preventDefault(); void check(token); setToken(""); }} className="mt-3 flex gap-2"><Input value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Or type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" disabled={!ready}>Check in</Button></form>
-    {result && <div role="status" className={`mt-4 flex items-center gap-3 rounded-md p-4 ${result.success ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{result.success ? <CheckCircle2 /> : <XCircle />}<strong>{result.message}</strong></div>}
+    {result && <div role="status" className={`mt-4 flex items-center gap-3 rounded-md p-4 ${result.success ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{result.success ? <CheckCircle2 className="size-8 shrink-0" /> : <XCircle className="size-8 shrink-0" />}<div className="min-w-0"><strong className="block text-lg">{result.message}</strong>{result.person && <><p className="text-sm text-foreground">{[result.person.organization, result.person.certificateId].filter(Boolean).join(" · ")}</p>{result.person.role && <span className="mt-1 inline-block rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{roleLabel(result.person.role)}{result.person.roleDetail ? ` · ${result.person.roleDetail}` : ""}</span>}</>}</div></div>}
     <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} check-in{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
     {note && <p className="mt-2 rounded-md bg-muted p-3 text-sm">{note}</p>}
   </main>;
