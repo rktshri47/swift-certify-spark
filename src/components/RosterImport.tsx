@@ -61,7 +61,7 @@ function lint(cells: string[][]): Row[] {
 
 export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () => void }) {
   const run = useServerFn(importParticipants);
-  const [open, setOpen] = useState(false); const [rows, setRows] = useState<Row[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const [open, setOpen] = useState(false); const [rows, setRows] = useState<Row[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [attended, setAttended] = useState(false);
   const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length);
   async function onFile(f: File) {
     setMsg("");
@@ -73,8 +73,13 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      const r = await run({ data: { eventId, rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType }) => ({ name, nameLocal, mobile, email, organization, designation, userType })) } });
-      if (r.ok) { setMsg(`Added ${r.added} attendees.${r.skipped ? ` Skipped ${r.skipped} already registered.` : ""}`); setRows([]); onDone(); } else setMsg(r.message);
+      const r = await run({ data: { eventId, markAttended: attended, rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType }) => ({ name, nameLocal, mobile, email, organization, designation, userType })) } });
+      if (r.ok) {
+        const parts = [`Added ${r.added} new attendees.`];
+        if (r.skipped) parts.push(`${r.skipped} were already registered (same mobile or email) and were kept as they are${r.skippedNames.length ? `: ${r.skippedNames.slice(0, 10).join(", ")}${r.skipped > 10 ? "…" : ""}` : ""}.`);
+        if (r.markedExisting) parts.push(`${r.markedExisting} of them were marked attended.`);
+        setMsg(parts.join(" ")); setRows([]); onDone();
+      } else setMsg(r.message);
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function template() {
@@ -99,6 +104,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
             <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : r.fixes.join(", ") || "OK"}</span>
           </div>)}
         </div>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={attended} onChange={(e) => setAttended(e.target.checked)} /><span>Mark everyone in this file as attended <span className="block text-xs text-muted-foreground">Use this when the event is over and this is your attendance list. They become eligible for certificates right away.</span></span></label>
         <Button disabled={busy || !good.length} onClick={() => void submit()}>{busy && <LoaderCircle className="animate-spin" />}Add {good.length} attendees</Button>
       </>}
       {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}

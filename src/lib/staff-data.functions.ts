@@ -554,19 +554,27 @@ const importRow = z.object({
 
 export const importParticipants = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000) }).parse(input))
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000), markAttended: z.boolean().default(false) }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const event = await requireEventAccess(scope, data.eventId);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can import attendees." };
-    const { data: existing } = await scope.supabaseAdmin.from("participants").select("mobile_number").eq("event_id", data.eventId).limit(20000);
-    const taken = new Set((existing ?? []).map((p) => p.mobile_number));
+    const { data: existing } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status").eq("event_id", data.eventId).limit(20000);
+    const byMobile = new Map((existing ?? []).map((p) => [p.mobile_number, p]));
+    const byEmail = new Map((existing ?? []).map((p) => [p.email.toLowerCase(), p]));
+    const seen = new Set<string>();
+    const skippedNames: string[] = []; const toCheckIn: string[] = [];
+    const fresh = data.rows.filter((r) => {
+      const match = byMobile.get(r.mobile) ?? byEmail.get(r.email);
+      if (match || seen.has(r.mobile)) { skippedNames.push(r.name); if (match && !match.checkin_status) toCheckIn.push(match.id); return false; }
+      seen.add(r.mobile); return true;
+    });
     const year = new Date().getUTCFullYear();
-    const fresh = data.rows.filter((r) => { if (taken.has(r.mobile)) return false; taken.add(r.mobile); return true; });
+    const now = new Date().toISOString();
     const records = fresh.map((r) => {
       const b = new Uint8Array(5); crypto.getRandomValues(b);
       const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
@@ -574,8 +582,14 @@ export const importParticipants = createServerFn({ method: "POST" })
       if (error) { console.error("import failed", error); return { ok: false as const, message: `Saved ${added} attendees, then the import stopped. Please try the rest again.` }; }
       added += count ?? 0;
     }
-    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped: data.rows.length - fresh.length } });
-    return { ok: true as const, added, skipped: data.rows.length - fresh.length };
+    let markedExisting = 0;
+    if (data.markAttended && toCheckIn.length) {
+      const { count } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId }, { count: "exact" }).in("id", toCheckIn);
+      markedExisting = count ?? 0;
+    }
+    const skipped = data.rows.length - fresh.length;
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting } });
+    return { ok: true as const, added, skipped, markedExisting, skippedNames: skippedNames.slice(0, 50) };
   });
 
 const flyerCost = 5;
