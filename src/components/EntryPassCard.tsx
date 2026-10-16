@@ -24,7 +24,7 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
   const initials = pass.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const special = pass.role !== "participant";
   const partners = pass.partners ?? [];
-  return <article ref={ref} className="entry-pass mx-auto w-full max-w-[20rem] overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg">
+  return <article ref={ref} className="entry-pass m-0 w-full max-w-[20rem] overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg">
     <header className="bg-primary px-4 pb-3 pt-2.5 text-center text-primary-foreground">
       <div className="flex items-center justify-center gap-2">
         {pass.orgLogo ? <img src={pass.orgLogo} alt="" crossOrigin="anonymous" className="size-7 shrink-0 rounded-sm bg-background object-contain p-0.5" /> : null}

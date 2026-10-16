@@ -37,12 +37,13 @@ function PassPage() {
     if (!cardRef.current) return; setSaving(true);
     try {
       const { toPng } = await import("html-to-image");
-      const url = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && n.dataset["noExport"] === "true") });
+      const el = cardRef.current; const w = el.offsetWidth; const h = el.offsetHeight;
+      const url = await toPng(el, { pixelRatio: 3, cacheBust: true, width: w, height: h, style: { margin: "0", transform: "none" }, filter: (n) => !(n instanceof HTMLElement && n.dataset["noExport"] === "true") });
       const a = document.createElement("a"); a.href = url; a.download = `entry-pass-${data!.registrationId}.png`; a.click();
     } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
   }
   return <main className="min-h-screen bg-muted/40 px-4 py-6">
-    <EntryPassCard ref={cardRef} pass={data} />
+    <div className="mx-auto w-full max-w-[20rem]"><EntryPassCard ref={cardRef} pass={data} /></div>
     <div className="mx-auto mt-4 grid max-w-[20rem] grid-cols-3 gap-2 print:hidden">
       <Button size="sm" onClick={() => void savePng()} disabled={saving}>{saving ? <LoaderCircle className="animate-spin" /> : <ImageDown />}Save image</Button>
       <Button size="sm" variant="outline" onClick={() => window.print()}><Printer />Print</Button>
