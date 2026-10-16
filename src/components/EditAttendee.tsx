@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { updateParticipantByStaff } from "@/lib/staff-data.functions";
+import { removeParticipantPhoto, uploadParticipantPhoto, updateParticipantByStaff } from "@/lib/staff-data.functions";
 import { useAutoLocalName } from "@/hooks/use-auto-local-name";
 import { RoleFields, type RoleValue } from "@/components/RoleFields";
 import type { ParticipantRole } from "@/lib/participant-roles";
 
-export type EditablePerson = { id: string; name: string; localName: string | null; mobile: string; email: string; organization: string | null; designation: string | null; certificateIssued: boolean; role: string; roleDetail: string | null; certificateEnabled: boolean };
+export type EditablePerson = { id: string; name: string; localName: string | null; mobile: string; email: string; organization: string | null; designation: string | null; certificateIssued: boolean; role: string; roleDetail: string | null; certificateEnabled: boolean; hasPhoto?: boolean };
 
 export function EditAttendee({ person, eventId, onDone }: { person: EditablePerson; eventId: string; onDone: (note: string) => void }) {
   const save = useServerFn(updateParticipantByStaff);
@@ -49,9 +49,38 @@ export function EditAttendee({ person, eventId, onDone }: { person: EditablePers
           <div className="space-y-1"><Label htmlFor="ea-des">Designation / class</Label><Input id="ea-des" value={f.designation ?? ""} onChange={set("designation")} /></div>
         </div>
         <RoleFields idPrefix="ea" value={rv} onChange={setRv} />
+        <PhotoField participantId={person.id} hasPhoto={!!person.hasPhoto} onDone={onDone} />
         {msg && <p role="alert" className="text-sm text-destructive">{msg}</p>}
         <Button type="submit" disabled={busy} className="w-full">{busy && <LoaderCircle className="animate-spin" />}Save changes</Button>
       </form>
     </DialogContent>
   </Dialog>;
+}
+
+async function shrink(file: File): Promise<string> {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1]!;
+}
+
+function PhotoField({ participantId, hasPhoto, onDone }: { participantId: string; hasPhoto: boolean; onDone: (note: string) => void }) {
+  const upload = useServerFn(uploadParticipantPhoto); const remove = useServerFn(removeParticipantPhoto);
+  const [busy, setBusy] = useState(false); const [note, setNote] = useState("");
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
+    setBusy(true); setNote("");
+    try { const r = await upload({ data: { participantId, contentType: "image/jpeg", base64: await shrink(file) } }); setNote(r.ok ? "Photo saved. It now shows on the entry pass." : r.message); if (r.ok) onDone("Photo saved on the entry pass."); }
+    catch { setNote("The photo could not be used. Try another picture."); } finally { setBusy(false); }
+  }
+  return <div className="space-y-1 rounded-md border p-3">
+    <Label htmlFor="ea-photo">Photo for entry pass (optional)</Label>
+    <div className="flex flex-wrap items-center gap-2">
+      <Input id="ea-photo" type="file" accept="image/*" capture="user" disabled={busy} onChange={(e) => void pick(e)} className="min-w-0 flex-1" />
+      {busy && <LoaderCircle className="size-4 animate-spin" />}
+      {hasPhoto && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={async () => { await remove({ data: { participantId } }); onDone("Photo removed."); }}>Remove photo</Button>}
+    </div>
+    <p className="text-xs text-muted-foreground">{note || (hasPhoto ? "A photo is already on the pass. Choose a new one to replace it." : "If there is no photo, the pass shows the name's first letters.")}</p>
+  </div>;
 }
