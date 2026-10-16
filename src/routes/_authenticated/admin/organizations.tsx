@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { adjustWalletCredits, createOrganization, getOrganizationsAdmin, setOrganizationVerified, updateOrganizationPlan } from "@/lib/platform-admin.functions";
 import { effectiveQuota, type TierDefaults } from "@/lib/quota";
+import { listEnterpriseEnquiries } from "@/lib/enterprise.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/organizations")({
   head: () => ({ meta: [{ title: "Organizations | CerGeMA" }, { name: "description", content: "Manage organization plans, special deals and wallet credits." }, { property: "og:title", content: "CerGeMA Organizations" }, { property: "og:description", content: "Manage organization plans and credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -28,7 +29,18 @@ function OrganizationsPage() {
   if (!ok) return <main className="p-4 md:p-8"><h1 className="font-display text-3xl font-semibold">Platform administrator required</h1></main>;
   return <main className="max-w-5xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">Organizations</h1>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Organizations could not be loaded.</p> :
-      <><NewOrg /><div className="mt-6 space-y-4">{(q.data.orgs as Org[]).map((o) => <OrgCard key={o.id} org={o} ctx={q.data} />)}</div></>}</main>;
+      <><Enquiries /><NewOrg /><div className="mt-6 space-y-4">{(q.data.orgs as Org[]).map((o) => <OrgCard key={o.id} org={o} ctx={q.data} />)}</div></>}</main>;
+}
+
+function Enquiries() {
+  const load = useServerFn(listEnterpriseEnquiries);
+  const q = useQuery({ queryKey: ["enterprise-enquiries"], queryFn: () => load() });
+  if (!q.data?.length) return null;
+  return <section className="mt-6 rounded-md border bg-card"><h2 className="border-b p-4 font-semibold">Enterprise enquiries ({q.data.length})</h2>
+    <ul className="divide-y">{q.data.map((e) => <li key={e.id} className="p-4 text-sm"><p className="font-medium">{e.institution_name}{e.city ? ` · ${e.city}` : ""}</p>
+      <p className="text-muted-foreground">{e.contact_name} · {e.email} · {e.mobile}</p>
+      <p className="text-xs text-muted-foreground">{e.branches ? `${e.branches} branches · ` : ""}{e.yearly_certificates ? `${e.yearly_certificates.toLocaleString("en-IN")} certificates/year · ` : ""}{new Date(e.created_at).toLocaleString()}</p>
+      {e.message && <p className="mt-1">{e.message}</p>}</li>)}</ul></section>;
 }
 
 function NewOrg() {
