@@ -35,6 +35,20 @@ export const listPublicEvents = createServerFn({ method: "GET" }).handler(async 
   return Promise.all(data.map((r) => signCover(supabaseAdmin, mapEvent(r))));
 });
 
+/** Small, fast list for the home page: next few upcoming published events only. */
+export const listFeaturedEvents = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const today = new Date().toISOString().slice(0, 10);
+  const { data, error } = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).gte("end_date", today).order("start_date").limit(4);
+  if (error) throw new Error("Events could not be loaded.");
+  let rows = data;
+  if (rows.length < 4) {
+    const past = await supabaseAdmin.from("events").select("*, organizations(name)").eq("is_published", true).lt("end_date", today).order("end_date", { ascending: false }).limit(4 - rows.length);
+    if (!past.error) rows = [...rows, ...past.data];
+  }
+  return Promise.all(rows.map(async (r) => ({ ...(await signCover(supabaseAdmin, mapEvent(r))), isConcluded: r.end_date < today })));
+});
+
 export const getPublicEvent = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(150) }).parse(input))
   .handler(async ({ data }) => {
@@ -58,3 +72,11 @@ export const verifyCertificate = createServerFn({ method: "GET" })
       organizationName: event.organizations.name, certificateHash: result.data.certificate_hash_sha256,
       issuedAt: result.data.certificate_issued_at };
   });
+
+/** Public, read-only plan limits set by the SuperAdmin (numbers only, no other settings). */
+export const getPublicPlanLimits = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("platform_settings").select("default_free_tier_monthly_quota, default_pay_per_event_quota, default_institutional_pro_quota, default_enterprise_quota, price_pay_per_event_inr, price_institutional_pro_inr").eq("id", "global_config").maybeSingle();
+  return { free: data?.default_free_tier_monthly_quota ?? null, payPerEvent: data?.default_pay_per_event_quota ?? null, pro: data?.default_institutional_pro_quota ?? null, enterprise: data?.default_enterprise_quota ?? null,
+    pricePayPerEvent: data?.price_pay_per_event_inr ?? null, pricePro: data?.price_institutional_pro_inr ?? null };
+});

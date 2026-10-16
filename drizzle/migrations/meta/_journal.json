@@ -22,6 +22,48 @@
       "when": 1791055647943,
       "tag": "0002_restrict_platform_settings_read",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792090854840,
+      "tag": "0003_plan_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792131113581,
+      "tag": "0004_fix_can_manage_organization",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792133065670,
+      "tag": "0005_welcome_ai_credits",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792133965609,
+      "tag": "0006_enterprise_enquiries",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792158662658,
+      "tag": "0007_participant_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792165501651,
+      "tag": "0008_participant_photo",
+      "breakpoints": true
     }
   ]
 }

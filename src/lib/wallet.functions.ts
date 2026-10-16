@@ -7,7 +7,7 @@ type Pack = { amount_inr: number; credits: number; bonus_label: string };
 export async function scopeFor(context: { supabase: any; userId: string }) {
   const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+  const since = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString();
   const { data: v } = await supabaseAdmin.from("otp_challenges").select("id").eq("user_id", context.userId)
     .eq("purpose", "staff_auth").not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
   if (!roles?.length || !v) throw new Error("Staff verification is required.");

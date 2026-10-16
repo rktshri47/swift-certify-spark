@@ -15,7 +15,7 @@ export async function sendEmail(to: string, subject: string, htmlContent: string
 }
 
 export async function sendCertificateReadyEmail(p: { email: string; name: string; eventTitle: string; registrationId: string; origin: string }) {
-  const link = `${p.origin}/download`;
+  const link = `${p.origin}/download?id=${encodeURIComponent(p.registrationId)}`;
   return sendEmail(
     p.email,
     `Your certificate for ${p.eventTitle} is ready`,

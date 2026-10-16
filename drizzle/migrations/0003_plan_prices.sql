@@ -1,0 +1,1 @@
+ALTER TABLE public.platform_settings ADD COLUMN IF NOT EXISTS price_pay_per_event_inr integer NOT NULL DEFAULT 799, ADD COLUMN IF NOT EXISTS price_institutional_pro_inr integer NOT NULL DEFAULT 9999;

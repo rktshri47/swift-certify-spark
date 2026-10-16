@@ -110,6 +110,51 @@ export type Database = {
           },
         ]
       }
+      enterprise_enquiries: {
+        Row: {
+          branches: number | null
+          city: string | null
+          contact_name: string
+          created_at: string
+          email: string
+          id: string
+          institution_name: string
+          message: string | null
+          mobile: string
+          status: string
+          user_id: string
+          yearly_certificates: number | null
+        }
+        Insert: {
+          branches?: number | null
+          city?: string | null
+          contact_name: string
+          created_at?: string
+          email: string
+          id?: string
+          institution_name: string
+          message?: string | null
+          mobile: string
+          status?: string
+          user_id: string
+          yearly_certificates?: number | null
+        }
+        Update: {
+          branches?: number | null
+          city?: string | null
+          contact_name?: string
+          created_at?: string
+          email?: string
+          id?: string
+          institution_name?: string
+          message?: string | null
+          mobile?: string
+          status?: string
+          user_id?: string
+          yearly_certificates?: number | null
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           attachment_pdf_url: string | null
@@ -306,6 +351,7 @@ export type Database = {
       participants: {
         Row: {
           apaar_id: string | null
+          certificate_enabled: boolean
           certificate_hash_sha256: string | null
           certificate_id: string
           certificate_issued_at: string | null
@@ -325,11 +371,16 @@ export type Database = {
           name_devanagari: string | null
           name_english: string
           organization_or_school: string | null
+          participant_role: string
+          photo_url: string | null
+          registration_source: string
+          role_detail: string | null
           updated_at: string
           user_type: string
         }
         Insert: {
           apaar_id?: string | null
+          certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
           certificate_id: string
           certificate_issued_at?: string | null
@@ -349,11 +400,16 @@ export type Database = {
           name_devanagari?: string | null
           name_english: string
           organization_or_school?: string | null
+          participant_role?: string
+          photo_url?: string | null
+          registration_source?: string
+          role_detail?: string | null
           updated_at?: string
           user_type?: string
         }
         Update: {
           apaar_id?: string | null
+          certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
           certificate_id?: string
           certificate_issued_at?: string | null
@@ -373,6 +429,10 @@ export type Database = {
           name_devanagari?: string | null
           name_english?: string
           organization_or_school?: string | null
+          participant_role?: string
+          photo_url?: string | null
+          registration_source?: string
+          role_detail?: string | null
           updated_at?: string
           user_type?: string
         }
@@ -456,7 +516,10 @@ export type Database = {
           default_institutional_pro_quota: number
           default_languages: Json
           default_pay_per_event_quota: number
+          default_welcome_ai_credits: number
           id: string
+          price_institutional_pro_inr: number
+          price_pay_per_event_inr: number
           updated_at: string
         }
         Insert: {
@@ -468,7 +531,10 @@ export type Database = {
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_welcome_ai_credits?: number
           id?: string
+          price_institutional_pro_inr?: number
+          price_pay_per_event_inr?: number
           updated_at?: string
         }
         Update: {
@@ -480,7 +546,10 @@ export type Database = {
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_welcome_ai_credits?: number
           id?: string
+          price_institutional_pro_inr?: number
+          price_pay_per_event_inr?: number
           updated_at?: string
         }
         Relationships: []

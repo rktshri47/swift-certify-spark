@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LoaderCircle, LockKeyhole } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
@@ -20,12 +20,16 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", "/auth");
+  }, []);
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
     const form = new FormData(e.currentTarget);
-    const email = String(form.get("email"));
+    const email = String(form.get("email") ?? "").trim().toLowerCase();
     const password = String(form.get("password") ?? "");
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -55,7 +59,7 @@ function AuthPage() {
             {mode === "forgot" ? "Enter your email and we'll send you a reset link." : "Participants see their events and certificates; organizers also get the staff workspace."}
           </p>
         </div>
-        <form onSubmit={submit} className="mt-7 space-y-4">
+        <form method="post" action="/auth" onSubmit={submit} className="mt-7 space-y-4">
           <div>
             <Label htmlFor="email">Email</Label>
             <Input id="email" name="email" type="email" required className="mt-1.5 h-11" />

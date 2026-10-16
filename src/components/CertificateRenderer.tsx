@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Download, ImageDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
-import { defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
+import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
+import { roleCitation } from "@/lib/participant-roles";
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null };
 
 async function loadImage(src: string) {
   const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode(); return img;
@@ -15,6 +16,51 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, si
   let s = size; ctx.font = `${weight} ${s}px ${stack}`;
   while (s > 12 && ctx.measureText(text).width > maxW) { s -= 2; ctx.font = `${weight} ${s}px ${stack}`; }
   return s;
+}
+
+/** Draws one certificate at print quality onto the given canvas. Shared by preview and batch printing. */
+export async function drawCertificate(canvas: HTMLCanvasElement, participant: Participant, template?: CertificateTemplate | null) {
+  const portrait = template?.orientation === "portrait";
+  const layout = template?.layout ?? defaultLayout;
+  await document.fonts.ready;
+  const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("no canvas");
+  // True A4 at 300 DPI. Layout sizes are authored on a 150 DPI grid, scaled by k.
+  const W = portrait ? 2480 : 3508, H = portrait ? 3508 : 2480, k = 2;
+  canvas.width = W; canvas.height = H;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  const preset = presetFromRef(template?.backgroundUrl);
+  if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName });
+  else { try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ } }
+  for (const logo of layout.logos ?? []) {
+    if (!logo.imageUrl) continue;
+    try { const img = await loadImage(logo.imageUrl); const w = logo.size * W, h = (img.height / img.width) * w; ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
+  }
+  ctx.textAlign = "center";
+  const n = layout.name;
+  const nStack = FONT_CHOICES[n.font ?? "serif"].stack;
+  const nameText = certificateName(layout.nameMode, participant.nameEnglish, participant.nameLocal);
+  fitFont(ctx, nameText, "700", n.size * k, nStack, W * 0.78);
+  ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
+  const s = layout.secondary;
+  ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
+  (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}")) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName).split("\n")
+    .forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
+  for (const sig of layout.signatures) {
+    const x = sig.x * W, y = sig.y * H;
+    if (sig.imageUrl) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }
+    ctx.strokeStyle = preset?.muted ?? "#4e5b55"; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.moveTo(x - 140 * k, y - 6 * k); ctx.lineTo(x + 140 * k, y - 6 * k); ctx.stroke();
+    ctx.fillStyle = preset?.ink ?? "#17211d"; ctx.font = `600 ${24 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.name, x, y + 24 * k);
+    ctx.fillStyle = preset?.muted ?? "#4e5b55"; ctx.font = `${18 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.title, x, y + 50 * k);
+  }
+  const QRCode = (await import("qrcode")).default;
+  const size = Math.round(layout.qr.size * W);
+  const qr = await loadImage(await QRCode.toDataURL(`${window.location.origin}/verify/${participant.certificateId}`, { margin: 1, width: size, color: { dark: "#17211d", light: "#ffffff" } }));
+  ctx.drawImage(qr, layout.qr.x * W - size / 2, layout.qr.y * H - size / 2, size, size);
+  // Footer: permanent ID + forensic micro-hash
+  ctx.font = `600 ${15 * k}px monospace`; ctx.fillStyle = preset?.muted ?? "#55635c";
+  ctx.textAlign = "left"; ctx.fillText(`ID ${participant.certificateId}`, 90 * k, H - 22 * k);
+  ctx.textAlign = "right"; ctx.font = `${11 * k}px monospace`;
+  ctx.fillText(`SHA-256 ${participant.hash}`, W - 90 * k, H - 22 * k);
 }
 
 export function CertificateRenderer({ participant, template, preview, onPick }: {
@@ -29,50 +75,10 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
   async function render() {
     const canvas = canvasRef.current; if (!canvas) return;
     setRendering(true); setError("");
-    try {
-      await document.fonts.ready;
-      const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("no canvas");
-      // True A4 at 300 DPI. Layout sizes are authored on a 150 DPI grid, scaled by k.
-      const W = portrait ? 2480 : 3508, H = portrait ? 3508 : 2480, k = 2;
-      canvas.width = W; canvas.height = H;
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-      const preset = presetFromRef(template?.backgroundUrl);
-      if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName });
-      else { try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ } }
-      for (const logo of layout.logos ?? []) {
-        if (!logo.imageUrl) continue;
-        try { const img = await loadImage(logo.imageUrl); const w = logo.size * W, h = (img.height / img.width) * w; ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
-      }
-      ctx.textAlign = "center";
-      const n = layout.name;
-      const nStack = FONT_CHOICES[n.font ?? "serif"].stack;
-      const nameText = participant.nameLocal ? `${participant.nameEnglish} · ${participant.nameLocal}` : participant.nameEnglish;
-      fitFont(ctx, nameText, "700", n.size * k, nStack, W * 0.78);
-      ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
-      const s = layout.secondary;
-      ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
-      s.text.replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName).split("\n")
-        .forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
-      for (const sig of layout.signatures) {
-        const x = sig.x * W, y = sig.y * H;
-        if (sig.imageUrl) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }
-        ctx.strokeStyle = preset?.muted ?? "#4e5b55"; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.moveTo(x - 140 * k, y - 6 * k); ctx.lineTo(x + 140 * k, y - 6 * k); ctx.stroke();
-        ctx.fillStyle = preset?.ink ?? "#17211d"; ctx.font = `600 ${24 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.name, x, y + 24 * k);
-        ctx.fillStyle = preset?.muted ?? "#4e5b55"; ctx.font = `${18 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.title, x, y + 50 * k);
-      }
-      const QRCode = (await import("qrcode")).default;
-      const size = Math.round(layout.qr.size * W);
-      const qr = await loadImage(await QRCode.toDataURL(`${window.location.origin}/verify/${participant.certificateId}`, { margin: 1, width: size, color: { dark: "#17211d", light: "#ffffff" } }));
-      ctx.drawImage(qr, layout.qr.x * W - size / 2, layout.qr.y * H - size / 2, size, size);
-      // Footer: permanent ID + forensic micro-hash
-      ctx.font = `600 ${15 * k}px monospace`; ctx.fillStyle = preset?.muted ?? "#55635c";
-      ctx.textAlign = "left"; ctx.fillText(`ID ${participant.certificateId}`, 90 * k, H - 22 * k);
-      ctx.textAlign = "right"; ctx.font = `${11 * k}px monospace`;
-      ctx.fillText(`SHA-256 ${participant.hash}`, W - 90 * k, H - 22 * k);
-      setRendering(false);
-    } catch { setRendering(false); setError("Certificate preview could not be rendered on this device."); }
+    try { await drawCertificate(canvas, participant, template); setRendering(false); }
+    catch { setRendering(false); setError("Certificate preview could not be rendered on this device."); }
   }
-  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, JSON.stringify(template)]);
+  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, JSON.stringify(template)]);
 
   function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); }
   async function pdf() {

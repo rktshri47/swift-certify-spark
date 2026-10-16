@@ -7,6 +7,10 @@ export interface CachedParticipant {
   name: string;
   mobileSuffix: string;
   checkinStatus: boolean;
+  organization?: string | undefined;
+  role?: string | undefined;
+  roleDetail?: string | undefined;
+  photoUrl?: string | undefined;
   /** 1 = confirmed by the server, 0 = waiting to sync. Numbers because IndexedDB cannot index booleans. */
   synced: 0 | 1;
   checkedInAt?: string | undefined;
@@ -51,10 +55,11 @@ export function normalizeBadgeToken(scanned: string) {
 export async function processGateCheckin(eventId: string, scannedToken: string) {
   const token = normalizeBadgeToken(scannedToken);
   const record = token ? await db.participants.get(token) : undefined;
-  if (!record || record.eventId !== eventId) return { success: false, message: "Invalid or unregistered badge for this event" };
-  if (record.checkinStatus) return { success: false, message: `Already checked in: ${record.name}` };
+  if (!record || record.eventId !== eventId) return { success: false, kind: "invalid" as const, message: "Invalid pass — not registered for this event" };
+  const person = { name: record.name, organization: record.organization, role: record.role, roleDetail: record.roleDetail, certificateId: record.certificateId, photoUrl: record.photoUrl };
+  if (record.checkinStatus) return { success: false, kind: "duplicate" as const, message: `Already checked in${record.checkedInAt ? ` at ${new Date(record.checkedInAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}`, person };
   await db.participants.update(token, { checkinStatus: true, synced: 0, checkedInAt: new Date().toISOString() });
-  return { success: true, message: `Welcome, ${record.name}!` };
+  return { success: true, kind: "ok" as const, message: "Entry approved", person };
 }
 
 export async function pendingCheckins(eventId: string) {

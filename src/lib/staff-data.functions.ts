@@ -1,4 +1,6 @@
+import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -28,7 +30,7 @@ async function requireVerifiedStaff(context: StaffContext) {
   if (rolesError || contactError || !contact?.is_active || !roles?.length) throw new Error("Staff access is required.");
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+  const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
   const { data: verification } = await supabaseAdmin
     .from("otp_challenges")
     .select("id")
@@ -120,7 +122,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -129,10 +131,19 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       certificateId: participant.certificate_id,
       name: participant.name_english,
       localName: participant.name_devanagari,
+      mobile: participant.mobile_number,
+      email: participant.email,
+      organization: participant.organization_or_school,
+      designation: participant.designation_or_grade,
+      source: participant.registration_source as "web" | "excel" | "manual",
       checkedIn: participant.checkin_status,
       checkedInAt: participant.checkin_timestamp,
       certificateIssued: Boolean(participant.certificate_issued_at),
       readyNotified: Boolean(participant.certificate_ready_notified_at),
+      role: participant.participant_role,
+      roleDetail: participant.role_detail,
+      hasPhoto: Boolean(participant.photo_url),
+      certificateEnabled: participant.certificate_enabled,
     }));
   });
 
@@ -279,9 +290,16 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
+    // Photo links last a full event day so the gate can match faces after one download.
+    const photoMap: Record<string, string> = {};
+    const refs = [...new Set(participants.map((p) => p.photo_url).filter((r): r is string => !!r && r.startsWith("asset:")))];
+    await Promise.all(refs.map(async (ref) => {
+      const { data: s } = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(ref.slice(6), 43200);
+      if (s?.signedUrl) photoMap[ref] = s.signedUrl;
+    }));
     return {
       eventTitle: event.title,
       downloadedAt: new Date().toISOString(),
@@ -293,6 +311,10 @@ export const getScanRoster = createServerFn({ method: "GET" })
         mobileSuffix: p.mobile_number.slice(-4),
         checkinStatus: p.checkin_status,
         checkedInAt: p.checkin_timestamp ?? undefined,
+        organization: p.organization_or_school ?? undefined,
+        role: p.participant_role,
+        roleDetail: p.role_detail ?? undefined,
+        photoUrl: p.photo_url ? photoMap[p.photo_url] : undefined,
       })),
     };
   });
@@ -395,6 +417,7 @@ const eventSchema = z.object({
   eventType: z.enum(["in_person", "virtual", "hybrid"]),
   startDate: z.string().min(10),
   endDate: z.string().min(10),
+  timezone: z.string().max(64).optional(),
   venueName: z.string().trim().max(200).nullable(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
@@ -406,6 +429,8 @@ const eventSchema = z.object({
   isPublished: z.boolean(),
   isRegistrationOpen: z.boolean(),
   isCompleted: z.boolean(),
+  allowPapers: z.boolean().default(false),
+  hasAwards: z.boolean().default(false),
 });
 
 export const saveEvent = createServerFn({ method: "POST" })
@@ -424,7 +449,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "" },
+      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
@@ -439,7 +464,7 @@ export const saveEvent = createServerFn({ method: "POST" })
 
 async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
   const { sendCertificateReadyEmail } = await import("./mail.server");
-  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true);
+  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true).eq("certificate_enabled", true);
   q = participantId ? q.eq("id", participantId) : q.is("certificate_ready_notified_at", null);
   const { data } = await q.limit(2000);
   let sent = 0, failed = 0;
@@ -549,23 +574,34 @@ const importRow = z.object({
   organization: z.string().trim().max(160).nullable(),
   designation: z.string().trim().max(120).nullable(),
   userType: z.enum(["student", "professional", "delegate", "volunteer"]),
+  role: z.enum(ROLE_IDS).optional(),
+  roleDetail: z.string().trim().max(200).nullable().optional(),
+  certificateEnabled: z.boolean().optional(),
 });
 
 export const importParticipants = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000) }).parse(input))
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), rows: z.array(importRow).min(1).max(2000), markAttended: z.boolean().default(false), source: z.enum(["excel", "manual"]).default("excel") }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const event = await requireEventAccess(scope, data.eventId);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can import attendees." };
-    const { data: existing } = await scope.supabaseAdmin.from("participants").select("mobile_number").eq("event_id", data.eventId).limit(20000);
-    const taken = new Set((existing ?? []).map((p) => p.mobile_number));
+    const { data: existing } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status").eq("event_id", data.eventId).limit(20000);
+    const byMobile = new Map((existing ?? []).map((p) => [p.mobile_number, p]));
+    const byEmail = new Map((existing ?? []).map((p) => [p.email.toLowerCase(), p]));
+    const seen = new Set<string>();
+    const skippedNames: string[] = []; const toCheckIn: string[] = [];
+    const fresh = data.rows.filter((r) => {
+      const match = byMobile.get(r.mobile) ?? byEmail.get(r.email);
+      if (match || seen.has(r.mobile)) { skippedNames.push(r.name); if (match && !match.checkin_status) toCheckIn.push(match.id); return false; }
+      seen.add(r.mobile); return true;
+    });
     const year = new Date().getUTCFullYear();
-    const fresh = data.rows.filter((r) => { if (taken.has(r.mobile)) return false; taken.add(r.mobile); return true; });
+    const now = new Date().toISOString();
     const records = fresh.map((r) => {
       const b = new Uint8Array(5); crypto.getRandomValues(b);
       const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.role ?? "participant", role_detail: r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
@@ -573,8 +609,48 @@ export const importParticipants = createServerFn({ method: "POST" })
       if (error) { console.error("import failed", error); return { ok: false as const, message: `Saved ${added} attendees, then the import stopped. Please try the rest again.` }; }
       added += count ?? 0;
     }
-    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped: data.rows.length - fresh.length } });
-    return { ok: true as const, added, skipped: data.rows.length - fresh.length };
+    let markedExisting = 0;
+    if (data.markAttended && toCheckIn.length) {
+      const { count } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId }, { count: "exact" }).in("id", toCheckIn);
+      markedExisting = count ?? 0;
+    }
+    const skipped = data.rows.length - fresh.length;
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting } });
+    return { ok: true as const, added, skipped, markedExisting, skippedNames: skippedNames.slice(0, 50) };
+  });
+
+export const updateParticipantByStaff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable(), role: z.enum(ROLE_IDS).default("participant"), roleDetail: z.string().trim().max(200).nullable().default(null), certificateEnabled: z.boolean().default(true) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,certificate_issued_at").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can edit attendees." };
+    const { data: clash } = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).or(`mobile_number.eq.${data.mobile},email.eq.${data.email}`).limit(1);
+    if (clash?.length) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
+    const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null, participant_role: data.role, role_detail: data.roleDetail || null, certificate_enabled: data.certificateEnabled };
+    let reissued = false;
+    const nameChanged = p.name_english !== data.name || (p.name_devanagari ?? "") !== (data.nameLocal ?? "");
+    if (p.certificate_issued_at && nameChanged) {
+      const key = process.env["CERGEMA_CERTIFICATE_SIGNING_KEY"];
+      if (!key) return { ok: false as const, message: "Certificate signing is not set up, so the name cannot be changed now." };
+      update.certificate_hash_sha256 = createHmac("sha256", key).update([p.certificate_id, data.name, data.nameLocal ?? "", p.event_id, p.certificate_issued_at].join("|")).digest("hex");
+      reissued = true;
+    }
+    const { error } = await scope.supabaseAdmin.from("participants").update(update).eq("id", p.id);
+    if (error) { console.error("participant edit failed", error); return { ok: false as const, message: "Could not save the changes. Please try again." }; }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "participant_edited_by_staff", performed_by: context.userId, metadata: { participantId: p.id, from: { en: p.name_english, local: p.name_devanagari, mobile: p.mobile_number, email: p.email }, to: { en: data.name, local: data.nameLocal, mobile: data.mobile, email: data.email }, reissued } });
+    return { ok: true as const, reissued };
+  });
+
+export const transliterateNames = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ language: z.enum(LANGUAGE_CODES), names: z.array(z.string().trim().min(1).max(120)).min(1).max(300) }).parse(input))
+  .handler(async ({ data }) => {
+    const { aiTransliterate } = await import("./transliterate.server");
+    return aiTransliterate(data.language, data.names);
   });
 
 const flyerCost = 5;
@@ -712,4 +788,50 @@ export const uploadPartnerLogo = createServerFn({ method: "POST" })
     if (up.error) return { ok: false as const, message: "The logo could not be uploaded." };
     const signed = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
+  });
+
+// ---------- Entry pass: attendee photo + manual check-in ----------
+export const uploadParticipantPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid(), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(2_800_000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can add photos." };
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.length > 2 * 1024 * 1024) return { ok: false as const, message: "The photo must be under 2 MB." };
+    const path = `photos/${event.organization_id}/${p.id}-${crypto.randomUUID()}.${data.contentType.split("/")[1]}`;
+    const up = await scope.supabaseAdmin.storage.from("certificate-assets").upload(path, bytes, { contentType: data.contentType });
+    if (up.error) return { ok: false as const, message: "The photo could not be uploaded." };
+    await scope.supabaseAdmin.from("participants").update({ photo_url: `asset:${path}` }).eq("id", p.id);
+    return { ok: true as const };
+  });
+
+export const removeParticipantPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can remove photos." };
+    await scope.supabaseAdmin.from("participants").update({ photo_url: null }).eq("id", p.id);
+    return { ok: true as const };
+  });
+
+export const manualCheckIn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,name_english,checkin_status").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (p.checkin_status) return { ok: false as const, message: `${p.name_english} is already checked in.` };
+    await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }).eq("id", p.id);
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "manual_checkin", performed_by: context.userId, metadata: { participantId: p.id } });
+    return { ok: true as const, message: `${p.name_english} checked in.` };
   });

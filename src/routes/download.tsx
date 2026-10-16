@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BadgeCheck, Clock3, Download, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
@@ -13,6 +14,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { issueCertificate, startCertificateDownload, verifyCertificateDownload, type CertificateListItem, type IssuedCertificate } from "@/lib/certificate.functions";
 
 export const Route = createFileRoute("/download")({
+  validateSearch: (s) => z.object({ id: z.string().max(24).optional() }).parse({ id: typeof s["id"] === "string" ? s["id"] : undefined }),
   head: () => ({ meta: [
     { title: "Download your certificate — CerGeMA" },
     { name: "description", content: "Use your Registration ID or registered email and a one-time code to download your signed CerGeMA certificates." },
@@ -36,6 +38,8 @@ function DownloadPage() {
   const [cert, setCert] = useState<IssuedCertificate | null>(null);
   const [template, setTemplate] = useState<CertificateTemplate | null>(null);
   const lookup = { mode, value } as const;
+  const search = Route.useSearch();
+  useEffect(() => { if (search.id) { setMode("id"); setValue(search.id.toUpperCase()); } }, [search.id]);
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault(); setBusy("send"); setMsg("");
@@ -62,7 +66,7 @@ function DownloadPage() {
     <div className="text-center"><span className="mx-auto grid size-14 place-items-center rounded-md bg-primary/10 text-primary"><BadgeCheck className="size-7" /></span>
       <p className="mt-6 text-sm font-semibold uppercase text-primary">Certificate vault</p>
       <h1 className="mt-2 font-display text-4xl font-semibold md:text-5xl">Your achievement, ready when you are.</h1>
-      <p className="mx-auto mt-4 max-w-lg leading-7 text-muted-foreground">Use your registered email to see all your certificates, or your Registration ID for one event. We'll email you a 4-digit code.</p></div>
+      <p className="mx-auto mt-4 max-w-lg leading-7 text-muted-foreground">Use your registered email to see all your certificates, or your Registration ID for one event. We'll send a 4-digit code to your email and mobile.</p></div>
 
     {cert ? <div className={card}>
       <Button variant="ghost" size="sm" onClick={() => setCert(null)}><ArrowLeft />Back to my certificates</Button>

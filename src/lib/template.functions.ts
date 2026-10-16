@@ -12,7 +12,7 @@ async function requireManager(supabase: any, userId: string, eventId: string) {
     supabase.from("staff_contacts").select("is_active").eq("user_id", userId).maybeSingle(),
     supabaseAdmin.from("events").select("id,organization_id").eq("id", eventId).maybeSingle(),
   ]);
-  const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+  const since = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString();
   const { data: verified } = await supabaseAdmin.from("otp_challenges").select("id").eq("user_id", userId)
     .eq("purpose", "staff_auth").not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
   const list = (roles ?? []) as { role: string; organization_id: string | null }[];
