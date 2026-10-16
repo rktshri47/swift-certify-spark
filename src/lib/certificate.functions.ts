@@ -88,6 +88,13 @@ export const startCertificateDownload = createServerFn({ method: "POST" })
       if (!sent) { await supabaseAdmin.from("otp_challenges").delete().eq("id", challengeId);
         return { ok: false as const, message: "We could not email the code. Please try again shortly." }; }
       await supabaseAdmin.from("otp_challenges").update({ email_dispatched: true }).eq("id", challengeId);
+      // Also send the same code by SMS to the registered mobile (best effort).
+      try {
+        let mq = supabaseAdmin.from("participants").select("mobile_number").not("mobile_number", "is", null);
+        mq = data.mode === "id" ? mq.eq("certificate_id", data.value) : mq.ilike("email", email.replace(/[%_\\]/g, "\\$&"));
+        const m = await mq.limit(1).maybeSingle();
+        if (m.data?.mobile_number) await (await import("./sms.server")).sendOtpSms(m.data.mobile_number, code);
+      } catch (e) { console.warn("Certificate code SMS skipped", e); }
     }
     const hint = data.mode === "email" ? maskEmail(data.value) : known && email ? maskEmail(email) : "the email on file";
     return { ok: true as const, challengeId, emailHint: hint, message: GENERIC };
