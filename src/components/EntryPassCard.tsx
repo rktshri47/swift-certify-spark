@@ -30,9 +30,7 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
         {pass.orgLogo ? <img src={pass.orgLogo} alt="" crossOrigin="anonymous" className="size-7 shrink-0 rounded-sm bg-background object-contain p-0.5" /> : null}
         <p className="truncate text-xs font-semibold">{pass.orgName}</p>
       </div>
-      <h2 className="mt-1.5 font-display text-base font-bold leading-snug">{pass.eventTitle}</h2>
-      <p className="mt-0.5 flex items-center justify-center gap-1 text-[10px] opacity-90"><CalendarDays className="size-3 shrink-0" />{when(pass.startDate, pass.endDate)}</p>
-      {pass.venue && <p className="flex items-center justify-center gap-1 text-[10px] opacity-90"><MapPin className="size-3 shrink-0" />{pass.venue}</p>}
+      <h2 className="mt-1.5 font-display text-lg font-extrabold leading-snug tracking-tight">{pass.eventTitle}</h2>
     </header>
 
     <div className="px-4 pb-3 pt-4 text-center">
@@ -47,10 +45,12 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
 
       <div className="mt-3 flex items-center justify-center gap-3">
         <div className="size-24 shrink-0 rounded-sm border bg-background p-0.5">{qr ? <img src={qr} alt="Entry QR code" className="size-full" style={{ imageRendering: "pixelated" }} /> : <LoaderCircle className="mx-auto mt-8 animate-spin" />}</div>
-        <div className="text-left">
+        <div className="min-w-0 text-left">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Registration ID</p>
           <p className="font-mono text-sm font-bold tracking-wider">{pass.registrationId}</p>
           {pass.checkedIn && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary"><CheckCircle2 className="size-3.5" />Checked in</p>}
+          <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-tight"><CalendarDays className="mt-px size-3 shrink-0 text-primary" />{when(pass.startDate, pass.endDate)}</p>
+          {pass.venue && <p className="mt-1 flex items-start gap-1 text-[10px] leading-tight"><MapPin className="mt-px size-3 shrink-0 text-primary" />{pass.venue}</p>}
         </div>
       </div>
     </div>
