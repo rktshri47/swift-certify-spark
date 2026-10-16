@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileUp, LoaderCircle } from "lucide-react";
+import { FileUp, Languages, LoaderCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getEventTemplate } from "@/lib/template.functions";
+import { NAME_LANGUAGES, langInfo } from "@/lib/languages";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { importParticipants } from "@/lib/staff-data.functions";
+import { importParticipants, transliterateNames } from "@/lib/staff-data.functions";
 
 type UserType = "student" | "professional" | "delegate" | "volunteer";
 type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; problems: string[]; fixes: string[] };
@@ -23,7 +28,7 @@ function parseCsv(text: string): string[][] {
 
 const aliases: Record<string, string[]> = {
   name: ["name", "full name", "name english", "participant name", "name_english"],
-  nameLocal: ["hindi name", "name hindi", "name devanagari", "name_devanagari", "local name"],
+  nameLocal: ["hindi name", "name hindi", "name devanagari", "name_devanagari", "local name", "name in local language", "regional name"],
   mobile: ["mobile", "phone", "mobile number", "mobile_number", "contact", "whatsapp"],
   email: ["email", "email address", "e-mail", "mail"],
   organization: ["organization", "organisation", "school", "college", "institution", "organization_or_school"],
@@ -62,6 +67,28 @@ function lint(cells: string[][]): Row[] {
 export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () => void }) {
   const run = useServerFn(importParticipants);
   const [open, setOpen] = useState(false); const [rows, setRows] = useState<Row[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [attended, setAttended] = useState(false);
+  const tpl = useQuery({ queryKey: ["template", eventId], queryFn: () => getEventTemplate({ data: { eventId } }), enabled: open });
+  const mode = tpl.data?.layout.nameMode ?? "bilingual";
+  const [lang, setLang] = useState("hi"); const [autoWrite, setAutoWrite] = useState(true); const [converting, setConverting] = useState(false);
+  useEffect(() => { if (tpl.data) { setLang(tpl.data.layout.nameLanguage ?? "hi"); setAutoWrite(tpl.data.layout.nameMode !== "english_only"); } }, [tpl.data]);
+  const translit = useServerFn(transliterateNames);
+  async function convert(list: Row[], language: string) {
+    const need = list.filter((r) => !r.problems.length && !r.nameLocal);
+    if (!need.length) return list;
+    setConverting(true); setMsg(`Writing names in ${langInfo(language).name}…`);
+    const map = new Map<number, string>();
+    try {
+      for (let i = 0; i < need.length; i += 300) {
+        const chunk = need.slice(i, i + 300);
+        const r = await translit({ data: { language, names: chunk.map((x) => x.name) } });
+        if (!r.ok) { setMsg(r.message); break; }
+        chunk.forEach((x, j) => { if (r.names[j]) map.set(x.line, r.names[j]!); });
+      }
+      if (map.size) setMsg(`${map.size} names written in ${langInfo(language).name}. Please check them below; you can correct any name.`);
+    } catch { setMsg("Names could not be converted right now. You can still add the list."); } finally { setConverting(false); }
+    return list.map((r) => (map.has(r.line) ? { ...r, nameLocal: map.get(r.line)!, fixes: [...r.fixes, "name auto-written"] } : r));
+  }
+  const setLocal = (line: number, v: string) => setRows((rs) => rs.map((r) => (r.line === line ? { ...r, nameLocal: v || null } : r)));
   const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length);
   async function onFile(f: File) {
     setMsg("");
@@ -69,11 +96,12 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     const parsed = lint(parseCsv(await f.text()));
     if (!parsed.length) return setMsg("No attendee rows found. The first row must be the column titles.");
     setRows(parsed);
+    if (autoWrite && lang !== "en") setRows(await convert(parsed, lang));
   }
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      const r = await run({ data: { eventId, markAttended: attended, rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType }) => ({ name, nameLocal, mobile, email, organization, designation, userType })) } });
+      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType }) => ({ name, nameLocal, mobile, email, organization, designation, userType })) } });
       if (r.ok) {
         const parts = [`Added ${r.added} new attendees.`];
         if (r.skipped) parts.push(`${r.skipped} were already registered (same mobile or email) and were kept as they are${r.skippedNames.length ? `: ${r.skippedNames.slice(0, 10).join(", ")}${r.skipped > 10 ? "…" : ""}` : ""}.`);
@@ -83,7 +111,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function template() {
-    const csv = "Name,Hindi name,Mobile,Email,Organization,Designation,Type\nAarav Sharma,आरव शर्मा,9876543210,aarav@example.com,Delhi Public School,Class 10,student\n";
+    const csv = "Name,Mobile,Email,Organization,Designation,Type\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
@@ -92,6 +120,11 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
       <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
       <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type (optional). Each person gets a Registration ID. No emails are sent.</p>
       <div className="flex flex-wrap gap-2">
+        <div className="w-full space-y-2 rounded-md bg-muted/50 p-3 text-sm">
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={autoWrite} onChange={(e) => setAutoWrite(e.target.checked)} /><span>Write names in another language automatically <span className="block text-xs text-muted-foreground">Your file needs names in English only. {mode === "english_only" ? "This event's certificate currently prints English names only." : "Choose the language used on this event's certificate."}</span></span></label>
+          {autoWrite && <div className="flex flex-wrap items-center gap-2"><Select value={lang} onValueChange={setLang}><SelectTrigger className="h-9 w-56" aria-label="Name language"><SelectValue /></SelectTrigger><SelectContent>{NAME_LANGUAGES.map((g) => <SelectItem key={g.code} value={g.code}>{g.name} · {g.native}</SelectItem>)}</SelectContent></Select>
+            {rows.length > 0 && <Button type="button" size="sm" variant="outline" disabled={converting} onClick={async () => setRows(await convert(rows.map((r) => (r.fixes.includes("name auto-written") ? { ...r, nameLocal: null, fixes: r.fixes.filter((f) => f !== "name auto-written") } : r)), lang))}>{converting ? <LoaderCircle className="animate-spin" /> : <Languages />}Write names again</Button>}</div>}
+        </div>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm"><FileUp className="size-4" />Choose CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} /></label>
         <Button type="button" variant="ghost" size="sm" onClick={template}>Download sample file</Button>
       </div>
@@ -100,12 +133,12 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
         <div className="max-h-80 overflow-auto rounded-md border text-xs">
           {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
             <span className="text-muted-foreground">#{r.line}</span>
-            <span className="min-w-0 truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>
+            <span className="min-w-0"><span className="block truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>{!r.problems.length && autoWrite && <Input className="mt-1 h-7 text-xs" lang={lang} placeholder={`Name in ${langInfo(lang).name}`} value={r.nameLocal ?? ""} onChange={(e) => setLocal(r.line, e.target.value)} />}</span>
             <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : r.fixes.join(", ") || "OK"}</span>
           </div>)}
         </div>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={attended} onChange={(e) => setAttended(e.target.checked)} /><span>Mark everyone in this file as attended <span className="block text-xs text-muted-foreground">Use this when the event is over and this is your attendance list. They become eligible for certificates right away.</span></span></label>
-        <Button disabled={busy || !good.length} onClick={() => void submit()}>{busy && <LoaderCircle className="animate-spin" />}Add {good.length} attendees</Button>
+        <Button disabled={busy || converting || !good.length} onClick={() => void submit()}>{busy && <LoaderCircle className="animate-spin" />}Add {good.length} attendees</Button>
       </>}
       {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
     </DialogContent>
