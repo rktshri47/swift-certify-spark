@@ -370,6 +370,7 @@ export type Database = {
           name_devanagari: string | null
           name_english: string
           organization_or_school: string | null
+          registration_source: string
           updated_at: string
           user_type: string
         }
@@ -394,6 +395,7 @@ export type Database = {
           name_devanagari?: string | null
           name_english: string
           organization_or_school?: string | null
+          registration_source?: string
           updated_at?: string
           user_type?: string
         }
@@ -418,6 +420,7 @@ export type Database = {
           name_devanagari?: string | null
           name_english?: string
           organization_or_school?: string | null
+          registration_source?: string
           updated_at?: string
           user_type?: string
         }
