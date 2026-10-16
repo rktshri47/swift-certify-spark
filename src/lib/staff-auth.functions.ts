@@ -8,7 +8,8 @@ import type { Database } from "@/integrations/supabase/types";
 type StaffRole = Database["public"]["Enums"]["app_role"];
 
 const CODE_TTL_MS = 10 * 60 * 1000;
-const VERIFIED_SESSION_MS = 12 * 60 * 60 * 1000;
+// One-time device-independent verification: a staff member verifies once, then stays trusted for a year.
+const VERIFIED_SESSION_MS = 365 * 24 * 60 * 60 * 1000;
 
 async function getStaffIdentity(context: {
   supabase: SupabaseClient<Database>;

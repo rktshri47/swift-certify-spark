@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, QrCode, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Users, X } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
-import { createMyWorkspace } from "@/lib/onboarding.functions";
+import { createMyWorkspace, getMyHostedWorkspaces } from "@/lib/onboarding.functions";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -72,6 +72,7 @@ function Dashboard() {
     </section>
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
+    {data && isStaff && !cert && <HostedEvents />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
 
@@ -82,7 +83,7 @@ function Dashboard() {
       <Link to="/verify/$certificateId" params={{ certificateId: cert.c.certificateId }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">Public verification page <ArrowRight className="size-4" /></Link>
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
-      <Section title="Upcoming events" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
+      <Section title="My participation — upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
       </>} />
@@ -146,6 +147,29 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
       <p className="mt-4 font-mono text-lg font-semibold tracking-widest">{reg.registrationId}</p>
       <p className="mt-1 text-xs text-muted-foreground">Show this at the gate to check in.</p>
     </div></div>;
+}
+
+const TIER_LABEL: Record<string, string> = { free_community: "Free", pay_per_event: "Pay per event", institutional_pro: "Institution Pro", enterprise: "Enterprise" };
+
+function HostedEvents() {
+  const fetchWs = useServerFn(getMyHostedWorkspaces);
+  const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
+  if (!q.data?.length) return null;
+  return <section className="mt-8"><h2 className="font-display text-xl font-semibold">Events I host</h2>
+    {q.data.map((w) => <div key={w.id} className="mt-3 rounded-md border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <div className="mr-auto"><p className="font-semibold">{w.name}</p><p className="text-xs text-muted-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan · {w.events.length} events</p></div>
+        <Button asChild size="sm"><Link to="/admin/events"><Plus />New event</Link></Button>
+        <Button asChild size="sm" variant="outline"><Link to="/admin"><Building2 />Manage</Link></Button>
+      </div>
+      {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
+        <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">
+          <div className="mr-auto min-w-0"><p className="font-medium">{e.title}</p>
+            <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(e.startDate)}</span><span className="inline-flex items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
+          <span className={`rounded-md px-2 py-1 text-xs font-medium ${e.isCompleted ? "bg-muted" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+        </li>)}</ul>}
+    </div>)}
+  </section>;
 }
 
 function HostCard({ onStart }: { onStart: () => void }) {

@@ -45,3 +45,32 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
     });
     return { ok: true as const, organizationId: org.id };
   });
+
+/** Workspaces the signed-in user runs, with their events and registration counts. */
+export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id")
+      .eq("user_id", context.userId).in("role", ["org_admin", "event_manager"]);
+    const orgIds = [...new Set((roles ?? []).map((r) => r.organization_id).filter((x): x is string => !!x))];
+    if (orgIds.length === 0) return [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: orgs }, { data: events }] = await Promise.all([
+      supabaseAdmin.from("organizations").select("id,name,tier").in("id", orgIds),
+      supabaseAdmin.from("events").select("id,organization_id,title,slug,start_date,is_published,is_completed")
+        .in("organization_id", orgIds).order("start_date", { ascending: false }).limit(100),
+    ]);
+    const evIds = (events ?? []).map((e) => e.id);
+    const counts = new Map<string, number>();
+    if (evIds.length) {
+      const { data: parts } = await supabaseAdmin.from("participants").select("event_id").in("event_id", evIds);
+      for (const p of parts ?? []) counts.set(p.event_id, (counts.get(p.event_id) ?? 0) + 1);
+    }
+    return (orgs ?? []).map((o) => ({
+      id: o.id, name: o.name, tier: o.tier,
+      events: (events ?? []).filter((e) => e.organization_id === o.id).map((e) => ({
+        id: e.id, title: e.title, slug: e.slug, startDate: e.start_date,
+        isPublished: e.is_published, isCompleted: e.is_completed, registrations: counts.get(e.id) ?? 0,
+      })),
+    }));
+  });
