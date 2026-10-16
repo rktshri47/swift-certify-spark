@@ -25,6 +25,6 @@ export function PlanCards({ limits }: { limits: PlanLimits }) {
     <p className="mt-4"><span className="font-display text-3xl font-semibold">{p.price}</span> <span className="text-sm text-muted-foreground">{p.per}</span></p>
     {p.limit && <p className="mt-3 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary">{p.limit}</p>}
     <ul className="mt-4 flex-1 space-y-2 text-sm">{p.items.map((it) => <li key={it} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary"/>{it}</li>)}</ul>
-    <Button asChild className="mt-6" variant={p.highlight ? "default" : "outline"}><Link to={p.name === "Free" || p.name === "Enterprise" ? "/auth" : "/dashboard"}>{p.cta}</Link></Button>
+    <Button asChild className="mt-6" variant={p.highlight ? "default" : "outline"}><Link to={p.name === "Free" ? "/auth" : p.name === "Enterprise" ? "/enterprise" : "/dashboard"}>{p.cta}</Link></Button>
   </div>)}</div>;
 }
