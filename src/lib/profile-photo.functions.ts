@@ -32,9 +32,9 @@ export const setMyPhoto = createServerFn({ method: "POST" })
     const ref = `asset:${path}`;
     const { data: u } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     await supabaseAdmin.auth.admin.updateUserById(context.userId, { app_metadata: { ...(u.user?.app_metadata ?? {}), photo_ref: ref } });
-    // Reuse on this person's registrations that still have no photo (organizer photos are never replaced).
+    // The account photo is the person's own photo: apply it to all of their passes (matched by signed-in email).
     const email = emailOf(context.claims);
-    if (email) await supabaseAdmin.from("participants").update({ photo_url: ref }).ilike("email", email.replace(/[%_\\]/g, "\\$&")).is("photo_url", null);
+    if (email) await supabaseAdmin.from("participants").update({ photo_url: ref }).ilike("email", email.replace(/[%_\\]/g, "\\$&"));
     return { ok: true as const };
   });
 
