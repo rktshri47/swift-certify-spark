@@ -1,6 +1,9 @@
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { Printer, Share2 } from "lucide-react";
+import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { ImageDown, LoaderCircle, Printer, Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { SelfPhotoUpload } from "@/components/SelfPhotoUpload";
 import { getEntryPass } from "@/lib/pass.functions";
 import { EntryPassCard } from "@/components/EntryPassCard";
 import { Button } from "@/components/ui/button";
@@ -23,18 +26,30 @@ export const Route = createFileRoute("/pass/$registrationId")({
 function PassPage() {
   const { registrationId } = Route.useParams();
   const { data } = useSuspenseQuery(passQuery(registrationId));
+  const qc = useQueryClient();
+  const cardRef = useRef<HTMLElement>(null);
+  const [saving, setSaving] = useState(false);
   if (!data) return <main className="mx-auto max-w-md px-4 py-20 text-center"><h1 className="font-display text-2xl font-semibold">Pass not found</h1><p className="mt-2 text-sm text-muted-foreground">Please check your Registration ID.</p><Button asChild className="mt-6"><Link to="/events">See events</Link></Button></main>;
   async function share() {
     const url = window.location.href;
     if (navigator.share) { try { await navigator.share({ title: "My entry pass", url }); } catch { /* cancelled */ } }
     else await navigator.clipboard.writeText(url).catch(() => undefined);
   }
-  return <main className="min-h-screen bg-muted/40 px-4 py-8">
-    <EntryPassCard pass={data} />
-    <div className="mx-auto mt-5 flex max-w-sm gap-2 print:hidden">
-      <Button className="flex-1" onClick={() => window.print()}><Printer />Save / Print</Button>
-      <Button className="flex-1" variant="outline" onClick={() => void share()}><Share2 />Share</Button>
+  async function savePng() {
+    if (!cardRef.current) return; setSaving(true);
+    try {
+      const { toPng } = await import("html-to-image");
+      const url = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && n.dataset["noExport"] === "true") });
+      const a = document.createElement("a"); a.href = url; a.download = `entry-pass-${data!.registrationId}.png`; a.click();
+    } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
+  }
+  return <main className="min-h-screen bg-muted/40 px-4 py-6">
+    <EntryPassCard ref={cardRef} pass={data} photoSlot={<div data-no-export="true" className="print:hidden"><SelfPhotoUpload registrationId={data.registrationId} label="Add your photo" onSaved={() => void qc.invalidateQueries({ queryKey: ["entry-pass", registrationId] })} /></div>} />
+    <div className="mx-auto mt-4 grid max-w-[20rem] grid-cols-3 gap-2 print:hidden">
+      <Button size="sm" onClick={() => void savePng()} disabled={saving}>{saving ? <LoaderCircle className="animate-spin" /> : <ImageDown />}Save image</Button>
+      <Button size="sm" variant="outline" onClick={() => window.print()}><Printer />Print</Button>
+      <Button size="sm" variant="outline" onClick={() => void share()}><Share2 />Share</Button>
     </div>
-    <p className="mx-auto mt-3 max-w-sm text-center text-xs text-muted-foreground print:hidden">Tip: keep this page saved on your phone. It works even with a screenshot.</p>
+    <p className="mx-auto mt-3 max-w-[20rem] text-center text-xs text-muted-foreground print:hidden">Tip: save the image in your phone gallery. It works at the gate even without internet.</p>
   </main>;
 }

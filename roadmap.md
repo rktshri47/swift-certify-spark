@@ -24,3 +24,4 @@
 - [ ] Verify database security, builds, desktop/mobile layouts, and core flows
 - [ ] AI teaser video generation (credits) — deferred by user
 - [x] Certificate roles, event "special certificates" toggles, participant paper title, print selected PDF
+- [x] Entry pass: compact size, readable QR, Save PNG, participant self photo upload (pass page + after registration)
