@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import { feeFor, type FeeTier } from "./event-fees";
 import { z } from "zod";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -13,6 +14,7 @@ const registrationSchema = z.object({
   mobile: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter a mobile number with country code."),
   email: z.string().trim().email().max(200),
   organization: z.string().trim().max(160).optional(),
+  feeCategory: z.string().trim().max(80).optional(),
 });
 
 const challengeSchema = z.object({
@@ -124,8 +126,18 @@ export const startRegistration = createServerFn({ method: "POST" })
     const pepper = process.env["CERGEMA_OTP_PEPPER"];
     if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published").eq("id", data.eventId).maybeSingle();
+    const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until").eq("id", data.eventId).maybeSingle();
     if (!eventResult.data?.is_published || !eventResult.data.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
+    const ev0 = eventResult.data;
+    const tiers = (Array.isArray(ev0.fee_tiers) ? ev0.fee_tiers : []) as FeeTier[];
+    let feeCategory: string | null = null; let feeDue: number | null = null;
+    if (ev0.is_paid) {
+      if (tiers.length) {
+        if (!data.feeCategory || !tiers.some((t) => t.name === data.feeCategory)) return { ok: false as const, message: "Please choose your category." };
+        feeCategory = data.feeCategory;
+      }
+      feeDue = feeFor({ flatFee: ev0.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev0.early_bird_until, category: feeCategory }).amount;
+    }
     const existingParticipant = await supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).maybeSingle();
     if (existingParticipant.data) return { ok: false as const, message: "This mobile number is already registered for the event." };
 
@@ -168,6 +180,8 @@ export const startRegistration = createServerFn({ method: "POST" })
       mobile_number: data.mobile,
       email: data.email,
       organization_or_school: data.organization || null,
+      fee_category: feeCategory,
+      fee_due_inr: feeDue,
       expires_at: expiresAt,
     });
     if (pendingError) {
@@ -231,6 +245,9 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
       mobile_number: pending.mobile_number,
       email: pending.email,
       organization_or_school: pending.organization_or_school,
+      fee_category: pending.fee_category,
+      fee_due_inr: pending.fee_due_inr,
+      payment_status: pending.fee_due_inr && pending.fee_due_inr > 0 ? "pending" : "not_required",
     });
     if (participantError?.code === "23505") return { ok: false as const, message: "This mobile number is already registered for the event." };
     if (participantError) return { ok: false as const, message: "Registration could not be completed. Please try again." };

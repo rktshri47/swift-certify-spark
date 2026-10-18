@@ -383,6 +383,7 @@ export type Database = {
           email: string
           event_id: string
           fee_category: string | null
+          fee_due_inr: number | null
           feedback_rating: number | null
           feedback_text: string | null
           id: string
@@ -420,6 +421,7 @@ export type Database = {
           email: string
           event_id: string
           fee_category?: string | null
+          fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
           id?: string
@@ -457,6 +459,7 @@ export type Database = {
           email?: string
           event_id?: string
           fee_category?: string | null
+          fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
           id?: string
@@ -495,6 +498,8 @@ export type Database = {
           email: string
           event_id: string
           expires_at: string
+          fee_category: string | null
+          fee_due_inr: number | null
           id: string
           mobile_number: string
           name_devanagari: string | null
@@ -509,6 +514,8 @@ export type Database = {
           email: string
           event_id: string
           expires_at: string
+          fee_category?: string | null
+          fee_due_inr?: number | null
           id?: string
           mobile_number: string
           name_devanagari?: string | null
@@ -523,6 +530,8 @@ export type Database = {
           email?: string
           event_id?: string
           expires_at?: string
+          fee_category?: string | null
+          fee_due_inr?: number | null
           id?: string
           mobile_number?: string
           name_devanagari?: string | null
