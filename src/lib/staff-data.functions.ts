@@ -142,7 +142,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
       const { count: c } = await q;
       return c ?? 0;
     };
-    const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, completed: 2 } as const; return r[statusOf(a)] - r[statusOf(b)]; }).slice(0, 6);
+    const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, completed: 2 } as const; return r[statusOf(a)] - r[statusOf(b)]; });
     const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
     const statuses = events.map(statusOf);
     return {
