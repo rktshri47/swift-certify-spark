@@ -290,7 +290,7 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url,payment_status,fee_due_inr,fee_category")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
     // Photo links last a full event day so the gate can match faces after one download.
@@ -315,6 +315,8 @@ export const getScanRoster = createServerFn({ method: "GET" })
         role: p.participant_role,
         roleDetail: p.role_detail ?? undefined,
         photoUrl: p.photo_url ? photoMap[p.photo_url] : undefined,
+        feeDue: p.payment_status === "pending" && (p.fee_due_inr ?? 0) > 0 ? Number(p.fee_due_inr) : 0,
+        feeCategory: p.fee_category ?? undefined,
       })),
     };
   });
