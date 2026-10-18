@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { importParticipants } from "@/lib/staff-data.functions";
 import { useAutoLocalName } from "@/hooks/use-auto-local-name";
 import { RoleFields, type RoleValue } from "@/components/RoleFields";
+import { FeeFields, type FeeValue } from "@/components/FeeFields";
 
 function normMobile(v: string) {
   let m = v.replace(/[\s\-().]/g, "");
@@ -23,6 +24,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
   const [f, setF] = useState({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: true });
   const auto = useAutoLocalName(eventId, f.name, open);
   const [rv, setRv] = useState<RoleValue>({ role: "participant", roleDetail: "", certificateEnabled: true });
+  const [fee, setFee] = useState<FeeValue>({ category: "", status: "pending" });
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setMsg("");
     const mobile = normMobile(f.mobile); const email = f.email.trim().toLowerCase();
@@ -31,9 +33,9 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return setMsg("Please enter a valid email.");
     setBusy(true);
     try {
-      const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: auto.needed ? auto.local.trim() || null : null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate", role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled }] } });
+      const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: auto.needed ? auto.local.trim() || null : null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate", role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled, fee: { category: fee.category || null, status: fee.status } }] } });
       if (!r.ok) setMsg(r.message);
-      else if (r.added) { setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: f.attended }); auto.reset(); setRv({ role: "participant", roleDetail: "", certificateEnabled: true }); onDone(); }
+      else if (r.added) { setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", attended: f.attended }); auto.reset(); setRv({ role: "participant", roleDetail: "", certificateEnabled: true }); setFee({ category: "", status: "pending" }); onDone(); }
       else { setMsg(r.markedExisting ? "This person was already registered and is now marked attended." : "This person is already registered for this event."); onDone(); }
     } catch { setMsg("Could not add. Please try again."); } finally { setBusy(false); }
   }
@@ -47,6 +49,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
         <div className="grid gap-1"><Label htmlFor="aa-mobile">Mobile</Label><Input id="aa-mobile" inputMode="tel" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="aa-email">Email</Label><Input id="aa-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="aa-org">Organization (optional)</Label><Input id="aa-org" value={f.organization} onChange={(e) => setF({ ...f, organization: e.target.value })} /></div>
+        <FeeFields idPrefix="aa" eventId={eventId} value={fee} onChange={setFee} />
         <RoleFields idPrefix="aa" value={rv} onChange={setRv} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.attended} onChange={(e) => setF({ ...f, attended: e.target.checked })} />Mark as attended (eligible for certificate)</label>
         <Button type="submit" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Add attendee</Button>
