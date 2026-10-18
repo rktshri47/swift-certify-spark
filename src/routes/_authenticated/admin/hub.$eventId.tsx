@@ -58,18 +58,18 @@ function Hub() {
         </p>
       </header>
 
-      <nav className="mt-5 space-y-2 md:flex md:items-center md:justify-between md:space-y-0" aria-label="Event sections">
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 md:inline-grid md:w-[32rem]">
-          {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center justify-center gap-1.5 rounded-md px-1 py-1.5 text-xs md:px-3 md:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4" />{t.label}</button>)}
+      <nav className="mt-5 space-y-2" aria-label="Event sections">
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 md:max-w-xl">
+          {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate">{t.label}</span></button>)}
         </div>
-        <div className="grid grid-cols-2 gap-1 md:flex md:gap-2">
-          {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex min-w-0 flex-col items-center gap-0.5 rounded-md border bg-card px-1 py-1.5 text-[11px] text-muted-foreground hover:text-foreground md:flex-row md:gap-1.5 md:px-3 md:text-sm"><l.icon className="size-4 shrink-0" /><span className="truncate">{l.label}</span></Link>)}
+        <div className="grid grid-cols-2 gap-2 md:max-w-xl">
+          {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex min-w-0 items-center justify-center gap-1.5 rounded-md border bg-card px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:text-sm"><l.icon className="size-4 shrink-0" /><span className="truncate">{l.label}</span></Link>)}
         </div>
       </nav>
 
       {tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
             <Stat label="Collected" value={inr(s.collected)} sub={`${s.paidCount} people`} />
             <Stat label="Still to collect" value={inr(s.pendingAmount)} sub={`${s.pendingCount} people`} />
@@ -99,8 +99,8 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
   const pct = s.registered ? Math.round((s.checkedIn / s.registered) * 100) : 0;
   const [copied, setCopied] = useState(false);
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}` : "";
-  return <section className="mt-6 space-y-6">
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  return <section className="mt-5 space-y-4">
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       <Stat label="Registered" value={String(s.registered)} sub={s.spot ? `${s.spot} at the spot` : undefined} />
       <Stat label="Attended" value={String(s.checkedIn)} sub={`${pct}% turnout`} />
       <Stat label="Certificates issued" value={String(s.certificates)} />
@@ -119,7 +119,7 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
-  return <div className="h-full rounded-md border bg-card px-3 py-2.5"><p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums md:text-xl">{value}</p>{sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}</div>;
+  return <div className="h-full min-w-0 rounded-md border bg-card px-2.5 py-2"><p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="truncate text-base font-semibold leading-tight tabular-nums md:text-xl">{value}</p>{sub && <p className="truncate text-[10px] text-muted-foreground">{sub}</p>}</div>;
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return <div className="rounded-md border bg-card p-3 md:p-4"><h2 className="mb-2 text-sm font-semibold">{title}</h2>{children}</div>;
