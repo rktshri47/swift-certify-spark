@@ -1,0 +1,2 @@
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS fee_tiers jsonb NOT NULL DEFAULT '[]'::jsonb, ADD COLUMN IF NOT EXISTS early_bird_until timestamptz;
+ALTER TABLE public.participants ADD COLUMN IF NOT EXISTS fee_category text;

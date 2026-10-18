@@ -17,6 +17,7 @@ import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
 import { CoverImageStudio } from "@/components/CoverImageStudio";
 import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
+import type { FeeTier } from "@/lib/event-fees";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
@@ -25,9 +26,9 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
 });
 
 type Speaker = { name: string; role: string }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
-type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean };
+type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string };
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true });
+const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "" });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 function EventsAdmin() {
@@ -39,7 +40,7 @@ function EventsAdmin() {
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
     const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string; allow_papers?: boolean; has_awards?: boolean };
-    setForm({ allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true });
+    setForm({ allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "" });
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
 
@@ -57,7 +58,7 @@ function EventsAdmin() {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
-      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()) } });
+      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()), earlyBirdUntil: form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
       if (r.ok) { setMsg("Saved."); set("id", r.id); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
   }
@@ -146,9 +147,11 @@ function EventsAdmin() {
         <p className="mt-1 text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Toggle label="This is a paid event" checked={form.isPaid} onChange={(v) => set("isPaid", v)} />
-          {form.isPaid && <Field label="Fee per person (₹)"><Input type="number" min={1} max={100000} required value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
+          {form.isPaid && form.feeTiers.length === 0 && <Field label="Fee per person (₹)"><Input type="number" min={1} max={100000} required value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
         </div>
         {form.isPaid && <div className="mt-4 space-y-3">
+          <FeeTiersEditor tiers={form.feeTiers} onChange={(v) => set("feeTiers", v)} />
+          {form.feeTiers.length > 0 && <Field label="Early-bird last date (optional)"><Input type="date" value={form.earlyBirdUntil} onChange={(e) => set("earlyBirdUntil", e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Till this date the early-bird fee applies. After it, the regular fee starts on its own.</span></Field>}
           <Field label="Who pays the small online processing charge?"><Select value={form.feePaidBy} onValueChange={(v) => set("feePaidBy", v as Form["feePaidBy"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="participant">Participant pays it — you receive the full ₹{form.feeInr || 0}</SelectItem><SelectItem value="organizer">We absorb it — participant pays only ₹{form.feeInr || 0}</SelectItem></SelectContent></Select></Field>
           <Toggle label="Allow paying at the venue desk (cash or UPI)" checked={form.allowSpotPayment} onChange={(v) => set("allowSpotPayment", v)} />
         </div>}
@@ -225,4 +228,19 @@ function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { orga
       </div>)}</div>
     {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
   </section>;
+}
+
+function FeeTiersEditor({ tiers, onChange }: { tiers: FeeTier[]; onChange: (v: FeeTier[]) => void }) {
+  const up = (i: number, p: Partial<FeeTier>) => onChange(tiers.map((t, j) => (j === i ? { ...t, ...p } : t)));
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  return <div className="rounded-md bg-muted/50 p-3">
+    <div className="flex items-center"><div className="mr-auto"><p className="text-sm font-medium">Different fee for different people</p><p className="text-xs text-muted-foreground">For example Student ₹500, Faculty ₹1000. Leave empty for one fee for everyone.</p></div>
+      <Button type="button" variant="outline" size="sm" disabled={tiers.length >= 10} onClick={() => onChange([...tiers, { name: "", fee: 0, earlyFee: null }])}><Plus />Add</Button></div>
+    {tiers.length > 0 && <div className="mt-3 space-y-2">{tiers.map((t, i) => <div key={i} className="flex flex-wrap items-center gap-2">
+      <Input placeholder="Category (e.g. Student)" value={t.name} className="min-w-36 flex-1" onChange={(e) => up(i, { name: e.target.value })} />
+      <Input type="number" min={0} placeholder="Fee ₹" aria-label="Regular fee" value={t.fee || ""} className="w-28" onChange={(e) => up(i, { fee: num(e.target.value) })} />
+      <Input type="number" min={0} placeholder="Early-bird ₹" aria-label="Early-bird fee" value={t.earlyFee ?? ""} className="w-32" onChange={(e) => up(i, { earlyFee: e.target.value === "" ? null : num(e.target.value) })} />
+      <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(tiers.filter((_, j) => j !== i))}><Trash2 /></Button>
+    </div>)}</div>}
+  </div>;
 }

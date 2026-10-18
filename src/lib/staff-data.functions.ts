@@ -422,6 +422,8 @@ const eventSchema = z.object({
   feeInr: z.number().int().min(0).max(100000).default(0),
   feePaidBy: z.enum(["participant", "organizer"]).default("participant"),
   allowSpotPayment: z.boolean().default(true),
+  feeTiers: z.array(z.object({ name: z.string().trim().min(1).max(60), fee: z.number().int().min(0).max(100000), earlyFee: z.number().int().min(0).max(100000).nullable() })).max(10).default([]),
+  earlyBirdUntil: z.string().datetime({ offset: true }).nullable().default(null),
   venueName: z.string().trim().max(200).nullable(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
@@ -457,7 +459,8 @@ export const saveEvent = createServerFn({ method: "POST" })
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
-      is_paid: data.isPaid && data.feeInr > 0, registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
+      is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
+      fee_tiers: data.isPaid ? data.feeTiers : [], early_bird_until: data.isPaid ? data.earlyBirdUntil : null,
     };
     const res = data.id
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
