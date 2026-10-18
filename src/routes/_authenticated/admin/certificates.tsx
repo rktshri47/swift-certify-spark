@@ -38,8 +38,13 @@ export const Route = createFileRoute("/_authenticated/admin/certificates")({
     { property: "og:description", content: "Design certificate layouts for CerGeMA events." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
-  component: DesignerPage,
+  component: DesignerRoute,
 });
+
+function DesignerRoute() {
+  const search = Route.useSearch();
+  return <CertificateDesigner eventId={search.eventId} />;
+}
 
 type Target = string; // "name" | "secondary" | "qr" | `sig${n}` | `logo${n}`
 const STEPS = ["Background", "Content & logos", "Place & finish"] as const;
@@ -49,8 +54,7 @@ function fileToBase64(file: File) {
 }
 const LOGO_SLOTS = [{ x: 0.13, y: 0.13 }, { x: 0.87, y: 0.13 }, { x: 0.5, y: 0.1 }, { x: 0.3, y: 0.13 }, { x: 0.7, y: 0.13 }, { x: 0.5, y: 0.93 }];
 
-function DesignerPage() {
-  const search = Route.useSearch();
+export function CertificateDesigner({ eventId: initialId, embedded = false }: { eventId?: string | undefined; embedded?: boolean }) {
   const fetchEvents = useServerFn(getStaffEvents);
   const fetchTemplate = useServerFn(getEventTemplate);
   const save = useServerFn(saveEventTemplate);
@@ -59,7 +63,7 @@ function DesignerPage() {
   const saveOrgLogo = useServerFn(setOrganizationLogo);
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
   const events = eventsQuery.data ?? [];
-  const [eventId, setEventId] = useState(search.eventId ?? "");
+  const [eventId, setEventId] = useState(initialId ?? "");
   useEffect(() => { if (!eventId && events[0]) setEventId(events[0].id); }, [events, eventId]);
   const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId });
 
@@ -181,12 +185,12 @@ function DesignerPage() {
   const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) };
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
-  return <main className="mx-auto max-w-7xl p-4 pb-24 md:p-8">
-    <div className="flex flex-wrap items-end gap-3">
+  return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
+    {embedded ? <p className="text-sm text-muted-foreground">Design this event's certificate in three steps, then save.</p> : <div className="flex flex-wrap items-end gap-3">
       <div className="mr-auto"><h1 className="font-display text-3xl">Certificate design</h1>
         <p className="mt-1 text-sm text-muted-foreground">Each event has its own design. Follow the three steps, then save.</p></div>
       {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={(v) => { setEventId(v); setStep(0); }} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
-    </div>
+    </div>}
     {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
     {eventId && tplQuery.isLoading && <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>}
     {eventId && tplQuery.data && <>
