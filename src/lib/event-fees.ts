@@ -18,3 +18,13 @@ export function earlyBirdWarning(opts: { earlyBirdDate: string; eventStart: stri
   if (opts.eventStart && until.getTime() > new Date(opts.eventStart).getTime()) return "This date is after the event starts. Early-bird usually ends before the event day.";
   return null;
 }
+
+export type FeeChoice = "pending" | "paid" | "exempt";
+
+/** Organizer's fee decision for one attendee → stored payment fields. Exempt always means ₹0 due. */
+export function paymentFieldsFor(choice: FeeChoice, due: number) {
+  if (choice === "exempt") return { payment_status: "exempt", fee_due_inr: 0, amount_paid_inr: 0 };
+  if (due <= 0) return { payment_status: "not_required", fee_due_inr: 0, amount_paid_inr: null };
+  if (choice === "paid") return { payment_status: "paid", fee_due_inr: due, amount_paid_inr: due };
+  return { payment_status: "pending", fee_due_inr: due, amount_paid_inr: null };
+}

@@ -29,3 +29,10 @@ describe("earlyBirdWarning", () => {
     expect(earlyBirdWarning({ earlyBirdDate: "2026-11-05", eventStart: "2026-11-01T10:00", eventEnded: false, now })).toMatch(/after the event starts/);
   });
 });
+
+import { paymentFieldsFor } from "./event-fees";
+describe("organizer fee choice", () => {
+  it("exempt means nothing is due", () => { expect(paymentFieldsFor("exempt", 500)).toMatchObject({ payment_status: "exempt", fee_due_inr: 0 }); });
+  it("already paid records the full fee", () => { expect(paymentFieldsFor("paid", 500)).toMatchObject({ payment_status: "paid", amount_paid_inr: 500 }); });
+  it("pending keeps the fee due for the counter", () => { expect(paymentFieldsFor("pending", 200)).toMatchObject({ payment_status: "pending", fee_due_inr: 200 }); });
+});
