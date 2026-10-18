@@ -34,7 +34,7 @@ export const getWallet = createServerFn({ method: "GET" })
     const counts = new Map<string, number>();
     for (const u of (used ?? []) as any[]) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
     const def: Record<string, number> = settings ? { free_community: settings.default_free_tier_monthly_quota, pay_per_event: settings.default_pay_per_event_quota, institutional_pro: settings.default_institutional_pro_quota, enterprise: settings.default_enterprise_quota } : {};
-    const enriched = (orgs ?? []).map((o) => { const quota = o.custom_certificate_quota ?? def[o.tier] ?? 0; const u = counts.get(o.id) ?? 0; return { id: o.id, name: o.name, wallet_balance_credits: o.wallet_balance_credits, quota, used: u, freeLeft: Math.max(0, quota - u) }; });
+    const enriched = (orgs ?? []).map((o) => { const quota = o.custom_certificate_quota ?? def[o.tier] ?? 0; const u = counts.get(o.id) ?? 0; return { id: o.id, name: o.name, tier: o.tier, wallet_balance_credits: o.wallet_balance_credits, quota, used: u, freeLeft: Math.max(0, quota - u) }; });
     return { demo: !process.env["RAZORPAY_KEY_SECRET"], orgs: enriched, packs: (settings?.credit_recharge_packs ?? []) as Pack[], history: history ?? [] };
   });
 
