@@ -14,6 +14,8 @@ export interface CachedParticipant {
   /** Fee still to collect at the counter (0 = paid or free). Shown only on the scanner, never on the pass. */
   feeDue?: number | undefined;
   feeCategory?: string | undefined;
+  /** Organizer waived the fee. */
+  complimentary?: boolean | undefined;
   /** 1 = confirmed by the server, 0 = waiting to sync. Numbers because IndexedDB cannot index booleans. */
   synced: 0 | 1;
   checkedInAt?: string | undefined;
@@ -63,7 +65,7 @@ export async function processGateCheckin(eventId: string, scannedToken: string) 
   if (record.checkinStatus) return { success: false, kind: "duplicate" as const, message: `Already checked in${record.checkedInAt ? ` at ${new Date(record.checkedInAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}`, person };
   if ((record.feeDue ?? 0) > 0) return { success: false, kind: "fee_due" as const, message: `Fee pending: ₹${record.feeDue}`, person };
   await db.participants.update(token, { checkinStatus: true, synced: 0, checkedInAt: new Date().toISOString() });
-  return { success: true, kind: "ok" as const, message: "Entry approved", person };
+  return { success: true, kind: "ok" as const, message: record.complimentary ? "Entry approved • Complimentary" : "Entry approved", person };
 }
 
 /** After the counter collects the fee on the server, reflect it on this device. */
