@@ -38,6 +38,17 @@ function ErrorComponent({ error, reset }: any) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    const msg = String(error?.message ?? error ?? "");
+    // Stale tab after a new publish: page files changed, reload once to get the latest version.
+    if (/reading 'component'|dynamically imported module|Importing a module script failed/i.test(msg)) {
+      const key = "cgm-chunk-reload";
+      const last = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - last > 10000) {
+        sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+        return;
+      }
+    }
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
