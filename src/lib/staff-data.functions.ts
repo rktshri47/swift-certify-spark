@@ -934,7 +934,7 @@ export const spotRegister = createServerFn({ method: "POST" })
     const { error } = await scope.supabaseAdmin.from("participants").insert({
       event_id: data.eventId, certificate_id: certificateId, name_english: data.name, mobile_number: data.mobile,
       email: data.email ?? `${data.mobile.replace("+", "")}@spot.cergema.local`, organization_or_school: data.organization,
-      user_type: "delegate", registration_source: "spot", is_spot_registration: true, participant_role: "participant",
+      user_type: "delegate", registration_source: "manual", is_spot_registration: true, participant_role: "participant",
       ...pf, fee_category: fees.isPaid ? data.category : null,
       ...(paid ? { payment_mode: data.payment, payment_collected_by: context.userId, payment_received_at: now } : {}),
       ...(checkIn ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}),
