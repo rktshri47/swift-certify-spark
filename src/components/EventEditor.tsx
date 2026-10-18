@@ -19,6 +19,7 @@ import { CoverImageStudio } from "@/components/CoverImageStudio";
 import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
+import { useActiveOrgId } from "@/hooks/use-active-org";
 
 type Speaker = { name: string; role: string }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
 type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string; earlyBirdOn: boolean };
@@ -30,7 +31,15 @@ export function EventEditor({ eventId, embedded = false }: { eventId?: string | 
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
-  useEffect(() => { if (data && !form) { const e = hubSearch.eventId === "new" ? undefined : data.events.find((x) => x.id === hubSearch.eventId) ?? data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
+  const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
+  useEffect(() => {
+    if (!data || form) return;
+    const wanted = hubSearch.eventId;
+    if (wanted === "new") { const org = data.organizations.find((o) => o.id === activeOrg) ?? data.organizations[0]; if (org) setForm(blank(org.id)); return; }
+    if (wanted) { const e = data.events.find((x) => x.id === wanted); if (e) pick(e.id); else if (!refetched) { setRefetched(true); void qc.invalidateQueries({ queryKey: ["event-editor"] }); } return; }
+    const e = data.events.find((x) => x.organization_id === activeOrg) ?? data.events[0];
+    e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id));
+  }, [data, activeOrg]);
 
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
@@ -54,7 +63,7 @@ export function EventEditor({ eventId, embedded = false }: { eventId?: string | 
     try {
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
       const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
-      if (r.ok) { const isNew = !form.id; setMsg("Saved."); set("id", r.id); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["org-overview"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+      if (r.ok) { const isNew = !form.id; setMsg("Saved."); set("id", r.id); void qc.invalidateQueries({ queryKey: ["org-overview"] }); void qc.invalidateQueries({ queryKey: ["staff-events"] }); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["event-editor"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
   }
 
@@ -102,6 +111,7 @@ export function EventEditor({ eventId, embedded = false }: { eventId?: string | 
   const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi", "ar"];
   const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
+  if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
   return <main className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
