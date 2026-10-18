@@ -25,3 +25,5 @@
 - [ ] AI teaser video generation (credits) — deferred by user
 - [x] Certificate roles, event "special certificates" toggles, participant paper title, print selected PDF
 - [x] Entry pass: compact size, readable QR, Save PNG, participant self photo upload (pass page + after registration)
+- [x] Event hub: separate Overview (dashboard/graphs) and Accounts tabs, with links to Participants, Gate, Certificates, Settings
+- [ ] Event hub: more insights on Overview later (BI)
