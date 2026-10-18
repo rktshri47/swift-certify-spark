@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/admin/scan")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  validateSearch: (s: Record<string, unknown>): { eventId?: string } => ({ eventId: typeof s.eventId === "string" ? s.eventId : undefined }),
+  validateSearch: (s: Record<string, unknown>): { eventId?: string | undefined } => ({ eventId: typeof s["eventId"] === "string" ? s["eventId"] : undefined }),
   component: Scanner,
 });
 

@@ -112,7 +112,7 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
   </section>;
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
   return <div className="rounded-md border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p>{sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</div>;
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
