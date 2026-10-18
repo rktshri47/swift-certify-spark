@@ -180,6 +180,8 @@ export const startRegistration = createServerFn({ method: "POST" })
       mobile_number: data.mobile,
       email: data.email,
       organization_or_school: data.organization || null,
+      fee_category: feeCategory,
+      fee_due_inr: feeDue,
       expires_at: expiresAt,
     });
     if (pendingError) {
@@ -243,6 +245,9 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
       mobile_number: pending.mobile_number,
       email: pending.email,
       organization_or_school: pending.organization_or_school,
+      fee_category: pending.fee_category,
+      fee_due_inr: pending.fee_due_inr,
+      payment_status: pending.fee_due_inr && pending.fee_due_inr > 0 ? "pending" : "not_required",
     });
     if (participantError?.code === "23505") return { ok: false as const, message: "This mobile number is already registered for the event." };
     if (participantError) return { ok: false as const, message: "Registration could not be completed. Please try again." };
