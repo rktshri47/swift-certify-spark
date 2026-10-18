@@ -5,6 +5,7 @@ import { ArrowLeft, Award, BadgeCheck, CalendarDays, Copy, Download, IndianRupee
 import { Button } from "@/components/ui/button";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
+import { RosterPanel } from "@/components/RosterPanel";
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
@@ -22,16 +23,16 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
-  const [tab, setTab] = useState<"overview" | "accounts">("overview");
+  const [tab, setTab] = useState<"overview" | "accounts" | "participants">("overview");
   const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
   const d = q.data; const s = d ? summarize(d.rows) : null;
   const search = { eventId };
   const tabs = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "accounts", label: "Accounts", icon: IndianRupee },
+    { id: "participants", label: "People", icon: UsersRound },
   ] as const;
   const links = [
-    { to: "/admin/roster" as const, label: "Participants", icon: UsersRound },
     { to: "/admin/scan" as const, label: "Gate scan", icon: QrCode },
     { to: "/admin/certificates" as const, label: "Certificates", icon: Award },
     { to: "/admin/events" as const, label: "Settings", icon: Settings },
@@ -57,15 +58,15 @@ function Hub() {
       </header>
 
       <nav className="mt-5 space-y-2 md:flex md:items-center md:justify-between md:space-y-0" aria-label="Event sections">
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 md:inline-grid md:w-72">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 md:inline-grid md:w-[26rem]">
           {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4" />{t.label}</button>)}
         </div>
-        <div className="grid grid-cols-4 gap-1 md:flex md:gap-2">
+        <div className="grid grid-cols-3 gap-1 md:flex md:gap-2">
           {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex min-w-0 flex-col items-center gap-0.5 rounded-md border bg-card px-1 py-1.5 text-[11px] text-muted-foreground hover:text-foreground md:flex-row md:gap-1.5 md:px-3 md:text-sm"><l.icon className="size-4 shrink-0" /><span className="truncate">{l.label}</span></Link>)}
         </div>
       </nav>
 
-      {tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
