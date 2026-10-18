@@ -120,7 +120,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const db = scope.supabaseAdmin;
-    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits").order("name");
+    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier").order("name");
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return { orgs: [], org: null };
       orgQuery = orgQuery.in("id", scope.organizationIds);
@@ -146,9 +146,9 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
     const statuses = events.map(statusOf);
     return {
-      orgs: orgs.map((o) => ({ id: o.id, name: o.name })),
+      orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
       org: {
-        id: org.id, name: org.name, walletCredits: org.wallet_balance_credits ?? 0,
+        id: org.id, name: org.name, tier: org.tier, walletCredits: org.wallet_balance_credits ?? 0,
         totalEvents: events.length,
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,

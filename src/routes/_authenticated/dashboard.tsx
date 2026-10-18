@@ -11,11 +11,10 @@ import { Input } from "@/components/ui/input";
 import { correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
-import { createMyWorkspace, getMyHostedWorkspaces } from "@/lib/onboarding.functions";
+import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
+import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDialogs";
+import { setActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
-import { confirmDemoPlanPayment, startPlanCheckout } from "@/lib/plan.functions";
-import { useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { AccountPhoto } from "@/components/AccountPhoto";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -75,6 +74,7 @@ function Dashboard() {
     </section>
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
+    {data && ownsWorkspace && !cert && <div className="mt-4 flex justify-end"><Button size="sm" variant="outline" onClick={() => setStartWs(true)}><Plus />Create another organization</Button></div>}
     {data && isStaff && !cert && <HostedEvents />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
@@ -178,8 +178,8 @@ function HostedEvents() {
       <div className="flex flex-wrap items-center gap-2 border-b p-4">
         <div className="mr-auto"><p className="font-semibold">{w.name}</p><p className="text-xs text-muted-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan · {w.events.length} events</p></div>
         {w.tier !== "enterprise" && w.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier })}>Upgrade plan</Button>}
-        <Button asChild size="sm"><Link to="/admin/events"><Plus />New event</Link></Button>
-        <Button asChild size="sm" variant="outline"><Link to="/admin"><Building2 />Manage</Link></Button>
+        <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>
+        <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
       </div>
       {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
         <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">
