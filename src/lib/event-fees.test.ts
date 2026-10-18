@@ -36,3 +36,13 @@ describe("organizer fee choice", () => {
   it("already paid records the full fee", () => { expect(paymentFieldsFor("paid", 500)).toMatchObject({ payment_status: "paid", amount_paid_inr: 500 }); });
   it("pending keeps the fee due for the counter", () => { expect(paymentFieldsFor("pending", 200)).toMatchObject({ payment_status: "pending", fee_due_inr: 200 }); });
 });
+
+import { feeBlocksCertificate } from "./event-fees";
+describe("No Fee = No Certificate", () => {
+  it("blocks only pending fees", () => {
+    expect(feeBlocksCertificate("pending")).toBe(true);
+    expect(feeBlocksCertificate("paid")).toBe(false);
+    expect(feeBlocksCertificate("exempt")).toBe(false);
+    expect(feeBlocksCertificate("not_required")).toBe(false);
+  });
+});
