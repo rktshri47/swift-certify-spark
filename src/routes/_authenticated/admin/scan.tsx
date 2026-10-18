@@ -22,6 +22,7 @@ export const Route = createFileRoute("/_authenticated/admin/scan")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
+  validateSearch: (s: Record<string, unknown>): { eventId?: string | undefined } => ({ eventId: typeof s["eventId"] === "string" ? s["eventId"] : undefined }),
   component: Scanner,
 });
 
@@ -49,7 +50,8 @@ type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: str
 function Scanner() {
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => getStaffEvents() });
   const events = eventsQuery.data ?? [];
-  const [eventId, setEventId] = useState("");
+  const hubSearch = Route.useSearch();
+  const [eventId, setEventId] = useState(hubSearch.eventId ?? "");
   const [cached, setCached] = useState<CachedEvent | undefined>();
   const [stats, setStats] = useState({ total: 0, checkedIn: 0 });
   const [pending, setPending] = useState(0);

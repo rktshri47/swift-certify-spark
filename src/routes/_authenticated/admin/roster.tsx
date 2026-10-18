@@ -15,13 +15,14 @@ import { manualCheckIn, completeEventAndNotify, getStaffEvents, getStaffRoster, 
 
 export const Route=createFileRoute("/_authenticated/admin/roster")({
   head:()=>({meta:[{title:"Event roster | CerGeMA"},{name:"description",content:"Search the live participant roster for an assigned event."},{property:"og:title",content:"CerGeMA Event Roster"},{property:"og:description",content:"Live participant roster for assigned events."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),
+  validateSearch: (s: Record<string, unknown>): { eventId?: string | undefined } => ({ eventId: typeof s["eventId"] === "string" ? s["eventId"] : undefined }),
   component:Roster,
 });
 
 function Roster(){
   const eventsQuery=useQuery({queryKey:["staff-events"],queryFn:()=>getStaffEvents()});
   const events=eventsQuery.data??[];
-  const[selectedEventId,setSelectedEventId]=useState("");
+  const hubSearch=Route.useSearch();const[selectedEventId,setSelectedEventId]=useState(hubSearch.eventId??"");
   const[search,setSearch]=useState("");const resend=useServerFn(resendCertificateReady);const checkIn=useServerFn(manualCheckIn);const[note,setNote]=useState("");const notifyAll=useServerFn(completeEventAndNotify);const[bulkBusy,setBulkBusy]=useState(false);const[picked,setPicked]=useState<string[]>([]);const toggle=(id:string)=>setPicked(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]);useEffect(()=>setPicked([]),[selectedEventId]);
   async function sendAll(){if(!window.confirm("Mark this event finished and send the certificate link to every attended participant who has not received it yet?"))return;setBulkBusy(true);setNote("Sending certificates…");try{const r=await notifyAll({data:{eventId:selectedEventId,origin:window.location.origin}});setNote(r.ok?`Certificate link sent to ${r.sent} participants.${r.failed?` ${r.failed} could not be sent.`:""}${r.sent===0&&!r.failed?" Everyone who attended already has it.":""}`:r.message);void rosterQuery.refetch();void eventsQuery.refetch()}catch{setNote("Could not send. Please try again.")}finally{setBulkBusy(false)}}
   async function doCheckIn(id:string,name:string){if(!window.confirm(`Check in ${name} now?`))return;try{const r=await checkIn({data:{participantId:id}});setNote(r.message);void rosterQuery.refetch()}catch{setNote("Could not check in.")}}

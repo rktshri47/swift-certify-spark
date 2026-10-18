@@ -1,0 +1,129 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { ArrowLeft, Award, BadgeCheck, CalendarDays, Copy, Download, IndianRupee, LayoutDashboard, LoaderCircle, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getEventReport } from "@/lib/staff-data.functions";
+import { summarize, toCsv } from "@/lib/event-report";
+
+export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
+  head: () => ({ meta: [
+    { title: "Event hub | CerGeMA" },
+    { name: "description", content: "One place for an event's overview, accounts, participants, gate, certificates and settings." },
+    { property: "og:title", content: "Event hub | CerGeMA" },
+    { property: "og:description", content: "Everything about one event in one place." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Hub,
+});
+
+const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offline: "Marked paid by organizer", online: "Online" };
+
+function Hub() {
+  const { eventId } = Route.useParams();
+  const [tab, setTab] = useState<"overview" | "accounts">("overview");
+  const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
+  const d = q.data; const s = d ? summarize(d.rows) : null;
+  const search = { eventId };
+  const tabs = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "accounts", label: "Accounts", icon: IndianRupee },
+  ] as const;
+  const links = [
+    { to: "/admin/roster" as const, label: "Participants", icon: UsersRound },
+    { to: "/admin/scan" as const, label: "Gate scan", icon: QrCode },
+    { to: "/admin/certificates" as const, label: "Certificates", icon: Award },
+    { to: "/admin/events" as const, label: "Settings", icon: Settings },
+  ];
+  function download() {
+    if (!d) return;
+    const blob = new Blob([toCsv(d.rows, (id) => (id ? d.collectors[id] ?? "Staff member" : ""))], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${d.event.slug}-accounts-attendance.csv`; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  return <main className="p-4 pb-24 md:p-8">
+    <Link to="/admin" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />All events</Link>
+    {q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading event…</p>
+    : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
+      <header className="mt-3">
+        <p className="text-sm font-semibold text-primary">{d.event.organizationName}</p>
+        <h1 className="mt-1 font-display text-3xl font-semibold">{d.event.title}</h1>
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{new Date(d.event.startDate).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+          {d.event.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{d.event.venue}</span>}
+          <span className="rounded-md bg-primary/10 px-2 text-primary">{d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
+        </p>
+      </header>
+
+      <nav className="mt-6 flex gap-1 overflow-x-auto border-b" aria-label="Event sections">
+        {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm ${tab === t.id ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}><t.icon className="size-4" />{t.label}</button>)}
+        {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm text-muted-foreground hover:text-foreground"><l.icon className="size-4" />{l.label}</Link>)}
+      </nav>
+
+      {tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+        {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Expected total" value={inr(s.expected)} />
+            <Stat label="Collected" value={inr(s.collected)} sub={`${s.paidCount} people`} />
+            <Stat label="Still to collect" value={inr(s.pendingAmount)} sub={`${s.pendingCount} people`} />
+            <Stat label="Complimentary" value={String(s.exemptCount)} sub="no fee taken" />
+          </div>
+          <Card title="How the money came in">
+            {s.byMode.length === 0 ? <Empty /> : <Bars items={s.byMode.map((b) => ({ label: MODE[b.key] ?? b.key, value: b.amount, note: `${inr(b.amount)} · ${b.count}` }))} />}
+          </Card>
+          <Card title="Category-wise fees">
+            <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-muted-foreground"><tr><th className="py-2">Category</th><th>People</th><th>Paid</th><th>Pending</th><th>Complimentary</th><th className="text-right">Collected</th><th className="text-right">Due</th></tr></thead>
+              <tbody className="divide-y">{s.categoryStatus.map((c) => <tr key={c.key}><td className="py-2 font-medium">{c.key}</td><td>{c.total}</td><td>{c.paid}</td><td>{c.pending}</td><td>{c.exempt}</td><td className="text-right">{inr(c.collected)}</td><td className="text-right">{inr(c.due)}</td></tr>)}</tbody></table></div>
+          </Card>
+          <Card title="Counter collection by staff">
+            {s.byCollector.length === 0 ? <Empty /> : <ul className="divide-y text-sm">{s.byCollector.map((c) => <li key={c.key} className="flex justify-between py-2"><span className="break-all">{d.collectors[c.key] ?? "Staff member"}</span><span className="font-semibold">{inr(c.amount)} <span className="font-normal text-muted-foreground">· {c.count}</span></span></li>)}</ul>}
+          </Card>
+        </>}
+        <Button onClick={download}><Download />Download full sheet (Excel / CSV)</Button>
+      </section>}
+    </>}
+  </main>;
+}
+
+type Summary = ReturnType<typeof summarize>;
+type Report = Awaited<ReturnType<typeof getEventReport>>;
+
+function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () => void }) {
+  const pct = s.registered ? Math.round((s.checkedIn / s.registered) * 100) : 0;
+  const [copied, setCopied] = useState(false);
+  const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}` : "";
+  return <section className="mt-6 space-y-6">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Stat label="Registered" value={String(s.registered)} sub={s.spot ? `${s.spot} at the spot` : undefined} />
+      <Stat label="Attended" value={String(s.checkedIn)} sub={`${pct}% turnout`} />
+      <Stat label="Certificates issued" value={String(s.certificates)} />
+      {d.event.isPaid ? <button onClick={onAccounts} className="text-left"><Stat label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <Stat label="Fee" value="Free event" />}
+    </div>
+    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.</p></Card>
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card title="Registrations by day">{s.byDay.length === 0 ? <Empty /> : <Columns items={s.byDay.slice(-14).map((b) => ({ label: new Date(b.key).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), value: b.count }))} />}</Card>
+      <Card title="Who is coming">{s.byCategory.length === 0 ? <Empty /> : <Bars items={s.byCategory.map((b) => ({ label: b.key, value: b.count, note: String(b.count) }))} />}</Card>
+    </div>
+    <Card title="Share registration link">
+      <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs">{link}</code>
+        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy"}</Button></div>
+    </Card>
+  </section>;
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
+  return <div className="rounded-md border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p>{sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</div>;
+}
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return <div className="rounded-md border bg-card p-4"><h2 className="mb-3 font-semibold">{title}</h2>{children}</div>;
+}
+const Empty = () => <p className="text-sm text-muted-foreground">Nothing yet.</p>;
+function Bars({ items }: { items: { label: string; value: number; note: string }[] }) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return <ul className="space-y-2">{items.map((i) => <li key={i.label} className="text-sm"><div className="flex justify-between"><span>{i.label}</span><span className="font-medium">{i.note}</span></div><div className="mt-1 h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(i.value / max) * 100}%` }} /></div></li>)}</ul>;
+}
+function Columns({ items }: { items: { label: string; value: number }[] }) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return <div className="flex h-40 items-end gap-1">{items.map((i) => <div key={i.label} className="flex flex-1 flex-col items-center gap-1" title={`${i.label}: ${i.value}`}><span className="text-[10px]">{i.value}</span><div className="w-full rounded-t bg-primary" style={{ height: `${(i.value / max) * 110}px` }} /><span className="text-[9px] text-muted-foreground">{i.label}</span></div>)}</div>;
+}

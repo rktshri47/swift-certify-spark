@@ -943,3 +943,32 @@ export const spotRegister = createServerFn({ method: "POST" })
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "spot_registration", performed_by: context.userId, metadata: { certificateId, amount: paid ? due : 0, payment: data.payment } });
     return { ok: true as const, certificateId, checkedIn: checkIn, checkedInAt: now, amount: paid ? due : 0, feeDue: checkIn ? 0 : due, complimentary: data.payment === "exempt" };
   });
+
+export const getEventReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: event } = await scope.supabaseAdmin.from("events")
+      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,organization_id,organizations(name)")
+      .eq("id", data.eventId).maybeSingle();
+    if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
+    const { data: ps, error } = await scope.supabaseAdmin.from("participants")
+      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,created_at,certificate_issued_at")
+      .eq("event_id", data.eventId).order("name_english");
+    if (error) throw new Error("The report could not be loaded.");
+    const rows = ps.map((p) => ({
+      name: p.name_english, mobile: p.mobile_number, email: p.email, certificateId: p.certificate_id,
+      category: p.fee_category, role: p.participant_role ?? "participant", spot: Boolean(p.is_spot_registration),
+      paymentStatus: p.payment_status, paymentMode: p.payment_mode, feeDue: Number(p.fee_due_inr ?? 0), amountPaid: Number(p.amount_paid_inr ?? 0),
+      collectedBy: p.payment_collected_by, paidAt: p.payment_received_at, reference: p.payment_reference,
+      checkedIn: Boolean(p.checkin_status), checkedInAt: p.checkin_timestamp, registeredAt: p.created_at, certificateIssued: Boolean(p.certificate_issued_at),
+    }));
+    const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
+    const collectors: Record<string, string> = {};
+    await Promise.all(ids.map(async (id) => { const u = await scope.supabaseAdmin.auth.admin.getUserById(id); collectors[id] = u.data.user?.email ?? "Staff member"; }));
+    return {
+      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationName: event.organizations?.name ?? "Organization" },
+      rows, collectors,
+    };
+  });

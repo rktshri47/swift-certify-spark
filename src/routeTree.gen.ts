@@ -35,6 +35,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin/wallet'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
+import { Route as AuthenticatedAdminHubEventIdRouteImport } from './routes/_authenticated/admin/hub.$eventId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -171,6 +172,12 @@ const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
   path: '/embed/events/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminHubEventIdRoute =
+  AuthenticatedAdminHubEventIdRouteImport.update({
+    id: '/hub/$eventId',
+    path: '/hub/$eventId',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -224,6 +232,7 @@ export interface FileRoutesByTo {
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -253,6 +262,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/admin/wallet'
     | '/embed/events/$slug'
     | '/admin/'
+    | '/admin/hub/$eventId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -308,6 +319,7 @@ export interface FileRouteTypes {
     | '/admin/wallet'
     | '/embed/events/$slug'
     | '/admin'
+    | '/admin/hub/$eventId'
   id:
     | '__root__'
     | '/'
@@ -336,6 +348,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/wallet'
     | '/embed/events/$slug'
     | '/_authenticated/admin/'
+    | '/_authenticated/admin/hub/$eventId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -539,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedEventsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/hub/$eventId': {
+      id: '/_authenticated/admin/hub/$eventId'
+      path: '/hub/$eventId'
+      fullPath: '/admin/hub/$eventId'
+      preLoaderRoute: typeof AuthenticatedAdminHubEventIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
   }
 }
 
@@ -552,6 +572,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminStaffRoute: typeof AuthenticatedAdminStaffRoute
   AuthenticatedAdminWalletRoute: typeof AuthenticatedAdminWalletRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminHubEventIdRoute: typeof AuthenticatedAdminHubEventIdRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
@@ -565,6 +586,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminStaffRoute: AuthenticatedAdminStaffRoute,
     AuthenticatedAdminWalletRoute: AuthenticatedAdminWalletRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+    AuthenticatedAdminHubEventIdRoute: AuthenticatedAdminHubEventIdRoute,
   }
 
 const AuthenticatedAdminRouteRouteWithChildren =
