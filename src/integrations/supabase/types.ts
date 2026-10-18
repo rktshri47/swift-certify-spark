@@ -157,6 +157,7 @@ export type Database = {
       }
       events: {
         Row: {
+          allow_spot_payment: boolean
           attachment_pdf_url: string | null
           co_hosts: Json
           created_at: string
@@ -164,12 +165,15 @@ export type Database = {
           end_date: string
           event_page_content: Json
           event_type: Database["public"]["Enums"]["event_type"]
+          fee_paid_by: string
           hero_image_url: string | null
           id: string
           is_completed: boolean
+          is_paid: boolean
           is_published: boolean
           is_registration_open: boolean
           organization_id: string
+          registration_fee_inr: number
           rules_and_guidelines: string | null
           slug: string
           sponsors: Json
@@ -181,6 +185,7 @@ export type Database = {
           virtual_meeting_url: string | null
         }
         Insert: {
+          allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
           co_hosts?: Json
           created_at?: string
@@ -188,12 +193,15 @@ export type Database = {
           end_date: string
           event_page_content?: Json
           event_type?: Database["public"]["Enums"]["event_type"]
+          fee_paid_by?: string
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
+          is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
           organization_id: string
+          registration_fee_inr?: number
           rules_and_guidelines?: string | null
           slug: string
           sponsors?: Json
@@ -205,6 +213,7 @@ export type Database = {
           virtual_meeting_url?: string | null
         }
         Update: {
+          allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
           co_hosts?: Json
           created_at?: string
@@ -212,12 +221,15 @@ export type Database = {
           end_date?: string
           event_page_content?: Json
           event_type?: Database["public"]["Enums"]["event_type"]
+          fee_paid_by?: string
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
+          is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
           organization_id?: string
+          registration_fee_inr?: number
           rules_and_guidelines?: string | null
           slug?: string
           sponsors?: Json
@@ -350,6 +362,7 @@ export type Database = {
       }
       participants: {
         Row: {
+          amount_paid_inr: number | null
           apaar_id: string | null
           certificate_enabled: boolean
           certificate_hash_sha256: string | null
@@ -367,11 +380,17 @@ export type Database = {
           feedback_text: string | null
           id: string
           is_locked: boolean
+          is_spot_registration: boolean
           mobile_number: string
           name_devanagari: string | null
           name_english: string
           organization_or_school: string | null
           participant_role: string
+          payment_collected_by: string | null
+          payment_mode: string | null
+          payment_received_at: string | null
+          payment_reference: string | null
+          payment_status: string
           photo_url: string | null
           registration_source: string
           role_detail: string | null
@@ -379,6 +398,7 @@ export type Database = {
           user_type: string
         }
         Insert: {
+          amount_paid_inr?: number | null
           apaar_id?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
@@ -396,11 +416,17 @@ export type Database = {
           feedback_text?: string | null
           id?: string
           is_locked?: boolean
+          is_spot_registration?: boolean
           mobile_number: string
           name_devanagari?: string | null
           name_english: string
           organization_or_school?: string | null
           participant_role?: string
+          payment_collected_by?: string | null
+          payment_mode?: string | null
+          payment_received_at?: string | null
+          payment_reference?: string | null
+          payment_status?: string
           photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
@@ -408,6 +434,7 @@ export type Database = {
           user_type?: string
         }
         Update: {
+          amount_paid_inr?: number | null
           apaar_id?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
@@ -425,11 +452,17 @@ export type Database = {
           feedback_text?: string | null
           id?: string
           is_locked?: boolean
+          is_spot_registration?: boolean
           mobile_number?: string
           name_devanagari?: string | null
           name_english?: string
           organization_or_school?: string | null
           participant_role?: string
+          payment_collected_by?: string | null
+          payment_mode?: string | null
+          payment_received_at?: string | null
+          payment_reference?: string | null
+          payment_status?: string
           photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
