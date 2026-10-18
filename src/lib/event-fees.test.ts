@@ -15,3 +15,17 @@ describe("feeFor", () => {
     expect(feeFor({ flatFee: 0, tiers, earlyBirdUntil: null, category: "Student" }).amount).toBe(500);
   });
 });
+
+import { earlyBirdWarning } from "./event-fees";
+describe("earlyBirdWarning", () => {
+  const now = new Date("2026-10-18T13:00:00");
+  it("warns when early-bird date already passed for an upcoming event", () => {
+    expect(earlyBirdWarning({ earlyBirdDate: "2026-10-17", eventStart: "2026-11-01T10:00", eventEnded: false, now })).toMatch(/already passed/);
+  });
+  it("stays quiet for an ended event (back-dated record)", () => {
+    expect(earlyBirdWarning({ earlyBirdDate: "2026-10-17", eventStart: "2026-10-18T11:00", eventEnded: true, now })).toBeNull();
+  });
+  it("warns when early-bird ends after the event starts", () => {
+    expect(earlyBirdWarning({ earlyBirdDate: "2026-11-05", eventStart: "2026-11-01T10:00", eventEnded: false, now })).toMatch(/after the event starts/);
+  });
+});
