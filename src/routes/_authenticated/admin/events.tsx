@@ -145,13 +145,14 @@ function EventsAdmin() {
       <section className="rounded-md border bg-card p-5">
         <h2 className="font-semibold">Registration fee</h2>
         <p className="mt-1 text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
+        {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. Fee changes here are saved only for your records. People already registered keep their current fee and payment status.</p>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Toggle label="This is a paid event" checked={form.isPaid} onChange={(v) => set("isPaid", v)} />
           {form.isPaid && form.feeTiers.length === 0 && <Field label="Fee per person (₹)"><Input type="number" min={1} max={100000} required value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
         </div>
         {form.isPaid && <div className="mt-4 space-y-3">
           <FeeTiersEditor tiers={form.feeTiers} onChange={(v) => set("feeTiers", v)} />
-          {form.feeTiers.length > 0 && <Field label="Early-bird last date (optional)"><Input type="date" value={form.earlyBirdUntil} onChange={(e) => set("earlyBirdUntil", e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Till this date the early-bird fee applies. After it, the regular fee starts on its own.</span></Field>}
+          {form.feeTiers.length > 0 && <Field label="Early-bird last date (optional)"><Input type="date" value={form.earlyBirdUntil} onChange={(e) => set("earlyBirdUntil", e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Till this date the early-bird fee applies. After it, the regular fee starts on its own.</span>{(() => { const w = earlyBirdWarning({ earlyBirdDate: form.earlyBirdUntil, eventStart: form.startDate, eventEnded: form.isCompleted || (!!form.endDate && new Date(form.endDate).getTime() < Date.now()) }); return w ? <span role="alert" className="block text-xs font-medium text-destructive">{w}</span> : null; })()}</Field>}
           <Field label="Who pays the small online processing charge?"><Select value={form.feePaidBy} onValueChange={(v) => set("feePaidBy", v as Form["feePaidBy"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="participant">Participant pays it — you receive the full ₹{form.feeInr || 0}</SelectItem><SelectItem value="organizer">We absorb it — participant pays only ₹{form.feeInr || 0}</SelectItem></SelectContent></Select></Field>
           <Toggle label="Allow paying at the venue desk (cash or UPI)" checked={form.allowSpotPayment} onChange={(v) => set("allowSpotPayment", v)} />
         </div>}
