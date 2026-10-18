@@ -13,6 +13,7 @@ const registrationSchema = z.object({
   mobile: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter a mobile number with country code."),
   email: z.string().trim().email().max(200),
   organization: z.string().trim().max(160).optional(),
+  feeCategory: z.string().trim().max(80).optional(),
 });
 
 const challengeSchema = z.object({
