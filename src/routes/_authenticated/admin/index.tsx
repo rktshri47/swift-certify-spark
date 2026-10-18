@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useActiveOrgId } from "@/hooks/use-active-org";
+import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { ArrowRight, BadgeCheck, CalendarDays, Plus, QrCode, UsersRound, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
@@ -15,17 +17,17 @@ const statusStyle = { live: "bg-primary/15 text-primary", upcoming: "bg-muted te
 const statusLabel = { live: "Live", upcoming: "Upcoming", completed: "Completed" } as const;
 
 function Dashboard() {
-  const [orgId, setOrgId] = useState<string | null>(null);
+  const [orgId] = useActiveOrgId(); const [upgrade, setUpgrade] = useState(false);
   const { roles } = useStaffAccess();
   const canWallet = roles.some((r) => r === "platform_admin" || r === "org_admin");
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }) });
   const d = q.data?.org;
   return <main className="p-4 pb-24 md:p-8">
     <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-      <div><p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">{d?.name ?? "Overview"}</h1><p className="mt-1 text-sm text-muted-foreground">All your events and totals at a glance.</p></div>
+      <div><p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">{d?.name ?? "Overview"}</h1>{d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><BadgeCheck className="size-3.5" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>{canWallet && d.tier !== "enterprise" && d.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade(true)}>Upgrade plan</Button>}</div>}
+        <p className="mt-2 text-sm text-muted-foreground">All your events and totals at a glance.</p>{upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} onClose={() => setUpgrade(false)} />}</div>
       <div className="flex flex-wrap gap-2">
-        {(q.data?.orgs.length ?? 0) > 1 && <select value={d?.id ?? ""} onChange={(e) => setOrgId(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">{q.data!.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
-        <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
+                <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
       </div>
     </div>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
