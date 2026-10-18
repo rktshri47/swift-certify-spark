@@ -903,3 +903,43 @@ export const collectFeeAndCheckIn = createServerFn({ method: "POST" })
     }
     return { ok: true as const, amount, checkedInAt: p.checkin_timestamp ?? now, message: `₹${amount} received from ${p.name_english}. Entry approved.` };
   });
+
+/** Counter desk: register a walk-in, record the fee, and check them in at once. Any staff on the event may use it. */
+export const spotRegister = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    eventId: z.string().uuid(),
+    name: z.string().trim().min(2).max(120),
+    mobile: z.string().regex(/^\+[1-9]\d{7,14}$/),
+    email: z.string().trim().toLowerCase().email().max(200).nullable(),
+    organization: z.string().trim().max(160).nullable(),
+    category: z.string().trim().max(60).nullable(),
+    payment: z.enum(["cash", "upi", "exempt", "pending"]),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { data: dup } = await scope.supabaseAdmin.from("participants").select("certificate_id,name_english").eq("event_id", data.eventId).or(data.email ? `mobile_number.eq.${data.mobile},email.eq.${data.email}` : `mobile_number.eq.${data.mobile}`).limit(1).maybeSingle();
+    if (dup) return { ok: false as const, message: `Already registered: ${dup.name_english} (${dup.certificate_id}). Scan or type this badge ID instead.` };
+    const fees = await loadEventFees(scope, data.eventId);
+    if (fees.isPaid && fees.tiers.length && !fees.tiers.some((t) => t.name === data.category)) return { ok: false as const, message: "Please choose a fee category." };
+    const due = fees.isPaid ? feeFor({ ...fees, category: data.category }).amount : 0;
+    const now = new Date().toISOString();
+    const b = new Uint8Array(5); crypto.getRandomValues(b);
+    const certificateId = `CGM-${new Date().getUTCFullYear()}-${Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9)}`;
+    const choice = data.payment === "exempt" ? "exempt" : data.payment === "pending" ? "pending" : "paid";
+    const pf = fees.isPaid ? paymentFieldsFor(choice, due) : {};
+    const paid = (pf as { payment_status?: string }).payment_status === "paid";
+    const checkIn = data.payment !== "pending" || due <= 0;
+    const { error } = await scope.supabaseAdmin.from("participants").insert({
+      event_id: data.eventId, certificate_id: certificateId, name_english: data.name, mobile_number: data.mobile,
+      email: data.email ?? `${data.mobile.replace("+", "")}@spot.cergema.local`, organization_or_school: data.organization,
+      user_type: "delegate", registration_source: "spot", is_spot_registration: true, participant_role: "participant",
+      ...pf, fee_category: fees.isPaid ? data.category : null,
+      ...(paid ? { payment_mode: data.payment, payment_collected_by: context.userId, payment_received_at: now } : {}),
+      ...(checkIn ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}),
+    } as never);
+    if (error) { console.error("spot register failed", error); return { ok: false as const, message: "Could not register. Please try again." }; }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "spot_registration", performed_by: context.userId, metadata: { certificateId, amount: paid ? due : 0, payment: data.payment } });
+    return { ok: true as const, certificateId, checkedIn: checkIn, checkedInAt: now, amount: paid ? due : 0, feeDue: checkIn ? 0 : due, complimentary: data.payment === "exempt" };
+  });

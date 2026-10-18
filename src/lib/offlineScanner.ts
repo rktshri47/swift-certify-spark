@@ -103,3 +103,8 @@ export async function rosterStats(eventId: string) {
   const all = await db.participants.where("eventId").equals(eventId).toArray();
   return { total: all.length, checkedIn: all.filter((p) => p.checkinStatus).length };
 }
+
+/** Add a walk-in registered at the counter to this device's guest list. */
+export async function addSpotParticipant(p: Omit<CachedParticipant, "synced">) {
+  await db.participants.put({ ...p, synced: 1 });
+}
