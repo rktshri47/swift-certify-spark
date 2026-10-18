@@ -25,7 +25,7 @@ function Dashboard() {
       <div><p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">{d?.name ?? "Overview"}</h1><p className="mt-1 text-sm text-muted-foreground">All your events and totals at a glance.</p></div>
       <div className="flex flex-wrap gap-2">
         {(q.data?.orgs.length ?? 0) > 1 && <select value={d?.id ?? ""} onChange={(e) => setOrgId(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">{q.data!.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
-        <Button asChild><Link to="/admin/events"><Plus />New event</Link></Button>
+        <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
       </div>
     </div>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
@@ -35,7 +35,7 @@ function Dashboard() {
         {[{ l: "Registered", v: d.registered, I: UsersRound }, { l: "Attended", v: d.checkedIn, I: QrCode }, { l: "Certificates", v: d.certificates, I: BadgeCheck }, { l: "Wallet credits", v: d.walletCredits, I: WalletCards }].map(({ l, v, I }) => <div key={l} className="rounded-md border bg-card p-4"><I className="size-4 text-primary" /><p className="mt-2 text-2xl font-semibold">{v.toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}
       </section>
       {canWallet && <p className="mt-2 text-right text-xs"><Link to="/admin/wallet" className="text-primary underline-offset-2 hover:underline">Open wallet →</Link></p>}
-      <section className="mt-6"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold">Current & recent events</h2><Link to="/admin/events" className="text-sm text-primary">All events</Link></div>
+      <section className="mt-6"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold">All events ({d.recent.length})</h2></div>
         {d.recent.length === 0 ? <p className="mt-3 rounded-md border bg-card p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{d.recent.map((e) => <div key={e.id} className="flex flex-col rounded-md border bg-card p-4">
             <div className="flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
