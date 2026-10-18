@@ -162,10 +162,12 @@ export type Database = {
           co_hosts: Json
           created_at: string
           description_bilingual: Json
+          early_bird_until: string | null
           end_date: string
           event_page_content: Json
           event_type: Database["public"]["Enums"]["event_type"]
           fee_paid_by: string
+          fee_tiers: Json
           hero_image_url: string | null
           id: string
           is_completed: boolean
@@ -190,10 +192,12 @@ export type Database = {
           co_hosts?: Json
           created_at?: string
           description_bilingual?: Json
+          early_bird_until?: string | null
           end_date: string
           event_page_content?: Json
           event_type?: Database["public"]["Enums"]["event_type"]
           fee_paid_by?: string
+          fee_tiers?: Json
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
@@ -218,10 +222,12 @@ export type Database = {
           co_hosts?: Json
           created_at?: string
           description_bilingual?: Json
+          early_bird_until?: string | null
           end_date?: string
           event_page_content?: Json
           event_type?: Database["public"]["Enums"]["event_type"]
           fee_paid_by?: string
+          fee_tiers?: Json
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
@@ -376,6 +382,7 @@ export type Database = {
           designation_or_grade: string | null
           email: string
           event_id: string
+          fee_category: string | null
           feedback_rating: number | null
           feedback_text: string | null
           id: string
@@ -412,6 +419,7 @@ export type Database = {
           designation_or_grade?: string | null
           email: string
           event_id: string
+          fee_category?: string | null
           feedback_rating?: number | null
           feedback_text?: string | null
           id?: string
@@ -448,6 +456,7 @@ export type Database = {
           designation_or_grade?: string | null
           email?: string
           event_id?: string
+          fee_category?: string | null
           feedback_rating?: number | null
           feedback_text?: string | null
           id?: string

@@ -71,6 +71,13 @@
       "when": 1792329378923,
       "tag": "0009_event_fees_phase1",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792329995481,
+      "tag": "0010_event_fee_tiers",
+      "breakpoints": true
     }
   ]
 }
