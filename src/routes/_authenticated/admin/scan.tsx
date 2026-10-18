@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { roleLabel } from "@/lib/participant-roles";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
+import { SpotRegistration } from "@/components/SpotRegistration";
 import { collectFeeAndCheckIn, getScanRoster, getStaffEvents, syncCheckins } from "@/lib/staff-data.functions";
 import {
   applySyncResults, getCachedEvent, markFeeCollected, normalizeBadgeToken, pendingCheckins, precacheEventRoster,
@@ -186,6 +187,7 @@ function Scanner() {
     <div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold uppercase text-primary">Gate check-in</p><h1 className="mt-1 font-display text-4xl font-semibold">Badge scanner</h1></div><span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-primary/10 text-primary" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
     <div className="mt-6">{eventsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading events…</p> : events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">No events are assigned to you.</p>}</div>
     {eventId && <section className="mt-4 rounded-md border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
+    {eventId && <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} />}
     <div className="relative mt-4 grid aspect-square max-h-[420px] w-full place-items-center overflow-hidden rounded-md bg-foreground text-background">
       <video ref={videoRef} playsInline muted className={`absolute inset-0 size-full object-cover ${cameraOn ? "" : "hidden"}`} />
       {cameraOn ? <div className="pointer-events-none relative size-3/5 rounded-md border-4 border-background/80" /> : <div className="px-6 text-center"><Camera className="mx-auto size-14 opacity-70" /><p className="mt-3 text-sm text-background/70">{cameraError || "Point the camera at the attendee's badge QR code."}</p></div>}
