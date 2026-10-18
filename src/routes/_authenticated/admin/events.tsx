@@ -17,7 +17,7 @@ import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
 import { CoverImageStudio } from "@/components/CoverImageStudio";
 import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
-import type { FeeTier } from "@/lib/event-fees";
+import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
