@@ -22,6 +22,7 @@ import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationL
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
   head: () => ({ meta: [{ title: "Manage events — CerGeMA" }, { name: "description", content: "Create and edit CerGeMA event pages." }, { property: "og:title", content: "Manage events — CerGeMA" }, { property: "og:description", content: "Create and edit CerGeMA event pages." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
+  validateSearch: (s: Record<string, unknown>): { eventId?: string } => ({ eventId: typeof s.eventId === "string" ? s.eventId : undefined }),
   component: EventsAdmin,
 });
 
@@ -33,9 +34,9 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 
 function EventsAdmin() {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess();
+  const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = Route.useSearch();
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
-  useEffect(() => { if (data && !form) { const e = data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
+  useEffect(() => { if (data && !form) { const e = data.events.find((x) => x.id === hubSearch.eventId) ?? data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
 
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
