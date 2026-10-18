@@ -132,7 +132,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,venue_name").eq("organization_id", org.id).order("start_date", { ascending: false });
     if (error) throw new Error("Events could not be loaded.");
     const now = Date.now();
-    const statusOf = (e: (typeof events)[number]) => e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" => e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
     const ids = events.map((e) => e.id);
     const count = async (f?: "checkin" | "cert", eventIds = ids) => {
       if (eventIds.length === 0) return 0;
