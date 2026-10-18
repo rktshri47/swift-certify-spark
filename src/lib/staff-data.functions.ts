@@ -457,6 +457,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
+      is_paid: data.isPaid && data.feeInr > 0, registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
     };
     const res = data.id
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
