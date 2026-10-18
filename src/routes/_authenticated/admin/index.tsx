@@ -1,22 +1,49 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck, QrCode, UsersRound, WalletCards } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, BadgeCheck, CalendarDays, Plus, QrCode, UsersRound, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StaffEventSelect } from "@/components/StaffEventSelect";
-import { getStaffDashboard, getStaffEvents } from "@/lib/staff-data.functions";
+import { useStaffAccess } from "@/components/StaffAccessGate";
+import { getOrgOverview } from "@/lib/staff-data.functions";
 
-export const Route=createFileRoute("/_authenticated/admin/")({
-  head:()=>({meta:[{title:"Operations overview | CerGeMA"},{name:"description",content:"Live CerGeMA event operations totals."},{property:"og:title",content:"CerGeMA Operations"},{property:"og:description",content:"Live event operations totals."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),
-  component:Dashboard,
+export const Route = createFileRoute("/_authenticated/admin/")({
+  head: () => ({ meta: [{ title: "Organization overview | CerGeMA" }, { name: "description", content: "All events, attendance, certificates and credits of your organization." }, { property: "og:title", content: "CerGeMA Organization Overview" }, { property: "og:description", content: "All events and totals of your organization at a glance." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  component: Dashboard,
 });
 
-function Dashboard(){
-  const eventsQuery=useQuery({queryKey:["staff-events"],queryFn:()=>getStaffEvents()});
-  const events=eventsQuery.data??[];
-  const[selectedEventId,setSelectedEventId]=useState("");
-  useEffect(()=>{if(!selectedEventId&&events[0])setSelectedEventId(events[0].id)},[events,selectedEventId]);
-  const dashboardQuery=useQuery({queryKey:["staff-dashboard",selectedEventId],queryFn:()=>getStaffDashboard({data:{eventId:selectedEventId}}),enabled:Boolean(selectedEventId)});
-  const data=dashboardQuery.data;
-  return <main className="p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Operations</p><div className="mt-2 flex flex-col justify-between gap-5 lg:flex-row lg:items-end"><div><h1 className="font-display text-4xl font-semibold">Live event overview</h1><p className="mt-2 text-muted-foreground">Registration, attendance, certificates, and available credits.</p></div>{events.length>0&&<StaffEventSelect events={events} value={selectedEventId} onValueChange={setSelectedEventId}/>}</div>{eventsQuery.isLoading?<p className="mt-8 text-sm text-muted-foreground">Loading events…</p>:events.length===0?<section className="mt-8 border-y py-10"><h2 className="font-display text-2xl font-semibold">No assigned events</h2><p className="mt-2 text-sm text-muted-foreground">No events are available for your staff role.</p></section>:dashboardQuery.isError?<p role="alert" className="mt-8 text-sm text-destructive">Live totals could not be loaded.</p>:data?<><div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Registered",value:data.registered,icon:UsersRound},{label:"Checked in",value:data.checkedIn,icon:QrCode},{label:"Certificates",value:data.certificates,icon:BadgeCheck},{label:"Wallet credits",value:data.walletCredits,icon:WalletCards}].map(({label,value,icon:Icon})=><div key={label} className="rounded-md border bg-card p-5"><Icon className="size-5 text-primary"/><p className="mt-5 text-3xl font-semibold">{value.toLocaleString()}</p><p className="text-sm text-muted-foreground">{label}</p></div>)}</div><section className="mt-6 border-y py-6"><h2 className="font-display text-2xl font-semibold">{data.eventTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{data.organizationName}</p><div className="mt-5 h-2 max-w-2xl overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{width:`${data.registered===0?0:Math.round(data.checkedIn/data.registered*100)}%`}}/></div><div className="mt-3 flex max-w-2xl justify-between text-sm"><span>Gate attendance</span><strong className="text-primary">{data.registered===0?0:Math.round(data.checkedIn/data.registered*100)}%</strong></div><div className="mt-6 flex flex-wrap gap-2"><Button asChild><Link to="/admin/hub/$eventId" params={{eventId:selectedEventId}}>Open event hub <ArrowRight/></Link></Button><Button asChild variant="outline"><Link to="/admin/scan" search={{eventId:selectedEventId}}>Open scanner</Link></Button></div></section></>:null}</main>
+const statusStyle = { live: "bg-primary/15 text-primary", upcoming: "bg-muted text-foreground", completed: "bg-muted text-muted-foreground" } as const;
+const statusLabel = { live: "Live", upcoming: "Upcoming", completed: "Completed" } as const;
+
+function Dashboard() {
+  const [orgId, setOrgId] = useState<string | null>(null);
+  const { roles } = useStaffAccess();
+  const canWallet = roles.some((r) => r === "platform_admin" || r === "org_admin");
+  const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }) });
+  const d = q.data?.org;
+  return <main className="p-4 pb-24 md:p-8">
+    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <div><p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">{d?.name ?? "Overview"}</h1><p className="mt-1 text-sm text-muted-foreground">All your events and totals at a glance.</p></div>
+      <div className="flex flex-wrap gap-2">
+        {(q.data?.orgs.length ?? 0) > 1 && <select value={d?.id ?? ""} onChange={(e) => setOrgId(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">{q.data!.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
+        <Button asChild><Link to="/admin/events"><Plus />New event</Link></Button>
+      </div>
+    </div>
+    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
+      <section className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="col-span-2 rounded-md border bg-card p-4 md:col-span-4"><div className="flex items-center gap-2"><CalendarDays className="size-4 text-primary" /><p className="text-sm font-semibold">Events</p></div>
+          <div className="mt-3 grid grid-cols-4 gap-2 text-center">{[["Total", d.totalEvents], ["Live", d.live], ["Upcoming", d.upcoming], ["Completed", d.completed]].map(([l, v]) => <div key={l as string} className="rounded-md bg-muted/60 py-2"><p className="text-2xl font-semibold">{(v as number).toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}</div></div>
+        {[{ l: "Registered", v: d.registered, I: UsersRound }, { l: "Attended", v: d.checkedIn, I: QrCode }, { l: "Certificates", v: d.certificates, I: BadgeCheck }, { l: "Wallet credits", v: d.walletCredits, I: WalletCards }].map(({ l, v, I }) => <div key={l} className="rounded-md border bg-card p-4"><I className="size-4 text-primary" /><p className="mt-2 text-2xl font-semibold">{v.toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}
+      </section>
+      {canWallet && <p className="mt-2 text-right text-xs"><Link to="/admin/wallet" className="text-primary underline-offset-2 hover:underline">Open wallet →</Link></p>}
+      <section className="mt-6"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold">Current & recent events</h2><Link to="/admin/events" className="text-sm text-primary">All events</Link></div>
+        {d.recent.length === 0 ? <p className="mt-3 rounded-md border bg-card p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{d.recent.map((e) => <div key={e.id} className="flex flex-col rounded-md border bg-card p-4">
+            <div className="flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
+            <p className="mt-1 text-xs text-muted-foreground">{new Date(e.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}{e.venue ? ` · ${e.venue}` : ""}</p>
+            <p className="mt-2 text-sm">{e.registered.toLocaleString()} registered</p>
+            <Button asChild size="sm" variant="outline" className="mt-3 self-start"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }}>Open event hub <ArrowRight /></Link></Button>
+          </div>)}</div>}
+      </section>
+    </>}
+  </main>;
 }

@@ -114,6 +114,52 @@ export const getStaffDashboard = createServerFn({ method: "GET" })
     };
   });
 
+export const getOrgOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ organizationId: z.string().uuid().nullable() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const db = scope.supabaseAdmin;
+    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits").order("name");
+    if (!scope.platformAdmin) {
+      if (scope.organizationIds.length === 0) return { orgs: [], org: null };
+      orgQuery = orgQuery.in("id", scope.organizationIds);
+    }
+    const { data: orgs, error: orgError } = await orgQuery;
+    if (orgError) throw new Error("Organizations could not be loaded.");
+    const org = orgs.find((o) => o.id === data.organizationId) ?? orgs[0];
+    if (!org) return { orgs: [], org: null };
+    const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,venue_name").eq("organization_id", org.id).order("start_date", { ascending: false });
+    if (error) throw new Error("Events could not be loaded.");
+    const now = Date.now();
+    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" => e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    const ids = events.map((e) => e.id);
+    const count = async (f?: "checkin" | "cert", eventIds = ids) => {
+      if (eventIds.length === 0) return 0;
+      let q = db.from("participants").select("id", { count: "exact", head: true }).in("event_id", eventIds);
+      if (f === "checkin") q = q.eq("checkin_status", true);
+      if (f === "cert") q = q.not("certificate_issued_at", "is", null);
+      const { count: c } = await q;
+      return c ?? 0;
+    };
+    const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, completed: 2 } as const; return r[statusOf(a)] - r[statusOf(b)]; }).slice(0, 6);
+    const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
+    const statuses = events.map(statusOf);
+    return {
+      orgs: orgs.map((o) => ({ id: o.id, name: o.name })),
+      org: {
+        id: org.id, name: org.name, walletCredits: org.wallet_balance_credits ?? 0,
+        totalEvents: events.length,
+        live: statuses.filter((s) => s === "live").length,
+        upcoming: statuses.filter((s) => s === "upcoming").length,
+        completed: statuses.filter((s) => s === "completed").length,
+        registered, checkedIn, certificates,
+        recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
+      },
+    };
+  });
+
+
 export const getStaffRoster = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
