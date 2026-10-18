@@ -290,7 +290,7 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url,payment_status,fee_due_inr,fee_category")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
     // Photo links last a full event day so the gate can match faces after one download.
@@ -315,6 +315,8 @@ export const getScanRoster = createServerFn({ method: "GET" })
         role: p.participant_role,
         roleDetail: p.role_detail ?? undefined,
         photoUrl: p.photo_url ? photoMap[p.photo_url] : undefined,
+        feeDue: p.payment_status === "pending" && (p.fee_due_inr ?? 0) > 0 ? Number(p.fee_due_inr) : 0,
+        feeCategory: p.fee_category ?? undefined,
       })),
     };
   });
@@ -842,4 +844,26 @@ export const manualCheckIn = createServerFn({ method: "POST" })
     await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }).eq("id", p.id);
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "manual_checkin", performed_by: context.userId, metadata: { participantId: p.id } });
     return { ok: true as const, message: `${p.name_english} checked in.` };
+  });
+
+/** Counter volunteer collected the pending fee (cash/UPI) — mark paid and check in together. */
+export const collectFeeAndCheckIn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), certificateId: z.string().min(3).max(24), mode: z.enum(["cash", "upi"]).default("cash") }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,name_english,payment_status,fee_due_inr,checkin_status,checkin_timestamp").eq("event_id", data.eventId).eq("certificate_id", data.certificateId.toUpperCase()).maybeSingle();
+    if (!p) return { ok: false as const, message: "Pass not found for this event." };
+    const now = new Date().toISOString();
+    const amount = Number(p.fee_due_inr ?? 0);
+    const update: Record<string, unknown> = {};
+    if (p.payment_status !== "paid") Object.assign(update, { payment_status: "paid", payment_mode: data.mode, amount_paid_inr: amount, payment_collected_by: context.userId, payment_received_at: now });
+    if (!p.checkin_status) Object.assign(update, { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId });
+    if (Object.keys(update).length) {
+      const { error } = await scope.supabaseAdmin.from("participants").update(update as never).eq("id", p.id);
+      if (error) { console.error("fee collect failed", error); return { ok: false as const, message: "Could not save. Please try again." }; }
+      await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "fee_collected_at_gate", performed_by: context.userId, metadata: { participantId: p.id, amount, mode: data.mode } });
+    }
+    return { ok: true as const, amount, checkedInAt: p.checkin_timestamp ?? now, message: `₹${amount} received from ${p.name_english}. Entry approved.` };
   });

@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle } from "lucide-react";
+import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { roleLabel } from "@/lib/participant-roles";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
-import { getScanRoster, getStaffEvents, syncCheckins } from "@/lib/staff-data.functions";
+import { collectFeeAndCheckIn, getScanRoster, getStaffEvents, syncCheckins } from "@/lib/staff-data.functions";
 import {
-  applySyncResults, getCachedEvent, normalizeBadgeToken, pendingCheckins, precacheEventRoster,
+  applySyncResults, getCachedEvent, markFeeCollected, normalizeBadgeToken, pendingCheckins, precacheEventRoster,
   processGateCheckin, rosterStats, unsyncedCount, type CachedEvent,
 } from "@/lib/offlineScanner";
 
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/admin/scan")({
   component: Scanner,
 });
 
-type Result = { success: boolean; kind: "ok" | "duplicate" | "invalid"; message: string; person?: { name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string; photoUrl?: string | undefined } };
+type Result = { success: boolean; kind: "ok" | "duplicate" | "invalid" | "fee_due"; message: string; person?: { feeDue?: number; feeCategory?: string | undefined; name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string; photoUrl?: string | undefined } };
 
 // Short audible cue so volunteers at a noisy gate know the result without reading.
 function playTone(ok: boolean) {
@@ -109,6 +109,23 @@ function Scanner() {
   }
 
   const clearTimer = useRef(0);
+  const [collecting, setCollecting] = useState(false);
+  async function collect(mode: "cash" | "upi") {
+    if (!result?.person) return;
+    if (!navigator.onLine) { setNote("Internet is needed to record a fee payment. Please connect and try again."); return; }
+    setCollecting(true);
+    try {
+      const r = await collectFeeAndCheckIn({ data: { eventId, certificateId: result.person.certificateId, mode } });
+      if (!r.ok) { setNote(r.message); return; }
+      await markFeeCollected(result.person.certificateId, r.checkedInAt);
+      setResult({ success: true, kind: "ok", message: r.message, person: { ...result.person, feeDue: 0 } });
+      playTone(true);
+      window.clearTimeout(clearTimer.current);
+      clearTimer.current = window.setTimeout(() => setResult(null), 3000);
+      await refresh();
+    } catch { setNote("Could not record the payment. Please try again."); }
+    finally { setCollecting(false); }
+  }
   const check = useCallback(async (value: string) => {
     if (!eventId || !value.trim()) return;
     const response = await processGateCheckin(eventId, value);
@@ -117,7 +134,7 @@ function Scanner() {
     if (navigator.vibrate) navigator.vibrate(response.success ? 80 : [60, 60, 60]);
     // Clear the result automatically so the next person in line can be scanned.
     window.clearTimeout(clearTimer.current);
-    clearTimer.current = window.setTimeout(() => setResult(null), response.success ? 3000 : 5000);
+    if (response.kind !== "fee_due") clearTimer.current = window.setTimeout(() => setResult(null), response.success ? 3000 : 5000);
     await refresh();
     if (response.success) void sync();
   }, [eventId, refresh, sync]);
@@ -175,8 +192,8 @@ function Scanner() {
     </div>
     <Button className="mt-3 w-full" size="lg" variant={cameraOn ? "outline" : "default"} disabled={!ready} onClick={() => { setCameraError(""); setCameraOn(!cameraOn); }}>{cameraOn ? <><CameraOff />Stop camera</> : <><Camera />Start camera</>}</Button>
     <form onSubmit={(e) => { e.preventDefault(); void check(token); setToken(""); }} className="mt-3 flex gap-2"><Input value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Or type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" disabled={!ready}>Check in</Button></form>
-    {result && <div role="status" aria-live="assertive" className={`mt-4 rounded-md border-2 p-4 ${result.success ? "border-primary bg-primary/10" : "border-destructive bg-destructive/10"}`}>
-      <div className={`flex items-center gap-2 ${result.success ? "text-primary" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
+    {result && <div role="status" aria-live="assertive" className={`mt-4 rounded-md border-2 p-4 ${result.success ? "border-primary bg-primary/10" : result.kind === "fee_due" ? "border-accent bg-accent/15" : "border-destructive bg-destructive/10"}`}>
+      <div className={`flex items-center gap-2 ${result.success ? "text-primary" : result.kind === "fee_due" ? "text-accent-foreground" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : result.kind === "fee_due" ? <IndianRupee className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
       {result.person ? <div className="mt-3 flex items-center gap-4">
         <div className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden rounded-md bg-muted ring-2 ring-border">{result.person.photoUrl ? <img src={result.person.photoUrl} alt={`Photo of ${result.person.name}`} className="size-full object-cover" /> : <span className="px-1 text-center text-xs text-muted-foreground">No photo on file</span>}</div>
         <div className="min-w-0">
@@ -186,7 +203,14 @@ function Scanner() {
           <p className="mt-2 font-mono text-xs text-muted-foreground">{result.person.certificateId}</p>
           {result.person.photoUrl && result.success && <p className="mt-1 text-xs font-medium">Match the face with the photo before letting them in.</p>}
         </div>
-      </div> : <p className="mt-2 text-sm">Ask the attendee to show the pass from their registration, or check their name in the roster.</p>}
+      </div> : null}
+      {result.kind === "fee_due" && result.person && <div className="mt-4 space-y-2">
+        <p className="text-sm">{result.person.feeCategory ? `Category: ${result.person.feeCategory}. ` : ""}Collect the fee, then tap below to let them in.</p>
+        <Button size="lg" className="w-full" disabled={collecting} onClick={() => void collect("cash")}>{collecting ? <LoaderCircle className="animate-spin" /> : <IndianRupee />}Cash received — mark paid &amp; allow entry</Button>
+        <Button size="lg" variant="outline" className="w-full" disabled={collecting} onClick={() => void collect("upi")}>Paid by UPI at counter</Button>
+        <Button variant="ghost" className="w-full" onClick={() => setResult(null)}>Cancel</Button>
+      </div>}
+      {!result.person && <p className="mt-2 text-sm">Ask the attendee to show the pass from their registration, or check their name in the roster.</p>}
     </div>}
     <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} check-in{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
     {note && <p className="mt-2 rounded-md bg-muted p-3 text-sm">{note}</p>}
