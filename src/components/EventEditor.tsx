@@ -30,7 +30,15 @@ export function EventEditor({ eventId, embedded = false }: { eventId?: string | 
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
-  useEffect(() => { if (data && !form) { const e = hubSearch.eventId === "new" ? undefined : data.events.find((x) => x.id === hubSearch.eventId) ?? data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
+  const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
+  useEffect(() => {
+    if (!data || form) return;
+    const wanted = hubSearch.eventId;
+    if (wanted === "new") { const org = data.organizations.find((o) => o.id === activeOrg) ?? data.organizations[0]; if (org) setForm(blank(org.id)); return; }
+    if (wanted) { const e = data.events.find((x) => x.id === wanted); if (e) pick(e.id); else if (!refetched) { setRefetched(true); void qc.invalidateQueries({ queryKey: ["event-editor"] }); } return; }
+    const e = data.events.find((x) => x.organization_id === activeOrg) ?? data.events[0];
+    e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id));
+  }, [data, activeOrg]);
 
   function pick(id: string) {
     const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
