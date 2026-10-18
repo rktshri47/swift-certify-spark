@@ -56,9 +56,13 @@ function Hub() {
         </p>
       </header>
 
-      <nav className="mt-6 flex gap-1 overflow-x-auto border-b" aria-label="Event sections">
-        {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm ${tab === t.id ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}><t.icon className="size-4" />{t.label}</button>)}
-        {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm text-muted-foreground hover:text-foreground"><l.icon className="size-4" />{l.label}</Link>)}
+      <nav className="mt-5 space-y-2 md:flex md:items-center md:justify-between md:space-y-0" aria-label="Event sections">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 md:inline-grid md:w-72">
+          {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4" />{t.label}</button>)}
+        </div>
+        <div className="grid grid-cols-4 gap-1 md:flex md:gap-2">
+          {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex min-w-0 flex-col items-center gap-0.5 rounded-md border bg-card px-1 py-1.5 text-[11px] text-muted-foreground hover:text-foreground md:flex-row md:gap-1.5 md:px-3 md:text-sm"><l.icon className="size-4 shrink-0" /><span className="truncate">{l.label}</span></Link>)}
+        </div>
       </nav>
 
       {tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
@@ -113,10 +117,10 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
-  return <div className="rounded-md border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p>{sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</div>;
+  return <div className="h-full rounded-md border bg-card px-3 py-2.5"><p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums md:text-xl">{value}</p>{sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}</div>;
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="rounded-md border bg-card p-4"><h2 className="mb-3 font-semibold">{title}</h2>{children}</div>;
+  return <div className="rounded-md border bg-card p-3 md:p-4"><h2 className="mb-2 text-sm font-semibold">{title}</h2>{children}</div>;
 }
 const Empty = () => <p className="text-sm text-muted-foreground">Nothing yet.</p>;
 function Bars({ items }: { items: { label: string; value: number; note: string }[] }) {
