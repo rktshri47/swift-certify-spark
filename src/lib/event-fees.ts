@@ -28,3 +28,6 @@ export function paymentFieldsFor(choice: FeeChoice, due: number) {
   if (choice === "paid") return { payment_status: "paid", fee_due_inr: due, amount_paid_inr: due };
   return { payment_status: "pending", fee_due_inr: due, amount_paid_inr: null };
 }
+
+/** "No Fee = No Certificate": only a pending (unpaid) fee blocks the certificate. */
+export const feeBlocksCertificate = (paymentStatus: string | null | undefined) => paymentStatus === "pending";

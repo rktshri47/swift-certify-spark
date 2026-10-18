@@ -17,7 +17,7 @@ export type IssuedCertificate = {
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
-  eventDate: string; status: "ready" | "event_not_completed" | "not_checked_in";
+  eventDate: string; status: "ready" | "event_not_completed" | "not_checked_in" | "fee_pending"; feeDue?: number;
 };
 
 function createCode() {
@@ -37,7 +37,7 @@ const lookupSchema = z.discriminatedUnion("mode", [
 type Lookup = z.infer<typeof lookupSchema>;
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
-const P_SELECT = "id,certificate_id,email,name_english,checkin_status,event_id,events!inner(title,start_date,is_completed,is_published,organizations!inner(name))";
+const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,event_id,events!inner(title,start_date,is_completed,is_published,organizations!inner(name))";
 
 /** Resolve the email a lookup is tied to (for ID lookups, the email on file). */
 async function resolveEmail(admin: Admin, lookup: Lookup) {
@@ -53,7 +53,7 @@ async function listFor(admin: Admin, lookup: Lookup, email: string): Promise<Cer
   return (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
     participantId: p.id, registrationId: p.certificate_id, name: p.name_english,
     eventTitle: p.events.title, organizationName: p.events.organizations.name, eventDate: p.events.start_date,
-    status: !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : "ready",
+    status: !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : p.payment_status === "pending" ? "fee_pending" : "ready", feeDue: Number(p.fee_due_inr ?? 0),
   }));
 }
 
@@ -142,14 +142,18 @@ export const issueCertificate = createServerFn({ method: "POST" })
     if (!item) return { ok: false, message: "Certificate not found." };
     if (item.status === "event_not_completed") return { ok: false, message: "Your certificate will be available after the event ends." };
     if (item.status === "not_checked_in") return { ok: false, message: "Certificates are issued only to attendees who checked in." };
+    if (item.status === "fee_pending") return { ok: false, message: FEE_MSG };
     return issueForParticipant(supabaseAdmin, data.participantId, signingKey);
   });
 
+const FEE_MSG = "Your registration fee is pending. Please pay the organizer to unlock your certificate.";
+
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,participant_role,role_detail,certificate_enabled,events!inner(title,organizations!inner(name))")
+      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,organizations!inner(name))")
       .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
+    if (p.data.payment_status === "pending") return { ok: false, message: FEE_MSG };
     if (!p.data.certificate_enabled) return { ok: false, message: "The organizer has not set a certificate for this registration." };
     let hash = p.data.certificate_hash_sha256; let issuedAt = p.data.certificate_issued_at;
     if (!hash || !issuedAt) {
@@ -192,7 +196,7 @@ export type MyRegistration = {
   participantId: string; registrationId: string; name: string; nameLocal: string | null; eventTitle: string; eventSlug: string;
   organizationName: string; startDate: string; endDate: string; venue: string | null;
   checkedIn: boolean; isCompleted: boolean; issued: boolean; correctionUntil: string | null;
-  allowPapers: boolean; role: string; roleDetail: string | null;
+  allowPapers: boolean; role: string; roleDetail: string | null; feePending: number | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -210,7 +214,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { typoWindowUntil } = await import("./typo-window");
     const { data } = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,participant_role,role_detail,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,organizations!inner(name))")
+      .select("id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,participant_role,role_detail,payment_status,fee_due_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,organizations!inner(name))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
       .order("created_at", { ascending: false }).limit(200);
     const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
@@ -222,6 +226,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
         ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
       allowPapers: Boolean((p.events.event_page_content as { allow_papers?: boolean } | null)?.allow_papers),
       role: p.participant_role, roleDetail: p.role_detail,
+      feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
     }));
     return { email, roles, registrations };
   });

@@ -81,7 +81,7 @@ function DownloadPage() {
             <p className="text-sm text-muted-foreground">{i.organizationName} · {new Date(i.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
             <p className="mt-1 font-mono text-xs text-muted-foreground">{i.registrationId} · {i.name}</p></div>
           {i.status === "ready" ? <Button size="sm" disabled={!!busy} onClick={() => void open(i.participantId)}>{busy === i.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}Open certificate</Button>
-            : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{i.status === "event_not_completed" ? "Available after the event ends" : "Not checked in"}</span>}
+            : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{i.status === "event_not_completed" ? "Available after the event ends" : i.status === "fee_pending" ? `Fee pending${i.feeDue ? `: ₹${i.feeDue}` : ""} — please contact the organizer` : "Not checked in"}</span>}
         </li>)}</ul>}
       {msg && <p className="text-sm text-destructive">{msg}</p>}
     </div> : !challengeId ? <form onSubmit={send} className={card}>
