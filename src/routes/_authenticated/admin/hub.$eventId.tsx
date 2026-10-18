@@ -7,7 +7,7 @@ import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
 import { RosterPanel } from "@/components/RosterPanel";
 import { ScanPanel } from "@/components/ScanPanel";
-import { CertificateDesigner } from "./certificates";
+import { CertificateDesigner } from "@/components/CertificateDesigner";
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
