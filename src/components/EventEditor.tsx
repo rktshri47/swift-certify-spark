@@ -1,0 +1,243 @@
+import { parseVideoUrl } from "@/lib/video-utils";
+import { TeaserVideoField } from "@/components/TeaserVideo";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { Award, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AiWriter } from "@/components/AiWriter";
+import { useStaffAccess } from "@/components/StaffAccessGate";
+import { langInfo } from "@/lib/languages";
+import { LangPickers } from "@/components/LanguagePickers";
+import { CoverImageStudio } from "@/components/CoverImageStudio";
+import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
+import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
+import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
+
+type Speaker = { name: string; role: string }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
+type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string; earlyBirdOn: boolean };
+const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false });
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+
+export function EventEditor({ eventId, embedded = false }: { eventId?: string | undefined; embedded?: boolean } = {}) {
+  const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
+  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
+  useEffect(() => { if (data && !form) { const e = data.events.find((x) => x.id === hubSearch.eventId) ?? data.events[0]; e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id)); } }, [data]);
+
+  function pick(id: string) {
+    const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
+    const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string; allow_papers?: boolean; has_awards?: boolean };
+    setForm({ allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until) });
+  }
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
+
+  async function finish() {
+    if (!form?.id) return;
+    if (!window.confirm("Mark this event as completed? Registration will close and every checked-in attendee who hasn't been notified will get a \"certificate ready\" email.")) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await complete({ data: { eventId: form.id, origin: window.location.origin } });
+      if (r.ok) { setForm((f) => f && { ...f, isCompleted: true, isRegistrationOpen: false }); setMsg(`Saved. Emails sent: ${r.sent}${r.failed ? `, failed: ${r.failed}` : ""}.`); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+    } catch { setMsg("Could not complete the event."); } finally { setBusy(false); }
+  }
+
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
+    try {
+      if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
+      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
+      if (r.ok) { setMsg("Saved."); set("id", r.id); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+    } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
+  }
+
+  function aiContext(kind: "description" | "rules" | "invite"): string {
+    if (!form) return "";
+    const org = data?.organizations.find((o) => o.id === form.organizationId)?.name;
+    const fmt = { in_person: "In person", virtual: "Online", hybrid: "Hybrid (in person + online)" }[form.eventType];
+    const fd = (s: string) => s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+    const when = [fd(form.startDate), fd(form.endDate)].filter(Boolean).join(" to ");
+    const speakers = form.speakers.filter((s) => s.name.trim()).map((s) => s.role ? `${s.name} (${s.role})` : s.name).join(", ");
+    const sessions = form.schedule.filter((s) => s.title.trim()).map((s) => `${s.time} ${s.title}`.trim()).join("; ");
+    const lines = [
+      form.title && `Event: ${form.title}${org ? ` by ${org}` : ""}`,
+      `Format: ${fmt}`,
+      form.venueName && form.eventType !== "virtual" && `Venue: ${form.venueName}`,
+      when && `Dates: ${when}`,
+      speakers && `Speakers: ${speakers}`,
+      kind !== "rules" && sessions && `Sessions: ${sessions}`,
+      kind === "rules" && `Include: ${form.eventType === "virtual" ? "joining on time, muting, camera etiquette" : "carrying the QR entry pass, arriving early, venue decorum"}${form.eventType === "hybrid" ? ", online etiquette" : ""}, attendance needed for certificate`,
+      kind === "invite" && "Call to action: register early, get a QR entry pass and digital certificate",
+      kind !== "rules" && flyerNotes && `From flyer: ${flyerNotes}`,
+    ].filter(Boolean);
+    return lines.join("\n");
+  }
+
+  function applyFlyer(x: FlyerEvent) {
+    if (x.highlights) setFlyerNotes(x.highlights);
+    setForm((f) => {
+      if (!f) return f;
+      const pickStr = (cur: string, v: string) => (cur.trim() ? cur : v);
+      const title = pickStr(f.title, x.title);
+      return {
+        ...f, title, slug: f.id || f.slug ? f.slug : slugify(title),
+        eventType: x.eventType ?? f.eventType,
+        startDate: pickStr(f.startDate, x.startDate), endDate: pickStr(f.endDate, x.endDate),
+        venueName: pickStr(f.venueName, x.venueName), rules: pickStr(f.rules, x.rules),
+        speakers: f.speakers.some((s) => s.name.trim()) ? f.speakers : x.speakers,
+        schedule: f.schedule.some((s) => s.title.trim()) ? f.schedule : x.schedule,
+      };
+    });
+  }
+
+
+  const currentOrg = data?.organizations.find((o) => o.id === form?.organizationId);
+  const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi", "ar"];
+  const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
+  if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
+  if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
+
+  return <main className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
+    {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">Events</h1>
+      <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
+    </div>}
+    {form && <form onSubmit={submit} className={embedded ? "space-y-6" : "mt-6 space-y-6"}>
+      <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} />
+      <section className="grid gap-4 rounded-md border bg-card p-5 sm:grid-cols-2">
+        <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
+        <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>
+        <Field label="Organization"><Select value={form.organizationId} onValueChange={(v) => set("organizationId", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.organizations.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select></Field>
+        <Field label="Format"><Select value={form.eventType} onValueChange={(v) => set("eventType", v as Form["eventType"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></Field>
+        <Field label="Starts"><Input required type="datetime-local" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} /></Field>
+        <Field label="Ends"><Input required type="datetime-local" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} /></Field>
+        <p className="text-xs text-muted-foreground sm:col-span-2">Times are in your local time: {typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : ""}</p>
+        <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
+      </section>
+      <CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} onChange={(ref, url) => { set("heroImageUrl", ref); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} />
+      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
+        <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
+        <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
+          {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
+        </Tabs>
+        <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
+        <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
+      </section>
+      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
+      <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
+      <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} onChange={(v) => set("schedule", v as Slot[])} />
+      <section className="grid gap-3 rounded-md border bg-card p-5 sm:grid-cols-3">
+        <Toggle label="Visible to public" checked={form.isPublished} onChange={(v) => set("isPublished", v)} />
+        <Toggle label="Registration open" checked={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onChange={(v) => set("isRegistrationOpen", v)} />
+        <Toggle label="Event finished (certificates)" checked={form.isCompleted} onChange={(v) => set("isCompleted", v)} />
+      </section>
+      <section className="rounded-md border bg-card p-5">
+        <h2 className="font-semibold">Registration fee</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
+        {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. Fee changes here are saved only for your records. People already registered keep their current fee and payment status.</p>}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Toggle label="This is a paid event" checked={form.isPaid} onChange={(v) => set("isPaid", v)} />
+          {form.isPaid && form.feeTiers.length === 0 && <Field label="Fee per person (₹)"><Input type="number" min={1} max={100000} required value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
+        </div>
+        {form.isPaid && <div className="mt-4 space-y-3">
+          <FeeTiersEditor tiers={form.feeTiers} showEarly={form.earlyBirdOn} onChange={(v) => set("feeTiers", v)} />
+          {form.feeTiers.length > 0 && <Toggle label="Offer an early-bird discount" checked={form.earlyBirdOn} onChange={(v) => setForm((f) => f && { ...f, earlyBirdOn: v, ...(v ? {} : { earlyBirdUntil: "" }) })} />}
+          {form.feeTiers.length > 0 && form.earlyBirdOn && <Field label="Early-bird last date"><div className="flex gap-2"><Input type="date" value={form.earlyBirdUntil} onChange={(e) => set("earlyBirdUntil", e.target.value)} />{form.earlyBirdUntil && <Button type="button" variant="outline" onClick={() => set("earlyBirdUntil", "")}>✕ Clear</Button>}</div><span className="block text-xs font-normal text-muted-foreground">Till this date the early-bird fee applies. After it, the regular fee starts on its own.</span>{(() => { const w = earlyBirdWarning({ earlyBirdDate: form.earlyBirdUntil, eventStart: form.startDate, eventEnded: form.isCompleted || (!!form.endDate && new Date(form.endDate).getTime() < Date.now()) }); return w ? <span role="alert" className="block text-xs font-medium text-destructive">{w}</span> : null; })()}</Field>}
+          <Field label="Who pays the small online processing charge?"><Select value={form.feePaidBy} onValueChange={(v) => set("feePaidBy", v as Form["feePaidBy"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="participant">Participant pays it — you receive the full ₹{form.feeInr || 0}</SelectItem><SelectItem value="organizer">We absorb it — participant pays only ₹{form.feeInr || 0}</SelectItem></SelectContent></Select></Field>
+          <Toggle label="Allow paying at the venue desk (cash or UPI)" checked={form.allowSpotPayment} onChange={(v) => set("allowSpotPayment", v)} />
+        </div>}
+      </section>
+      <details className="rounded-md border bg-card p-5" open={form.allowPapers || form.hasAwards}>
+        <summary className="cursor-pointer font-semibold">Special certificates (optional)</summary>
+        <p className="mt-1 text-sm text-muted-foreground">Leave these off for a simple event. Everyone gets a participation certificate by default.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Toggle label="Participants can add their paper / poster title" checked={form.allowPapers} onChange={(v) => set("allowPapers", v)} />
+          <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
+        </div>
+      </details>
+      <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
+        <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+        {form.id && !embedded && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
+        {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
+        {form.id && <Button type="button" variant="secondary" disabled={busy} onClick={() => void finish()}><MailCheck />{form.isCompleted ? "Notify remaining attendees" : "Mark event completed and notify attendees"}</Button>}
+        {msg && <p className={`text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
+      </div>
+    </form>}
+  </main>;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
+function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm"><span>{label}</span><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} /></label>; }
+function ListEditor({ title, items, keys, labels, onChange }: { title: string; items: Record<string, string>[]; keys: [string, string]; labels: [string, string]; onChange: (v: Record<string, string>[]) => void }) {
+  return <section className="rounded-md border bg-card p-5"><div className="flex items-center"><h2 className="mr-auto font-semibold">{title}</h2><Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, { [keys[0]]: "", [keys[1]]: "" }])}><Plus />Add</Button></div>
+    <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet — this section stays hidden on the event page.</p>}
+      {items.map((it, i) => <div key={i} className="flex gap-2">{keys.map((k, j) => <Input key={k} placeholder={labels[j]} value={it[k] ?? ""} className={j === 0 ? "w-40 shrink-0" : ""} onChange={(e) => onChange(items.map((x, xi) => xi === i ? { ...x, [k]: e.target.value } : x))} />)}<Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, xi) => xi !== i))}><Trash2 /></Button></div>)}</div></section>;
+}
+
+type LangOrg = { id: string; name: string; customLanguages: string[] | null; languages: string[] };
+function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | undefined; platformLanguages: string[]; canEdit: boolean }) {
+  const saveLangs = useServerFn(setOrganizationLanguages); const qc = useQueryClient();
+  const [open, setOpen] = useState(false); const [useDefault, setUseDefault] = useState(true); const [pick, setPick] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  useEffect(() => { setUseDefault(!org?.customLanguages); setPick(org?.customLanguages ?? platformLanguages); setMsg(""); }, [org?.id, org?.customLanguages?.join()]);
+  if (!org) return null;
+  async function save() { if (!org) return; setBusy(true); setMsg("");
+    try { const r = await saveLangs({ data: { organizationId: org.id, languages: useDefault ? null : pick } }); if (r.ok) { setMsg("Languages saved."); setOpen(false); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message); }
+    catch { setMsg("Languages could not be saved."); } finally { setBusy(false); } }
+  return <div className="mt-2 text-xs text-muted-foreground"><span>Languages for {org.name}: {(org.languages ?? org.customLanguages ?? platformLanguages).map((c) => langInfo(c).name).join(", ")}{org.customLanguages ? "" : " (platform default)"}</span>
+    {canEdit && !open && <Button type="button" variant="link" size="sm" className="h-auto px-2 text-xs" onClick={() => setOpen(true)}>Change</Button>}{msg && <span className="ml-2">{msg}</span>}
+    {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
+      {!useDefault && <LangPickers value={pick} onChange={setPick} />}
+      <div className="flex gap-2"><Button type="button" size="sm" disabled={busy || (!useDefault && !pick.length)} onClick={() => void save()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save languages</Button><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div></div>}</div>;
+}
+
+const PARTNER_ROLES = ["Co-host", "Sponsor", "Knowledge partner", "Supported by"];
+function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { organizationId: string; items: Partner[]; urls: Record<string, string>; onUrl: (ref: string, url: string) => void; onChange: (v: Partner[]) => void }) {
+  const upload = useServerFn(uploadPartnerLogo); const [busy, setBusy] = useState<number | null>(null); const [msg, setMsg] = useState("");
+  const update = (i: number, p: Partial<Partner>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  async function onFile(i: number, f: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) return setMsg("Use a PNG, JPG or WebP logo (PNG with a clear background looks best).");
+    if (f.size > 2 * 1024 * 1024) return setMsg("Logos must be under 2 MB.");
+    setBusy(i); setMsg("");
+    try {
+      const base64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
+      const r = await upload({ data: { organizationId, contentType: f.type as "image/png", base64 } });
+      if (!r.ok) return setMsg(r.message);
+      onUrl(r.ref, r.url); update(i, { logoUrl: r.ref });
+    } catch { setMsg("The logo could not be uploaded."); } finally { setBusy(null); }
+  }
+  return <section className="rounded-md border bg-card p-5">
+    <div className="flex items-center"><div className="mr-auto"><h2 className="font-semibold">Co-hosts and sponsors</h2><p className="text-xs text-muted-foreground">Their logos can be placed on this event's certificate with one click.</p></div>
+      <Button type="button" variant="outline" size="sm" disabled={items.length >= 8} onClick={() => onChange([...items, { name: "", role: "Co-host", logoUrl: null }])}><Plus />Add</Button></div>
+    <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
+      {items.map((p, i) => <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+        <label className="grid size-14 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-dashed bg-background" title="Upload logo">
+          {busy === i ? <LoaderCircle className="size-4 animate-spin" /> : p.logoUrl && urls[p.logoUrl] ? <img src={urls[p.logoUrl]} alt={`${p.name} logo`} className="size-full object-contain" /> : <ImagePlus className="size-5 text-muted-foreground" />}
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(i, f); e.target.value = ""; }} /></label>
+        <Input placeholder="Organization name" value={p.name} className="min-w-40 flex-1" onChange={(e) => update(i, { name: e.target.value })} />
+        <Select value={PARTNER_ROLES.includes(p.role) ? p.role : "Co-host"} onValueChange={(v) => update(i, { role: v })}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{PARTNER_ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
+        <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 /></Button>
+      </div>)}</div>
+    {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
+  </section>;
+}
+
+function FeeTiersEditor({ tiers, showEarly, onChange }: { tiers: FeeTier[]; showEarly: boolean; onChange: (v: FeeTier[]) => void }) {
+  const up = (i: number, p: Partial<FeeTier>) => onChange(tiers.map((t, j) => (j === i ? { ...t, ...p } : t)));
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  return <div className="rounded-md bg-muted/50 p-3">
+    <div className="flex items-center"><div className="mr-auto"><p className="text-sm font-medium">Different fee for different people</p><p className="text-xs text-muted-foreground">For example Student ₹500, Faculty ₹1000. Leave empty for one fee for everyone.</p></div>
+      <Button type="button" variant="outline" size="sm" disabled={tiers.length >= 10} onClick={() => onChange([...tiers, { name: "", fee: 0, earlyFee: null }])}><Plus />Add</Button></div>
+    {tiers.length > 0 && <div className="mt-3 space-y-2">{tiers.map((t, i) => <div key={i} className="flex flex-wrap items-center gap-2">
+      <Input placeholder="Category (e.g. Student)" value={t.name} className="min-w-36 flex-1" onChange={(e) => up(i, { name: e.target.value })} />
+      <Input type="number" min={0} placeholder="Fee ₹" aria-label="Regular fee" value={t.fee || ""} className="w-28" onChange={(e) => up(i, { fee: num(e.target.value) })} />
+      {showEarly && <Input type="number" min={0} placeholder="Early-bird ₹" aria-label="Early-bird fee" value={t.earlyFee ?? ""} className="w-32" onChange={(e) => up(i, { earlyFee: e.target.value === "" ? null : num(e.target.value) })} />}
+      <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(tiers.filter((_, j) => j !== i))}><Trash2 /></Button>
+    </div>)}</div>}
+  </div>;
+}

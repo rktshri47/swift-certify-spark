@@ -8,6 +8,7 @@ import { summarize, toCsv } from "@/lib/event-report";
 import { RosterPanel } from "@/components/RosterPanel";
 import { ScanPanel } from "@/components/ScanPanel";
 import { CertificateDesigner } from "@/components/CertificateDesigner";
+import { EventEditor } from "@/components/EventEditor";
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
@@ -25,19 +26,15 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
-  const [tab, setTab] = useState<"overview" | "accounts" | "participants" | "gate" | "certificates">("overview");
+  const [tab, setTab] = useState<"overview" | "accounts" | "participants" | "gate" | "certificates" | "settings">("overview");
   const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
   const d = q.data; const s = d ? summarize(d.rows) : null;
-  const search = { eventId };
   const tabs = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "accounts", label: "Accounts", icon: IndianRupee },
     { id: "participants", label: "People", icon: UsersRound },
     { id: "gate", label: "Gate", icon: QrCode },
   ] as const;
-  const links = [
-    { to: "/admin/events" as const, label: "Settings", icon: Settings },
-  ];
   function download() {
     if (!d) return;
     const blob = new Blob([toCsv(d.rows, (id) => (id ? d.collectors[id] ?? "Staff member" : ""))], { type: "text/csv;charset=utf-8" });
@@ -63,12 +60,12 @@ function Hub() {
           {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate">{t.label}</span></button>)}
         </div>
         <div className="grid grid-cols-2 gap-2 md:max-w-xl">
-          <button onClick={() => setTab("certificates")} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs sm:text-sm ${tab === "certificates" ? "bg-background font-semibold text-foreground shadow-sm" : "bg-card text-muted-foreground hover:text-foreground"}`}><Award className="size-4 shrink-0" /><span className="truncate">Certificates</span></button>
-          {links.map((l) => <Link key={l.to} to={l.to} search={search} className="flex min-w-0 items-center justify-center gap-1.5 rounded-md border bg-card px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:text-sm"><l.icon className="size-4 shrink-0" /><span className="truncate">{l.label}</span></Link>)}
+          <button onClick={() => setTab("certificates")} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs sm:text-sm ${tab === "settings" ? <section className="mt-6"><EventEditor key={eventId} eventId={eventId} embedded /></section> : tab === "certificates" ? "bg-background font-semibold text-foreground shadow-sm" : "bg-card text-muted-foreground hover:text-foreground"}`}><Award className="size-4 shrink-0" /><span className="truncate">Certificates</span></button>
+          <button onClick={() => setTab("settings")} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs sm:text-sm ${tab === "settings" ? "bg-background font-semibold text-foreground shadow-sm" : "bg-card text-muted-foreground hover:text-foreground"}`}><Settings className="size-4 shrink-0" /><span className="truncate">Settings</span></button>
         </div>
       </nav>
 
-      {tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "settings" ? <section className="mt-6"><EventEditor key={eventId} eventId={eventId} embedded /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
