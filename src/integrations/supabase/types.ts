@@ -155,6 +155,149 @@ export type Database = {
         }
         Relationships: []
       }
+      event_abstracts: {
+        Row: {
+          abstract_text: string
+          author_affiliation: string | null
+          author_email: string
+          author_mobile: string
+          author_name: string
+          co_authors: Json
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          event_id: string
+          figure_caption: string | null
+          figure_path: string | null
+          id: string
+          in_souvenir: boolean
+          intake_mode: string
+          keywords: string[]
+          organizer_note: string | null
+          participant_id: string | null
+          presentation_type: string
+          source_file_path: string | null
+          status: string
+          submission_no: string
+          title: string
+          track: string | null
+          updated_at: string
+        }
+        Insert: {
+          abstract_text: string
+          author_affiliation?: string | null
+          author_email: string
+          author_mobile: string
+          author_name: string
+          co_authors?: Json
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id: string
+          figure_caption?: string | null
+          figure_path?: string | null
+          id?: string
+          in_souvenir?: boolean
+          intake_mode?: string
+          keywords?: string[]
+          organizer_note?: string | null
+          participant_id?: string | null
+          presentation_type?: string
+          source_file_path?: string | null
+          status?: string
+          submission_no: string
+          title: string
+          track?: string | null
+          updated_at?: string
+        }
+        Update: {
+          abstract_text?: string
+          author_affiliation?: string | null
+          author_email?: string
+          author_mobile?: string
+          author_name?: string
+          co_authors?: Json
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id?: string
+          figure_caption?: string | null
+          figure_path?: string | null
+          id?: string
+          in_souvenir?: boolean
+          intake_mode?: string
+          keywords?: string[]
+          organizer_note?: string | null
+          participant_id?: string | null
+          presentation_type?: string
+          source_file_path?: string | null
+          status?: string
+          submission_no?: string
+          title?: string
+          track?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_abstracts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_abstracts_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_paper_settings: {
+        Row: {
+          allow_ai_upload: boolean
+          created_at: string
+          deadline: string | null
+          enabled: boolean
+          event_id: string
+          souvenir: Json
+          tracks: Json
+          updated_at: string
+          word_limit: number
+        }
+        Insert: {
+          allow_ai_upload?: boolean
+          created_at?: string
+          deadline?: string | null
+          enabled?: boolean
+          event_id: string
+          souvenir?: Json
+          tracks?: Json
+          updated_at?: string
+          word_limit?: number
+        }
+        Update: {
+          allow_ai_upload?: boolean
+          created_at?: string
+          deadline?: string | null
+          enabled?: boolean
+          event_id?: string
+          souvenir?: Json
+          tracks?: Json
+          updated_at?: string
+          word_limit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_paper_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           allow_spot_payment: boolean
