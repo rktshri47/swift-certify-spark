@@ -16,6 +16,7 @@ import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDial
 import { setActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { AccountPhoto } from "@/components/AccountPhoto";
+import { PlatformCockpit } from "@/components/PlatformCockpit";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -73,6 +74,7 @@ function Dashboard() {
       </div>
     </section>
 
+    {data && !cert && data.roles.some((r) => r.role === "platform_admin") && <PlatformCockpit />}
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
     {data && ownsWorkspace && !cert && <div className="mt-4 flex justify-end"><Button size="sm" variant="outline" onClick={() => setStartWs(true)}><Plus />Create another organization</Button></div>}
     {data && isStaff && !cert && <HostedEvents />}
