@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { addAbstractToRoster, getEventPapers, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
 import { toast } from "sonner";
+import { SouvenirStudio } from "@/components/SouvenirStudio";
 
 type Data = Awaited<ReturnType<typeof getEventPapers>>;
 type Abs = Data["abstracts"][number];
@@ -19,8 +20,8 @@ const STATUS: Record<string, string> = { submitted: "New", accepted_oral: "Accep
 export function PapersPanel({ eventId }: { eventId: string }) {
   const key = ["event-papers", eventId];
   const q = useQuery({ queryKey: key, queryFn: () => getEventPapers({ data: { eventId } }) });
-  const qc = useQueryClient(); const refresh = () => qc.invalidateQueries({ queryKey: key });
-  const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [showSettings, setShowSettings] = useState(false);
+  const qc = useQueryClient(); const refresh = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["souvenir", eventId] }); };
+  const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [showSettings, setShowSettings] = useState(false); const [view, setView] = useState<"abstracts" | "souvenir">("abstracts");
   if (q.isLoading) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading papers…</p>;
   if (q.isError || !q.data) return <p className="text-sm text-destructive">Papers could not be loaded.</p>;
   const d = q.data; const list = d.abstracts;
@@ -32,6 +33,10 @@ export function PapersPanel({ eventId }: { eventId: string }) {
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}/abstract` : "";
 
   return <div className="space-y-4">
+    <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:max-w-xs">
+      {(["abstracts", "souvenir"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`rounded-md py-1.5 text-sm ${view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}>{v === "abstracts" ? `Abstracts (${list.length})` : "Souvenir book"}</button>)}
+    </div>
+    {view === "souvenir" ? <SouvenirStudio eventId={eventId} /> : <>
     {(!d.settings.enabled || showSettings) ? <SettingsCard eventId={eventId} s={d.settings} cost={d.autofillCredits} onSaved={() => { setShowSettings(false); void refresh(); }} />
       : <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
         <span className="font-medium">Submission link:</span><code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs">{link}</code>
@@ -42,12 +47,6 @@ export function PapersPanel({ eventId }: { eventId: string }) {
       <Stat label="Received" value={list.length} /><Stat label="Accepted" value={accepted.length} />
       <Stat label="Waiting decision" value={list.filter((a) => a.status === "submitted").length} /><Stat label="Not selected" value={list.filter((a) => a.status === "rejected").length} />
     </div>
-    {accepted.length > 0 && <div className="rounded-md border bg-card p-3">
-      <p className="text-sm font-semibold">Souvenir status: {ready} / {souvenir.length} abstracts ready{souvenir.length - ready ? ` (${souvenir.length - ready} need review)` : ""}</p>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${souvenir.length ? (ready / souvenir.length) * 100 : 0}%` }} /></div>
-      <p className="mt-2 text-xs text-muted-foreground">The souvenir book can be made once every included abstract is green. (Coming in the next step.)</p>
-    </div>}
-
     <div className="flex flex-wrap gap-2">
       <Input className="h-9 max-w-xs" placeholder="Search title, author, number" value={search} onChange={(e) => setSearch(e.target.value)} />
       {[["all", "All"], ["new", "New"], ["accepted", "Accepted"], ["ready", "Ready"], ["attention", "Attention"], ["action", "Action"]].map(([k, l]) =>
@@ -56,6 +55,7 @@ export function PapersPanel({ eventId }: { eventId: string }) {
 
     {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No abstracts yet. Share the submission link with authors."}</p>
       : <ul className="space-y-3">{shown.map((a) => <AbstractCard key={a.id} a={a} eventId={eventId} isPaid={d.event.isPaid} wordLimit={d.settings.wordLimit} onChange={refresh} />)}</ul>}
+    </>}
   </div>;
 }
 
