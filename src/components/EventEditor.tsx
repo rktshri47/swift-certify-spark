@@ -27,7 +27,7 @@ const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMi
 const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
-export function EventEditor({ eventId, embedded = false }: { eventId?: string | undefined; embedded?: boolean } = {}) {
+export function EventEditor({ eventId, embedded = false, extraSection }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
@@ -171,6 +171,7 @@ export function EventEditor({ eventId, embedded = false }: { eventId?: string | 
           <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
         </div>
       </details>
+      {extraSection}
       <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
         <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
         {form.id && !embedded && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
