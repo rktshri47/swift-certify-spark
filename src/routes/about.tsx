@@ -31,6 +31,17 @@ function AboutPage() {
       <h2 className="mt-2 font-display text-2xl font-semibold">Design tools make one certificate at a time. CerGeMA makes all of them.</h2>
       <p className="mt-3 leading-7 text-muted-foreground">In regular design apps you type every name by hand. With CerGeMA, AI prepares the design from your event details, and every participant's certificate — even 500 or more — is ready in minutes, each one genuine and checkable online.</p>
     </div>
+    <div className="mt-12">
+      <p className="text-sm font-semibold uppercase text-primary">Before vs. after</p>
+      <h2 className="mt-2 font-display text-2xl font-semibold md:text-3xl">A month of headache, now a few minutes.</h2>
+      <div className="mt-6 grid gap-5 md:grid-cols-2">
+        <div className="rounded-md border bg-muted/50 p-6"><h3 className="font-semibold text-muted-foreground">Before CerGeMA</h3><ul className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">
+          {["Typing the event form by hand from the poster", "Abstracts scattered across email and WhatsApp", "15–20 days with a DTP operator for the souvenir", "Fixing name spellings one by one, late at night", "Calls asking \"Is this certificate real?\""].map((t) => <li key={t}>✕ {t}</li>)}</ul></div>
+        <div className="rounded-md border border-primary/40 bg-primary/5 p-6"><h3 className="font-semibold text-primary">With CerGeMA</h3><ul className="mt-3 space-y-2 text-sm leading-6">
+          {["Upload the poster — event is live in a minute", "Authors submit; AI fills the form for them", "1-Click Souvenir Book, ready to print", "500+ certificates with names and paper titles, instantly", "Anyone can check any certificate online, for life"].map((t) => <li key={t}>✓ {t}</li>)}</ul></div>
+      </div>
+      <p className="mt-4 text-sm font-medium text-primary">Around 90% less manual work — and no DTP or designer cost.</p>
+    </div>
   </main>
   <AiShowcase/>
   <div className="mx-auto flex max-w-5xl flex-wrap gap-3 px-4 py-12 md:px-8"><Button asChild size="lg"><Link to="/auth">Start free</Link></Button><Button asChild size="lg" variant="outline"><Link to="/pricing">See plans</Link></Button></div>
