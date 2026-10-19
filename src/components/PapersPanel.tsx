@@ -50,7 +50,7 @@ export function PapersPanel({ eventId }: { eventId: string }) {
 
     <div className="flex flex-wrap gap-2">
       <Input className="h-9 max-w-xs" placeholder="Search title, author, number" value={search} onChange={(e) => setSearch(e.target.value)} />
-      {[["all", "All"], ["new", "New"], ["accepted", "Accepted"], ["ready", "🟢 Ready"], ["attention", "🟡 Attention"], ["action", "🔴 Action"]].map(([k, l]) =>
+      {[["all", "All"], ["new", "New"], ["accepted", "Accepted"], ["ready", "Ready"], ["attention", "Attention"], ["action", "Action"]].map(([k, l]) =>
         <button key={k} onClick={() => setFilter(k!)} className={`rounded-full border px-3 py-1 text-xs ${filter === k ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</button>)}
     </div>
 
