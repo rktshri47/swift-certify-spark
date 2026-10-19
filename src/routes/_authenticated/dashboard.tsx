@@ -8,7 +8,7 @@ import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { setMyFeeCategory, correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
+import { setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
@@ -210,7 +210,11 @@ function HostCard({ onStart }: { onStart: () => void }) {
 
 
 function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void }) {
-  const save = useServerFn(setMyFeeCategory);
+  const save = useServerFn(setMyFeeCategory); const pay = useServerFn(payMyFeeDemo);
+  async function payDemo() {
+    setBusy(true); setErr("");
+    try { const r = await pay({ data: { participantId: reg.participantId } }); if (r.ok) onSaved(); else setErr(r.message); } catch { setErr("Payment could not be completed."); } finally { setBusy(false); }
+  }
   const [cat, setCat] = useState(reg.feeCategory ?? ""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   if (!reg.isPaid || reg.paymentStatus === "not_required") return <p className="flex w-full items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary"><BadgeCheck className="size-4" />Free registration — no fee to pay.</p>;
   if (reg.paymentStatus === "paid" || reg.paymentStatus === "exempt") return <p className="flex w-full items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary"><BadgeCheck className="size-4" />{reg.paymentStatus === "exempt" ? "Fee waived by the organizer." : `Fee paid${reg.amountPaid ? `: ₹${reg.amountPaid.toLocaleString("en-IN")}` : ""}.`}</p>;
@@ -228,7 +232,8 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
       {cat !== (reg.feeCategory ?? "") && <Button size="sm" disabled={!cat || busy} onClick={() => void choose()}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>}
     </div>}
     {needsCat ? <p className="mt-2 text-xs text-muted-foreground">Choose your category to see the fee you need to pay.</p>
-      : <p className="mt-2"><span className="font-semibold text-destructive">Fee to pay: ₹{(reg.feePending ?? 0).toLocaleString("en-IN")}</span>{reg.feeCategory ? ` (${reg.feeCategory})` : ""}. Pay at the event desk. Your certificate opens once the fee is paid.</p>}
+      : <><p className="mt-2"><span className="font-semibold text-destructive">Fee to pay: ₹{(reg.feePending ?? 0).toLocaleString("en-IN")}</span>{reg.feeCategory ? ` (${reg.feeCategory})` : ""}. Pay now, or at the event desk. Your certificate opens once the fee is paid.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" disabled={busy || cat !== (reg.feeCategory ?? cat)} onClick={() => void payDemo()}>{busy && <LoaderCircle className="animate-spin" />}<IndianRupee />Pay ₹{(reg.feePending ?? 0).toLocaleString("en-IN")} (demo)</Button><span className="text-xs text-muted-foreground">Demo payment — no real money is taken.</span></div></>}
     {err && <p className="mt-1 text-xs text-destructive">{err}</p>}
   </div>;
 }

@@ -345,3 +345,24 @@ export const setMyFeeCategory = createServerFn({ method: "POST" })
     if (upd.error) return { ok: false as const, message: "Could not save. Please try again." };
     return { ok: true as const, amount };
   });
+
+/** Demo payment: marks the attendee's pending fee as paid without real money, until a real gateway is connected. */
+export const payMyFeeDemo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const p = await supabaseAdmin.from("participants").select("email,payment_status,fee_due_inr,fee_category,event_id,events!inner(fee_tiers,organization_id)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
+    if (p.data.payment_status !== "pending") return { ok: false as const, message: "Your fee is already settled." };
+    const tiers = Array.isArray(p.data.events.fee_tiers) ? p.data.events.fee_tiers : [];
+    if (tiers.length && !p.data.fee_category) return { ok: false as const, message: "Please choose your category first." };
+    const amount = Number(p.data.fee_due_inr ?? 0);
+    const b = new Uint8Array(4); crypto.getRandomValues(b);
+    const reference = `DEMO-${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+    const upd = await supabaseAdmin.from("participants").update({ payment_status: "paid", amount_paid_inr: amount, payment_reference: reference }).eq("id", data.participantId).eq("payment_status", "pending");
+    if (upd.error) return { ok: false as const, message: "Payment could not be recorded. Please try again." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "fee_paid_demo", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, amount, reference } });
+    return { ok: true as const, amount, reference };
+  });
