@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PublicHeader } from "@/components/PublicHeader";
 import { extractAbstractFromFile, getAbstractStatus, getPaperCall, submitAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
+import { useSessionEmail } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/events/$slug_/abstract")({
   loader: ({ params }) => getPaperCall({ data: { slug: params.slug } }),
@@ -28,11 +29,16 @@ function fileToBase64(f: File): Promise<string> {
 
 function AbstractPage() {
   const call = Route.useLoaderData();
+  const email = useSessionEmail();
   const [mode, setMode] = useState<"submit" | "status">("submit");
   if (!call) return <Shell><p className="text-sm">This event was not found.</p></Shell>;
   const { event, settings, open } = call;
   return <Shell>
-    <Link to="/events/$slug" params={{ slug: event.slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Back to event</Link>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      {email ? <Link to="/dashboard" className="inline-flex items-center gap-1 font-medium text-primary"><ArrowLeft className="size-4" />Back to my dashboard</Link>
+        : <Link to="/events/$slug" params={{ slug: event.slug }} className="inline-flex items-center gap-1 text-muted-foreground"><ArrowLeft className="size-4" />Back to event</Link>}
+      {email && <Link to="/events/$slug" params={{ slug: event.slug }} className="text-muted-foreground underline-offset-2 hover:underline">View event page</Link>}
+    </div>
     <p className="mt-4 text-sm font-semibold text-primary">{event.organizationName}</p>
     <h1 className="font-display text-3xl font-semibold">{event.title}</h1>
     <p className="mt-1 text-muted-foreground">Abstract submission{settings.deadline ? ` · last date ${new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
