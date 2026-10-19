@@ -93,7 +93,6 @@ function Dashboard() {
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper / abstract</Link></Button>}
-        {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <PaperTitle reg={r} onSaved={(n) => { setMsg(n); void q.refetch(); }} />}
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
         <CancelRegistration reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
@@ -111,15 +110,6 @@ function Dashboard() {
   <MobileBar /></div>;
 }
 
-function PaperTitle({ reg, onSaved }: { reg: MyRegistration; onSaved: (note: string) => void }) {
-  const save = useServerFn(setMyPaperTitle);
-  const [open, setOpen] = useState(false); const [title, setTitle] = useState(reg.roleDetail ?? ""); const [busy, setBusy] = useState(false);
-  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Pencil />{reg.roleDetail ? "Paper title" : "Presenting a paper? (optional)"}</Button>;
-  return <form className="flex w-full flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { const r = await save({ data: { participantId: reg.participantId, title } }); onSaved(r.ok ? (title.trim() ? "Paper title saved. It will appear on your certificate." : "Paper title removed.") : r.message); if (r.ok) setOpen(false); } finally { setBusy(false); } }}>
-    <Input className="h-9 min-w-0 flex-1" maxLength={200} placeholder="Title of your paper or poster" value={title} onChange={(e) => setTitle(e.target.value)} />
-    <Button size="sm" type="submit" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>
-  </form>;
-}
 
 const hoursLeft = (iso: string) => Math.max(1, Math.ceil((new Date(iso).getTime() - Date.now()) / 3600000));
 
