@@ -91,6 +91,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
 
   function applyFlyer(x: FlyerEvent) {
     if (x.highlights) setFlyerNotes(x.highlights);
+    setTimeout(() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true)), 50);
     setForm((f) => {
       if (!f) return f;
       const pickStr = (cur: string, v: string) => (cur.trim() ? cur : v);
@@ -119,7 +120,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
       <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
     </div>}
     {form && <form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
-      <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} />
+      {!form.id ? <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /> : <Fold title="Auto-fill from flyer (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
       <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
       <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || undefined} defaultOpen={!form.id}><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
