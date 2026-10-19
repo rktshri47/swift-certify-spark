@@ -262,6 +262,10 @@ export type Database = {
           enabled: boolean
           event_id: string
           souvenir: Json
+          souvenir_locked_at: string | null
+          souvenir_paid_ids: string[]
+          souvenir_published: boolean
+          souvenir_snapshot: Json | null
           tracks: Json
           updated_at: string
           word_limit: number
@@ -273,6 +277,10 @@ export type Database = {
           enabled?: boolean
           event_id: string
           souvenir?: Json
+          souvenir_locked_at?: string | null
+          souvenir_paid_ids?: string[]
+          souvenir_published?: boolean
+          souvenir_snapshot?: Json | null
           tracks?: Json
           updated_at?: string
           word_limit?: number
@@ -284,6 +292,10 @@ export type Database = {
           enabled?: boolean
           event_id?: string
           souvenir?: Json
+          souvenir_locked_at?: string | null
+          souvenir_paid_ids?: string[]
+          souvenir_published?: boolean
+          souvenir_snapshot?: Json | null
           tracks?: Json
           updated_at?: string
           word_limit?: number
@@ -702,6 +714,7 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          abstract_autofill_credits: number
           created_at: string
           credit_recharge_packs: Json
           credit_to_inr_rate: number
@@ -714,9 +727,11 @@ export type Database = {
           id: string
           price_institutional_pro_inr: number
           price_pay_per_event_inr: number
+          souvenir_credits_per_abstract: number
           updated_at: string
         }
         Insert: {
+          abstract_autofill_credits?: number
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
@@ -729,9 +744,11 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_credits_per_abstract?: number
           updated_at?: string
         }
         Update: {
+          abstract_autofill_credits?: number
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
@@ -744,6 +761,7 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_credits_per_abstract?: number
           updated_at?: string
         }
         Relationships: []
