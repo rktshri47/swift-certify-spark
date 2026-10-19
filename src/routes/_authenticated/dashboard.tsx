@@ -8,7 +8,7 @@ import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
+import { cancelMyRegistration, setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
@@ -95,6 +95,7 @@ function Dashboard() {
         {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper / abstract</Link></Button>}
         {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <PaperTitle reg={r} onSaved={(n) => { setMsg(n); void q.refetch(); }} />}
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
+        <CancelRegistration reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
       <Section title="My certificates" empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
         ? <span className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"><Clock3 className="size-3" />Fee pending{r.feePending ? `: ₹${r.feePending}` : ""} — contact the organizer</span>
@@ -236,4 +237,19 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
         <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" disabled={busy || cat !== (reg.feeCategory ?? cat)} onClick={() => void payDemo()}>{busy && <LoaderCircle className="animate-spin" />}<IndianRupee />Pay ₹{(reg.feePending ?? 0).toLocaleString("en-IN")} (demo)</Button><span className="text-xs text-muted-foreground">Demo payment — no real money is taken.</span></div></>}
     {err && <p className="mt-1 text-xs text-destructive">{err}</p>}
   </div>;
+}
+
+function CancelRegistration({ reg, onDone }: { reg: MyRegistration; onDone: (msg: string) => void }) {
+  const cancel = useServerFn(cancelMyRegistration);
+  const [busy, setBusy] = useState(false);
+  if (reg.checkedIn || reg.issued) return null;
+  async function run() {
+    const paidNote = reg.paymentStatus === "paid" ? "\n\nYou have already paid the fee. For a refund, please contact the organizer." : "";
+    if (!window.confirm(`Cancel your registration for "${reg.eventTitle}"? Your entry pass will stop working.${paidNote}`)) return;
+    setBusy(true);
+    const res = await cancel({ data: { participantId: reg.participantId } });
+    setBusy(false);
+    onDone(res.ok ? (res.wasPaid ? "Registration cancelled. Please contact the organizer for your fee refund." : "Your registration has been cancelled.") : res.message);
+  }
+  return <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => void run()}>{busy ? <LoaderCircle className="animate-spin" /> : <X />}Cancel registration</Button>;
 }

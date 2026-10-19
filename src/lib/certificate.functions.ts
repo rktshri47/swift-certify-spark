@@ -366,3 +366,19 @@ export const payMyFeeDemo = createServerFn({ method: "POST" })
     await supabaseAdmin.from("audit_logs").insert({ action: "fee_paid_demo", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, amount, reference } });
     return { ok: true as const, amount, reference };
   });
+
+/** Attendee cancels their own registration — only before check-in and before any certificate is issued. */
+export const cancelMyRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const p = await supabaseAdmin.from("participants").select("email,checkin_status,certificate_issued_at,payment_status,certificate_id,event_id,events!inner(organization_id)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
+    if (p.data.checkin_status || p.data.certificate_issued_at) return { ok: false as const, message: "You have already attended this event, so the registration cannot be cancelled." };
+    const del = await supabaseAdmin.from("participants").delete().eq("id", data.participantId);
+    if (del.error) return { ok: false as const, message: "Could not cancel right now. Please contact the organizer." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "registration_cancelled_by_attendee", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, registrationId: p.data.certificate_id, paymentStatus: p.data.payment_status } });
+    return { ok: true as const, wasPaid: p.data.payment_status === "paid" };
+  });
