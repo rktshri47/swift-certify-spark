@@ -131,7 +131,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
         <p className="text-xs text-muted-foreground sm:col-span-2">Times are in your local time: {typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : ""}</p>
         <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
       </div></Fold>
-      <CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} onChange={(ref, url) => { set("heroImageUrl", ref); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} />
+      <Fold title="Cover picture" badge={form.heroImageUrl ? "Custom picture" : "Default"}><CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} onChange={(ref, url) => { set("heroImageUrl", ref); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} /></Fold>
       <Fold title="Description, rules and video" badge={Object.values(form.descriptions).some((v) => v?.trim()) ? "Written" : "Empty"}><div className="flex flex-wrap items-center justify-end gap-2"><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
         <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
         <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
@@ -143,11 +143,6 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
       <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
-      <section className="grid gap-3 rounded-md border bg-card p-5 sm:grid-cols-3">
-        <Toggle label="Visible to public" checked={form.isPublished} onChange={(v) => set("isPublished", v)} />
-        <Toggle label="Registration open" checked={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onChange={(v) => set("isRegistrationOpen", v)} />
-        <Toggle label="Event finished (certificates)" checked={form.isCompleted} onChange={(v) => set("isCompleted", v)} />
-      </section>
       <Fold title="Registration fee" badge={!form.isPaid ? "Free" : form.feeTiers.length ? `Paid · ${form.feeTiers.length} categories` : `₹${form.feeInr || 0}`}>
         <p className="text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
         {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. Fee changes here are saved only for your records. People already registered keep their current fee and payment status.</p>}
@@ -171,6 +166,15 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
         </div>
       </Fold>
       {extraSection}
+      <section className="rounded-md border bg-card p-5">
+        <h2 className="font-semibold">Event status</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Set these once everything above is ready.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <StatusToggle label="Visible to public" on={form.isPublished} onText="Live — anyone can see it" offText="Draft — hidden from public" onChange={(v) => set("isPublished", v)} />
+          <StatusToggle label="Registration" on={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onText="Open — taking registrations" offText={form.isCompleted ? "Closed — event finished" : "Closed"} onChange={(v) => set("isRegistrationOpen", v)} />
+          <StatusToggle label="Event finished" on={form.isCompleted} onText="Done — certificates unlocked" offText="Not finished yet" onChange={(v) => set("isCompleted", v)} />
+        </div>
+      </section>
       <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
         <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
         {form.id && !embedded && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
@@ -188,6 +192,9 @@ function Fold({ title, badge, defaultOpen = false, children }: { title: string; 
     <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold [&::-webkit-details-marker]:hidden"><ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" /><span className="mr-auto">{title}</span>{badge && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal text-muted-foreground">{badge}</span>}</summary>
     <div className="px-5 pb-5">{children}</div>
   </details>;
+}
+function StatusToggle({ label, on, onText, offText, onChange, disabled }: { label: string; on: boolean; onText: string; offText: string; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return <label className={`flex items-start justify-between gap-3 rounded-md border p-3 text-sm ${on ? "border-primary/50 bg-primary/10" : "bg-muted/50"}`}><span><span className="block font-medium">{label}</span><span className={`mt-0.5 block text-xs ${on ? "text-primary" : "text-muted-foreground"}`}>{on ? onText : offText}</span></span><Switch checked={on} disabled={disabled} onCheckedChange={onChange} /></label>;
 }
 function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm"><span>{label}</span><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} /></label>; }
 function ListEditor({ title, items, keys, labels, onChange, unit }: { title: string; items: Record<string, string>[]; keys: [string, string]; labels: [string, string]; onChange: (v: Record<string, string>[]) => void; unit: string }) {
