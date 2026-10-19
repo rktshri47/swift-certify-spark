@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { LoaderCircle, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useActiveOrgId } from "@/hooks/use-active-org";
+import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
+import { Input } from "@/components/ui/input";
+import { adjustWalletCredits } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
 import { confirmDemoPayment, createRechargeOrder, getWallet } from "@/lib/wallet.functions";
 
@@ -38,4 +40,35 @@ function WalletPage() {
     </>}
     <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}><DialogContent><DialogHeader><DialogTitle>Razorpay test checkout</DialogTitle><DialogDescription>Simulated payment of ₹{pending?.amountInr.toLocaleString()} for {pending?.credits.toLocaleString()} credits.</DialogDescription></DialogHeader><div className="flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => void pay()}>{busy && <LoaderCircle className="animate-spin" />}Pay (test)</Button><Button variant="outline" onClick={() => { setPending(null); setMsg("Payment cancelled."); }}>Cancel</Button></div></DialogContent></Dialog>
   </main>;
+}
+
+type WalletData = Awaited<ReturnType<typeof getWallet>>;
+function PlatformWallet({ data }: { data: WalletData }) {
+  const names = new Map(data.orgs.map((o) => [o.id, o.name]));
+  const total = data.orgs.reduce((a, o) => a + Number(o.wallet_balance_credits ?? 0), 0);
+  const revenue = data.history.filter((h) => h.transaction_type === "recharge").reduce((a, h) => a + (h.amount_minor ?? 0), 0) / 100;
+  const low = data.orgs.filter((o) => Number(o.wallet_balance_credits) < 50);
+  return <>
+    <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      {[["Credits with all organizations", total.toLocaleString("en-IN")], ["Recent recharges", `₹${revenue.toLocaleString("en-IN")}`], ["Low balance (under 50)", low.length.toString()]].map(([l, v]) => <div key={l} className="rounded-md border bg-card p-4"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-semibold">{v}</p></div>)}
+    </div>
+    <h2 className="mt-8 font-semibold">Organizations ({data.orgs.length})</h2>
+    <div className="mt-3 divide-y rounded-md border bg-card">{data.orgs.map((o) => <OrgWalletRow key={o.id} o={o} />)}</div>
+    <h2 className="mt-8 font-semibold">All transactions</h2>
+    <div className="mt-3 divide-y rounded-md border bg-card">{data.history.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No transactions yet.</p> : data.history.map((h) => <div key={h.id} className="flex justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{names.get(h.organization_id) ?? "—"}</p><p className="text-xs text-muted-foreground">{h.description ?? h.transaction_type} · {new Date(h.created_at).toLocaleString()}</p></div><p className="font-semibold">{h.credits > 0 ? "+" : ""}{Number(h.credits).toLocaleString()}</p></div>)}</div>
+  </>;
+}
+
+function OrgWalletRow({ o }: { o: WalletData["orgs"][number] }) {
+  const adjust = useServerFn(adjustWalletCredits); const qc = useQueryClient();
+  const [open, setOpen] = useState(false); const [credits, setCredits] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  async function save() { setBusy(true); setMsg(""); try { const r = await adjust({ data: { organizationId: o.id, credits: Number(credits), reason } }); if (r.ok) { setMsg(`Balance is now ${r.balance}.`); setCredits(""); setReason(""); await qc.invalidateQueries({ queryKey: ["wallet"] }); } else setMsg(r.message); } catch { setMsg("Enter a non-zero amount and a reason."); } finally { setBusy(false); } }
+  const lowBal = Number(o.wallet_balance_credits) < 50;
+  return <div className="p-4 text-sm">
+    <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><p className="font-semibold">{o.name}</p><p className="text-xs text-muted-foreground">{TIER_LABEL[o.tier] ?? o.tier} plan · Free certificates {o.used.toLocaleString()} used of {o.quota.toLocaleString()}</p></div>
+      <p className={`text-lg font-semibold ${lowBal ? "text-destructive" : ""}`}>{Number(o.wallet_balance_credits).toLocaleString()} <span className="text-xs font-normal text-muted-foreground">credits</span></p>
+      <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>Add / adjust</Button></div>
+    {open && <div className="mt-3 flex flex-wrap gap-2"><Input type="number" placeholder="Credits (e.g. 500 or -100)" value={credits} onChange={(e) => setCredits(e.target.value)} className="w-48" /><Input placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)} className="min-w-40 flex-1" /><Button size="sm" disabled={busy} onClick={() => void save()}>{busy && <LoaderCircle className="animate-spin" />}Save</Button></div>}
+    {msg && <p role="status" className="mt-2 text-xs text-muted-foreground">{msg}</p>}
+  </div>;
 }
