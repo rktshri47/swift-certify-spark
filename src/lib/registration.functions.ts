@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { feeFor, type FeeTier } from "./event-fees";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_DELAY_MS = 60 * 1000;
@@ -267,4 +268,73 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
     }
     await emailBadge(pending.email, pending.name_english, ev.data?.title ?? "your event", certificateId);
     return { ok: true as const, certificateId, account, message: "Registration confirmed. Your badge ID has also been emailed to you." };
+  });
+function sessionEmail(claims: Record<string, unknown>) {
+  return typeof claims["email"] === "string" ? claims["email"].toLowerCase() : "";
+}
+
+/** For a signed-in visitor: are they already registered for this event, and what details can prefill a 1-click registration. */
+export const getMyEventRegistration = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = sessionEmail(context.claims);
+    if (!email) return { registered: false as const, profile: null };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const like = email.replace(/[%_\\]/g, "\\$&");
+    const { data: rows } = await supabaseAdmin.from("participants").select("event_id,certificate_id,email,name_english,mobile_number,organization_or_school,created_at")
+      .ilike("email", like).order("created_at", { ascending: false }).limit(50);
+    const mine = (rows ?? []).filter((r) => (r.email ?? "").toLowerCase() === email);
+    const here = mine.find((r) => r.event_id === data.eventId);
+    if (here) return { registered: true as const, registrationId: here.certificate_id, profile: null };
+    const last = mine[0];
+    const meta = (context.claims["user_metadata"] ?? {}) as { full_name?: string };
+    return { registered: false as const, profile: { email, name: last?.name_english ?? meta.full_name ?? "", mobile: last?.mobile_number ?? "", organization: last?.organization_or_school ?? "" } };
+  });
+
+/** Signed-in 1-click registration: the account email is already verified, so no OTP or password is needed. */
+export const expressRegister = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    eventId: z.string().uuid(),
+    nameEnglish: z.string().trim().min(2).max(120),
+    mobile: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter a mobile number with country code."),
+    organization: z.string().trim().max(160).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = sessionEmail(context.claims);
+    if (!email) return { ok: false as const, message: "Please sign in again." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ev } = await supabaseAdmin.from("events").select("title,is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until").eq("id", data.eventId).maybeSingle();
+    if (!ev?.is_published || !ev.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
+    const like = email.replace(/[%_\\]/g, "\\$&");
+    const [byMobile, byEmail] = await Promise.all([
+      supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).limit(1),
+      supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).ilike("email", like).limit(1),
+    ]);
+    if (byMobile.data?.length || byEmail.data?.length) return { ok: false as const, already: true as const, message: "You are already registered for this event." };
+    const tiers = (Array.isArray(ev.fee_tiers) ? ev.fee_tiers : []) as FeeTier[];
+    const feeDue = ev.is_paid && !tiers.length ? feeFor({ flatFee: ev.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev.early_bird_until, category: null }).amount : null;
+    const feeOwed = (feeDue ?? 0) > 0 || (!!ev.is_paid && feeDue == null);
+    let localName: string | null = null;
+    try {
+      const info = await eventNameLanguage(data.eventId);
+      if (info.mode !== "english_only" && info.language !== "en") {
+        const { aiTransliterate } = await import("./transliterate.server");
+        const r = await aiTransliterate(info.language, [data.nameEnglish]);
+        if (r.ok && r.names[0]) localName = r.names[0];
+      }
+    } catch (e) { console.error("auto local name failed", e); }
+    const tokenBytes = new Uint8Array(5); crypto.getRandomValues(tokenBytes);
+    const token = Array.from(tokenBytes, (b) => b.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
+    const certificateId = `CGM-${new Date().getUTCFullYear()}-${token}`;
+    const { error } = await supabaseAdmin.from("participants").insert({
+      event_id: data.eventId, certificate_id: certificateId, name_english: data.nameEnglish, name_devanagari: localName,
+      mobile_number: data.mobile, email, organization_or_school: data.organization || null,
+      fee_category: null, fee_due_inr: feeDue, payment_status: feeOwed ? "pending" : "not_required",
+    });
+    if (error?.code === "23505") return { ok: false as const, already: true as const, message: "You are already registered for this event." };
+    if (error) return { ok: false as const, message: "Registration could not be completed. Please try again." };
+    await emailBadge(email, data.nameEnglish, ev.title ?? "your event", certificateId);
+    return { ok: true as const, certificateId };
   });
