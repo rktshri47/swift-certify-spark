@@ -183,7 +183,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
-function Fold({ title, badge, defaultOpen = false, children }: { title: string; badge?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+function Fold({ title, badge, defaultOpen = false, children }: { title: string; badge?: string | undefined; defaultOpen?: boolean; children: React.ReactNode }) {
   return <details className="group rounded-md border bg-card" open={defaultOpen || undefined}>
     <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold [&::-webkit-details-marker]:hidden"><ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" /><span className="mr-auto">{title}</span>{badge && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal text-muted-foreground">{badge}</span>}</summary>
     <div className="px-5 pb-5">{children}</div>
