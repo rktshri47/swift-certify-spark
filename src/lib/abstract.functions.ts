@@ -133,7 +133,7 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     else content.push({ type: "text", text: `DOCUMENT:\n${data.text!.slice(0, 50_000)}` });
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash", messages: [{ role: "user", content }], response_format: { type: "json_object" } }),
+      body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: [{ role: "user", content }], response_format: { type: "json_object" } }),
     });
     if (!res.ok) {
       console.error("abstract extract failed", res.status, await res.text().catch(() => ""));
