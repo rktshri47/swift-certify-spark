@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +45,7 @@ function AbstractPage() {
     <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:max-w-sm">
       {(["submit", "status"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`rounded-md py-1.5 text-sm ${mode === m ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}>{m === "submit" ? "Send abstract" : "Check status"}</button>)}
     </div>
-    <div className="mt-6">{mode === "status" ? <StatusCheck /> : open ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} /> : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>}</div>
+    <div className="mt-6">{mode === "status" ? <StatusCheck /> : open ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} /> : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>}</div>
   </Shell>;
 }
 
@@ -65,7 +65,7 @@ function StatusCheck() {
   </form>;
 }
 
-function SubmitForm({ eventId, tracks, wordLimit, allowAi }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean }) {
+function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean }) {
   const [f, setF] = useState({ title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
   const [co, setCo] = useState<Co[]>([]);
   const [fig, setFig] = useState<File | null>(null);
