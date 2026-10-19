@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, LoaderCircle, Mic, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { addAbstractToRoster, getEventPapers, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
+import { countWords } from "@/lib/abstract-rules";
+import { toast } from "sonner";
+
+type Data = Awaited<ReturnType<typeof getEventPapers>>;
+type Abs = Data["abstracts"][number];
+
+const BADGE = { ready: { dot: "bg-success", label: "Ready for souvenir" }, attention: { dot: "bg-warning", label: "Needs attention" }, action: { dot: "bg-destructive", label: "Action required" } } as const;
+const STATUS: Record<string, string> = { submitted: "New", accepted_oral: "Accepted · Oral", accepted_poster: "Accepted · Poster", revision_needed: "Correction asked", rejected: "Not selected" };
+
+export function PapersPanel({ eventId }: { eventId: string }) {
+  const key = ["event-papers", eventId];
+  const q = useQuery({ queryKey: key, queryFn: () => getEventPapers({ data: { eventId } }) });
+  const qc = useQueryClient(); const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [showSettings, setShowSettings] = useState(false);
+  if (q.isLoading) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading papers…</p>;
+  if (q.isError || !q.data) return <p className="text-sm text-destructive">Papers could not be loaded.</p>;
+  const d = q.data; const list = d.abstracts;
+  const accepted = list.filter((a) => a.status.startsWith("accepted"));
+  const souvenir = accepted.filter((a) => a.inSouvenir);
+  const ready = souvenir.filter((a) => a.badge.badge === "ready").length;
+  const shown = list.filter((a) => (filter === "all" || (filter === "new" ? a.status === "submitted" : filter === "accepted" ? a.status.startsWith("accepted") : filter === a.badge.badge))
+    && (!search || `${a.title} ${a.authorName} ${a.submissionNo}`.toLowerCase().includes(search.toLowerCase())));
+  const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}/abstract` : "";
+
+  return <div className="space-y-4">
+    {(!d.settings.enabled || showSettings) ? <SettingsCard eventId={eventId} s={d.settings} onSaved={() => { setShowSettings(false); void refresh(); }} />
+      : <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
+        <span className="font-medium">Submission link:</span><code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs">{link}</code>
+        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy</Button>
+        <Button size="sm" variant="ghost" onClick={() => setShowSettings(true)}><Pencil />Settings</Button></div>}
+
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <Stat label="Received" value={list.length} /><Stat label="Accepted" value={accepted.length} />
+      <Stat label="Waiting decision" value={list.filter((a) => a.status === "submitted").length} /><Stat label="Not selected" value={list.filter((a) => a.status === "rejected").length} />
+    </div>
+    {accepted.length > 0 && <div className="rounded-md border bg-card p-3">
+      <p className="text-sm font-semibold">Souvenir status: {ready} / {souvenir.length} abstracts ready{souvenir.length - ready ? ` (${souvenir.length - ready} need review)` : ""}</p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${souvenir.length ? (ready / souvenir.length) * 100 : 0}%` }} /></div>
+      <p className="mt-2 text-xs text-muted-foreground">The souvenir book can be made once every included abstract is green. (Coming in the next step.)</p>
+    </div>}
+
+    <div className="flex flex-wrap gap-2">
+      <Input className="h-9 max-w-xs" placeholder="Search title, author, number" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {[["all", "All"], ["new", "New"], ["accepted", "Accepted"], ["ready", "🟢 Ready"], ["attention", "🟡 Attention"], ["action", "🔴 Action"]].map(([k, l]) =>
+        <button key={k} onClick={() => setFilter(k!)} className={`rounded-full border px-3 py-1 text-xs ${filter === k ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</button>)}
+    </div>
+
+    {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No abstracts yet. Share the submission link with authors."}</p>
+      : <ul className="space-y-3">{shown.map((a) => <AbstractCard key={a.id} a={a} eventId={eventId} isPaid={d.event.isPaid} wordLimit={d.settings.wordLimit} onChange={refresh} />)}</ul>}
+  </div>;
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return <div className="rounded-md border bg-card px-2.5 py-2"><p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>;
+}
+
+function SettingsCard({ eventId, s, onSaved }: { eventId: string; s: Data["settings"]; onSaved: () => void }) {
+  const [enabled, setEnabled] = useState(s.enabled || true); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
+  const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload); const [busy, setBusy] = useState(false);
+  return <div className="space-y-3 rounded-md border bg-card p-4">
+    <h3 className="font-semibold">Abstract submission settings</h3>
+    <label className="flex items-center justify-between gap-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div><Label>Last date</Label><Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></div>
+      <div><Label>Word limit</Label><Input type="number" min={100} max={1000} value={limit} onChange={(e) => setLimit(Number(e.target.value) || 300)} /></div>
+    </div>
+    <div><Label>Themes (one per line, optional)</Label><Textarea rows={4} value={tracks} onChange={(e) => setTracks(e.target.value)} placeholder={"Physics\nEnvironment\nInformation Technology"} /></div>
+    <label className="flex items-center justify-between gap-3 text-sm"><span>Let authors upload Word/PDF to fill the form automatically<span className="block text-xs text-muted-foreground">Uses 2 credits per file from your wallet. Free for authors.</span></span><Switch checked={ai} onCheckedChange={setAi} /></label>
+    <Button disabled={busy} onClick={async () => { setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>
+  </div>;
+}
+
+function AbstractCard({ a, eventId, isPaid, wordLimit, onChange }: { a: Abs; eventId: string; isPaid: boolean; wordLimit: number; onChange: () => void }) {
+  const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false); const [busy, setBusy] = useState<string | null>(null);
+  const b = BADGE[a.badge.badge];
+  async function act(label: string, fn: () => Promise<unknown>, ok: string) { setBusy(label); try { await fn(); toast.success(ok); onChange(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } setBusy(null); }
+  const setStatus = (status: "accepted_oral" | "accepted_poster" | "revision_needed" | "rejected" | "submitted", ok: string) => act(status, () => updateAbstract({ data: { eventId, id: a.id, status, notify: status !== "submitted" } }), ok);
+  return <li className="rounded-md border bg-card p-3">
+    <div className="flex items-start gap-2">
+      <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${b.dot}`} title={b.label} />
+      <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)}>
+        <p className="font-semibold leading-snug">{a.title}</p>
+        <p className="text-xs text-muted-foreground">{a.submissionNo} · {a.authorName}{a.authorAffiliation ? `, ${a.authorAffiliation}` : ""}{a.track ? ` · ${a.track}` : ""} · {a.presentationType === "poster" ? "Poster" : "Oral"}{a.intakeMode === "ai_file" ? " · from file" : ""}</p>
+        <p className="mt-1 flex flex-wrap gap-1 text-[11px]"><span className="rounded bg-muted px-1.5">{STATUS[a.status] ?? a.status}</span><span className="rounded bg-muted px-1.5">{b.label}</span>
+          {!a.inSouvenir && <span className="rounded bg-muted px-1.5">Not in souvenir</span>}
+          {a.registrationId && <span className="rounded bg-primary/10 px-1.5 text-primary">In list · {a.registrationId}{isPaid && a.paymentStatus === "pending" ? " · fee pending" : ""}</span>}</p>
+        {a.badge.issues.length > 0 && <p className="mt-1 text-xs text-warning-foreground">{a.badge.issues.join(" · ")}</p>}
+      </button>
+    </div>
+    {open && (edit ? <EditForm a={a} eventId={eventId} wordLimit={wordLimit} onDone={() => { setEdit(false); onChange(); }} /> : <div className="mt-3 space-y-3 border-t pt-3 text-sm">
+      <p className="whitespace-pre-line leading-6">{a.abstractText}</p>
+      {a.keywords.length > 0 && <p className="text-xs"><b>Keywords:</b> {a.keywords.join(", ")}</p>}
+      {a.coAuthors.length > 0 && <p className="text-xs"><b>Co-authors:</b> {a.coAuthors.map((c) => `${c.name}${c.affiliation ? ` (${c.affiliation})` : ""}`).join("; ")}</p>}
+      {a.figureUrl && <figure className="max-w-sm"><img src={a.figureUrl} alt={a.figureCaption ?? "Figure"} className="rounded border" /><figcaption className="mt-1 text-xs text-muted-foreground">{a.figureCaption || "No caption"}</figcaption></figure>}
+      <p className="text-xs text-muted-foreground">{a.authorEmail} · {a.authorMobile}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={!!busy} onClick={() => setStatus("accepted_oral", "Accepted for oral — author emailed")}><Mic />Accept · Oral</Button>
+        <Button size="sm" disabled={!!busy} onClick={() => setStatus("accepted_poster", "Accepted for poster — author emailed")}><Presentation />Accept · Poster</Button>
+        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setStatus("revision_needed", "Author asked to correct")}><RotateCcw />Ask correction</Button>
+        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setStatus("rejected", "Marked not selected")}><X />Not selected</Button>
+        <Button size="sm" variant="ghost" onClick={() => setEdit(true)}><Pencil />Edit</Button>
+        <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => act("souv", () => updateAbstract({ data: { eventId, id: a.id, inSouvenir: !a.inSouvenir, notify: false } }), a.inSouvenir ? "Removed from souvenir" : "Included in souvenir")}>{a.inSouvenir ? <EyeOff /> : <Eye />}{a.inSouvenir ? "Exclude from souvenir" : "Include in souvenir"}</Button>
+        {a.status.startsWith("accepted") && !a.participantId && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act("roster", async () => { const r = await addAbstractToRoster({ data: { eventId, id: a.id } }); if (!r.ok) throw new Error(r.message); }, "Added to participants as presenter — paper title will appear on the certificate")}><UserPlus />Add to participants</Button>}
+        {a.participantId && <span className="inline-flex items-center gap-1 text-xs text-primary"><Check className="size-3" />Certificate will mention this paper</span>}
+      </div>
+    </div>)}
+  </li>;
+}
+
+function EditForm({ a, eventId, wordLimit, onDone }: { a: Abs; eventId: string; wordLimit: number; onDone: () => void }) {
+  const [f, setF] = useState({ title: a.title, abstractText: a.abstractText, authorAffiliation: a.authorAffiliation ?? "", figureCaption: a.figureCaption ?? "", keywords: a.keywords.join(", ") });
+  const [co, setCo] = useState(a.coAuthors); const [busy, setBusy] = useState(false); const w = countWords(f.abstractText);
+  return <div className="mt-3 space-y-2 border-t pt-3">
+    <div><Label>Title</Label><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
+    <div><Label>Author's institution</Label><Input value={f.authorAffiliation} onChange={(e) => setF({ ...f, authorAffiliation: e.target.value })} /></div>
+    <div><div className="flex justify-between"><Label>Abstract</Label><span className={`text-xs ${w > wordLimit ? "text-destructive" : "text-muted-foreground"}`}>{w} / {wordLimit}</span></div><Textarea rows={8} value={f.abstractText} onChange={(e) => setF({ ...f, abstractText: e.target.value })} /></div>
+    <div><Label>Keywords</Label><Input value={f.keywords} onChange={(e) => setF({ ...f, keywords: e.target.value })} /></div>
+    {co.map((c, i) => <div key={i} className="grid grid-cols-2 gap-2"><Input value={c.name} onChange={(e) => setCo(co.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /><Input placeholder="Institution" value={c.affiliation} onChange={(e) => setCo(co.map((x, j) => j === i ? { ...x, affiliation: e.target.value } : x))} /></div>)}
+    {a.hasFigure && <div><Label>Picture caption</Label><Input value={f.figureCaption} onChange={(e) => setF({ ...f, figureCaption: e.target.value })} /></div>}
+    <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={async () => { setBusy(true); try { await updateAbstract({ data: { eventId, id: a.id, notify: false, edit: { ...f, keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.map((c) => ({ name: c.name, affiliation: c.affiliation ?? "", email: c.email ?? "" })).filter((c) => c.name.trim()) } } }); toast.success("Saved"); onDone(); } catch { toast.error("Could not save"); } setBusy(false); }}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
+  </div>;
+}
