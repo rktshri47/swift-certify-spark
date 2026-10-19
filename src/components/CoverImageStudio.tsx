@@ -38,9 +38,8 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, o
     } catch { setMsg("The banner could not be made. Please try again."); } finally { setBusy(false); }
   }
 
-  return <section className="rounded-md border bg-card p-5">
-    <h2 className="font-semibold">Cover picture</h2>
-    <div className="mt-3 aspect-[16/7] overflow-hidden rounded-md border bg-muted">
+  return <section>
+    <div className=" aspect-[16/7] overflow-hidden rounded-md border bg-muted">
       {shown && !broken ? <img src={shown} alt="Cover preview" className="size-full object-cover" onError={() => setBroken(true)} />
         : <div className="grid size-full place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><ImageOff className="size-4" />{broken ? "This picture could not be loaded. Try uploading it instead." : "No cover picture yet — the default picture will be shown."}</span></div>}
     </div>
