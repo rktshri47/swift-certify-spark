@@ -104,7 +104,7 @@ async function buildSnapshot(db: any, eventId: string, fallbackTitle: string, co
     const snapshot = {
       compiledAt: new Date().toISOString(), config,
       event: { title: ev?.title ?? fallbackTitle, startDate: ev?.start_date, venue: ev?.venue_name, organizationName: (ev?.organizations as any)?.name ?? "", logoRef: (ev?.organizations as any)?.logo_url ?? null },
-      abstracts: plan.includedIds.map((id) => { const r: any = byId.get(id); return {
+      abstracts: includedIds.map((id) => { const r: any = byId.get(id); return {
         id, submissionNo: r.submission_no, title: r.title, track: r.track ?? "", type: r.presentation_type,
         authors: [{ name: r.author_name, affiliation: r.author_affiliation ?? "" }, ...((r.co_authors ?? []) as any[]).map((c) => ({ name: c.name, affiliation: c.affiliation ?? "" }))],
         abstract: r.abstract_text, keywords: r.keywords ?? [], figureRef: r.figure_path ? `asset:${r.figure_path}` : null, figureCaption: r.figure_caption ?? "" }; }),
