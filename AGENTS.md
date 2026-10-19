@@ -17,3 +17,4 @@
 - Self-serve organizer onboarding creates a free_community organization plus org_admin role and staff contact via one server function (privileged insert), because organization INSERT RLS is platform-admin only.
 - Certificate roles (participant_role, role_detail, certificate_enabled) live on participants; the role sentence comes from src/lib/participant-roles.ts so preview, download and batch print render identically.
 - Each event's hub lives at /admin/hub/$eventId (Overview + Accounts computed from src/lib/event-report.ts); other staff pages accept ?eventId to open preselected, so one event context drives every tool.
+- Abstracts live in event_abstracts and per-event call settings (incl. future souvenir config) in event_paper_settings, both reached only through src/lib/abstract.functions.ts with the admin client; badge rules sit in src/lib/abstract-rules.ts so the form, desk and server agree.
