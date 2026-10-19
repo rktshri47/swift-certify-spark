@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, CheckCircle2, FileText, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, CheckCircle2, Clock, FileText, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PublicHeader } from "@/components/PublicHeader";
-import { extractAbstractFromFile, getAbstractStatus, getPaperCall, submitAbstract } from "@/lib/abstract.functions";
+import { extractAbstractFromFile, getAbstractStatus, getMyEventAbstracts, getPaperCall, submitAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
 import { useSessionEmail } from "@/hooks/use-session";
 
@@ -99,8 +99,9 @@ function StatusCheck() {
   </form>;
 }
 
-function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean }) {
-  const [f, setF] = useState({ title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
+function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmail, onDone }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean; defaultEmail?: string; onDone?: () => void }) {
+  const [choice, setChoice] = useState<"manual" | "ai" | null>(null);
+  const [f, setF] = useState({ title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: defaultEmail ?? "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
   const [co, setCo] = useState<Co[]>([]);
   const [fig, setFig] = useState<File | null>(null);
   const [aiBusy, setAiBusy] = useState(false); const [aiMsg, setAiMsg] = useState(""); const [usedAi, setUsedAi] = useState(false);
