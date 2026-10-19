@@ -1,0 +1,2 @@
+ALTER TABLE public.pending_registrations ADD COLUMN IF NOT EXISTS fee_category text, ADD COLUMN IF NOT EXISTS fee_due_inr integer;
+ALTER TABLE public.participants ADD COLUMN IF NOT EXISTS fee_due_inr integer;

@@ -35,6 +35,9 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin/wallet'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
+import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
+import { Route as EventsSlugSouvenirRouteImport } from './routes/events/$slug_.souvenir'
+import { Route as AuthenticatedAdminHubEventIdRouteImport } from './routes/_authenticated/admin/hub.$eventId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -171,6 +174,22 @@ const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
   path: '/embed/events/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsSlugAbstractRoute = EventsSlugAbstractRouteImport.update({
+  id: '/events/$slug_/abstract',
+  path: '/events/$slug/abstract',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsSlugSouvenirRoute = EventsSlugSouvenirRouteImport.update({
+  id: '/events/$slug_/souvenir',
+  path: '/events/$slug/souvenir',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminHubEventIdRoute =
+  AuthenticatedAdminHubEventIdRouteImport.update({
+    id: '/hub/$eventId',
+    path: '/hub/$eventId',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -197,7 +216,10 @@ export interface FileRoutesByFullPath {
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
+  '/events/$slug/abstract': typeof EventsSlugAbstractRoute
+  '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -223,7 +245,10 @@ export interface FileRoutesByTo {
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
+  '/events/$slug/abstract': typeof EventsSlugAbstractRoute
+  '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -252,7 +277,10 @@ export interface FileRoutesById {
   '/_authenticated/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
+  '/events/$slug_/abstract': typeof EventsSlugAbstractRoute
+  '/events/$slug_/souvenir': typeof EventsSlugSouvenirRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -281,7 +309,10 @@ export interface FileRouteTypes {
     | '/admin/staff'
     | '/admin/wallet'
     | '/embed/events/$slug'
+    | '/events/$slug/abstract'
+    | '/events/$slug/souvenir'
     | '/admin/'
+    | '/admin/hub/$eventId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -307,7 +338,10 @@ export interface FileRouteTypes {
     | '/admin/staff'
     | '/admin/wallet'
     | '/embed/events/$slug'
+    | '/events/$slug/abstract'
+    | '/events/$slug/souvenir'
     | '/admin'
+    | '/admin/hub/$eventId'
   id:
     | '__root__'
     | '/'
@@ -335,7 +369,10 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/staff'
     | '/_authenticated/admin/wallet'
     | '/embed/events/$slug'
+    | '/events/$slug_/abstract'
+    | '/events/$slug_/souvenir'
     | '/_authenticated/admin/'
+    | '/_authenticated/admin/hub/$eventId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -353,6 +390,8 @@ export interface RootRouteChildren {
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
+  EventsSlugAbstractRoute: typeof EventsSlugAbstractRoute
+  EventsSlugSouvenirRoute: typeof EventsSlugSouvenirRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -539,6 +578,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedEventsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$slug_/abstract': {
+      id: '/events/$slug_/abstract'
+      path: '/events/$slug/abstract'
+      fullPath: '/events/$slug/abstract'
+      preLoaderRoute: typeof EventsSlugAbstractRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$slug_/souvenir': {
+      id: '/events/$slug_/souvenir'
+      path: '/events/$slug/souvenir'
+      fullPath: '/events/$slug/souvenir'
+      preLoaderRoute: typeof EventsSlugSouvenirRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/hub/$eventId': {
+      id: '/_authenticated/admin/hub/$eventId'
+      path: '/hub/$eventId'
+      fullPath: '/admin/hub/$eventId'
+      preLoaderRoute: typeof AuthenticatedAdminHubEventIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
   }
 }
 
@@ -552,6 +612,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminStaffRoute: typeof AuthenticatedAdminStaffRoute
   AuthenticatedAdminWalletRoute: typeof AuthenticatedAdminWalletRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminHubEventIdRoute: typeof AuthenticatedAdminHubEventIdRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
@@ -565,6 +626,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminStaffRoute: AuthenticatedAdminStaffRoute,
     AuthenticatedAdminWalletRoute: AuthenticatedAdminWalletRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+    AuthenticatedAdminHubEventIdRoute: AuthenticatedAdminHubEventIdRoute,
   }
 
 const AuthenticatedAdminRouteRouteWithChildren =
@@ -602,6 +664,8 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
+  EventsSlugAbstractRoute: EventsSlugAbstractRoute,
+  EventsSlugSouvenirRoute: EventsSlugSouvenirRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -155,21 +155,182 @@ export type Database = {
         }
         Relationships: []
       }
+      event_abstracts: {
+        Row: {
+          abstract_text: string
+          author_affiliation: string | null
+          author_email: string
+          author_mobile: string
+          author_name: string
+          co_authors: Json
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          event_id: string
+          figure_caption: string | null
+          figure_path: string | null
+          id: string
+          in_souvenir: boolean
+          intake_mode: string
+          keywords: string[]
+          organizer_note: string | null
+          participant_id: string | null
+          presentation_type: string
+          source_file_path: string | null
+          status: string
+          submission_no: string
+          title: string
+          track: string | null
+          updated_at: string
+        }
+        Insert: {
+          abstract_text: string
+          author_affiliation?: string | null
+          author_email: string
+          author_mobile: string
+          author_name: string
+          co_authors?: Json
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id: string
+          figure_caption?: string | null
+          figure_path?: string | null
+          id?: string
+          in_souvenir?: boolean
+          intake_mode?: string
+          keywords?: string[]
+          organizer_note?: string | null
+          participant_id?: string | null
+          presentation_type?: string
+          source_file_path?: string | null
+          status?: string
+          submission_no: string
+          title: string
+          track?: string | null
+          updated_at?: string
+        }
+        Update: {
+          abstract_text?: string
+          author_affiliation?: string | null
+          author_email?: string
+          author_mobile?: string
+          author_name?: string
+          co_authors?: Json
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id?: string
+          figure_caption?: string | null
+          figure_path?: string | null
+          id?: string
+          in_souvenir?: boolean
+          intake_mode?: string
+          keywords?: string[]
+          organizer_note?: string | null
+          participant_id?: string | null
+          presentation_type?: string
+          source_file_path?: string | null
+          status?: string
+          submission_no?: string
+          title?: string
+          track?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_abstracts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_abstracts_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_paper_settings: {
+        Row: {
+          allow_ai_upload: boolean
+          created_at: string
+          deadline: string | null
+          enabled: boolean
+          event_id: string
+          souvenir: Json
+          souvenir_locked_at: string | null
+          souvenir_paid_ids: string[]
+          souvenir_published: boolean
+          souvenir_snapshot: Json | null
+          tracks: Json
+          updated_at: string
+          word_limit: number
+        }
+        Insert: {
+          allow_ai_upload?: boolean
+          created_at?: string
+          deadline?: string | null
+          enabled?: boolean
+          event_id: string
+          souvenir?: Json
+          souvenir_locked_at?: string | null
+          souvenir_paid_ids?: string[]
+          souvenir_published?: boolean
+          souvenir_snapshot?: Json | null
+          tracks?: Json
+          updated_at?: string
+          word_limit?: number
+        }
+        Update: {
+          allow_ai_upload?: boolean
+          created_at?: string
+          deadline?: string | null
+          enabled?: boolean
+          event_id?: string
+          souvenir?: Json
+          souvenir_locked_at?: string | null
+          souvenir_paid_ids?: string[]
+          souvenir_published?: boolean
+          souvenir_snapshot?: Json | null
+          tracks?: Json
+          updated_at?: string
+          word_limit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_paper_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
+          allow_spot_payment: boolean
           attachment_pdf_url: string | null
           co_hosts: Json
           created_at: string
           description_bilingual: Json
+          early_bird_until: string | null
           end_date: string
           event_page_content: Json
           event_type: Database["public"]["Enums"]["event_type"]
+          fee_paid_by: string
+          fee_tiers: Json
           hero_image_url: string | null
           id: string
           is_completed: boolean
+          is_paid: boolean
           is_published: boolean
           is_registration_open: boolean
           organization_id: string
+          registration_fee_inr: number
           rules_and_guidelines: string | null
           slug: string
           sponsors: Json
@@ -181,19 +342,25 @@ export type Database = {
           virtual_meeting_url: string | null
         }
         Insert: {
+          allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
           co_hosts?: Json
           created_at?: string
           description_bilingual?: Json
+          early_bird_until?: string | null
           end_date: string
           event_page_content?: Json
           event_type?: Database["public"]["Enums"]["event_type"]
+          fee_paid_by?: string
+          fee_tiers?: Json
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
+          is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
           organization_id: string
+          registration_fee_inr?: number
           rules_and_guidelines?: string | null
           slug: string
           sponsors?: Json
@@ -205,19 +372,25 @@ export type Database = {
           virtual_meeting_url?: string | null
         }
         Update: {
+          allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
           co_hosts?: Json
           created_at?: string
           description_bilingual?: Json
+          early_bird_until?: string | null
           end_date?: string
           event_page_content?: Json
           event_type?: Database["public"]["Enums"]["event_type"]
+          fee_paid_by?: string
+          fee_tiers?: Json
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
+          is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
           organization_id?: string
+          registration_fee_inr?: number
           rules_and_guidelines?: string | null
           slug?: string
           sponsors?: Json
@@ -350,6 +523,7 @@ export type Database = {
       }
       participants: {
         Row: {
+          amount_paid_inr: number | null
           apaar_id: string | null
           certificate_enabled: boolean
           certificate_hash_sha256: string | null
@@ -363,15 +537,23 @@ export type Database = {
           designation_or_grade: string | null
           email: string
           event_id: string
+          fee_category: string | null
+          fee_due_inr: number | null
           feedback_rating: number | null
           feedback_text: string | null
           id: string
           is_locked: boolean
+          is_spot_registration: boolean
           mobile_number: string
           name_devanagari: string | null
           name_english: string
           organization_or_school: string | null
           participant_role: string
+          payment_collected_by: string | null
+          payment_mode: string | null
+          payment_received_at: string | null
+          payment_reference: string | null
+          payment_status: string
           photo_url: string | null
           registration_source: string
           role_detail: string | null
@@ -379,6 +561,7 @@ export type Database = {
           user_type: string
         }
         Insert: {
+          amount_paid_inr?: number | null
           apaar_id?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
@@ -392,15 +575,23 @@ export type Database = {
           designation_or_grade?: string | null
           email: string
           event_id: string
+          fee_category?: string | null
+          fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
           id?: string
           is_locked?: boolean
+          is_spot_registration?: boolean
           mobile_number: string
           name_devanagari?: string | null
           name_english: string
           organization_or_school?: string | null
           participant_role?: string
+          payment_collected_by?: string | null
+          payment_mode?: string | null
+          payment_received_at?: string | null
+          payment_reference?: string | null
+          payment_status?: string
           photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
@@ -408,6 +599,7 @@ export type Database = {
           user_type?: string
         }
         Update: {
+          amount_paid_inr?: number | null
           apaar_id?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
@@ -421,15 +613,23 @@ export type Database = {
           designation_or_grade?: string | null
           email?: string
           event_id?: string
+          fee_category?: string | null
+          fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
           id?: string
           is_locked?: boolean
+          is_spot_registration?: boolean
           mobile_number?: string
           name_devanagari?: string | null
           name_english?: string
           organization_or_school?: string | null
           participant_role?: string
+          payment_collected_by?: string | null
+          payment_mode?: string | null
+          payment_received_at?: string | null
+          payment_reference?: string | null
+          payment_status?: string
           photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
@@ -453,6 +653,8 @@ export type Database = {
           email: string
           event_id: string
           expires_at: string
+          fee_category: string | null
+          fee_due_inr: number | null
           id: string
           mobile_number: string
           name_devanagari: string | null
@@ -467,6 +669,8 @@ export type Database = {
           email: string
           event_id: string
           expires_at: string
+          fee_category?: string | null
+          fee_due_inr?: number | null
           id?: string
           mobile_number: string
           name_devanagari?: string | null
@@ -481,6 +685,8 @@ export type Database = {
           email?: string
           event_id?: string
           expires_at?: string
+          fee_category?: string | null
+          fee_due_inr?: number | null
           id?: string
           mobile_number?: string
           name_devanagari?: string | null
@@ -508,6 +714,7 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          abstract_autofill_credits: number
           created_at: string
           credit_recharge_packs: Json
           credit_to_inr_rate: number
@@ -520,9 +727,11 @@ export type Database = {
           id: string
           price_institutional_pro_inr: number
           price_pay_per_event_inr: number
+          souvenir_credits_per_abstract: number
           updated_at: string
         }
         Insert: {
+          abstract_autofill_credits?: number
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
@@ -535,9 +744,11 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_credits_per_abstract?: number
           updated_at?: string
         }
         Update: {
+          abstract_autofill_credits?: number
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
@@ -550,6 +761,7 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_credits_per_abstract?: number
           updated_at?: string
         }
         Relationships: []

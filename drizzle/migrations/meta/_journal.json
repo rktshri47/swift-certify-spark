@@ -64,6 +64,41 @@
       "when": 1792165501651,
       "tag": "0008_participant_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792329378923,
+      "tag": "0009_event_fees_phase1",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792329995481,
+      "tag": "0010_event_fee_tiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792332271042,
+      "tag": "0011_pending_fee_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792386486588,
+      "tag": "0012_abstracts_and_papers",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792387831047,
+      "tag": "0013_souvenir_compile",
+      "breakpoints": true
     }
   ]
 }

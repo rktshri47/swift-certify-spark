@@ -29,6 +29,7 @@ export type PublicEvent = {
   registrationOpen: boolean;
   completed: boolean;
   organizationName: string;
+  fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null };
 };
 
 export type CertificateVerification = {

@@ -1,23 +1,98 @@
+import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const MAX_OWNED_WORKSPACES = 3;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_WINDOW_MS = 15 * 60 * 1000;
+const MAX_OTP_PER_WINDOW = 4;
+const mobileSchema = z.string().trim().regex(/^[6-9]\d{9}$/);
 
 const slugify = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "org";
+const hmac = (key: string, v: string) => createHmac("sha256", key).update(v).digest("hex");
+const maskMobile = (m: string) => `${m.slice(0, 2)}••••••${m.slice(-2)}`;
+
+/** The signed-in user's saved contact number (masked), so later workspaces can reuse it. */
+export const getMyWorkspaceContact = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase.from("staff_contacts").select("mobile_number").eq("user_id", context.userId).maybeSingle();
+    return { savedMobileHint: data?.mobile_number ? maskMobile(data.mobile_number) : null };
+  });
+
+/** Sends a one-time code to a new mobile number (SMS, with the same code by email as backup). */
+export const sendWorkspaceOtp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ mobile: mobileSchema }))
+  .handler(async ({ data, context }) => {
+    const pepper = process.env["CERGEMA_OTP_PEPPER"];
+    if (!pepper) return { ok: false as const, message: "Mobile verification is not available right now." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const digest = hmac(pepper, `wsmobile:${context.userId}:${data.mobile}`);
+    const { count } = await supabaseAdmin.from("otp_challenges").select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId).eq("purpose", "workspace_mobile")
+      .gte("created_at", new Date(Date.now() - OTP_WINDOW_MS).toISOString());
+    if ((count ?? 0) >= MAX_OTP_PER_WINDOW) return { ok: false as const, message: "Too many codes requested. Please wait 15 minutes." };
+
+    const v = new Uint32Array(1); crypto.getRandomValues(v);
+    const code = String((v[0] ?? 0) % 10000).padStart(4, "0");
+    const challengeId = crypto.randomUUID();
+    const { sendOtpSms } = await import("./sms.server");
+    const smsOk = await sendOtpSms(data.mobile, code);
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    let emailOk = false;
+    if (email) {
+      const { sendEmail } = await import("./mail.server");
+      emailOk = await sendEmail(email, "Your CerGeMA mobile verification code",
+        `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Confirm your mobile number</h1><p>Use this code to confirm the mobile number ending in ${data.mobile.slice(-2)} for your new workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`).catch(() => false);
+    }
+    if (!smsOk && !emailOk) return { ok: false as const, message: "We could not send the code. Please try again shortly." };
+    const { error } = await supabaseAdmin.from("otp_challenges").insert({
+      id: challengeId, user_id: context.userId, purpose: "workspace_mobile", contact_digest: digest,
+      otp_digest: hmac(pepper, `${challengeId}:${context.userId}:${code}`),
+      expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(), mobile_dispatched: smsOk, email_dispatched: emailOk,
+    });
+    if (error) return { ok: false as const, message: "The code could not be activated. Please request another." };
+    return { ok: true as const, challengeId, sentBySms: smsOk, sentByEmail: emailOk };
+  });
 
 /** Lets any signed-in user start their own free organizer workspace and become its admin. */
 export const createMyWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({
-    name: z.string().trim().min(2).max(120),
-    mobile: z.string().trim().regex(/^[6-9]\d{9}$/),
-  }))
+  .inputValidator(z.union([
+    z.object({ name: z.string().trim().min(2).max(120), useSaved: z.literal(true) }),
+    z.object({ name: z.string().trim().min(2).max(120), mobile: mobileSchema, challengeId: z.string().uuid(), code: z.string().regex(/^\d{4}$/) }),
+  ]))
   .handler(async ({ data, context }) => {
     const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
     if (!email) return { ok: false as const, message: "Your account needs an email address first." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: contact } = await supabaseAdmin.from("staff_contacts").select("user_id,mobile_number").eq("user_id", context.userId).maybeSingle();
+    let mobile: string;
+    if ("useSaved" in data) {
+      if (!contact?.mobile_number) return { ok: false as const, message: "Please add and confirm a mobile number." };
+      mobile = contact.mobile_number;
+    } else {
+      const pepper = process.env["CERGEMA_OTP_PEPPER"];
+      if (!pepper) return { ok: false as const, message: "Mobile verification is not available right now." };
+      const { data: ch } = await supabaseAdmin.from("otp_challenges")
+        .select("id,otp_digest,contact_digest,expires_at,attempt_count,consumed_at")
+        .eq("id", data.challengeId).eq("user_id", context.userId).eq("purpose", "workspace_mobile").maybeSingle();
+      if (!ch || ch.consumed_at || new Date(ch.expires_at).getTime() <= Date.now() || ch.attempt_count >= 5
+        || ch.contact_digest !== hmac(pepper, `wsmobile:${context.userId}:${data.mobile}`)) {
+        return { ok: false as const, message: "This code is invalid or expired. Request a new code." };
+      }
+      const a = Buffer.from(ch.otp_digest, "hex"); const b = Buffer.from(hmac(pepper, `${ch.id}:${context.userId}:${data.code}`), "hex");
+      if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        await supabaseAdmin.from("otp_challenges").update({ attempt_count: ch.attempt_count + 1 }).eq("id", ch.id);
+        return { ok: false as const, message: "The code is incorrect." };
+      }
+      await supabaseAdmin.from("otp_challenges").update({ consumed_at: new Date().toISOString() }).eq("id", ch.id);
+      mobile = data.mobile;
+    }
 
     const { count } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true })
       .eq("user_id", context.userId).eq("role", "org_admin");
@@ -27,7 +102,7 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
 
     const slug = `${slugify(data.name)}-${crypto.randomUUID().slice(0, 6)}`;
     const { data: org, error } = await supabaseAdmin.from("organizations")
-      .insert({ name: data.name, slug, primary_email: email, primary_mobile: data.mobile, tier: "free_community" })
+      .insert({ name: data.name, slug, primary_email: email, primary_mobile: mobile, tier: "free_community" })
       .select("id").single();
     if (error || !org) return { ok: false as const, message: "Your workspace could not be created. Please try again." };
 
@@ -35,13 +110,14 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
       .insert({ user_id: context.userId, organization_id: org.id, role: "org_admin" });
     if (roleErr) return { ok: false as const, message: "Your workspace could not be created. Please try again." };
 
-    const { data: contact } = await supabaseAdmin.from("staff_contacts").select("user_id").eq("user_id", context.userId).maybeSingle();
+    // The first confirmed number becomes the user's saved contact; other numbers stay with their own workspace.
     if (!contact) {
-      await supabaseAdmin.from("staff_contacts").insert({ user_id: context.userId, mobile_number: data.mobile, is_active: true });
+      await supabaseAdmin.from("staff_contacts").insert({ user_id: context.userId, mobile_number: mobile, is_active: true });
     }
 
     await supabaseAdmin.from("audit_logs").insert({
-      organization_id: org.id, action: "workspace_self_created", performed_by: context.userId, metadata: { name: data.name },
+      organization_id: org.id, action: "workspace_self_created", performed_by: context.userId,
+      metadata: { name: data.name, mobileVerified: !("useSaved" in data) },
     });
 
     // Welcome AI credits: only on the user's first workspace, ever.

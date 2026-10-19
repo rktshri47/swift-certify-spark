@@ -25,3 +25,9 @@
 - [ ] AI teaser video generation (credits) — deferred by user
 - [x] Certificate roles, event "special certificates" toggles, participant paper title, print selected PDF
 - [x] Entry pass: compact size, readable QR, Save PNG, participant self photo upload (pass page + after registration)
+- [x] Event hub: separate Overview (dashboard/graphs) and Accounts tabs, with links to Participants, Gate, Certificates, Settings
+- [ ] Event hub: more insights on Overview later (BI)
+- [x] Abstracts & Souvenir
+  - [x] Abstract submission page (type or Word/PDF auto-fill), status check, organizer Papers tab with green/yellow/red badges, accept/reject emails, add-to-participants as presenter
+  - [x] Souvenir front pages (messages, committee, AI polish) and Final Lock & Compile with one-time credit charge
+  - [x] Print-ready A4 souvenir PDF + online e-souvenir on event page

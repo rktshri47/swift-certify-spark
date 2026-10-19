@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FALLBACK_LANGUAGES, LANGUAGE_CODES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
+import { feeFor, paymentFieldsFor, type FeeTier } from "./event-fees";
 
 type StaffContext = {
   supabase: SupabaseClient<Database>;
@@ -113,6 +114,52 @@ export const getStaffDashboard = createServerFn({ method: "GET" })
     };
   });
 
+export const getOrgOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ organizationId: z.string().uuid().nullable() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const db = scope.supabaseAdmin;
+    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier").order("name");
+    if (!scope.platformAdmin) {
+      if (scope.organizationIds.length === 0) return { orgs: [], org: null };
+      orgQuery = orgQuery.in("id", scope.organizationIds);
+    }
+    const { data: orgs, error: orgError } = await orgQuery;
+    if (orgError) throw new Error("Organizations could not be loaded.");
+    const org = orgs.find((o) => o.id === data.organizationId) ?? orgs[0];
+    if (!org) return { orgs: [], org: null };
+    const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,venue_name").eq("organization_id", org.id).order("start_date", { ascending: false });
+    if (error) throw new Error("Events could not be loaded.");
+    const now = Date.now();
+    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" => e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    const ids = events.map((e) => e.id);
+    const count = async (f?: "checkin" | "cert", eventIds = ids) => {
+      if (eventIds.length === 0) return 0;
+      let q = db.from("participants").select("id", { count: "exact", head: true }).in("event_id", eventIds);
+      if (f === "checkin") q = q.eq("checkin_status", true);
+      if (f === "cert") q = q.not("certificate_issued_at", "is", null);
+      const { count: c } = await q;
+      return c ?? 0;
+    };
+    const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, completed: 2 } as const; return r[statusOf(a)] - r[statusOf(b)]; });
+    const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
+    const statuses = events.map(statusOf);
+    return {
+      orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
+      org: {
+        id: org.id, name: org.name, tier: org.tier, walletCredits: org.wallet_balance_credits ?? 0,
+        totalEvents: events.length,
+        live: statuses.filter((s) => s === "live").length,
+        upcoming: statuses.filter((s) => s === "upcoming").length,
+        completed: statuses.filter((s) => s === "completed").length,
+        registered, checkedIn, certificates,
+        recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
+      },
+    };
+  });
+
+
 export const getStaffRoster = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
@@ -122,7 +169,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,fee_category,fee_due_inr")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -144,6 +191,9 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       roleDetail: participant.role_detail,
       hasPhoto: Boolean(participant.photo_url),
       certificateEnabled: participant.certificate_enabled,
+      paymentStatus: participant.payment_status,
+      feeCategory: participant.fee_category,
+      feeDue: participant.fee_due_inr ?? 0,
     }));
   });
 
@@ -290,7 +340,7 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url,payment_status,fee_due_inr,fee_category")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
     // Photo links last a full event day so the gate can match faces after one download.
@@ -315,6 +365,9 @@ export const getScanRoster = createServerFn({ method: "GET" })
         role: p.participant_role,
         roleDetail: p.role_detail ?? undefined,
         photoUrl: p.photo_url ? photoMap[p.photo_url] : undefined,
+        feeDue: p.payment_status === "pending" && (p.fee_due_inr ?? 0) > 0 ? Number(p.fee_due_inr) : 0,
+        feeCategory: p.fee_category ?? undefined,
+        complimentary: p.payment_status === "exempt",
       })),
     };
   });
@@ -385,7 +438,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -418,6 +471,12 @@ const eventSchema = z.object({
   startDate: z.string().min(10),
   endDate: z.string().min(10),
   timezone: z.string().max(64).optional(),
+  isPaid: z.boolean().default(false),
+  feeInr: z.number().int().min(0).max(100000).default(0),
+  feePaidBy: z.enum(["participant", "organizer"]).default("participant"),
+  allowSpotPayment: z.boolean().default(true),
+  feeTiers: z.array(z.object({ name: z.string().trim().min(1).max(60), fee: z.number().int().min(0).max(100000), earlyFee: z.number().int().min(0).max(100000).nullable() })).max(10).default([]),
+  earlyBirdUntil: z.string().datetime({ offset: true }).nullable().default(null),
   venueName: z.string().trim().max(200).nullable(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
@@ -453,6 +512,8 @@ export const saveEvent = createServerFn({ method: "POST" })
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
+      is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
+      fee_tiers: data.isPaid ? data.feeTiers : [], early_bird_until: data.isPaid ? data.earlyBirdUntil : null,
     };
     const res = data.id
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
@@ -464,7 +525,7 @@ export const saveEvent = createServerFn({ method: "POST" })
 
 async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
   const { sendCertificateReadyEmail } = await import("./mail.server");
-  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true).eq("certificate_enabled", true);
+  let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id").eq("event_id", eventId).eq("checkin_status", true).eq("certificate_enabled", true).neq("payment_status", "pending");
   q = participantId ? q.eq("id", participantId) : q.is("certificate_ready_notified_at", null);
   const { data } = await q.limit(2000);
   let sent = 0, failed = 0;
@@ -577,7 +638,24 @@ const importRow = z.object({
   role: z.enum(ROLE_IDS).optional(),
   roleDetail: z.string().trim().max(200).nullable().optional(),
   certificateEnabled: z.boolean().optional(),
+  fee: z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) }).optional(),
 });
+const feeInput = z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) });
+
+async function loadEventFees(scope: Awaited<ReturnType<typeof getScope>>, eventId: string) {
+  const { data: e } = await scope.supabaseAdmin.from("events").select("is_paid,registration_fee_inr,fee_tiers,early_bird_until").eq("id", eventId).maybeSingle();
+  return { isPaid: !!e?.is_paid, flatFee: Number(e?.registration_fee_inr ?? 0), tiers: (Array.isArray(e?.fee_tiers) ? e.fee_tiers : []) as FeeTier[], earlyBirdUntil: e?.early_bird_until ?? null };
+}
+
+/** Fee setup for organizer forms (categories and current amounts). */
+export const getEventFeeOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    await requireEventAccess(scope, data.eventId);
+    return loadEventFees(scope, data.eventId);
+  });
 
 export const importParticipants = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -586,6 +664,7 @@ export const importParticipants = createServerFn({ method: "POST" })
     const scope = await getScope(context);
     const event = await requireEventAccess(scope, data.eventId);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can import attendees." };
+    const fees = data.rows.some((r) => r.fee) ? await loadEventFees(scope, data.eventId) : null;
     const { data: existing } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status").eq("event_id", data.eventId).limit(20000);
     const byMobile = new Map((existing ?? []).map((p) => [p.mobile_number, p]));
     const byEmail = new Map((existing ?? []).map((p) => [p.email.toLowerCase(), p]));
@@ -601,7 +680,12 @@ export const importParticipants = createServerFn({ method: "POST" })
     const records = fresh.map((r) => {
       const b = new Uint8Array(5); crypto.getRandomValues(b);
       const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.role ?? "participant", role_detail: r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
+      let pay = {};
+      if (r.fee && fees?.isPaid) {
+        const pf = paymentFieldsFor(r.fee.status, feeFor({ ...fees, category: r.fee.category }).amount);
+        pay = { ...pf, fee_category: r.fee.category || null, ...(pf.payment_status === "paid" ? { payment_mode: "offline", payment_collected_by: context.userId, payment_received_at: now } : {}) };
+      }
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.role ?? "participant", role_detail: r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
@@ -621,16 +705,24 @@ export const importParticipants = createServerFn({ method: "POST" })
 
 export const updateParticipantByStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable(), role: z.enum(ROLE_IDS).default("participant"), roleDetail: z.string().trim().max(200).nullable().default(null), certificateEnabled: z.boolean().default(true) }).parse(input))
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable(), role: z.enum(ROLE_IDS).default("participant"), roleDetail: z.string().trim().max(200).nullable().default(null), certificateEnabled: z.boolean().default(true), fee: feeInput.optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
-    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,certificate_issued_at").eq("id", data.participantId).maybeSingle();
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,certificate_issued_at,payment_status").eq("id", data.participantId).maybeSingle();
     if (!p) return { ok: false as const, message: "Participant not found." };
     const event = await requireEventAccess(scope, p.event_id);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can edit attendees." };
     const { data: clash } = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).or(`mobile_number.eq.${data.mobile},email.eq.${data.email}`).limit(1);
     if (clash?.length) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
     const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null, participant_role: data.role, role_detail: data.roleDetail || null, certificate_enabled: data.certificateEnabled };
+    if (data.fee) {
+      const fees = await loadEventFees(scope, p.event_id);
+      if (fees.isPaid) {
+        const pf = paymentFieldsFor(data.fee.status, feeFor({ ...fees, category: data.fee.category }).amount);
+        Object.assign(update, { ...pf, fee_category: data.fee.category || null });
+        if (pf.payment_status === "paid" && p.payment_status !== "paid") Object.assign(update, { payment_mode: "offline", payment_collected_by: context.userId, payment_received_at: new Date().toISOString() });
+      }
+    }
     let reissued = false;
     const nameChanged = p.name_english !== data.name || (p.name_devanagari ?? "") !== (data.nameLocal ?? "");
     if (p.certificate_issued_at && nameChanged) {
@@ -834,4 +926,95 @@ export const manualCheckIn = createServerFn({ method: "POST" })
     await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }).eq("id", p.id);
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "manual_checkin", performed_by: context.userId, metadata: { participantId: p.id } });
     return { ok: true as const, message: `${p.name_english} checked in.` };
+  });
+
+/** Counter volunteer collected the pending fee (cash/UPI) — mark paid and check in together. */
+export const collectFeeAndCheckIn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), certificateId: z.string().min(3).max(24), mode: z.enum(["cash", "upi"]).default("cash") }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,name_english,payment_status,fee_due_inr,checkin_status,checkin_timestamp").eq("event_id", data.eventId).eq("certificate_id", data.certificateId.toUpperCase()).maybeSingle();
+    if (!p) return { ok: false as const, message: "Pass not found for this event." };
+    const now = new Date().toISOString();
+    const amount = Number(p.fee_due_inr ?? 0);
+    const update: Record<string, unknown> = {};
+    if (p.payment_status !== "paid") Object.assign(update, { payment_status: "paid", payment_mode: data.mode, amount_paid_inr: amount, payment_collected_by: context.userId, payment_received_at: now });
+    if (!p.checkin_status) Object.assign(update, { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId });
+    if (Object.keys(update).length) {
+      const { error } = await scope.supabaseAdmin.from("participants").update(update as never).eq("id", p.id);
+      if (error) { console.error("fee collect failed", error); return { ok: false as const, message: "Could not save. Please try again." }; }
+      await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "fee_collected_at_gate", performed_by: context.userId, metadata: { participantId: p.id, amount, mode: data.mode } });
+    }
+    return { ok: true as const, amount, checkedInAt: p.checkin_timestamp ?? now, message: `₹${amount} received from ${p.name_english}. Entry approved.` };
+  });
+
+/** Counter desk: register a walk-in, record the fee, and check them in at once. Any staff on the event may use it. */
+export const spotRegister = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    eventId: z.string().uuid(),
+    name: z.string().trim().min(2).max(120),
+    mobile: z.string().regex(/^\+[1-9]\d{7,14}$/),
+    email: z.string().trim().toLowerCase().email().max(200).nullable(),
+    organization: z.string().trim().max(160).nullable(),
+    category: z.string().trim().max(60).nullable(),
+    payment: z.enum(["cash", "upi", "exempt", "pending"]),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { data: dup } = await scope.supabaseAdmin.from("participants").select("certificate_id,name_english").eq("event_id", data.eventId).or(data.email ? `mobile_number.eq.${data.mobile},email.eq.${data.email}` : `mobile_number.eq.${data.mobile}`).limit(1).maybeSingle();
+    if (dup) return { ok: false as const, message: `Already registered: ${dup.name_english} (${dup.certificate_id}). Scan or type this badge ID instead.` };
+    const fees = await loadEventFees(scope, data.eventId);
+    if (fees.isPaid && fees.tiers.length && !fees.tiers.some((t) => t.name === data.category)) return { ok: false as const, message: "Please choose a fee category." };
+    const due = fees.isPaid ? feeFor({ ...fees, category: data.category }).amount : 0;
+    const now = new Date().toISOString();
+    const b = new Uint8Array(5); crypto.getRandomValues(b);
+    const certificateId = `CGM-${new Date().getUTCFullYear()}-${Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9)}`;
+    const choice = data.payment === "exempt" ? "exempt" : data.payment === "pending" ? "pending" : "paid";
+    const pf = fees.isPaid ? paymentFieldsFor(choice, due) : {};
+    const paid = (pf as { payment_status?: string }).payment_status === "paid";
+    const checkIn = data.payment !== "pending" || due <= 0;
+    const { error } = await scope.supabaseAdmin.from("participants").insert({
+      event_id: data.eventId, certificate_id: certificateId, name_english: data.name, mobile_number: data.mobile,
+      email: data.email ?? `${data.mobile.replace("+", "")}@spot.cergema.local`, organization_or_school: data.organization,
+      user_type: "delegate", registration_source: "manual", is_spot_registration: true, participant_role: "participant",
+      ...pf, fee_category: fees.isPaid ? data.category : null,
+      ...(paid ? { payment_mode: data.payment, payment_collected_by: context.userId, payment_received_at: now } : {}),
+      ...(checkIn ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}),
+    } as never);
+    if (error) { console.error("spot register failed", error); return { ok: false as const, message: "Could not register. Please try again." }; }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "spot_registration", performed_by: context.userId, metadata: { certificateId, amount: paid ? due : 0, payment: data.payment } });
+    return { ok: true as const, certificateId, checkedIn: checkIn, checkedInAt: now, amount: paid ? due : 0, feeDue: checkIn ? 0 : due, complimentary: data.payment === "exempt" };
+  });
+
+export const getEventReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: event } = await scope.supabaseAdmin.from("events")
+      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,organization_id,organizations(name)")
+      .eq("id", data.eventId).maybeSingle();
+    if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
+    const { data: ps, error } = await scope.supabaseAdmin.from("participants")
+      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,created_at,certificate_issued_at")
+      .eq("event_id", data.eventId).order("name_english");
+    if (error) throw new Error("The report could not be loaded.");
+    const rows = ps.map((p) => ({
+      name: p.name_english, mobile: p.mobile_number, email: p.email, certificateId: p.certificate_id,
+      category: p.fee_category, role: p.participant_role ?? "participant", spot: Boolean(p.is_spot_registration),
+      paymentStatus: p.payment_status, paymentMode: p.payment_mode, feeDue: Number(p.fee_due_inr ?? 0), amountPaid: Number(p.amount_paid_inr ?? 0),
+      collectedBy: p.payment_collected_by, paidAt: p.payment_received_at, reference: p.payment_reference,
+      checkedIn: Boolean(p.checkin_status), checkedInAt: p.checkin_timestamp, registeredAt: p.created_at, certificateIssued: Boolean(p.certificate_issued_at),
+    }));
+    const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
+    const collectors: Record<string, string> = {};
+    await Promise.all(ids.map(async (id) => { const u = await scope.supabaseAdmin.auth.admin.getUserById(id); collectors[id] = u.data.user?.email ?? "Staff member"; }));
+    return {
+      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationName: event.organizations?.name ?? "Organization" },
+      rows, collectors,
+    };
   });
