@@ -3,8 +3,8 @@ import { TeaserVideoField } from "@/components/TeaserVideo";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
-import { Award, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Award, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +31,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
-  const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null); const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
   useEffect(() => {
     if (!data || form) return;
     const wanted = hubSearch.eventId;
@@ -118,9 +118,10 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
     {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">Events</h1>
       <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
     </div>}
-    {form && <form onSubmit={submit} className={embedded ? "space-y-6" : "mt-6 space-y-6"}>
+    {form && <form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
       <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} />
-      <section className="grid gap-4 rounded-md border bg-card p-5 sm:grid-cols-2">
+      <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
+      <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || undefined} defaultOpen={!form.id}><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
         <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>
         <Field label="Organization"><Select value={form.organizationId} onValueChange={(v) => set("organizationId", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.organizations.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select></Field>
@@ -129,27 +130,26 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
         <Field label="Ends"><Input required type="datetime-local" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} /></Field>
         <p className="text-xs text-muted-foreground sm:col-span-2">Times are in your local time: {typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : ""}</p>
         <Field label="Venue"><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
-      </section>
+      </div></Fold>
       <CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} onChange={(ref, url) => { set("heroImageUrl", ref); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} />
-      <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold">Description</h2><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
+      <Fold title="Description, rules and video" badge={Object.values(form.descriptions).some((v) => v?.trim()) ? "Written" : "Empty"}><div className="flex flex-wrap items-center justify-end gap-2"><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
         <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
         <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
           {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
         </Tabs>
         <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
         <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
-      </section>
-      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} onChange={(v) => set("speakers", v as Speaker[])} />
+      </Fold>
+      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
-      <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} onChange={(v) => set("schedule", v as Slot[])} />
+      <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
       <section className="grid gap-3 rounded-md border bg-card p-5 sm:grid-cols-3">
         <Toggle label="Visible to public" checked={form.isPublished} onChange={(v) => set("isPublished", v)} />
         <Toggle label="Registration open" checked={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onChange={(v) => set("isRegistrationOpen", v)} />
         <Toggle label="Event finished (certificates)" checked={form.isCompleted} onChange={(v) => set("isCompleted", v)} />
       </section>
-      <section className="rounded-md border bg-card p-5">
-        <h2 className="font-semibold">Registration fee</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
+      <Fold title="Registration fee" badge={!form.isPaid ? "Free" : form.feeTiers.length ? `Paid · ${form.feeTiers.length} categories` : `₹${form.feeInr || 0}`}>
+        <p className="text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
         {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. Fee changes here are saved only for your records. People already registered keep their current fee and payment status.</p>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Toggle label="This is a paid event" checked={form.isPaid} onChange={(v) => set("isPaid", v)} />
@@ -162,15 +162,14 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
           <Field label="Who pays the small online processing charge?"><Select value={form.feePaidBy} onValueChange={(v) => set("feePaidBy", v as Form["feePaidBy"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="participant">Participant pays it — you receive the full ₹{form.feeInr || 0}</SelectItem><SelectItem value="organizer">We absorb it — participant pays only ₹{form.feeInr || 0}</SelectItem></SelectContent></Select></Field>
           <Toggle label="Allow paying at the venue desk (cash or UPI)" checked={form.allowSpotPayment} onChange={(v) => set("allowSpotPayment", v)} />
         </div>}
-      </section>
-      <details className="rounded-md border bg-card p-5" open={form.allowPapers || form.hasAwards}>
-        <summary className="cursor-pointer font-semibold">Special certificates (optional)</summary>
-        <p className="mt-1 text-sm text-muted-foreground">Leave these off for a simple event. Everyone gets a participation certificate by default.</p>
+      </Fold>
+      <Fold title="Special certificates (optional)" badge={form.allowPapers || form.hasAwards ? "On" : "Off"}>
+        <p className="text-sm text-muted-foreground">Leave these off for a simple event. Everyone gets a participation certificate by default.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Toggle label="Participants can add their paper / poster title" checked={form.allowPapers} onChange={(v) => set("allowPapers", v)} />
           <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
         </div>
-      </details>
+      </Fold>
       {extraSection}
       <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
         <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
