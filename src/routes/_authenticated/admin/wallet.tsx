@@ -20,10 +20,13 @@ function WalletPage() {
   const q = useQuery({ queryKey: ["wallet"], queryFn: () => fetchWallet() });
   const [activeOrg] = useActiveOrgId(); const [orgId, setOrgId] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [pending, setPending] = useState<{ orderId: string; amountInr: number; credits: number; packIndex: number } | null>(null);
-  useEffect(() => { const list = q.data?.orgs ?? []; const pick = list.find((o) => o.id === activeOrg) ?? list[0]; if (pick) setOrgId(pick.id); }, [q.data, activeOrg]);
+  const isPlatform = activeOrg === PLATFORM_SCOPE;
+  useEffect(() => { if (isPlatform) return; const list = q.data?.orgs ?? []; const pick = list.find((o) => o.id === activeOrg) ?? list[0]; if (pick) setOrgId(pick.id); }, [q.data, activeOrg, isPlatform]);
   const org = q.data?.orgs.find((o) => o.id === orgId);
   async function buy(packIndex: number) { setBusy(true); setMsg(""); try { const r = await order({ data: { organizationId: orgId, packIndex } }); setPending({ ...r, packIndex }); } catch { setMsg("Could not start payment."); } finally { setBusy(false); } }
   async function pay() { if (!pending) return; setBusy(true); try { await confirm({ data: { organizationId: orgId, packIndex: pending.packIndex, orderId: pending.orderId } }); setMsg(`Test payment successful — ${pending.credits.toLocaleString()} credits added.`); setPending(null); await qc.invalidateQueries({ queryKey: ["wallet"] }); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
+  if (isPlatform) return <main className="max-w-5xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">All wallets</h1>
+    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Wallets could not be loaded.</p> : <PlatformWallet data={q.data} />}</main>;
   return <main className="max-w-4xl p-4 pb-24 md:p-8">
     <p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-4xl font-semibold">Wallet</h1>
     {q.data?.demo && <p className="mt-4 rounded-md border border-primary/30 bg-primary/10 p-3 text-sm">Demo mode — payments are simulated. No real money is charged.</p>}
