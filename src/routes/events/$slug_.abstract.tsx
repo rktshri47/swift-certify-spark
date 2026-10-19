@@ -105,16 +105,25 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi }: { eventId: string; 
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">We have emailed this to you. Use it with your email to check your status.</p></div>;
+  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">We have emailed this to you. Use it with your email to check your status.</p>{loggedIn && <Button asChild className="mt-4"><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div>;
 
   return <form onSubmit={submit} className="space-y-5">
-    {allowAi && <div className="rounded-md border border-dashed bg-card p-4">
-      <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Have your abstract ready as a file?</p>
-      <p className="mt-1 text-sm text-muted-foreground">Upload Word or PDF and we will fill the form for you. Free for you.</p>
-      <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">{aiBusy ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{aiBusy ? "Reading your file…" : "Upload Word / PDF"}
-        <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} /></label>
-      {aiMsg && <p className="mt-2 text-sm">{aiMsg}</p>}
-    </div>}
+    <div>
+      <p className="text-sm font-semibold">Choose how you want to send your abstract</p>
+      <div className={`mt-2 grid gap-3 ${allowAi ? "sm:grid-cols-2" : ""}`}>
+        {allowAi && <div className="rounded-md border-2 border-primary/40 bg-primary/5 p-4">
+          <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Option 1 · Let AI fill it</p><span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">AI powered</span></div>
+          <p className="mt-1 text-sm text-muted-foreground">Have your abstract as a Word or PDF file? Upload it — our AI reads it and fills the title, authors, institution, abstract and keywords for you. You can check and change everything before sending.</p>
+          <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">{aiBusy ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{aiBusy ? "AI is reading your file…" : "Upload Word / PDF"}
+            <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} /></label>
+          {aiMsg && <p className="mt-2 text-sm">{aiMsg}</p>}
+        </div>}
+        <div className="rounded-md border bg-card p-4">
+          <p className="flex items-center gap-2 font-semibold"><FileText className="size-4 text-primary" />{allowAi ? "Option 2 · " : ""}Type it yourself</p>
+          <p className="mt-1 text-sm text-muted-foreground">Prefer to type or copy-paste? Simply fill the form below step by step.</p>
+        </div>
+      </div>
+    </div>
 
     <fieldset className="space-y-3 rounded-md border bg-card p-4"><legend className="px-1 text-sm font-semibold">Your details</legend>
       <div className="grid gap-3 sm:grid-cols-2">
