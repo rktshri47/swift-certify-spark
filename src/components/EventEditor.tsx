@@ -184,11 +184,18 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
+function Fold({ title, badge, defaultOpen = false, children }: { title: string; badge?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  return <details className="group rounded-md border bg-card" open={defaultOpen || undefined}>
+    <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold [&::-webkit-details-marker]:hidden"><ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" /><span className="mr-auto">{title}</span>{badge && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal text-muted-foreground">{badge}</span>}</summary>
+    <div className="px-5 pb-5">{children}</div>
+  </details>;
+}
 function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm"><span>{label}</span><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} /></label>; }
-function ListEditor({ title, items, keys, labels, onChange }: { title: string; items: Record<string, string>[]; keys: [string, string]; labels: [string, string]; onChange: (v: Record<string, string>[]) => void }) {
-  return <section className="rounded-md border bg-card p-5"><div className="flex items-center"><h2 className="mr-auto font-semibold">{title}</h2><Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, { [keys[0]]: "", [keys[1]]: "" }])}><Plus />Add</Button></div>
+function ListEditor({ title, items, keys, labels, onChange, unit }: { title: string; items: Record<string, string>[]; keys: [string, string]; labels: [string, string]; onChange: (v: Record<string, string>[]) => void; unit: string }) {
+  const n = items.filter((x) => (x[keys[0]] ?? "").trim() || (x[keys[1]] ?? "").trim()).length;
+  return <Fold title={title} badge={n ? `${n} ${unit}` : "None"}><div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, { [keys[0]]: "", [keys[1]]: "" }])}><Plus />Add</Button></div>
     <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet — this section stays hidden on the event page.</p>}
-      {items.map((it, i) => <div key={i} className="flex gap-2">{keys.map((k, j) => <Input key={k} placeholder={labels[j]} value={it[k] ?? ""} className={j === 0 ? "w-40 shrink-0" : ""} onChange={(e) => onChange(items.map((x, xi) => xi === i ? { ...x, [k]: e.target.value } : x))} />)}<Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, xi) => xi !== i))}><Trash2 /></Button></div>)}</div></section>;
+      {items.map((it, i) => <div key={i} className="flex gap-2">{keys.map((k, j) => <Input key={k} placeholder={labels[j]} value={it[k] ?? ""} className={j === 0 ? "w-40 shrink-0" : ""} onChange={(e) => onChange(items.map((x, xi) => xi === i ? { ...x, [k]: e.target.value } : x))} />)}<Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, xi) => xi !== i))}><Trash2 /></Button></div>)}</div></Fold>;
 }
 
 type LangOrg = { id: string; name: string; customLanguages: string[] | null; languages: string[] };
@@ -222,8 +229,8 @@ function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { orga
       onUrl(r.ref, r.url); update(i, { logoUrl: r.ref });
     } catch { setMsg("The logo could not be uploaded."); } finally { setBusy(null); }
   }
-  return <section className="rounded-md border bg-card p-5">
-    <div className="flex items-center"><div className="mr-auto"><h2 className="font-semibold">Co-hosts and sponsors</h2><p className="text-xs text-muted-foreground">Their logos can be placed on this event's certificate with one click.</p></div>
+  return <Fold title="Co-hosts and sponsors" badge={items.length ? `${items.length} added` : "None"}>
+    <div className="flex items-center"><p className="mr-auto text-xs text-muted-foreground">Their logos can be placed on this event's certificate with one click.</p>
       <Button type="button" variant="outline" size="sm" disabled={items.length >= 8} onClick={() => onChange([...items, { name: "", role: "Co-host", logoUrl: null }])}><Plus />Add</Button></div>
     <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       {items.map((p, i) => <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
@@ -235,7 +242,7 @@ function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { orga
         <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 /></Button>
       </div>)}</div>
     {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
-  </section>;
+  </Fold>;
 }
 
 function FeeTiersEditor({ tiers, showEarly, onChange }: { tiers: FeeTier[]; showEarly: boolean; onChange: (v: FeeTier[]) => void }) {
