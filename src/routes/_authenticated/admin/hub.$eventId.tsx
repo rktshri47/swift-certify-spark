@@ -27,7 +27,7 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
-  const [tab, setTab] = useState<"overview" | "accounts" | "participants" | "gate" | "certificates" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "accounts" | "participants" | "gate" | "certificates" | "papers" | "settings">("overview");
   const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
   const d = q.data; const s = d ? summarize(d.rows) : null;
   const tabs = [
