@@ -13,7 +13,7 @@ import { toast } from "sonner";
 type Data = Awaited<ReturnType<typeof getEventPapers>>;
 type Abs = Data["abstracts"][number];
 
-const BADGE = { ready: { dot: "bg-success", label: "Ready for souvenir" }, attention: { dot: "bg-warning", label: "Needs attention" }, action: { dot: "bg-destructive", label: "Action required" } } as const;
+const BADGE = { ready: { dot: "bg-primary", label: "Ready for souvenir" }, attention: { dot: "bg-accent", label: "Needs attention" }, action: { dot: "bg-destructive", label: "Action required" } } as const;
 const STATUS: Record<string, string> = { submitted: "New", accepted_oral: "Accepted · Oral", accepted_poster: "Accepted · Poster", revision_needed: "Correction asked", rejected: "Not selected" };
 
 export function PapersPanel({ eventId }: { eventId: string }) {
@@ -93,7 +93,7 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, onChange }: { a: Abs; eve
         <p className="mt-1 flex flex-wrap gap-1 text-[11px]"><span className="rounded bg-muted px-1.5">{STATUS[a.status] ?? a.status}</span><span className="rounded bg-muted px-1.5">{b.label}</span>
           {!a.inSouvenir && <span className="rounded bg-muted px-1.5">Not in souvenir</span>}
           {a.registrationId && <span className="rounded bg-primary/10 px-1.5 text-primary">In list · {a.registrationId}{isPaid && a.paymentStatus === "pending" ? " · fee pending" : ""}</span>}</p>
-        {a.badge.issues.length > 0 && <p className="mt-1 text-xs text-warning-foreground">{a.badge.issues.join(" · ")}</p>}
+        {a.badge.issues.length > 0 && <p className="mt-1 text-xs text-muted-foreground">{a.badge.issues.join(" · ")}</p>}
       </button>
     </div>
     {open && (edit ? <EditForm a={a} eventId={eventId} wordLimit={wordLimit} onDone={() => { setEdit(false); onChange(); }} /> : <div className="mt-3 space-y-3 border-t pt-3 text-sm">
