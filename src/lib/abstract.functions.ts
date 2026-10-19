@@ -113,6 +113,18 @@ export const getAbstractStatus = createServerFn({ method: "GET" })
     return { submissionNo: a.submission_no, title: a.title, status: a.status, presentationType: a.presentation_type, track: a.track, eventTitle: (a.events as any)?.title ?? "", submittedAt: a.created_at };
   });
 
+/* Signed-in author's own abstracts for one event (matched by their verified login email). */
+export const getMyEventAbstracts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const email = String((context.claims as any)?.email ?? "").toLowerCase();
+    if (!email) return [];
+    const db = await admin();
+    const { data: rows } = await db.from("event_abstracts").select("submission_no,title,status,presentation_type,created_at,updated_at").eq("event_id", data.eventId).eq("author_email", email).order("created_at", { ascending: false });
+    return (rows ?? []).map((a: any) => ({ submissionNo: a.submission_no as string, title: a.title as string, status: a.status as string, presentationType: a.presentation_type as string, submittedAt: a.created_at as string, updatedAt: (a.updated_at ?? a.created_at) as string }));
+  });
+
 /* AI auto-fill from an uploaded PDF or Word text. Cost is paid by the organizer's wallet, never the author. */
 export const extractAbstractFromFile = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({

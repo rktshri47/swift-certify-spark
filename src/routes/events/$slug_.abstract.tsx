@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, CheckCircle2, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, CheckCircle2, Clock, FileText, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PublicHeader } from "@/components/PublicHeader";
-import { extractAbstractFromFile, getAbstractStatus, getPaperCall, submitAbstract } from "@/lib/abstract.functions";
+import { extractAbstractFromFile, getAbstractStatus, getMyEventAbstracts, getPaperCall, submitAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
+import { useSessionEmail } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/events/$slug_/abstract")({
   loader: ({ params }) => getPaperCall({ data: { slug: params.slug } }),
@@ -26,21 +27,60 @@ function fileToBase64(f: File): Promise<string> {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
 }
 
+type Mine = Awaited<ReturnType<typeof getMyEventAbstracts>>;
+
 function AbstractPage() {
   const call = Route.useLoaderData();
-  const [mode, setMode] = useState<"submit" | "status">("submit");
+  const email = useSessionEmail();
+  const [mine, setMine] = useState<Mine | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [showLookup, setShowLookup] = useState(false);
+  const eventId = call?.event.id;
+  useEffect(() => {
+    if (!email || !eventId) { setMine(null); return; }
+    getMyEventAbstracts({ data: { eventId } }).then(setMine).catch(() => setMine([]));
+  }, [email, eventId]);
   if (!call) return <Shell><p className="text-sm">This event was not found.</p></Shell>;
   const { event, settings, open } = call;
+  const has = !!mine && mine.length > 0;
   return <Shell>
-    <Link to="/events/$slug" params={{ slug: event.slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Back to event</Link>
-    <p className="mt-4 text-sm font-semibold text-primary">{event.organizationName}</p>
-    <h1 className="font-display text-3xl font-semibold">{event.title}</h1>
-    <p className="mt-1 text-muted-foreground">Abstract submission{settings.deadline ? ` · last date ${new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
-    <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:max-w-sm">
-      {(["submit", "status"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`rounded-md py-1.5 text-sm ${mode === m ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}>{m === "submit" ? "Send abstract" : "Check status"}</button>)}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      {email ? <Link to="/dashboard" className="inline-flex items-center gap-1 font-medium text-primary"><ArrowLeft className="size-4" />Back to my dashboard</Link>
+        : <Link to="/events/$slug" params={{ slug: event.slug }} className="inline-flex items-center gap-1 text-muted-foreground"><ArrowLeft className="size-4" />Back to event</Link>}
+      {email && <Link to="/events/$slug" params={{ slug: event.slug }} className="text-muted-foreground underline-offset-2 hover:underline">View event page</Link>}
     </div>
-    <div className="mt-6">{mode === "status" ? <StatusCheck /> : open ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} /> : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>}</div>
+    <p className="mt-4 text-sm font-semibold text-primary">{event.organizationName}</p>
+    <h1 className="font-display text-2xl font-semibold sm:text-3xl">{event.title}</h1>
+    <p className="mt-1 text-sm text-muted-foreground">Abstract submission{settings.deadline ? ` · last date ${new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
+    <div className="mt-6 space-y-4">
+      {has && mine!.map((a) => <StatusCard key={a.submissionNo} a={a} />)}
+      {(!has || adding) ? (open
+        ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} defaultEmail={email ?? ""}
+            onDone={() => { if (email) getMyEventAbstracts({ data: { eventId: event.id } }).then((r) => { setMine(r); setAdding(false); }).catch(() => {}); }} />
+        : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>)
+        : open && <Button variant="outline" onClick={() => setAdding(true)}><Plus />Send another abstract</Button>}
+      {!email && <div className="pt-2 text-sm">
+        <button type="button" className="text-muted-foreground underline underline-offset-2" onClick={() => setShowLookup((v) => !v)}>Already sent one? Check its status</button>
+        {showLookup && <div className="mt-3"><StatusCheck /></div>}
+      </div>}
+    </div>
   </Shell>;
+}
+
+function StatusCard({ a }: { a: Mine[number] }) {
+  const ok = a.status.startsWith("accepted"); const bad = a.status === "rejected"; const fix = a.status === "revision_needed";
+  const tone = ok ? "border-primary/50 bg-primary/5" : fix ? "border-accent bg-accent/30" : bad ? "bg-muted" : "bg-card";
+  return <div className={`rounded-lg border-2 p-4 ${tone}`}>
+    <div className="flex items-start gap-3">
+      {ok ? <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-primary" /> : <Clock className="mt-0.5 size-6 shrink-0 text-muted-foreground" />}
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your abstract · {a.submissionNo}</p>
+        <p className="mt-0.5 font-semibold break-words">{a.title}</p>
+        <p className="mt-1 text-sm">Status: <b>{STATUS[a.status] ?? a.status}</b></p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Sent on {new Date(a.submittedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p>
+      </div>
+    </div>
+  </div>;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -59,8 +99,9 @@ function StatusCheck() {
   </form>;
 }
 
-function SubmitForm({ eventId, tracks, wordLimit, allowAi }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean }) {
-  const [f, setF] = useState({ title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
+function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmail, onDone }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean; defaultEmail?: string; onDone?: () => void }) {
+  const [choice, setChoice] = useState<"manual" | "ai" | null>(null);
+  const [f, setF] = useState({ title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: defaultEmail ?? "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
   const [co, setCo] = useState<Co[]>([]);
   const [fig, setFig] = useState<File | null>(null);
   const [aiBusy, setAiBusy] = useState(false); const [aiMsg, setAiMsg] = useState(""); const [usedAi, setUsedAi] = useState(false);
@@ -99,16 +140,38 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi }: { eventId: string; 
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">We have emailed this to you. Use it with your email to check your status.</p></div>;
+  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}{loggedIn && onDone && <Button variant="outline" onClick={onDone}>See status</Button>}</div></div>;
+
+  if (!choice) return <div>
+    <p className="text-base font-semibold">How would you like to send your abstract?</p>
+    <div className={`mt-3 grid gap-3 ${allowAi ? "sm:grid-cols-2" : ""}`}>
+      <button type="button" onClick={() => setChoice("manual")} className="flex min-h-28 items-start gap-3 rounded-lg border-2 bg-card p-4 text-left transition hover:border-primary">
+        <FileText className="mt-0.5 size-7 shrink-0 text-primary" />
+        <span><span className="block font-semibold">Type or copy-paste</span><span className="mt-1 block text-sm text-muted-foreground">Fill a short form yourself.</span></span>
+      </button>
+      {allowAi && <button type="button" onClick={() => setChoice("ai")} className="flex min-h-28 items-start gap-3 rounded-lg border-2 border-primary/40 bg-primary/5 p-4 text-left transition hover:border-primary">
+        <Sparkles className="mt-0.5 size-7 shrink-0 text-primary" />
+        <span><span className="flex flex-wrap items-center gap-2 font-semibold">Upload Word / PDF<span className="rounded-full bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">AI powered</span></span><span className="mt-1 block text-sm text-muted-foreground">File ready? AI fills the form for you — you just check and send.</span></span>
+      </button>}
+    </div>
+  </div>;
+
+  if (choice === "ai" && !usedAi) return <div className="space-y-4">
+    <button type="button" onClick={() => setChoice(null)} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Change option</button>
+    <label className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 p-6 text-center ${aiBusy ? "pointer-events-none opacity-80" : ""}`}>
+      {aiBusy ? <LoaderCircle className="size-9 animate-spin text-primary" /> : <FileUp className="size-9 text-primary" />}
+      <span className="font-semibold">{aiBusy ? "AI is reading your file…" : "Tap to choose your Word or PDF file"}</span>
+      <span className="text-sm text-muted-foreground">{aiBusy ? "This takes a few seconds." : "Title, authors, abstract and keywords will be filled for you."}</span>
+      <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} />
+    </label>
+    {aiMsg && <p className="text-sm">{aiMsg} <button type="button" className="font-medium text-primary underline" onClick={() => setChoice("manual")}>Type it instead</button></p>}
+  </div>;
 
   return <form onSubmit={submit} className="space-y-5">
-    {allowAi && <div className="rounded-md border border-dashed bg-card p-4">
-      <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Have your abstract ready as a file?</p>
-      <p className="mt-1 text-sm text-muted-foreground">Upload Word or PDF and we will fill the form for you. Free for you.</p>
-      <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">{aiBusy ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{aiBusy ? "Reading your file…" : "Upload Word / PDF"}
-        <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} /></label>
-      {aiMsg && <p className="mt-2 text-sm">{aiMsg}</p>}
-    </div>}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <button type="button" onClick={() => { setChoice(null); setUsedAi(false); setAiMsg(""); }} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Change option</button>
+      {usedAi && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary"><Sparkles className="size-3.5" />Filled by AI — please check and correct</span>}
+    </div>
 
     <fieldset className="space-y-3 rounded-md border bg-card p-4"><legend className="px-1 text-sm font-semibold">Your details</legend>
       <div className="grid gap-3 sm:grid-cols-2">
