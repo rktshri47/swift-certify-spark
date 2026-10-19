@@ -2,13 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Users, X } from "lucide-react";
+import { FileText, IndianRupee, ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Users, X } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
+import { setMyFeeCategory, correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
@@ -90,7 +90,9 @@ function Dashboard() {
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
       <Section title="My participation — upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
+        <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
+        {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper / abstract</Link></Button>}
         {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <PaperTitle reg={r} onSaved={(n) => { setMsg(n); void q.refetch(); }} />}
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
       </>} />
@@ -149,7 +151,7 @@ function Section({ title, empty, items, render }: { title: string; empty: string
         <div className="mr-auto min-w-0"><p className="font-semibold">{r.eventTitle}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{r.organizationName}</span><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(r.startDate)}</span>{r.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{r.venue}</span>}</p>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{r.registrationId} · {r.name}</p></div>
-        <div className="flex gap-2">{render(r)}</div></li>)}</ul>}
+        <div className="flex w-full flex-wrap gap-2">{render(r)}</div></li>)}</ul>}
   </section>;
 }
 
@@ -206,3 +208,27 @@ function HostCard({ onStart }: { onStart: () => void }) {
   </section>;
 }
 
+
+function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void }) {
+  const save = useServerFn(setMyFeeCategory);
+  const [cat, setCat] = useState(reg.feeCategory ?? ""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  if (!reg.isPaid || reg.paymentStatus === "not_required") return <p className="flex w-full items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary"><BadgeCheck className="size-4" />Free registration — no fee to pay.</p>;
+  if (reg.paymentStatus === "paid" || reg.paymentStatus === "exempt") return <p className="flex w-full items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary"><BadgeCheck className="size-4" />{reg.paymentStatus === "exempt" ? "Fee waived by the organizer." : `Fee paid${reg.amountPaid ? `: ₹${reg.amountPaid.toLocaleString("en-IN")}` : ""}.`}</p>;
+  const needsCat = reg.feeTiers.length > 0 && !reg.feeCategory;
+  async function choose() {
+    if (!cat) return; setBusy(true); setErr("");
+    try { const r = await save({ data: { participantId: reg.participantId, category: cat } }); if (r.ok) onSaved(); else setErr(r.message); } finally { setBusy(false); }
+  }
+  return <div className="w-full rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
+    <p className="flex items-center gap-1 font-semibold"><IndianRupee className="size-4" />Registration fee</p>
+    {reg.feeTiers.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2">
+      <select aria-label="I am registering as" value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+        <option value="">Choose your category</option>{reg.feeTiers.map((t) => <option key={t.name} value={t.name}>{t.name} — ₹{t.fee.toLocaleString("en-IN")}</option>)}
+      </select>
+      {cat !== (reg.feeCategory ?? "") && <Button size="sm" disabled={!cat || busy} onClick={() => void choose()}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>}
+    </div>}
+    {needsCat ? <p className="mt-2 text-xs text-muted-foreground">Choose your category to see the fee you need to pay.</p>
+      : <p className="mt-2"><span className="font-semibold text-destructive">Fee to pay: ₹{(reg.feePending ?? 0).toLocaleString("en-IN")}</span>{reg.feeCategory ? ` (${reg.feeCategory})` : ""}. Pay at the event desk. Your certificate opens once the fee is paid.</p>}
+    {err && <p className="mt-1 text-xs text-destructive">{err}</p>}
+  </div>;
+}
