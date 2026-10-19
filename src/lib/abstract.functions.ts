@@ -203,7 +203,7 @@ export const updateAbstract = createServerFn({ method: "POST" })
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const { data: a } = await db.from("event_abstracts").select("*").eq("id", data.id).eq("event_id", data.eventId).maybeSingle();
     if (!a) throw new Error("Abstract not found.");
-    const patch: Record<string, unknown> = {};
+    const patch: any = {};
     if (data.status) { patch.status = data.status; patch.decided_at = new Date().toISOString(); patch.decided_by = context.userId; if (data.status.startsWith("accepted")) patch.presentation_type = data.status === "accepted_oral" ? "oral" : "poster"; }
     if (data.inSouvenir !== undefined) patch.in_souvenir = data.inSouvenir;
     if (data.note !== undefined) patch.organizer_note = data.note || null;

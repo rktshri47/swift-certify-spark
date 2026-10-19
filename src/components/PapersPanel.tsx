@@ -64,7 +64,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 function SettingsCard({ eventId, s, onSaved }: { eventId: string; s: Data["settings"]; onSaved: () => void }) {
-  const [enabled, setEnabled] = useState(s.enabled || true); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
+  const [enabled, setEnabled] = useState<boolean>(s.enabled || !s.deadline); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
   const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload); const [busy, setBusy] = useState(false);
   return <div className="space-y-3 rounded-md border bg-card p-4">
     <h3 className="font-semibold">Abstract submission settings</h3>
