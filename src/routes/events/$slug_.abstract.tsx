@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, FileUp, LoaderCircle, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PublicHeader } from "@/components/PublicHeader";
 import { extractAbstractFromFile, getAbstractStatus, getPaperCall, submitAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
+import { useSessionEmail } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/events/$slug_/abstract")({
   loader: ({ params }) => getPaperCall({ data: { slug: params.slug } }),
@@ -28,18 +29,23 @@ function fileToBase64(f: File): Promise<string> {
 
 function AbstractPage() {
   const call = Route.useLoaderData();
+  const email = useSessionEmail();
   const [mode, setMode] = useState<"submit" | "status">("submit");
   if (!call) return <Shell><p className="text-sm">This event was not found.</p></Shell>;
   const { event, settings, open } = call;
   return <Shell>
-    <Link to="/events/$slug" params={{ slug: event.slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Back to event</Link>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      {email ? <Link to="/dashboard" className="inline-flex items-center gap-1 font-medium text-primary"><ArrowLeft className="size-4" />Back to my dashboard</Link>
+        : <Link to="/events/$slug" params={{ slug: event.slug }} className="inline-flex items-center gap-1 text-muted-foreground"><ArrowLeft className="size-4" />Back to event</Link>}
+      {email && <Link to="/events/$slug" params={{ slug: event.slug }} className="text-muted-foreground underline-offset-2 hover:underline">View event page</Link>}
+    </div>
     <p className="mt-4 text-sm font-semibold text-primary">{event.organizationName}</p>
     <h1 className="font-display text-3xl font-semibold">{event.title}</h1>
     <p className="mt-1 text-muted-foreground">Abstract submission{settings.deadline ? ` · last date ${new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
     <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:max-w-sm">
       {(["submit", "status"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`rounded-md py-1.5 text-sm ${mode === m ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}>{m === "submit" ? "Send abstract" : "Check status"}</button>)}
     </div>
-    <div className="mt-6">{mode === "status" ? <StatusCheck /> : open ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} /> : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>}</div>
+    <div className="mt-6">{mode === "status" ? <StatusCheck /> : open ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} /> : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>}</div>
   </Shell>;
 }
 
@@ -59,7 +65,7 @@ function StatusCheck() {
   </form>;
 }
 
-function SubmitForm({ eventId, tracks, wordLimit, allowAi }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean }) {
+function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean }) {
   const [f, setF] = useState({ title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
   const [co, setCo] = useState<Co[]>([]);
   const [fig, setFig] = useState<File | null>(null);
@@ -99,16 +105,25 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi }: { eventId: string; 
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">We have emailed this to you. Use it with your email to check your status.</p></div>;
+  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">We have emailed this to you. Use it with your email to check your status.</p>{loggedIn && <Button asChild className="mt-4"><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div>;
 
   return <form onSubmit={submit} className="space-y-5">
-    {allowAi && <div className="rounded-md border border-dashed bg-card p-4">
-      <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Have your abstract ready as a file?</p>
-      <p className="mt-1 text-sm text-muted-foreground">Upload Word or PDF and we will fill the form for you. Free for you.</p>
-      <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">{aiBusy ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{aiBusy ? "Reading your file…" : "Upload Word / PDF"}
-        <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} /></label>
-      {aiMsg && <p className="mt-2 text-sm">{aiMsg}</p>}
-    </div>}
+    <div>
+      <p className="text-sm font-semibold">Choose how you want to send your abstract</p>
+      <div className={`mt-2 grid gap-3 ${allowAi ? "sm:grid-cols-2" : ""}`}>
+        {allowAi && <div className="rounded-md border-2 border-primary/40 bg-primary/5 p-4">
+          <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Option 1 · Let AI fill it</p><span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">AI powered</span></div>
+          <p className="mt-1 text-sm text-muted-foreground">Have your abstract as a Word or PDF file? Upload it — our AI reads it and fills the title, authors, institution, abstract and keywords for you. You can check and change everything before sending.</p>
+          <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">{aiBusy ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{aiBusy ? "AI is reading your file…" : "Upload Word / PDF"}
+            <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} /></label>
+          {aiMsg && <p className="mt-2 text-sm">{aiMsg}</p>}
+        </div>}
+        <div className="rounded-md border bg-card p-4">
+          <p className="flex items-center gap-2 font-semibold"><FileText className="size-4 text-primary" />{allowAi ? "Option 2 · " : ""}Type it yourself</p>
+          <p className="mt-1 text-sm text-muted-foreground">Prefer to type or copy-paste? Simply fill the form below step by step.</p>
+        </div>
+      </div>
+    </div>
 
     <fieldset className="space-y-3 rounded-md border bg-card p-4"><legend className="px-1 text-sm font-semibold">Your details</legend>
       <div className="grid gap-3 sm:grid-cols-2">
