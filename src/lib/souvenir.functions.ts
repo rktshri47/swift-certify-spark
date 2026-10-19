@@ -98,6 +98,40 @@ export const polishMessage = createServerFn({ method: "POST" })
     return text ? { ok: true as const, text } : { ok: false as const, message: "AI Polish could not finish. Please try again." };
   });
 
+async function buildSnapshot(db: any, eventId: string, fallbackTitle: string, config: SouvenirConfig, includedIds: string[], items: any[]) {
+    const byId = new Map(items.map((i: any) => [i.id, i.row]));
+    const { data: ev } = await db.from("events").select("title,start_date,venue_name,organizations(name,logo_url)").eq("id", eventId).single();
+    const snapshot = {
+      compiledAt: new Date().toISOString(), config,
+      event: { title: ev?.title ?? fallbackTitle, startDate: ev?.start_date, venue: ev?.venue_name, organizationName: (ev?.organizations as any)?.name ?? "", logoRef: (ev?.organizations as any)?.logo_url ?? null },
+      abstracts: plan.includedIds.map((id) => { const r: any = byId.get(id); return {
+        id, submissionNo: r.submission_no, title: r.title, track: r.track ?? "", type: r.presentation_type,
+        authors: [{ name: r.author_name, affiliation: r.author_affiliation ?? "" }, ...((r.co_authors ?? []) as any[]).map((c) => ({ name: c.name, affiliation: c.affiliation ?? "" }))],
+        abstract: r.abstract_text, keywords: r.keywords ?? [], figureRef: r.figure_path ? `asset:${r.figure_path}` : null, figureCaption: r.figure_caption ?? "" }; }),
+    };
+    return snapshot;
+}
+
+async function signSnapshot(db: any, snap: any) {
+  const urls: Record<string, string> = {};
+  const refs = [snap.event?.logoRef, snap.config?.coverRef, ...(snap.config?.messages ?? []).flatMap((m: any) => [m.photoRef, m.imageRef]), ...(snap.abstracts ?? []).map((a: any) => a.figureRef)];
+  for (const r of refs) { if (r && !urls[r]) { const u = await sign(db, r, 6 * 3600); if (u) urls[r] = u; else if (/^https?:/.test(r)) urls[r] = r; } }
+  return urls;
+}
+
+/* Organizer preview of the book from live data; nothing is charged or published. */
+export const getSouvenirPreview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const { s, items } = await loadState(db, data.eventId);
+    const config = readConfig(s?.souvenir);
+    const plan = souvenirPlan(items, [], config.onlyPaidAuthors, 0);
+    const snapshot = await buildSnapshot(db, data.eventId, event.title, config, plan.includedIds, items);
+    return { snapshot: snapshot as any, urls: await signSnapshot(db, snapshot) };
+  });
+
 /* Final Lock & Compile: freezes a snapshot, charges only abstracts never charged before, and publishes the e-souvenir. */
 export const compileSouvenir = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -114,16 +148,7 @@ export const compileSouvenir = createServerFn({ method: "POST" })
       const { error } = await db.rpc("adjust_wallet", { _org: event.organization_id, _credits: -plan.cost, _reason: `Souvenir: ${plan.newIds.length} abstracts` });
       if (error) return { ok: false as const, message: `This needs ${plan.cost} credits. Please recharge the wallet.` };
     }
-    const byId = new Map(items.map((i: any) => [i.id, i.row]));
-    const { data: ev } = await db.from("events").select("title,start_date,venue_name,organizations(name,logo_url)").eq("id", data.eventId).single();
-    const snapshot = {
-      compiledAt: new Date().toISOString(), config,
-      event: { title: ev?.title ?? event.title, startDate: ev?.start_date, venue: ev?.venue_name, organizationName: (ev?.organizations as any)?.name ?? "", logoRef: (ev?.organizations as any)?.logo_url ?? null },
-      abstracts: plan.includedIds.map((id) => { const r: any = byId.get(id); return {
-        id, submissionNo: r.submission_no, title: r.title, track: r.track ?? "", type: r.presentation_type,
-        authors: [{ name: r.author_name, affiliation: r.author_affiliation ?? "" }, ...((r.co_authors ?? []) as any[]).map((c) => ({ name: c.name, affiliation: c.affiliation ?? "" }))],
-        abstract: r.abstract_text, keywords: r.keywords ?? [], figureRef: r.figure_path ? `asset:${r.figure_path}` : null, figureCaption: r.figure_caption ?? "" }; }),
-    };
+    const snapshot = await buildSnapshot(db, data.eventId, event.title, config, plan.includedIds, items);
     const paid = [...new Set([...(s?.souvenir_paid_ids ?? []), ...plan.newIds])];
     const { error } = await db.from("event_paper_settings").upsert({ event_id: data.eventId, souvenir_snapshot: snapshot as any, souvenir_paid_ids: paid, souvenir_locked_at: new Date().toISOString(), souvenir_published: true });
     if (error) return { ok: false as const, message: "The souvenir could not be saved." };
@@ -150,9 +175,7 @@ export const getPublicSouvenir = createServerFn({ method: "GET" })
     const { data: s } = await db.from("event_paper_settings").select("souvenir_snapshot,souvenir_published").eq("event_id", ev.id).maybeSingle();
     if (!s?.souvenir_published || !s.souvenir_snapshot) return null;
     const snap = s.souvenir_snapshot as any;
-    const urls: Record<string, string> = {};
-    const refs = [snap.event?.logoRef, snap.config?.coverRef, ...(snap.config?.messages ?? []).flatMap((m: any) => [m.photoRef, m.imageRef]), ...(snap.abstracts ?? []).map((a: any) => a.figureRef)];
-    for (const r of refs) { if (r && !urls[r]) { const u = await sign(db, r, 6 * 3600); if (u) urls[r] = u; else if (/^https?:/.test(r)) urls[r] = r; } }
+    const urls = await signSnapshot(db, snap);
     return { snapshot: snap as { compiledAt: string; config: SouvenirConfig; event: { title: string; startDate: string; venue: string | null; organizationName: string; logoRef: string | null };
       abstracts: { id: string; submissionNo: string; title: string; track: string; type: string; authors: { name: string; affiliation: string }[]; abstract: string; keywords: string[]; figureRef: string | null; figureCaption: string }[] }, urls };
   });
