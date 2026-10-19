@@ -131,12 +131,10 @@ export const startRegistration = createServerFn({ method: "POST" })
     const ev0 = eventResult.data;
     const tiers = (Array.isArray(ev0.fee_tiers) ? ev0.fee_tiers : []) as FeeTier[];
     let feeCategory: string | null = null; let feeDue: number | null = null;
+    // Category for slab fees is chosen later on the attendee's dashboard; flat fees are fixed now.
     if (ev0.is_paid) {
-      if (tiers.length) {
-        if (!data.feeCategory || !tiers.some((t) => t.name === data.feeCategory)) return { ok: false as const, message: "Please choose your category." };
-        feeCategory = data.feeCategory;
-      }
-      feeDue = feeFor({ flatFee: ev0.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev0.early_bird_until, category: feeCategory }).amount;
+      if (tiers.length && data.feeCategory && tiers.some((t) => t.name === data.feeCategory)) feeCategory = data.feeCategory;
+      if (!tiers.length || feeCategory) feeDue = feeFor({ flatFee: ev0.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev0.early_bird_until, category: feeCategory }).amount;
     }
     const existingParticipant = await supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).maybeSingle();
     if (existingParticipant.data) return { ok: false as const, message: "This mobile number is already registered for the event." };
@@ -218,7 +216,7 @@ export const resendRegistrationOtp = createServerFn({ method: "POST" })
   });
 
 export const verifyRegistrationOtp = createServerFn({ method: "POST" })
-  .inputValidator((input) => challengeSchema.extend({ code: z.string().regex(/^\d{4}$/) }).parse(input))
+  .inputValidator((input) => challengeSchema.extend({ code: z.string().regex(/^\d{4}$/), password: z.string().min(8).max(72).optional() }).parse(input))
   .handler(async ({ data }) => {
     const pepper = process.env["CERGEMA_OTP_PEPPER"];
     if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
@@ -237,6 +235,8 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
     const tokenBytes = new Uint8Array(5);
     crypto.getRandomValues(tokenBytes);
     const token = Array.from(tokenBytes, (byte) => byte.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
+    const ev = await supabaseAdmin.from("events").select("title,is_paid").eq("id", pending.event_id).maybeSingle();
+    const feeOwed = (pending.fee_due_inr ?? 0) > 0 || (!!ev.data?.is_paid && pending.fee_due_inr == null);
     const { error: participantError } = await supabaseAdmin.from("participants").insert({
       event_id: pending.event_id,
       certificate_id: `CGM-${new Date().getUTCFullYear()}-${token}`,
@@ -247,14 +247,20 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
       organization_or_school: pending.organization_or_school,
       fee_category: pending.fee_category,
       fee_due_inr: pending.fee_due_inr,
-      payment_status: pending.fee_due_inr && pending.fee_due_inr > 0 ? "pending" : "not_required",
+      payment_status: feeOwed ? "pending" : "not_required",
     });
     if (participantError?.code === "23505") return { ok: false as const, message: "This mobile number is already registered for the event." };
     if (participantError) return { ok: false as const, message: "Registration could not be completed. Please try again." };
     await supabaseAdmin.from("otp_challenges").update({ consumed_at: new Date().toISOString() }).eq("id", challenge.id).is("consumed_at", null);
     await supabaseAdmin.from("pending_registrations").delete().eq("id", pending.id);
     const certificateId = `CGM-${new Date().getUTCFullYear()}-${token}`;
-    const ev = await supabaseAdmin.from("events").select("title").eq("id", pending.event_id).maybeSingle();
+    // The OTP just proved the email, so the account is created already confirmed.
+    let account: "created" | "exists" | "none" = "none";
+    if (data.password) {
+      const created = await supabaseAdmin.auth.admin.createUser({ email: pending.email.toLowerCase(), password: data.password, email_confirm: true, user_metadata: { full_name: pending.name_english } });
+      account = created.error ? "exists" : "created";
+      if (created.error && !/already|registered|exists/i.test(created.error.message)) { console.error("account create failed", created.error.message); account = "none"; }
+    }
     await emailBadge(pending.email, pending.name_english, ev.data?.title ?? "your event", certificateId);
-    return { ok: true as const, certificateId, message: "Registration confirmed. Your badge ID has also been emailed to you." };
+    return { ok: true as const, certificateId, account, message: "Registration confirmed. Your badge ID has also been emailed to you." };
   });
