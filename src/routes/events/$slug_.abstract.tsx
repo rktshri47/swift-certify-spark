@@ -139,24 +139,37 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn }: { eventId
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">We have emailed this to you. Use it with your email to check your status.</p>{loggedIn && <Button asChild className="mt-4"><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div>;
+  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}{loggedIn && onDone && <Button variant="outline" onClick={onDone}>See status</Button>}</div></div>;
+
+  if (!choice) return <div>
+    <p className="text-base font-semibold">How would you like to send your abstract?</p>
+    <div className={`mt-3 grid gap-3 ${allowAi ? "sm:grid-cols-2" : ""}`}>
+      <button type="button" onClick={() => setChoice("manual")} className="flex min-h-28 items-start gap-3 rounded-lg border-2 bg-card p-4 text-left transition hover:border-primary">
+        <FileText className="mt-0.5 size-7 shrink-0 text-primary" />
+        <span><span className="block font-semibold">Type or copy-paste</span><span className="mt-1 block text-sm text-muted-foreground">Fill a short form yourself.</span></span>
+      </button>
+      {allowAi && <button type="button" onClick={() => setChoice("ai")} className="flex min-h-28 items-start gap-3 rounded-lg border-2 border-primary/40 bg-primary/5 p-4 text-left transition hover:border-primary">
+        <Sparkles className="mt-0.5 size-7 shrink-0 text-primary" />
+        <span><span className="flex flex-wrap items-center gap-2 font-semibold">Upload Word / PDF<span className="rounded-full bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">AI powered</span></span><span className="mt-1 block text-sm text-muted-foreground">File ready? AI fills the form for you — you just check and send.</span></span>
+      </button>}
+    </div>
+  </div>;
+
+  if (choice === "ai" && !usedAi) return <div className="space-y-4">
+    <button type="button" onClick={() => setChoice(null)} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Change option</button>
+    <label className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 p-6 text-center ${aiBusy ? "pointer-events-none opacity-80" : ""}`}>
+      {aiBusy ? <LoaderCircle className="size-9 animate-spin text-primary" /> : <FileUp className="size-9 text-primary" />}
+      <span className="font-semibold">{aiBusy ? "AI is reading your file…" : "Tap to choose your Word or PDF file"}</span>
+      <span className="text-sm text-muted-foreground">{aiBusy ? "This takes a few seconds." : "Title, authors, abstract and keywords will be filled for you."}</span>
+      <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} />
+    </label>
+    {aiMsg && <p className="text-sm">{aiMsg} <button type="button" className="font-medium text-primary underline" onClick={() => setChoice("manual")}>Type it instead</button></p>}
+  </div>;
 
   return <form onSubmit={submit} className="space-y-5">
-    <div>
-      <p className="text-sm font-semibold">Choose how you want to send your abstract</p>
-      <div className={`mt-2 grid gap-3 ${allowAi ? "sm:grid-cols-2" : ""}`}>
-        {allowAi && <div className="rounded-md border-2 border-primary/40 bg-primary/5 p-4">
-          <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Option 1 · Let AI fill it</p><span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">AI powered</span></div>
-          <p className="mt-1 text-sm text-muted-foreground">Have your abstract as a Word or PDF file? Upload it — our AI reads it and fills the title, authors, institution, abstract and keywords for you. You can check and change everything before sending.</p>
-          <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">{aiBusy ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{aiBusy ? "AI is reading your file…" : "Upload Word / PDF"}
-            <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={aiBusy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void autoFill(x); e.target.value = ""; }} /></label>
-          {aiMsg && <p className="mt-2 text-sm">{aiMsg}</p>}
-        </div>}
-        <div className="rounded-md border bg-card p-4">
-          <p className="flex items-center gap-2 font-semibold"><FileText className="size-4 text-primary" />{allowAi ? "Option 2 · " : ""}Type it yourself</p>
-          <p className="mt-1 text-sm text-muted-foreground">Prefer to type or copy-paste? Simply fill the form below step by step.</p>
-        </div>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <button type="button" onClick={() => { setChoice(null); setUsedAi(false); setAiMsg(""); }} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />Change option</button>
+      {usedAi && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary"><Sparkles className="size-3.5" />Filled by AI — please check and correct</span>}
     </div>
 
     <fieldset className="space-y-3 rounded-md border bg-card p-4"><legend className="px-1 text-sm font-semibold">Your details</legend>
