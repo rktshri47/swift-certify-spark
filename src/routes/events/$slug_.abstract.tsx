@@ -27,12 +27,22 @@ function fileToBase64(f: File): Promise<string> {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
 }
 
+type Mine = Awaited<ReturnType<typeof getMyEventAbstracts>>;
+
 function AbstractPage() {
   const call = Route.useLoaderData();
   const email = useSessionEmail();
-  const [mode, setMode] = useState<"submit" | "status">("submit");
+  const [mine, setMine] = useState<Mine | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [showLookup, setShowLookup] = useState(false);
+  const eventId = call?.event.id;
+  useEffect(() => {
+    if (!email || !eventId) { setMine(null); return; }
+    getMyEventAbstracts({ data: { eventId } }).then(setMine).catch(() => setMine([]));
+  }, [email, eventId]);
   if (!call) return <Shell><p className="text-sm">This event was not found.</p></Shell>;
   const { event, settings, open } = call;
+  const has = !!mine && mine.length > 0;
   return <Shell>
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       {email ? <Link to="/dashboard" className="inline-flex items-center gap-1 font-medium text-primary"><ArrowLeft className="size-4" />Back to my dashboard</Link>
@@ -40,13 +50,37 @@ function AbstractPage() {
       {email && <Link to="/events/$slug" params={{ slug: event.slug }} className="text-muted-foreground underline-offset-2 hover:underline">View event page</Link>}
     </div>
     <p className="mt-4 text-sm font-semibold text-primary">{event.organizationName}</p>
-    <h1 className="font-display text-3xl font-semibold">{event.title}</h1>
-    <p className="mt-1 text-muted-foreground">Abstract submission{settings.deadline ? ` · last date ${new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
-    <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:max-w-sm">
-      {(["submit", "status"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`rounded-md py-1.5 text-sm ${mode === m ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}>{m === "submit" ? "Send abstract" : "Check status"}</button>)}
+    <h1 className="font-display text-2xl font-semibold sm:text-3xl">{event.title}</h1>
+    <p className="mt-1 text-sm text-muted-foreground">Abstract submission{settings.deadline ? ` · last date ${new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</p>
+    <div className="mt-6 space-y-4">
+      {has && mine!.map((a) => <StatusCard key={a.submissionNo} a={a} />)}
+      {(!has || adding) ? (open
+        ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} defaultEmail={email ?? ""}
+            onDone={() => { if (email) getMyEventAbstracts({ data: { eventId: event.id } }).then((r) => { setMine(r); setAdding(false); }).catch(() => {}); }} />
+        : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>)
+        : open && <Button variant="outline" onClick={() => setAdding(true)}><Plus />Send another abstract</Button>}
+      {!email && <div className="pt-2 text-sm">
+        <button type="button" className="text-muted-foreground underline underline-offset-2" onClick={() => setShowLookup((v) => !v)}>Already sent one? Check its status</button>
+        {showLookup && <div className="mt-3"><StatusCheck /></div>}
+      </div>}
     </div>
-    <div className="mt-6">{mode === "status" ? <StatusCheck /> : open ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} /> : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>}</div>
   </Shell>;
+}
+
+function StatusCard({ a }: { a: Mine[number] }) {
+  const ok = a.status.startsWith("accepted"); const bad = a.status === "rejected"; const fix = a.status === "revision_needed";
+  const tone = ok ? "border-primary/50 bg-primary/5" : fix ? "border-accent bg-accent/30" : bad ? "bg-muted" : "bg-card";
+  return <div className={`rounded-lg border-2 p-4 ${tone}`}>
+    <div className="flex items-start gap-3">
+      {ok ? <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-primary" /> : <Clock className="mt-0.5 size-6 shrink-0 text-muted-foreground" />}
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your abstract · {a.submissionNo}</p>
+        <p className="mt-0.5 font-semibold break-words">{a.title}</p>
+        <p className="mt-1 text-sm">Status: <b>{STATUS[a.status] ?? a.status}</b></p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Sent on {new Date(a.submittedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p>
+      </div>
+    </div>
+  </div>;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
