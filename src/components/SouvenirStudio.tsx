@@ -30,8 +30,8 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
   const refresh = () => qc.invalidateQueries({ queryKey: key });
 
   async function upload(file: File, onRef: (ref: string) => void) {
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return toast.error("Use a JPG or PNG picture. For a PDF letter, save it as a picture first.");
-    if (file.size > 5_000_000) return toast.error("Picture is too large (max 5 MB).");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { toast.error("Use a JPG or PNG picture. For a PDF letter, save it as a picture first."); return; }
+    if (file.size > 5_000_000) { toast.error("Picture is too large (max 5 MB)."); return; }
     setBusy("upload");
     try { const r = await uploadSouvenirImage({ data: { eventId, base64: await toB64(file), contentType: file.type as "image/png" } }); if (!r.ok) toast.error(r.message); else { setPreviews((p) => ({ ...p, [r.ref]: r.url })); onRef(r.ref); } }
     catch { toast.error("Upload failed"); } finally { setBusy(""); }
