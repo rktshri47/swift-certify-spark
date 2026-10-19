@@ -36,6 +36,7 @@ import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin/wallet'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
+import { Route as EventsSlugSouvenirRouteImport } from './routes/events/$slug_.souvenir'
 import { Route as AuthenticatedAdminHubEventIdRouteImport } from './routes/_authenticated/admin/hub.$eventId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -178,6 +179,11 @@ const EventsSlugAbstractRoute = EventsSlugAbstractRouteImport.update({
   path: '/events/$slug/abstract',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsSlugSouvenirRoute = EventsSlugSouvenirRouteImport.update({
+  id: '/events/$slug_/souvenir',
+  path: '/events/$slug/souvenir',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminHubEventIdRoute =
   AuthenticatedAdminHubEventIdRouteImport.update({
     id: '/hub/$eventId',
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
+  '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
@@ -239,6 +246,7 @@ export interface FileRoutesByTo {
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
+  '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
@@ -270,6 +278,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug_/abstract': typeof EventsSlugAbstractRoute
+  '/events/$slug_/souvenir': typeof EventsSlugSouvenirRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
 }
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/admin/wallet'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
+    | '/events/$slug/souvenir'
     | '/admin/'
     | '/admin/hub/$eventId'
   fileRoutesByTo: FileRoutesByTo
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/admin/wallet'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
+    | '/events/$slug/souvenir'
     | '/admin'
     | '/admin/hub/$eventId'
   id:
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/wallet'
     | '/embed/events/$slug'
     | '/events/$slug_/abstract'
+    | '/events/$slug_/souvenir'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/hub/$eventId'
   fileRoutesById: FileRoutesById
@@ -379,6 +391,7 @@ export interface RootRouteChildren {
   EventsIndexRoute: typeof EventsIndexRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
   EventsSlugAbstractRoute: typeof EventsSlugAbstractRoute
+  EventsSlugSouvenirRoute: typeof EventsSlugSouvenirRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -572,6 +585,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsSlugAbstractRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$slug_/souvenir': {
+      id: '/events/$slug_/souvenir'
+      path: '/events/$slug/souvenir'
+      fullPath: '/events/$slug/souvenir'
+      preLoaderRoute: typeof EventsSlugSouvenirRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/hub/$eventId': {
       id: '/_authenticated/admin/hub/$eventId'
       path: '/hub/$eventId'
@@ -645,6 +665,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsIndexRoute: EventsIndexRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
   EventsSlugAbstractRoute: EventsSlugAbstractRoute,
+  EventsSlugSouvenirRoute: EventsSlugSouvenirRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

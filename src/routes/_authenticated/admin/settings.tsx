@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; rate: number; packs: Pack[]; languages: string[] };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; rate: number; packs: Pack[]; languages: string[] };
 
 function Row({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; fmt?: (n: number) => string }) {
   return <div className="mt-6"><div className="flex justify-between text-sm"><label>{label}</label><strong>{fmt ? fmt(value) : value.toLocaleString()}</strong></div><Slider value={[value]} onValueChange={(v) => onChange(v[0] ?? value)} min={min} max={max} step={step} className="mt-3" /></div>;
@@ -47,6 +47,10 @@ function SettingsPage() {
       </section>
       <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Welcome AI credits</h2><p className="text-sm text-muted-foreground">Added to a person's first workspace only, so they can try the AI tools. Set 0 to stop.</p>
         <label className="mt-4 block max-w-xs text-sm">Credits for a new user<Input type="number" min={0} max={1000} value={s.welcomeCredits} onChange={(e) => set({ welcomeCredits: Math.min(1000, Math.max(0, Math.round(Number(e.target.value)))) })} /></label>
+      </section>
+      <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Abstracts &amp; souvenir credits</h2><p className="text-sm text-muted-foreground">Taken from the organizer's wallet. Authors never pay.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm">Auto-fill from Word/PDF (credits per file)<Input type="number" min={0} max={1000} value={s.autofillCredits} onChange={(e) => set({ autofillCredits: Math.max(0, Math.round(Number(e.target.value))) })} /></label>
+          <label className="text-sm">Souvenir book (credits per abstract, charged once)<Input type="number" min={0} max={1000} value={s.souvenirCredits} onChange={(e) => set({ souvenirCredits: Math.max(0, Math.round(Number(e.target.value))) })} /></label></div>
       </section>
       <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Default languages</h2><p className="mb-4 text-sm text-muted-foreground">Used for event descriptions and the AI writer everywhere, unless an organization picks its own.</p><LangPickers value={s.languages} onChange={(v) => set({ languages: v })} /></section>
       <section className="mt-6 rounded-md border bg-card p-6"><h2 className="font-semibold">Recharge packs</h2><div className="mt-4 space-y-3">{s.packs.map((p, i) => <div key={i} className="grid grid-cols-[1fr_1fr_1.3fr_auto] items-end gap-2"><label className="text-xs">Price ₹<Input type="number" value={p.amount_inr} onChange={(e) => setPack(i, { amount_inr: Number(e.target.value) })} /></label><label className="text-xs">Credits<Input type="number" value={p.credits} onChange={(e) => setPack(i, { credits: Number(e.target.value) })} /></label><label className="text-xs">Label<Input value={p.bonus_label} maxLength={40} onChange={(e) => setPack(i, { bonus_label: e.target.value })} /></label><Button variant="ghost" size="icon" aria-label="Remove pack" disabled={s.packs.length <= 1} onClick={() => set({ packs: s.packs.filter((_, j) => j !== i) })}><Trash2 /></Button></div>)}</div>

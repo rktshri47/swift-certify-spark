@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { abstractBadge, countWords, AI_EXTRACT_COST } from "./abstract-rules";
+import { abstractBadge, countWords } from "./abstract-rules";
 
 const managerRoles = ["platform_admin", "org_admin", "event_manager"];
 const BUCKET = "certificate-assets";
@@ -10,7 +10,7 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
-async function requirePaperManager(supabase: any, userId: string, eventId: string) {
+export async function requirePaperManager(supabase: any, userId: string, eventId: string) {
   const supabaseAdmin = await admin();
   const [{ data: roles }, { data: contact }, { data: event }] = await Promise.all([
     supabase.from("user_roles").select("role,organization_id").eq("user_id", userId),
@@ -21,6 +21,11 @@ async function requirePaperManager(supabase: any, userId: string, eventId: strin
   const ok = event && contact?.is_active && list.some((r) => r.role === "platform_admin" || (r.organization_id === event.organization_id && managerRoles.includes(r.role)));
   if (!ok) throw new Error("You cannot manage papers for this event.");
   return { supabaseAdmin, event: event! };
+}
+
+export async function creditPrice(db: any, col: "abstract_autofill_credits" | "souvenir_credits_per_abstract", fallback: number): Promise<number> {
+  const { data } = await db.from("platform_settings").select(col).eq("id", "global_config").maybeSingle();
+  const v = Number(data?.[col]); return Number.isFinite(v) && v >= 0 ? v : fallback;
 }
 
 type Settings = { enabled: boolean; deadline: string | null; tracks: string[]; wordLimit: number; allowAiUpload: boolean };
@@ -124,6 +129,7 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     const settings = mapSettings(s);
     if (!settings.enabled || !settings.allowAiUpload || !ev) return { ok: false as const, message: "Auto-fill is not available for this event. Please type your details." };
     const balance = Number((ev.organizations as any)?.wallet_balance_credits ?? 0);
+    const AI_EXTRACT_COST = await creditPrice(db, "abstract_autofill_credits", 2);
     if (balance < AI_EXTRACT_COST) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
@@ -142,7 +148,7 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     const json = await res.json().catch(() => null) as any;
     const raw = String(json?.choices?.[0]?.message?.content ?? "").replace(/^```(json)?|```$/g, "").trim();
     let parsed: any; try { parsed = JSON.parse(raw); } catch { return { ok: false as const, message: "We could not read this file. Please type your details below." }; }
-    await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill" });
+    if (AI_EXTRACT_COST > 0) await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill" });
     const authors = (Array.isArray(parsed.authors) ? parsed.authors : []).map((a: any) => ({ name: String(a?.name ?? "").slice(0, 120), affiliation: String(a?.affiliation ?? "").slice(0, 200), email: String(a?.email ?? "").slice(0, 160) })).filter((a: any) => a.name);
     return { ok: true as const, fields: {
       title: String(parsed.title ?? "").slice(0, 300), abstract: String(parsed.abstract ?? "").slice(0, 6000),
@@ -172,7 +178,7 @@ export const getEventPapers = createServerFn({ method: "GET" })
         participantId: r.participant_id as string | null, registrationId: r.participants?.certificate_id ?? null, paymentStatus: r.participants?.payment_status ?? null, createdAt: r.created_at as string };
       return { ...a, badge: abstractBadge({ ...a, wordLimit: settings.wordLimit }) };
     }));
-    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid }, settings, abstracts: list };
+    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid }, settings, abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
   });
 
 export const savePaperSettings = createServerFn({ method: "POST" })
