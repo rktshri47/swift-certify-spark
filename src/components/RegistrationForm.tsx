@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
-import { CheckCircle2, Eye, EyeOff, LoaderCircle, MailCheck, Smartphone } from "lucide-react";
-import { resendRegistrationOtp, startRegistration, verifyRegistrationOtp } from "@/lib/registration.functions";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useSessionEmail } from "@/hooks/use-session";
+import { CheckCircle2, Eye, LayoutDashboard, EyeOff, LoaderCircle, MailCheck, Smartphone } from "lucide-react";
+import { expressRegister, getMyEventRegistration, resendRegistrationOtp, startRegistration, verifyRegistrationOtp } from "@/lib/registration.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,41 @@ import type { PublicEvent } from "@/lib/cergema.types";
 
 /** Simple sign-up: details + password, one code to email and mobile, then straight to My account. Fee and papers are handled there. */
 export function RegistrationForm({ eventId }: { eventId: string; fee?: PublicEvent["fee"] }) {
+  const email = useSessionEmail();
+  return email ? <SignedInRegistration key={email} eventId={eventId} /> : <GuestRegistrationForm eventId={eventId} />;
+}
+
+/** Signed-in visitor: show "already registered" or a prefilled 1-click registration (no OTP, no password). */
+function SignedInRegistration({ eventId }: { eventId: string }) {
+  const load = useServerFn(getMyEventRegistration); const register = useServerFn(expressRegister);
+  const navigate = useNavigate();
+  const [state, setState] = useState<Awaited<ReturnType<typeof getMyEventRegistration>> | null>(null);
+  const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
+  useEffect(() => { void load({ data: { eventId } }).then(setState).catch(() => setMessage("Could not check your registration.")); }, [eventId]);
+  if (!state) return <div className="flex justify-center py-6 text-muted-foreground"><LoaderCircle className="animate-spin" /></div>;
+  if (state.registered) return <div className="rounded-md bg-primary/10 p-5 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h3 className="mt-3 font-semibold">You are already registered</h3><p className="mt-1 font-mono text-sm font-semibold">{state.registrationId}</p><p className="mt-2 text-sm text-muted-foreground">Your pass, fee and paper submission are in My account.</p><Button asChild className="mt-4 w-full"><Link to="/dashboard"><LayoutDashboard />Open My account</Link></Button></div>;
+  const p = state.profile;
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    const f = new FormData(e.currentTarget);
+    try {
+      const r = await register({ data: { eventId, nameEnglish: String(f.get("nameEnglish")), mobile: String(f.get("mobile")).replace(/[\s()-]/g, ""), organization: String(f.get("organization") ?? "") } });
+      if (r.ok) { void navigate({ to: "/dashboard" }); return; }
+      setMessage(r.message); if ("already" in r) setState({ registered: true, registrationId: "", profile: null });
+    } catch { setMessage("Check your details and try again."); } finally { setBusy(false); }
+  }
+  return <form onSubmit={submit} className="space-y-4">
+    <p className="rounded-md bg-muted p-3 text-sm">Signed in as <strong>{p?.email}</strong>. Check your details and register in one click.</p>
+    <div><Label htmlFor="nameEnglish">Full name</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} defaultValue={p?.name} className="mt-1.5 h-11" /></div>
+    <div><Label htmlFor="mobile">Mobile</Label><Input id="mobile" name="mobile" type="tel" required defaultValue={p?.mobile} className="mt-1.5 h-11" placeholder="+91 98…" /></div>
+    <div><Label htmlFor="organization">School or organization</Label><Input id="organization" name="organization" defaultValue={p?.organization} className="mt-1.5 h-11" /></div>
+    {message && <p role="status" className="text-sm text-destructive">{message}</p>}
+    <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Register now</Button>
+    <p className="text-center text-xs text-muted-foreground">No code or password needed — you are already signed in.</p>
+  </form>;
+}
+
+function GuestRegistrationForm({ eventId }: { eventId: string }) {
   const start = useServerFn(startRegistration); const verify = useServerFn(verifyRegistrationOtp); const resend = useServerFn(resendRegistrationOtp);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [code, setCode] = useState("");
