@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 
+/** Sentinel scope chosen in the switcher by platform admins: all organizations. */
+export const PLATFORM_SCOPE = "platform-all-orgs";
+
 const KEY = "cergema-active-org";
 const EVT = "cergema-active-org-change";
 

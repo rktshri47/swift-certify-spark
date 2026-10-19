@@ -17,31 +17,35 @@ type Abs = Data["abstracts"][number];
 const BADGE = { ready: { dot: "bg-primary", label: "Ready for souvenir" }, attention: { dot: "bg-accent", label: "Needs attention" }, action: { dot: "bg-destructive", label: "Action required" } } as const;
 const STATUS: Record<string, string> = { submitted: "New", accepted_oral: "Accepted · Oral", accepted_poster: "Accepted · Poster", revision_needed: "Correction asked", rejected: "Not selected" };
 
-export function PapersPanel({ eventId }: { eventId: string }) {
+export function PaperSettingsSection({ eventId }: { eventId: string }) {
+  const key = ["event-papers", eventId];
+  const q = useQuery({ queryKey: key, queryFn: () => getEventPapers({ data: { eventId } }) });
+  const qc = useQueryClient();
+  if (q.isLoading || !q.data) return null;
+  return <SettingsCard key={JSON.stringify(q.data.settings)} eventId={eventId} s={q.data.settings} cost={q.data.autofillCredits} onSaved={() => { void qc.invalidateQueries({ queryKey: key }); }} />;
+}
+
+export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOpenSettings?: () => void }) {
   const key = ["event-papers", eventId];
   const q = useQuery({ queryKey: key, queryFn: () => getEventPapers({ data: { eventId } }) });
   const qc = useQueryClient(); const refresh = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["souvenir", eventId] }); };
-  const [filter, setFilter] = useState("all"); const [search, setSearch] = useState(""); const [showSettings, setShowSettings] = useState(false); const [view, setView] = useState<"abstracts" | "souvenir">("abstracts");
+  const [filter, setFilter] = useState("all"); const [search, setSearch] = useState("");
   if (q.isLoading) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading papers…</p>;
   if (q.isError || !q.data) return <p className="text-sm text-destructive">Papers could not be loaded.</p>;
   const d = q.data; const list = d.abstracts;
   const accepted = list.filter((a) => a.status.startsWith("accepted"));
-  const souvenir = accepted.filter((a) => a.inSouvenir);
-  const ready = souvenir.filter((a) => a.badge.badge === "ready").length;
   const shown = list.filter((a) => (filter === "all" || (filter === "new" ? a.status === "submitted" : filter === "accepted" ? a.status.startsWith("accepted") : filter === a.badge.badge))
     && (!search || `${a.title} ${a.authorName} ${a.submissionNo}`.toLowerCase().includes(search.toLowerCase())));
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}/abstract` : "";
 
   return <div className="space-y-4">
-    <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:max-w-xs">
-      {(["abstracts", "souvenir"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`rounded-md py-1.5 text-sm ${view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}>{v === "abstracts" ? `Abstracts (${list.length})` : "Souvenir book"}</button>)}
-    </div>
-    {view === "souvenir" ? <SouvenirStudio eventId={eventId} /> : <>
-    {(!d.settings.enabled || showSettings) ? <SettingsCard eventId={eventId} s={d.settings} cost={d.autofillCredits} onSaved={() => { setShowSettings(false); void refresh(); }} />
+    {!d.settings.enabled ? <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
+        <span className="flex-1">Paper submission is off for this event. Turn it on in Settings.</span>
+        {onOpenSettings && <Button size="sm" onClick={onOpenSettings}><Pencil />Open Settings</Button>}</div>
       : <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
         <span className="font-medium">Submission link:</span><code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs">{link}</code>
         <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy</Button>
-        <Button size="sm" variant="ghost" onClick={() => setShowSettings(true)}><Pencil />Settings</Button></div>}
+        {onOpenSettings && <Button size="sm" variant="ghost" onClick={onOpenSettings}><Pencil />Rules</Button>}</div>}
 
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       <Stat label="Received" value={list.length} /><Stat label="Accepted" value={accepted.length} />
@@ -55,7 +59,12 @@ export function PapersPanel({ eventId }: { eventId: string }) {
 
     {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No abstracts yet. Share the submission link with authors."}</p>
       : <ul className="space-y-3">{shown.map((a) => <AbstractCard key={a.id} a={a} eventId={eventId} isPaid={d.event.isPaid} wordLimit={d.settings.wordLimit} onChange={refresh} />)}</ul>}
-    </>}
+
+    <section className="space-y-3 border-t pt-5">
+      <div><h3 className="font-display text-lg font-semibold">Souvenir book</h3>
+        <p className="text-sm text-muted-foreground">Made from the accepted papers above. Add messages, check the preview, then lock and publish.</p></div>
+      <SouvenirStudio eventId={eventId} />
+    </section>
   </div>;
 }
 
@@ -66,17 +75,22 @@ function Stat({ label, value }: { label: string; value: number }) {
 function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data["settings"]; cost: number; onSaved: () => void }) {
   const [enabled, setEnabled] = useState<boolean>(s.enabled || !s.deadline); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
   const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload); const [busy, setBusy] = useState(false);
-  return <div className="space-y-3 rounded-md border bg-card p-4">
-    <h3 className="font-semibold">Abstract submission settings</h3>
-    <label className="flex items-center justify-between gap-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+  return <details className="rounded-md border bg-card p-5" open={s.enabled}>
+    <summary className="cursor-pointer font-semibold">Abstract & paper submission settings (optional)</summary>
+    <p className="mt-1 text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event.</p>
+    <div className="mt-4 space-y-3">
+    <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+    {enabled && <>
     <div className="grid gap-3 sm:grid-cols-2">
       <div><Label>Last date</Label><Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></div>
       <div><Label>Word limit</Label><Input type="number" min={100} max={1000} value={limit} onChange={(e) => setLimit(Number(e.target.value) || 300)} /></div>
     </div>
     <div><Label>Themes (one per line, optional)</Label><Textarea rows={4} value={tracks} onChange={(e) => setTracks(e.target.value)} placeholder={"Physics\nEnvironment\nInformation Technology"} /></div>
     <label className="flex items-center justify-between gap-3 text-sm"><span>Let authors upload Word/PDF to fill the form automatically<span className="block text-xs text-muted-foreground">Uses {cost} credits per file from your wallet. Free for authors.</span></span><Switch checked={ai} onCheckedChange={setAi} /></label>
-    <Button disabled={busy} onClick={async () => { setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>
-  </div>;
+    </>}
+    <Button type="button" variant="outline" disabled={busy} onClick={async () => { setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Paper settings saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save paper settings</Button>
+    </div>
+  </details>;
 }
 
 function AbstractCard({ a, eventId, isPaid, wordLimit, onChange }: { a: Abs; eventId: string; isPaid: boolean; wordLimit: number; onChange: () => void }) {

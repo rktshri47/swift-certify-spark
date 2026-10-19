@@ -95,3 +95,34 @@ export const setOrganizationVerified = createServerFn({ method: "POST" }).middle
     await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_verified_changed", performed_by: context.userId, metadata: data } as any);
     return { ok: true };
   });
+
+export const getPlatformOverview = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const s = await requirePlatformAdmin(context);
+  const db = s.supabaseAdmin;
+  const month = monthStartIST();
+  const now = new Date().toISOString();
+  const head = { count: "exact" as const, head: true };
+  const [orgs, events, live, people, certsMonth, certsAll, leads, recharges, audit] = await Promise.all([
+    db.from("organizations").select("id,name,tier,wallet_balance_credits,is_verified,created_at").order("created_at", { ascending: false }),
+    db.from("events").select("id", head),
+    db.from("events").select("id", head).eq("is_published", true).eq("is_completed", false).lte("start_date", now),
+    db.from("participants").select("id", head),
+    db.from("participants").select("id", head).gte("certificate_issued_at", month),
+    db.from("participants").select("id", head).not("certificate_issued_at", "is", null),
+    db.from("enterprise_enquiries").select("id,institution_name,contact_name,status,created_at").eq("status", "new").order("created_at", { ascending: false }).limit(5),
+    db.from("wallet_transactions").select("amount_minor").eq("transaction_type", "recharge").gte("created_at", month),
+    db.from("audit_logs").select("id,action,created_at,organization_id").order("created_at", { ascending: false }).limit(8),
+  ]);
+  const list = orgs.data ?? [];
+  const tiers: Record<string, number> = {};
+  for (const o of list) tiers[o.tier] = (tiers[o.tier] ?? 0) + 1;
+  const revenueInr = Math.round((recharges.data ?? []).reduce((a, r) => a + (r.amount_minor ?? 0), 0) / 100);
+  return {
+    orgCount: list.length, tiers, eventCount: events.count ?? 0, liveEvents: live.count ?? 0, participants: people.count ?? 0,
+    certsMonth: certsMonth.count ?? 0, certsAll: certsAll.count ?? 0, revenueInr,
+    lowBalance: list.filter((o) => Number(o.wallet_balance_credits) < 20).slice(0, 5).map((o) => ({ id: o.id, name: o.name, balance: Number(o.wallet_balance_credits) })),
+    unverified: list.filter((o) => !o.is_verified).length,
+    recentOrgs: list.slice(0, 5).map((o) => ({ id: o.id, name: o.name, tier: o.tier, createdAt: o.created_at })),
+    leads: leads.data ?? [], audit: audit.data ?? [],
+  };
+});
