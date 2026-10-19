@@ -216,9 +216,12 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { typoWindowUntil } = await import("./typo-window");
     const { data } = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name))")
+      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
       .order("created_at", { ascending: false }).limit(200);
+    const eventIds = [...new Set((data ?? []).map((p) => p.event_id))];
+    const { data: paperRows } = eventIds.length ? await supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds) : { data: [] };
+    const papersOpen = new Set((paperRows ?? []).filter((s) => s.enabled && (!s.deadline || new Date(s.deadline) > new Date())).map((s) => s.event_id));
     const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
@@ -226,7 +229,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
       checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
       correctionUntil: p.events.is_completed && p.checkin_status
         ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
-      allowPapers: Boolean((p.events.event_page_content as { allow_papers?: boolean } | null)?.allow_papers),
+      allowPapers: papersOpen.has(p.event_id) || Boolean((p.events.event_page_content as { allow_papers?: boolean } | null)?.allow_papers),
       role: p.participant_role, roleDetail: p.role_detail,
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
       isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0),
@@ -341,4 +344,25 @@ export const setMyFeeCategory = createServerFn({ method: "POST" })
     const upd = await supabaseAdmin.from("participants").update({ fee_category: data.category, fee_due_inr: amount, payment_status: amount > 0 ? "pending" : "not_required" }).eq("id", data.participantId).eq("payment_status", "pending");
     if (upd.error) return { ok: false as const, message: "Could not save. Please try again." };
     return { ok: true as const, amount };
+  });
+
+/** Demo payment: marks the attendee's pending fee as paid without real money, until a real gateway is connected. */
+export const payMyFeeDemo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const p = await supabaseAdmin.from("participants").select("email,payment_status,fee_due_inr,fee_category,event_id,events!inner(fee_tiers,organization_id)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
+    if (p.data.payment_status !== "pending") return { ok: false as const, message: "Your fee is already settled." };
+    const tiers = Array.isArray(p.data.events.fee_tiers) ? p.data.events.fee_tiers : [];
+    if (tiers.length && !p.data.fee_category) return { ok: false as const, message: "Please choose your category first." };
+    const amount = Number(p.data.fee_due_inr ?? 0);
+    const b = new Uint8Array(4); crypto.getRandomValues(b);
+    const reference = `DEMO-${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+    const upd = await supabaseAdmin.from("participants").update({ payment_status: "paid", amount_paid_inr: amount, payment_reference: reference }).eq("id", data.participantId).eq("payment_status", "pending");
+    if (upd.error) return { ok: false as const, message: "Payment could not be recorded. Please try again." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "fee_paid_demo", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, amount, reference } });
+    return { ok: true as const, amount, reference };
   });
