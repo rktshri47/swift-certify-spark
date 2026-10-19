@@ -8,7 +8,7 @@ import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cancelMyRegistration, setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, setMyPaperTitle, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
+import { cancelMyRegistration, setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
