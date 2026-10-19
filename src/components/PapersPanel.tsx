@@ -32,7 +32,7 @@ export function PapersPanel({ eventId }: { eventId: string }) {
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}/abstract` : "";
 
   return <div className="space-y-4">
-    {(!d.settings.enabled || showSettings) ? <SettingsCard eventId={eventId} s={d.settings} onSaved={() => { setShowSettings(false); void refresh(); }} />
+    {(!d.settings.enabled || showSettings) ? <SettingsCard eventId={eventId} s={d.settings} cost={d.autofillCredits} onSaved={() => { setShowSettings(false); void refresh(); }} />
       : <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
         <span className="font-medium">Submission link:</span><code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs">{link}</code>
         <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy</Button>
@@ -63,7 +63,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return <div className="rounded-md border bg-card px-2.5 py-2"><p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>;
 }
 
-function SettingsCard({ eventId, s, onSaved }: { eventId: string; s: Data["settings"]; onSaved: () => void }) {
+function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data["settings"]; cost: number; onSaved: () => void }) {
   const [enabled, setEnabled] = useState<boolean>(s.enabled || !s.deadline); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
   const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload); const [busy, setBusy] = useState(false);
   return <div className="space-y-3 rounded-md border bg-card p-4">
@@ -74,7 +74,7 @@ function SettingsCard({ eventId, s, onSaved }: { eventId: string; s: Data["setti
       <div><Label>Word limit</Label><Input type="number" min={100} max={1000} value={limit} onChange={(e) => setLimit(Number(e.target.value) || 300)} /></div>
     </div>
     <div><Label>Themes (one per line, optional)</Label><Textarea rows={4} value={tracks} onChange={(e) => setTracks(e.target.value)} placeholder={"Physics\nEnvironment\nInformation Technology"} /></div>
-    <label className="flex items-center justify-between gap-3 text-sm"><span>Let authors upload Word/PDF to fill the form automatically<span className="block text-xs text-muted-foreground">Uses 2 credits per file from your wallet. Free for authors.</span></span><Switch checked={ai} onCheckedChange={setAi} /></label>
+    <label className="flex items-center justify-between gap-3 text-sm"><span>Let authors upload Word/PDF to fill the form automatically<span className="block text-xs text-muted-foreground">Uses {cost} credits per file from your wallet. Free for authors.</span></span><Switch checked={ai} onCheckedChange={setAi} /></label>
     <Button disabled={busy} onClick={async () => { setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>
   </div>;
 }

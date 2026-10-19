@@ -1,6 +1,4 @@
 // Shared, browser-safe rules for abstracts (used by the form, the organizer desk and the server).
-export const AI_EXTRACT_COST = 2;
-
 export function countWords(text: string): number {
   const t = text.trim();
   return t ? t.split(/\s+/).length : 0;
