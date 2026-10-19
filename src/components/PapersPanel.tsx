@@ -75,17 +75,22 @@ function Stat({ label, value }: { label: string; value: number }) {
 function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data["settings"]; cost: number; onSaved: () => void }) {
   const [enabled, setEnabled] = useState<boolean>(s.enabled || !s.deadline); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
   const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload); const [busy, setBusy] = useState(false);
-  return <div className="space-y-3 rounded-md border bg-card p-4">
-    <h3 className="font-semibold">Abstract submission settings</h3>
-    <label className="flex items-center justify-between gap-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+  return <details className="rounded-md border bg-card p-5" open={s.enabled}>
+    <summary className="cursor-pointer font-semibold">Abstract & paper submission settings (optional)</summary>
+    <p className="mt-1 text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event.</p>
+    <div className="mt-4 space-y-3">
+    <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+    {enabled && <>
     <div className="grid gap-3 sm:grid-cols-2">
       <div><Label>Last date</Label><Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></div>
       <div><Label>Word limit</Label><Input type="number" min={100} max={1000} value={limit} onChange={(e) => setLimit(Number(e.target.value) || 300)} /></div>
     </div>
     <div><Label>Themes (one per line, optional)</Label><Textarea rows={4} value={tracks} onChange={(e) => setTracks(e.target.value)} placeholder={"Physics\nEnvironment\nInformation Technology"} /></div>
     <label className="flex items-center justify-between gap-3 text-sm"><span>Let authors upload Word/PDF to fill the form automatically<span className="block text-xs text-muted-foreground">Uses {cost} credits per file from your wallet. Free for authors.</span></span><Switch checked={ai} onCheckedChange={setAi} /></label>
-    <Button disabled={busy} onClick={async () => { setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save</Button>
-  </div>;
+    </>}
+    <Button type="button" variant="outline" disabled={busy} onClick={async () => { setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Paper settings saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save paper settings</Button>
+    </div>
+  </details>;
 }
 
 function AbstractCard({ a, eventId, isPaid, wordLimit, onChange }: { a: Abs; eventId: string; isPaid: boolean; wordLimit: number; onChange: () => void }) {
