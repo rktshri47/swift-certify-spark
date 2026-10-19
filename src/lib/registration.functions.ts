@@ -136,8 +136,12 @@ export const startRegistration = createServerFn({ method: "POST" })
       if (tiers.length && data.feeCategory && tiers.some((t) => t.name === data.feeCategory)) feeCategory = data.feeCategory;
       if (!tiers.length || feeCategory) feeDue = feeFor({ flatFee: ev0.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev0.early_bird_until, category: feeCategory }).amount;
     }
-    const existingParticipant = await supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).maybeSingle();
-    if (existingParticipant.data) return { ok: false as const, message: "This mobile number is already registered for the event." };
+    const emailLike = data.email.toLowerCase().replace(/[%_\\]/g, "\\$&");
+    const [byMobile, byEmail] = await Promise.all([
+      supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).limit(1),
+      supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).ilike("email", emailLike).limit(1),
+    ]);
+    if (byMobile.data?.length || byEmail.data?.length) return { ok: false as const, alreadyRegistered: true as const, message: "You are already registered for this event. Please sign in with your email and password to see your pass, fee and next steps." };
 
     const existingPending = await supabaseAdmin.from("pending_registrations").select("id,expires_at").eq("event_id", data.eventId).eq("mobile_number", data.mobile).maybeSingle();
     if (existingPending.data) {
@@ -216,7 +220,7 @@ export const resendRegistrationOtp = createServerFn({ method: "POST" })
   });
 
 export const verifyRegistrationOtp = createServerFn({ method: "POST" })
-  .inputValidator((input) => challengeSchema.extend({ code: z.string().regex(/^\d{4}$/), password: z.string().min(8).max(72).optional() }).parse(input))
+  .inputValidator((input) => challengeSchema.extend({ code: z.string().regex(/^\d{4}$/), password: z.string().min(6).max(72).optional() }).parse(input))
   .handler(async ({ data }) => {
     const pepper = process.env["CERGEMA_OTP_PEPPER"];
     if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
