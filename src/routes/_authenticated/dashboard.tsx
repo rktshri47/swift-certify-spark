@@ -13,10 +13,9 @@ import type { CertificateTemplate } from "@/lib/certificate-template";
 import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
 import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDialogs";
-import { setActiveOrgId } from "@/hooks/use-active-org";
+import { PLATFORM_SCOPE, setActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { AccountPhoto } from "@/components/AccountPhoto";
-import { PlatformCockpit } from "@/components/PlatformCockpit";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -53,6 +52,7 @@ function Dashboard() {
   const upcoming = regs.filter((r) => !r.isCompleted);
   const past = regs.filter((r) => r.isCompleted);
   const isStaff = (data?.roles.length ?? 0) > 0;
+  const isPlatformAdmin = data?.roles.some((r) => r.role === "platform_admin") ?? false;
   const ownsWorkspace = data?.roles.some((r) => r.role === "org_admin" || r.role === "platform_admin") ?? false;
   const [startWs, setStartWs] = useState(false);
 
@@ -69,12 +69,13 @@ function Dashboard() {
         {[{ l: "Upcoming", v: upcoming.length }, { l: "Attended", v: regs.filter((r) => r.checkedIn).length }, { l: "Certificates", v: regs.filter((r) => r.issued).length }].map((s) => <div key={s.l} className="rounded-md border p-3"><p className="text-2xl font-semibold">{s.v}</p><p className="text-xs text-muted-foreground">{s.l}</p></div>)}
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
-        {isStaff && <Button asChild><Link to="/admin"><Building2 />Open staff workspace</Link></Button>}
+        {isPlatformAdmin ? <Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button>
+          : isStaff && <Button asChild><Link to="/admin"><Building2 />Open staff workspace</Link></Button>}
         <Button variant="outline" onClick={() => void signOut()}><LogOut />Sign out</Button>
       </div>
+      {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
     </section>
 
-    {data && !cert && data.roles.some((r) => r.role === "platform_admin") && <PlatformCockpit />}
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
     {data && ownsWorkspace && !cert && <div className="mt-4 flex justify-end"><Button size="sm" variant="outline" onClick={() => setStartWs(true)}><Plus />Create another organization</Button></div>}
     {data && isStaff && !cert && <HostedEvents />}
