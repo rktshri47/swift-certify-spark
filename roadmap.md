@@ -34,4 +34,4 @@
 
 - [x] Free plan: "Powered by CerGeMA · A Mangal Hands Initiative" on certificates & passes (hidden on paid plans)
 - [ ] Pro: copy embed code for college website
-- [ ] Pro: multiple coordinators gating
+- [x] Pro: team invitations (email + WhatsApp link) for coordinators and volunteers
