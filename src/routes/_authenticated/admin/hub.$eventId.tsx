@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UpgradeDialog } from "@/components/OrgDialogs";
+import { QuotaBanner } from "@/components/QuotaBanner";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
 import { RosterPanel } from "@/components/RosterPanel";
@@ -106,6 +107,7 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
       <Stat label="Certificates issued" value={String(s.certificates)} />
       {d.event.isPaid ? <button onClick={onAccounts} className="text-left"><Stat label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <Stat label="Fee" value="Free event" />}
     </div>
+    <QuotaBanner org={{ id: d.event.organizationId, name: d.event.organizationName }} q={d.quota} canManage />
     <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.</p></Card>
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title="Registrations by day">{s.byDay.length === 0 ? <Empty /> : <Columns items={s.byDay.slice(-14).map((b) => ({ label: new Date(b.key).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), value: b.count }))} />}</Card>

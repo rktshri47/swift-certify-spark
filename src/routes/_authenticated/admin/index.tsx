@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { PlatformCockpit } from "@/components/PlatformCockpit";
+import { QuotaBanner } from "@/components/QuotaBanner";
 import { ArrowRight, BadgeCheck, CalendarDays, Plus, QrCode, UsersRound, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
@@ -39,6 +40,7 @@ function Dashboard() {
       </div>
     </div>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
+      <div className="mt-6"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>
       <section className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="col-span-2 rounded-md border bg-card p-4 md:col-span-4"><div className="flex items-center gap-2"><CalendarDays className="size-4 text-primary" /><p className="text-sm font-semibold">Events</p></div>
           <div className="mt-3 grid grid-cols-4 gap-2 text-center">{[["Total", d.totalEvents], ["Live", d.live], ["Upcoming", d.upcoming], ["Completed", d.completed]].map(([l, v]) => <div key={l as string} className="rounded-md bg-muted/60 py-2"><p className="text-2xl font-semibold">{(v as number).toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}</div></div>
