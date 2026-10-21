@@ -6,7 +6,7 @@ import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type Certi
 import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean };
 
 async function loadImage(src: string) {
   const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode(); return img;
@@ -61,6 +61,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.textAlign = "left"; ctx.fillText(`ID ${participant.certificateId}`, 90 * k, H - 22 * k);
   ctx.textAlign = "right"; ctx.font = `${11 * k}px monospace`;
   ctx.fillText(`SHA-256 ${participant.hash}`, W - 90 * k, H - 22 * k);
+  if (participant.poweredBy) { ctx.textAlign = "center"; ctx.font = `500 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.muted ?? "#55635c"; ctx.globalAlpha = 0.8; ctx.fillText("Powered by CerGeMA · A Mangal Hands Initiative", W / 2, H - 48 * k); ctx.globalAlpha = 1; }
 }
 
 export function CertificateRenderer({ participant, template, preview, onPick }: {

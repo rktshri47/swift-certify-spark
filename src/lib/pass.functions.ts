@@ -9,7 +9,7 @@ export const getEntryPass = createServerFn({ method: "GET" })
     const { signRefs } = await import("./template-assets.server");
     const { data: p } = await supabaseAdmin
       .from("participants")
-      .select("certificate_id,name_english,name_devanagari,organization_or_school,designation_or_grade,participant_role,role_detail,photo_url,checkin_status,events!inner(title,slug,start_date,end_date,venue_name,is_published,sponsors,organizations!inner(name,logo_url))")
+      .select("certificate_id,name_english,name_devanagari,organization_or_school,designation_or_grade,participant_role,role_detail,photo_url,checkin_status,events!inner(title,slug,start_date,end_date,venue_name,is_published,sponsors,organizations!inner(name,logo_url,tier))")
       .eq("certificate_id", data.id.toUpperCase())
       .maybeSingle();
     if (!p || !p.events.is_published) return null;
@@ -35,6 +35,7 @@ export const getEntryPass = createServerFn({ method: "GET" })
       venue: p.events.venue_name,
       orgName: p.events.organizations.name,
       orgLogo: sign(p.events.organizations.logo_url),
+      poweredBy: p.events.organizations.tier === "free_community",
       partners,
     };
   });
