@@ -171,7 +171,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,
         completed: statuses.filter((s) => s === "completed").length,
-        registered, checkedIn, certificates,
+        registered, checkedIn, certificates, quota: await orgQuotaStatus(db, org.id),
         recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
       },
     };
@@ -1034,6 +1034,7 @@ export const getEventReport = createServerFn({ method: "GET" })
     return {
       event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
+      quota: await orgQuotaStatus(scope.supabaseAdmin, event.organization_id),
       rows, collectors,
     };
   });
