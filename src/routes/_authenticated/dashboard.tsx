@@ -71,7 +71,6 @@ function Dashboard() {
       <div className="mt-5 flex flex-wrap gap-2">
         {isPlatformAdmin ? <Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button>
           : isStaff && <Button asChild><Link to="/admin"><Building2 />Open staff workspace</Link></Button>}
-        <Button variant="outline" onClick={() => void signOut()}><LogOut />Sign out</Button>
       </div>
       {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
     </section>
