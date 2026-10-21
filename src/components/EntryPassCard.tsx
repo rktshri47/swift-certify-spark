@@ -7,7 +7,7 @@ export type PassData = {
   registrationId: string; name: string; nameLocal: string | null; organization: string | null; designation: string | null;
   role: string; roleDetail: string | null; photoUrl: string | null; checkedIn: boolean;
   eventTitle: string; startDate: string; endDate: string; venue: string | null; orgName: string; orgLogo: string | null;
-  partners?: PassPartner[];
+  partners?: PassPartner[]; poweredBy?: boolean;
 };
 
 const when = (s: string, e: string) => {
@@ -68,6 +68,7 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
       <p>• Show this pass and a photo ID at the gate.</p>
       <p>• Valid for one person only. Not transferable.</p>
       <p>• Scan at the gate is needed to get your certificate.</p>
+      {pass.poweredBy && <p className="mt-1 border-t pt-1 text-center tracking-wide">Powered by CerGeMA · A Mangal Hands Initiative</p>}
     </footer>
   </article>;
 });

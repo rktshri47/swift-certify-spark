@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, Award, BadgeCheck, CalendarDays, Copy, Download, FileText, IndianRupee, LayoutDashboard, LoaderCircle, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
+import { ArrowLeft, Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { UpgradeDialog } from "@/components/OrgDialogs";
+import { QuotaBanner } from "@/components/QuotaBanner";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
 import { RosterPanel } from "@/components/RosterPanel";
@@ -105,6 +107,7 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
       <Stat label="Certificates issued" value={String(s.certificates)} />
       {d.event.isPaid ? <button onClick={onAccounts} className="text-left"><Stat label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <Stat label="Fee" value="Free event" />}
     </div>
+    <QuotaBanner org={{ id: d.event.organizationId, name: d.event.organizationName }} q={d.quota} canManage />
     <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.</p></Card>
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title="Registrations by day">{s.byDay.length === 0 ? <Empty /> : <Columns items={s.byDay.slice(-14).map((b) => ({ label: new Date(b.key).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), value: b.count }))} />}</Card>
@@ -114,7 +117,24 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
       <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs">{link}</code>
         <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy"}</Button></div>
     </Card>
+    <EmbedCard d={d} />
   </section>;
+}
+
+function EmbedCard({ d }: { d: Report }) {
+  const [open, setOpen] = useState(false); const [copied, setCopied] = useState(false); const [upgrade, setUpgrade] = useState(false);
+  const src = typeof window !== "undefined" ? `${window.location.origin}/embed/events/${d.event.slug}` : "";
+  const code = `<iframe src="${src}" width="100%" height="800" style="border:none;max-width:100%;border-radius:8px" title="${d.event.title.replace(/"/g, "&quot;")} - Registration" loading="lazy"></iframe>`;
+  return <Card title="Put the registration form on your website">
+    {!d.canEmbed ? <div className="space-y-2"><p className="text-sm text-muted-foreground"><Lock className="mr-1 inline size-4" />Show this event's registration form directly on your college website. This is part of the <b>Institutional Pro</b> plan.</p>
+      <Button size="sm" onClick={() => setUpgrade(true)}>Upgrade to Pro</Button>
+      {upgrade && <UpgradeDialog org={{ id: d.event.organizationId, name: d.event.organizationName, tier: d.event.tier }} onClose={() => setUpgrade(false)} />}</div>
+    : !open ? <div className="space-y-2"><p className="text-sm text-muted-foreground">Get a ready code your website team can paste into any page (WordPress, Google Sites or your own site).</p><Button size="sm" variant="outline" onClick={() => setOpen(true)}><Code2 />Get website code</Button></div>
+    : <div className="space-y-3"><textarea readOnly value={code} rows={4} className="w-full rounded-md border bg-muted p-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+      <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => { void navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy code"}</Button>
+        <Button size="sm" variant="outline" asChild><a href={src} target="_blank" rel="noopener noreferrer"><ExternalLink />Preview form</a></Button></div>
+      <p className="text-xs text-muted-foreground">How to use: open the page on your website in edit mode, add an "HTML" or "Custom code" block, and paste this code. Registrations will appear here automatically.</p></div>}
+  </Card>;
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
