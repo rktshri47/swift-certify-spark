@@ -14,6 +14,24 @@ type StaffContext = {
 };
 
 type StaffRoleRow = Database["public"]["Tables"]["user_roles"]["Row"];
+
+/** Monthly free-certificate status of one organization, from SuperAdmin plan settings + any special limit. */
+async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string) {
+  const { effectiveQuota, istMonthStart, quotaState } = await import("./quota");
+  const [{ data: o }, { data: s }] = await Promise.all([
+    db.from("organizations").select("tier,custom_certificate_quota,wallet_balance_credits").eq("id", orgId).maybeSingle(),
+    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota").eq("id", "global_config").maybeSingle(),
+  ]);
+  const tier = (o?.tier ?? "free_community") as "free_community" | "pay_per_event" | "institutional_pro" | "enterprise";
+  const quota = effectiveQuota(tier, o?.custom_certificate_quota ?? null, {
+    free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0,
+    institutional_pro: s?.default_institutional_pro_quota ?? 0, enterprise: s?.default_enterprise_quota ?? 0,
+  });
+  const { count } = await db.from("participants").select("id,events!inner(organization_id)", { count: "exact", head: true })
+    .eq("events.organization_id", orgId).gte("certificate_issued_at", istMonthStart().toISOString());
+  const used = count ?? 0; const walletCredits = o?.wallet_balance_credits ?? 0;
+  return { tier, quota, used, walletCredits, state: quotaState(quota, used, walletCredits) };
+}
 type StaffRole = Database["public"]["Enums"]["app_role"];
 
 const assignStaffSchema = z.object({
