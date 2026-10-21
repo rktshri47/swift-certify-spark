@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelMyRegistration, setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
-import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
 import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDialogs";
 import { PLATFORM_SCOPE, setActiveOrgId } from "@/hooks/use-active-org";
@@ -34,7 +33,6 @@ const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numer
 function Dashboard() {
   const fetchAccount = useServerFn(getMyAccount);
   const open = useServerFn(openMyCertificate);
-  const signOut = useSignOut();
   const q = useQuery({ queryKey: ["my-account"], queryFn: () => fetchAccount() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
@@ -71,7 +69,6 @@ function Dashboard() {
       <div className="mt-5 flex flex-wrap gap-2">
         {isPlatformAdmin ? <Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button>
           : isStaff && <Button asChild><Link to="/admin"><Building2 />Open staff workspace</Link></Button>}
-        <Button variant="outline" onClick={() => void signOut()}><LogOut />Sign out</Button>
       </div>
       {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
     </section>
