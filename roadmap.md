@@ -31,3 +31,7 @@
   - [x] Abstract submission page (type or Word/PDF auto-fill), status check, organizer Papers tab with green/yellow/red badges, accept/reject emails, add-to-participants as presenter
   - [x] Souvenir front pages (messages, committee, AI polish) and Final Lock & Compile with one-time credit charge
   - [x] Print-ready A4 souvenir PDF + online e-souvenir on event page
+
+- [x] Free plan: "Powered by CerGeMA · A Mangal Hands Initiative" on certificates & passes (hidden on paid plans)
+- [ ] Pro: copy embed code for college website
+- [ ] Pro: multiple coordinators gating
