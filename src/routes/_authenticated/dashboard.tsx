@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelMyRegistration, setMyFeeCategory, payMyFeeDemo, correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
-import { useSignOut } from "@/hooks/use-session";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
 import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDialogs";
 import { PLATFORM_SCOPE, setActiveOrgId } from "@/hooks/use-active-org";
