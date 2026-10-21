@@ -23,7 +23,7 @@ const assignStaffSchema = z.object({
   organizationId: z.string().uuid().nullable(),
 });
 
-async function requireVerifiedStaff(context: StaffContext) {
+export async function requireVerifiedStaff(context: StaffContext) {
   const [{ data: roles, error: rolesError }, { data: contact, error: contactError }] = await Promise.all([
     context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId),
     context.supabase.from("staff_contacts").select("is_active").eq("user_id", context.userId).maybeSingle(),
