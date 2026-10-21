@@ -34,7 +34,6 @@ const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numer
 function Dashboard() {
   const fetchAccount = useServerFn(getMyAccount);
   const open = useServerFn(openMyCertificate);
-  const signOut = useSignOut();
   const q = useQuery({ queryKey: ["my-account"], queryFn: () => fetchAccount() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
