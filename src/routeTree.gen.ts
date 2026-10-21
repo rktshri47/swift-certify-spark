@@ -23,6 +23,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedEnterpriseRouteImport } from './routes/_authenticated/enterprise'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
+import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as PassRegistrationIdRouteImport } from './routes/pass/$registrationId'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
@@ -33,6 +34,7 @@ import { Route as AuthenticatedAdminRosterRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminScanRouteImport } from './routes/_authenticated/admin/scan'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
 import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
+import { Route as AuthenticatedAdminTeamRouteImport } from './routes/_authenticated/admin/team'
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin/wallet'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
@@ -108,6 +110,11 @@ const EventsSlugRoute = EventsSlugRouteImport.update({
   path: '/events/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PassRegistrationIdRoute = PassRegistrationIdRouteImport.update({
   id: '/pass/$registrationId',
   path: '/pass/$registrationId',
@@ -163,6 +170,11 @@ const AuthenticatedAdminStaffRoute = AuthenticatedAdminStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedAdminTeamRoute = AuthenticatedAdminTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
 const AuthenticatedAdminWalletRoute =
   AuthenticatedAdminWalletRouteImport.update({
     id: '/wallet',
@@ -204,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events/': typeof EventsIndexRoute
@@ -214,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/admin/scan': typeof AuthenticatedAdminScanRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
+  '/admin/team': typeof AuthenticatedAdminTeamRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
@@ -233,6 +247,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events': typeof EventsIndexRoute
@@ -243,6 +258,7 @@ export interface FileRoutesByTo {
   '/admin/scan': typeof AuthenticatedAdminScanRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
+  '/admin/team': typeof AuthenticatedAdminTeamRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
@@ -265,6 +281,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events/': typeof EventsIndexRoute
@@ -275,6 +292,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/scan': typeof AuthenticatedAdminScanRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/staff': typeof AuthenticatedAdminStaffRoute
+  '/_authenticated/admin/team': typeof AuthenticatedAdminTeamRoute
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug_/abstract': typeof EventsSlugAbstractRoute
@@ -297,6 +315,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/enterprise'
     | '/events/$slug'
+    | '/invite/$token'
     | '/pass/$registrationId'
     | '/verify/$certificateId'
     | '/events/'
@@ -307,6 +326,7 @@ export interface FileRouteTypes {
     | '/admin/scan'
     | '/admin/settings'
     | '/admin/staff'
+    | '/admin/team'
     | '/admin/wallet'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
@@ -326,6 +346,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/enterprise'
     | '/events/$slug'
+    | '/invite/$token'
     | '/pass/$registrationId'
     | '/verify/$certificateId'
     | '/events'
@@ -336,6 +357,7 @@ export interface FileRouteTypes {
     | '/admin/scan'
     | '/admin/settings'
     | '/admin/staff'
+    | '/admin/team'
     | '/admin/wallet'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
@@ -357,6 +379,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/enterprise'
     | '/events/$slug'
+    | '/invite/$token'
     | '/pass/$registrationId'
     | '/verify/$certificateId'
     | '/events/'
@@ -367,6 +390,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/scan'
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/staff'
+    | '/_authenticated/admin/team'
     | '/_authenticated/admin/wallet'
     | '/embed/events/$slug'
     | '/events/$slug_/abstract'
@@ -386,6 +410,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
+  InviteTokenRoute: typeof InviteTokenRoute
   PassRegistrationIdRoute: typeof PassRegistrationIdRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
@@ -494,6 +519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pass/$registrationId': {
       id: '/pass/$registrationId'
       path: '/pass/$registrationId'
@@ -564,6 +596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminStaffRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/team': {
+      id: '/_authenticated/admin/team'
+      path: '/team'
+      fullPath: '/admin/team'
+      preLoaderRoute: typeof AuthenticatedAdminTeamRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/wallet': {
       id: '/_authenticated/admin/wallet'
       path: '/wallet'
@@ -610,6 +649,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminScanRoute: typeof AuthenticatedAdminScanRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedAdminStaffRoute: typeof AuthenticatedAdminStaffRoute
+  AuthenticatedAdminTeamRoute: typeof AuthenticatedAdminTeamRoute
   AuthenticatedAdminWalletRoute: typeof AuthenticatedAdminWalletRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminHubEventIdRoute: typeof AuthenticatedAdminHubEventIdRoute
@@ -624,6 +664,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminScanRoute: AuthenticatedAdminScanRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
     AuthenticatedAdminStaffRoute: AuthenticatedAdminStaffRoute,
+    AuthenticatedAdminTeamRoute: AuthenticatedAdminTeamRoute,
     AuthenticatedAdminWalletRoute: AuthenticatedAdminWalletRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
     AuthenticatedAdminHubEventIdRoute: AuthenticatedAdminHubEventIdRoute,
@@ -660,6 +701,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,
+  InviteTokenRoute: InviteTokenRoute,
   PassRegistrationIdRoute: PassRegistrationIdRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EventsIndexRoute: EventsIndexRoute,
