@@ -1,3 +1,4 @@
+import type { CertificateTemplate } from "./certificate-template";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
 export type Speaker = { name: string; role: string };
@@ -41,4 +42,9 @@ export type CertificateVerification = {
   organizationName: string;
   certificateHash: string;
   issuedAt: string;
+  checkinStatus: boolean;
+  checkinTimestamp: string | null;
+  role: string;
+  roleDetail: string | null;
+  template: CertificateTemplate | null;
 };
