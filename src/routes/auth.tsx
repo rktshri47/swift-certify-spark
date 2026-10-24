@@ -21,8 +21,16 @@ function AuthPage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (window.location.search) window.history.replaceState(null, "", "/auth");
-  }, []);
+    // Email confirmation links land here with the session in the URL; once it is read, go to the dashboard.
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) void navigate({ to: "/dashboard", replace: true });
+    });
+    void supabase.auth.getSession().then(({ data: s }) => {
+      if (s.session) void navigate({ to: "/dashboard", replace: true });
+      else if (window.location.search || window.location.hash) window.history.replaceState(null, "", "/auth");
+    });
+    return () => data.subscription.unsubscribe();
+  }, [navigate]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,11 +41,13 @@ function AuthPage() {
     const password = String(form.get("password") ?? "");
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setMessage(error.message);
+      if (error) setMessage(error.message === "Invalid login credentials" ? "Email or password is not correct." : error.message);
       else void navigate({ to: "/dashboard" });
     } else if (mode === "signup") {
-      const { error } = await supabase.auth.signUp({ email, password });
-      setMessage(error ? error.message : "Check your email to confirm your account.");
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth` } });
+      if (error) setMessage(error.message);
+      else if (data.user && (data.user.identities?.length ?? 0) === 0) { setMode("login"); setMessage("This email is already registered. Please sign in with your password."); }
+      else setMessage("Check your email and click the link to confirm your account.");
     } else {
       await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
       setMessage("If an account uses this email, a password reset link has been sent. Check your inbox.");
