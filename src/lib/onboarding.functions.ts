@@ -39,6 +39,13 @@ export const sendWorkspaceOtp = createServerFn({ method: "POST" })
     const v = new Uint32Array(1); crypto.getRandomValues(v);
     const code = String((v[0] ?? 0) % 10000).padStart(4, "0");
     const challengeId = crypto.randomUUID();
+    // Save the challenge first so a code is never sent that the app cannot accept.
+    const { error } = await supabaseAdmin.from("otp_challenges").insert({
+      id: challengeId, user_id: context.userId, purpose: "workspace_mobile", contact_digest: digest,
+      otp_digest: hmac(pepper, `${challengeId}:${context.userId}:${code}`),
+      expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(), mobile_dispatched: false, email_dispatched: false,
+    });
+    if (error) return { ok: false as const, message: "The code could not be prepared. Please try again." };
     const { sendOtpSms } = await import("./sms.server");
     const smsOk = await sendOtpSms(data.mobile, code);
     const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
@@ -48,13 +55,11 @@ export const sendWorkspaceOtp = createServerFn({ method: "POST" })
       emailOk = await sendEmail(email, "Your CerGeMA mobile verification code",
         `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Confirm your mobile number</h1><p>Use this code to confirm the mobile number ending in ${data.mobile.slice(-2)} for your new workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`).catch(() => false);
     }
-    if (!smsOk && !emailOk) return { ok: false as const, message: "We could not send the code. Please try again shortly." };
-    const { error } = await supabaseAdmin.from("otp_challenges").insert({
-      id: challengeId, user_id: context.userId, purpose: "workspace_mobile", contact_digest: digest,
-      otp_digest: hmac(pepper, `${challengeId}:${context.userId}:${code}`),
-      expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(), mobile_dispatched: smsOk, email_dispatched: emailOk,
-    });
-    if (error) return { ok: false as const, message: "The code could not be activated. Please request another." };
+    if (!smsOk && !emailOk) {
+      await supabaseAdmin.from("otp_challenges").delete().eq("id", challengeId);
+      return { ok: false as const, message: "We could not send the code. Please try again shortly." };
+    }
+    await supabaseAdmin.from("otp_challenges").update({ mobile_dispatched: smsOk, email_dispatched: emailOk }).eq("id", challengeId);
     return { ok: true as const, challengeId, sentBySms: smsOk, sentByEmail: emailOk };
   });
 
