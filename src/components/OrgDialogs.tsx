@@ -102,7 +102,7 @@ export function WorkspaceDialog({ onClose }: { onClose: () => void }) {
             <span className="mt-1 block text-xs font-normal text-muted-foreground">We will send a 4-digit code to confirm this number.</span></label>
           {challengeId && <div>
             <p className="text-xs text-muted-foreground">{note}</p>
-            <div className="mt-2"><InputOTP maxLength={4} value={code} onChange={setCode}><InputOTPGroup>{[0, 1, 2, 3].map((i) => <InputOTPSlot key={i} index={i} />)}</InputOTPGroup></InputOTP></div>
+            <div className="mt-2"><InputOTP maxLength={4} value={code} onChange={setCode} inputMode="numeric" autoFocus><InputOTPGroup>{[0, 1, 2, 3].map((i) => <InputOTPSlot key={i} index={i} className="size-12 text-lg" />)}</InputOTPGroup></InputOTP></div>
             <div className="mt-2 flex flex-wrap gap-3 text-xs">
               <button type="button" className="font-medium text-primary disabled:text-muted-foreground" disabled={cooldown > 0 || saving} onClick={() => void requestCode()}>{cooldown > 0 ? `Send again in ${cooldown}s` : "Send a new code"}</button>
               <button type="button" className="font-medium text-primary" onClick={() => { setChallengeId(null); setCode(""); setNote(""); }}>Change number</button>
