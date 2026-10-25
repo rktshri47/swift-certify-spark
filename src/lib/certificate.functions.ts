@@ -346,6 +346,47 @@ export const setMyFeeCategory = createServerFn({ method: "POST" })
     return { ok: true as const, amount };
   });
 
+/** Starts a real online fee payment; returns { live:false } when online payment is not set up (dashboard then shows demo). */
+export const startMyFeePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { razorpayKeys, createRazorpayOrder } = await import("./razorpay.server");
+    if (!razorpayKeys()) return { ok: true as const, live: false as const };
+    const p = await supabaseAdmin.from("participants").select("email,name_english,mobile_number,payment_status,fee_due_inr,fee_category,events!inner(title,fee_tiers)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
+    if (p.data.payment_status !== "pending") return { ok: false as const, message: "Your fee is already settled." };
+    const tiers = Array.isArray(p.data.events.fee_tiers) ? p.data.events.fee_tiers : [];
+    if (tiers.length && !p.data.fee_category) return { ok: false as const, message: "Please choose your category first." };
+    const amount = Number(p.data.fee_due_inr ?? 0);
+    if (amount <= 0) return { ok: false as const, message: "No fee is due." };
+    try {
+      const o = await createRazorpayOrder(amount, `fee_${data.participantId.slice(0, 8)}_${Date.now()}`, { kind: "fee", participantId: data.participantId });
+      return { ok: true as const, live: true as const, ...o, description: `Registration fee — ${p.data.events.title}`.slice(0, 250), prefill: { name: p.data.name_english ?? "", email: p.data.email ?? "", contact: p.data.mobile_number ?? "" } };
+    } catch (e) { return { ok: false as const, message: e instanceof Error ? e.message : "Could not start payment." }; }
+  });
+
+export const confirmMyFeePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ orderId: z.string().min(5).max(60), paymentId: z.string().min(5).max(60), signature: z.string().min(10).max(200) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { verifyRazorpayPayment } = await import("./razorpay.server");
+    let v; try { v = await verifyRazorpayPayment(data); } catch (e) { return { ok: false as const, message: e instanceof Error ? e.message : "Payment could not be verified." }; }
+    const pid = v.notes["participantId"];
+    if (v.notes["kind"] !== "fee" || !pid) return { ok: false as const, message: "Payment could not be verified." };
+    const p = await supabaseAdmin.from("participants").select("email,payment_status,payment_reference,event_id,events!inner(organization_id)").eq("id", pid).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
+    if (p.data.payment_status === "paid") return { ok: true as const, amount: v.amountInr, reference: p.data.payment_reference ?? data.paymentId };
+    const upd = await supabaseAdmin.from("participants").update({ payment_status: "paid", amount_paid_inr: v.amountInr, payment_reference: data.paymentId, payment_mode: "online", payment_received_at: new Date().toISOString() }).eq("id", pid).eq("payment_status", "pending");
+    if (upd.error) return { ok: false as const, message: "Payment received but could not be recorded. Please show this payment id at the desk: " + data.paymentId };
+    await supabaseAdmin.from("audit_logs").insert({ action: "fee_paid_online", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: pid, amount: v.amountInr, orderId: data.orderId, paymentId: data.paymentId } });
+    return { ok: true as const, amount: v.amountInr, reference: data.paymentId };
+  });
+
 /** Demo payment: marks the attendee's pending fee as paid without real money, until a real gateway is connected. */
 export const payMyFeeDemo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
