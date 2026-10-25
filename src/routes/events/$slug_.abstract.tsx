@@ -168,14 +168,14 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
         return;
       }
       const figureBase64 = fig ? await fileToBase64(fig) : undefined;
-      const r = await submitAbstract({ data: { eventId, ...f, keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.filter((c) => c.name.trim()),
+      const r = await submitAbstract({ data: { eventId, ...f, authorEmail: loggedIn && defaultEmail ? defaultEmail : f.authorEmail, keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.filter((c) => c.name.trim()),
         figureBase64, figureType: fig ? (fig.type as "image/png") : undefined, intakeMode: usedAi ? "ai_file" : "text" } });
       if (r.ok) setDone(r.submissionNo); else setErr(r.message);
     } catch (x) { setErr(x instanceof Error && x.message.length < 200 ? x.message : "Please check the form and try again."); }
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}{loggedIn && onDone && <Button variant="outline" onClick={onDone}>See status</Button>}</div></div>;
+  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
 
   if (!choice) return <div>
     <p className="text-base font-semibold">How would you like to send your abstract?</p>
@@ -215,7 +215,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label>Full name</Label><Input value={f.authorName} onChange={set("authorName")} onBlur={fixFont("authorName")} required disabled={!!existing} /></div>
         <div><Label>Institution</Label><Input value={f.authorAffiliation} onChange={set("authorAffiliation")} onBlur={fixFont("authorAffiliation")} /></div>
-        <div><Label>Email</Label><Input type="email" value={f.authorEmail} onChange={set("authorEmail")} required disabled={!!existing} /></div>
+        <div><Label>Email</Label><Input type="email" value={loggedIn && defaultEmail && !existing ? defaultEmail : f.authorEmail} onChange={set("authorEmail")} required disabled={!!existing || (loggedIn && !!defaultEmail)} /></div>
         <div><Label>Mobile</Label><Input type="tel" value={f.authorMobile} onChange={set("authorMobile")} placeholder="+91 98765 43210" required disabled={!!existing} /></div>
       </div>
     </fieldset>

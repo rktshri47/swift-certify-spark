@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
+const PAPER_STATUS: Record<string, string> = { submitted: "Under review", accepted_oral: "Accepted (oral)", accepted_poster: "Accepted (poster)", revision_needed: "Correction needed", rejected: "Not selected" };
 const ROLE_LABEL: Record<string, string> = { platform_admin: "Platform admin", org_admin: "Organization admin", event_manager: "Event manager", volunteer: "Volunteer" };
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -89,7 +90,11 @@ function Dashboard() {
       <Section title="My participation — upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
-        {r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper / abstract</Link></Button>}
+        {r.paper ? <>
+            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />Paper sent · {PAPER_STATUS[r.paper.status] ?? r.paper.status} ({r.paper.no})</span>
+            <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />View / edit abstract</Link></Button>
+          </>
+          : r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper / abstract</Link></Button>}
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
         <CancelRegistration reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
