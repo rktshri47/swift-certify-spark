@@ -355,7 +355,7 @@ export const startMyFeePayment = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { razorpayKeys, createRazorpayOrder } = await import("./razorpay.server");
     if (!razorpayKeys()) return { ok: true as const, live: false as const };
-    const p = await supabaseAdmin.from("participants").select("email,full_name,mobile,payment_status,fee_due_inr,fee_category,events!inner(title,fee_tiers)").eq("id", data.participantId).maybeSingle();
+    const p = await supabaseAdmin.from("participants").select("email,name_english,mobile_number,payment_status,fee_due_inr,fee_category,events!inner(title,fee_tiers)").eq("id", data.participantId).maybeSingle();
     if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
     if (p.data.payment_status !== "pending") return { ok: false as const, message: "Your fee is already settled." };
     const tiers = Array.isArray(p.data.events.fee_tiers) ? p.data.events.fee_tiers : [];
@@ -364,7 +364,7 @@ export const startMyFeePayment = createServerFn({ method: "POST" })
     if (amount <= 0) return { ok: false as const, message: "No fee is due." };
     try {
       const o = await createRazorpayOrder(amount, `fee_${data.participantId.slice(0, 8)}_${Date.now()}`, { kind: "fee", participantId: data.participantId });
-      return { ok: true as const, live: true as const, ...o, description: `Registration fee — ${p.data.events.title}`.slice(0, 250), prefill: { name: p.data.full_name ?? "", email: p.data.email ?? "", contact: p.data.mobile ?? "" } };
+      return { ok: true as const, live: true as const, ...o, description: `Registration fee — ${p.data.events.title}`.slice(0, 250), prefill: { name: p.data.name_english ?? "", email: p.data.email ?? "", contact: p.data.mobile_number ?? "" } };
     } catch (e) { return { ok: false as const, message: e instanceof Error ? e.message : "Could not start payment." }; }
   });
 
