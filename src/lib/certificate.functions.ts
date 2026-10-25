@@ -196,7 +196,7 @@ export type MyRegistration = {
   participantId: string; registrationId: string; name: string; nameLocal: string | null; eventTitle: string; eventSlug: string;
   organizationName: string; startDate: string; endDate: string; venue: string | null;
   checkedIn: boolean; isCompleted: boolean; issued: boolean; correctionUntil: string | null;
-  allowPapers: boolean; role: string; roleDetail: string | null; feePending: number | null;
+  allowPapers: boolean; paper: { no: string; status: string } | null; role: string; roleDetail: string | null; feePending: number | null;
   isPaid: boolean; paymentStatus: string; feeCategory: string | null; amountPaid: number;
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null;
 };
@@ -222,6 +222,8 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const eventIds = [...new Set((data ?? []).map((p) => p.event_id))];
     const { data: paperRows } = eventIds.length ? await supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds) : { data: [] };
     const papersOpen = new Set((paperRows ?? []).filter((s) => s.enabled && (!s.deadline || new Date(s.deadline) > new Date())).map((s) => s.event_id));
+    const { data: absRows } = eventIds.length ? await supabaseAdmin.from("event_abstracts").select("event_id,submission_no,status").in("event_id", eventIds).eq("author_email", email) : { data: [] };
+    const paperBy = new Map((absRows ?? []).map((a) => [a.event_id, { no: a.submission_no as string, status: a.status as string }]));
     const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
@@ -229,7 +231,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
       checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
       correctionUntil: p.events.is_completed && p.checkin_status
         ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
-      allowPapers: papersOpen.has(p.event_id),
+      allowPapers: papersOpen.has(p.event_id), paper: paperBy.get(p.event_id) ?? null,
       role: p.participant_role, roleDetail: p.role_detail,
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
       isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0),
