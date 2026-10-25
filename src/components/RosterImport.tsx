@@ -33,7 +33,9 @@ const aliases: Record<string, string[]> = {
   email: ["email", "email address", "e-mail", "mail"],
   organization: ["organization", "organisation", "school", "college", "institution", "organization_or_school"],
   designation: ["designation", "grade", "class", "role", "designation_or_grade"],
-  userType: ["type", "user type", "category", "user_type"],
+  userType: ["type", "user type", "user_type"],
+  feeCategory: ["fee category", "fee slab", "slab", "fee tier", "category", "fee_category"],
+  payment: ["payment status", "fee status", "payment", "paid", "payment_status"],
 };
 
 function lint(cells: string[][]): Row[] {
