@@ -15,14 +15,14 @@ export function parseAbstractText(raw: string): ParsedAbstract {
   const email = raw.match(EMAIL)?.[0] ?? "";
   let abstract = "";
   if (absIdx >= 0) {
-    const first = lines[absIdx].match(ABS)?.[2] ?? "";
+    const first = (lines[absIdx] ?? "").match(ABS)?.[2] ?? "";
     const body: string[] = first ? [first] : [];
-    for (let i = absIdx + 1; i < lines.length; i++) { if (i === keyIdx || KEY.test(lines[i]) || STOP.test(lines[i])) break; body.push(lines[i]); }
+    for (let i = absIdx + 1; i < lines.length; i++) { const l = lines[i] ?? ""; if (i === keyIdx || KEY.test(l) || STOP.test(l)) break; body.push(l); }
     abstract = body.join(" ");
   } else {
     abstract = [...lines].sort((a, b) => countWords(b) - countWords(a))[0] ?? "";
   }
-  const keywords = keyIdx >= 0 ? (lines[keyIdx].match(KEY)?.[2] ?? "").split(/[,;،।|]/).map((k) => k.trim().replace(/[.]$/, "")).filter(Boolean).slice(0, 5) : [];
+  const keywords = keyIdx >= 0 ? ((lines[keyIdx] ?? "").match(KEY)?.[2] ?? "").split(/[,;،।|]/).map((k) => k.trim().replace(/[.]$/, "")).filter(Boolean).slice(0, 5) : [];
   const head = lines.slice(0, absIdx >= 0 ? absIdx : 4).filter((l) => !KEY.test(l) && countWords(l) < 40);
   const title = head[0] ?? "";
   const rest = head.slice(1).filter((l) => !EMAIL.test(l) || l.replace(EMAIL, "").trim().length > 2).map((l) => l.replace(EMAIL, "").replace(/[,;:\s]+$/, "").trim()).filter(Boolean);
