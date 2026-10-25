@@ -125,6 +125,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   const [fig, setFig] = useState<File | null>(null);
   const [aiBusy, setAiBusy] = useState(false); const [aiMsg, setAiMsg] = useState(""); const [usedAi, setUsedAi] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [done, setDone] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
   const words = countWords(f.abstractText); const over = words > wordLimit;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -165,9 +166,10 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
     finally { setAiBusy(false); }
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setErr(""); if (over) return;
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault(); setErr(""); if (over) return;
     if (fig && !f.figureCaption.trim()) { setErr("Please write a caption for the picture."); return; }
+    if (!preview) { setPreview(true); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     setBusy(true);
     try {
       if (existing) {
