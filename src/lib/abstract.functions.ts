@@ -1,3 +1,4 @@
+import { normalizeText } from "./legacy-hindi";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -185,7 +186,7 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     if (balance < AI_EXTRACT_COST) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
-    const instruction = `Read this research abstract and return ONLY a JSON object with keys: title (string), authors (array of {name, affiliation, email}; first is the main author), abstract (string, the abstract body only, max ${settings.wordLimit} words, no headings), keywords (array of up to 5 strings), figureCaption (string, caption of the first figure/graph if any, else ""). Keep the original language. Do not invent anything not in the document.`;
+    const instruction = `Read this research abstract and return ONLY a JSON object with keys: title (string), authors (array of {name, affiliation, email}; first is the main author), abstract (string, the abstract body only, max ${settings.wordLimit} words, no headings), keywords (array of up to 5 strings), figureCaption (string, caption of the first figure/graph if any, else ""). Detect the language and keep it exactly (any language or script; never translate). Do not invent anything not in the document.`;
     const content: any[] = [{ type: "text", text: instruction }];
     if (data.pdfBase64) content.push({ type: "file", file: { filename: "abstract.pdf", file_data: `data:application/pdf;base64,${data.pdfBase64}` } });
     else content.push({ type: "text", text: `DOCUMENT:\n${data.text!.slice(0, 50_000)}` });
@@ -202,8 +203,9 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     let parsed: any; try { parsed = JSON.parse(raw); } catch { return { ok: false as const, message: "We could not read this file. Please type your details below." }; }
     if (AI_EXTRACT_COST > 0) await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill" });
     const authors = (Array.isArray(parsed.authors) ? parsed.authors : []).map((a: any) => ({ name: String(a?.name ?? "").slice(0, 120), affiliation: String(a?.affiliation ?? "").slice(0, 200), email: String(a?.email ?? "").slice(0, 160) })).filter((a: any) => a.name);
+    const fix = (v: unknown) => normalizeText(String(v ?? "")).text;
     return { ok: true as const, fields: {
-      title: String(parsed.title ?? "").slice(0, 300), abstract: String(parsed.abstract ?? "").slice(0, 6000),
+      title: fix(parsed.title).slice(0, 300), abstract: fix(parsed.abstract).slice(0, 6000),
       keywords: (Array.isArray(parsed.keywords) ? parsed.keywords : []).map((k: any) => String(k).slice(0, 60)).slice(0, 5),
       authors, figureCaption: String(parsed.figureCaption ?? "").slice(0, 300),
     } };
