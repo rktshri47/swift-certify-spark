@@ -229,7 +229,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
       checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
       correctionUntil: p.events.is_completed && p.checkin_status
         ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
-      allowPapers: papersOpen.has(p.event_id) || Boolean((p.events.event_page_content as { allow_papers?: boolean } | null)?.allow_papers),
+      allowPapers: papersOpen.has(p.event_id),
       role: p.participant_role, roleDetail: p.role_detail,
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
       isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0),

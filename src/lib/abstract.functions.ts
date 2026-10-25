@@ -197,6 +197,7 @@ export const savePaperSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ eventId: z.string().uuid(), enabled: z.boolean(), deadline: z.string().nullable(), tracks: z.array(z.string().trim().min(1).max(120)).max(30), wordLimit: z.number().int().min(100).max(1000), allowAiUpload: z.boolean() }).parse(i))
   .handler(async ({ data, context }) => {
+    if (data.enabled && !data.deadline) throw new Error("Please choose the last date for abstracts.");
     const { supabaseAdmin: db } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const { error } = await db.from("event_paper_settings").upsert({ event_id: data.eventId, enabled: data.enabled, deadline: data.deadline || null, tracks: data.tracks, word_limit: data.wordLimit, allow_ai_upload: data.allowAiUpload });
     if (error) throw new Error("Settings could not be saved.");
