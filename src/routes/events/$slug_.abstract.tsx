@@ -136,12 +136,16 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
         const n = normalizeText((await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value);
         if (n.converted) note = "Your old Hindi font was changed to standard Hindi. " + note;
         const local = parseAbstractText(n.text);
-        if (isConfident(local) || !allowAi) fields = local; else payload.text = n.text;
+        // AI first (keeps the original language, never translates); free reader only as backup.
+        if (!allowAi) fields = local; else { payload.text = n.text; (payload as any)._local = local; }
       }
       if (!fields) {
-        const r = await extractAbstractFromFile({ data: payload });
-        if (!r.ok) { setAiMsg(r.message); return; }
-        fields = r.fields;
+        const local = (payload as any)._local as ReturnType<typeof parseAbstractText> | undefined;
+        delete (payload as any)._local;
+        const r = await extractAbstractFromFile({ data: payload }).catch(() => ({ ok: false as const, message: "AI is busy right now." }));
+        if (r.ok) fields = r.fields;
+        else if (local && isConfident(local)) fields = local;
+        else { setAiMsg(r.message); return; }
       }
       const r = { fields };
       const [main, ...rest] = r.fields.authors;
