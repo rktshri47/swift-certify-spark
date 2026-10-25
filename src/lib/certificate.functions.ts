@@ -381,7 +381,7 @@ export const confirmMyFeePayment = createServerFn({ method: "POST" })
     const p = await supabaseAdmin.from("participants").select("email,payment_status,payment_reference,event_id,events!inner(organization_id)").eq("id", pid).maybeSingle();
     if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
     if (p.data.payment_status === "paid") return { ok: true as const, amount: v.amountInr, reference: p.data.payment_reference ?? data.paymentId };
-    const upd = await supabaseAdmin.from("participants").update({ payment_status: "paid", amount_paid_inr: v.amountInr, payment_reference: data.paymentId, payment_mode: "online" } as any).eq("id", pid).eq("payment_status", "pending");
+    const upd = await supabaseAdmin.from("participants").update({ payment_status: "paid", amount_paid_inr: v.amountInr, payment_reference: data.paymentId, payment_mode: "online", payment_received_at: new Date().toISOString() }).eq("id", pid).eq("payment_status", "pending");
     if (upd.error) return { ok: false as const, message: "Payment received but could not be recorded. Please show this payment id at the desk: " + data.paymentId };
     await supabaseAdmin.from("audit_logs").insert({ action: "fee_paid_online", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: pid, amount: v.amountInr, orderId: data.orderId, paymentId: data.paymentId } });
     return { ok: true as const, amount: v.amountInr, reference: data.paymentId };
