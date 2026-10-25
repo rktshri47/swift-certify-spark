@@ -118,6 +118,21 @@ export const getAbstractStatus = createServerFn({ method: "GET" })
   });
 
 /* Signed-in author's own abstracts for one event (matched by their verified login email). */
+/** Signed-in author's contact from their registration (this event first, else latest), to prefill the abstract form. */
+export const getMyAuthorContact = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const email = String((context.claims as any)?.email ?? "").toLowerCase();
+    if (!email) return null;
+    const db = await admin();
+    const { data: rows } = await db.from("participants").select("event_id,name_english,mobile_number,organization_or_school,created_at")
+      .eq("email", email).order("created_at", { ascending: false }).limit(20);
+    const r = (rows ?? []).find((x) => x.event_id === data.eventId) ?? rows?.[0];
+    if (!r) return null;
+    return { name: r.name_english ?? "", mobile: r.mobile_number ?? "", organization: r.organization_or_school ?? "" };
+  });
+
 export const getMyEventAbstracts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))

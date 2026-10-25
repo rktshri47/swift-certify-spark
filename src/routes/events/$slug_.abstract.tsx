@@ -112,6 +112,13 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   const [f, setF] = useState(ex ? { title: ex.title, track: ex.track || (tracks[0] ?? ""), presentationType: existing!.presentationType, abstractText: ex.abstractText, keywords: ex.keywords.join(", "), authorName: ex.authorName, authorEmail: ex.authorEmail, authorMobile: ex.authorMobile, authorAffiliation: ex.authorAffiliation, figureCaption: ex.figureCaption }
     : { title: "", track: tracks[0] ?? "", presentationType: "oral" as "oral" | "poster", abstractText: "", keywords: "", authorName: "", authorEmail: defaultEmail ?? "", authorMobile: "", authorAffiliation: "", figureCaption: "" });
   const [co, setCo] = useState<Co[]>(ex?.coAuthors ?? []);
+  // Registered users: fill name, mobile and institution from their registration.
+  useEffect(() => {
+    if (!loggedIn || existing) return;
+    getMyAuthorContact({ data: { eventId } }).then((c) => {
+      if (c) setF((p) => ({ ...p, authorName: p.authorName || c.name, authorMobile: p.authorMobile || c.mobile, authorAffiliation: p.authorAffiliation || c.organization }));
+    }).catch(() => {});
+  }, [loggedIn, existing, eventId]);
   const [fontNote, setFontNote] = useState(false);
   // Old Hindi fonts (Kruti Dev etc.) pasted or typed: fixed for free when the box loses focus.
   const fixFont = (k: keyof typeof f) => () => { const n = normalizeText(String(f[k])); if (n.converted) { setF((p) => ({ ...p, [k]: n.text })); setFontNote(true); } };
