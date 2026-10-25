@@ -20,7 +20,33 @@ export const startPlanCheckout = createServerFn({ method: "POST" })
     const { prices } = await authorize(context, data.organizationId);
     const amountInr = prices[data.plan];
     if (amountInr == null) throw new Error("Price not set.");
-    return { orderId: `demo_plan_${crypto.randomUUID().slice(0, 12)}`, amountInr, demo: !process.env["RAZORPAY_KEY_SECRET"] };
+    const { razorpayKeys, createRazorpayOrder } = await import("./razorpay.server");
+    if (razorpayKeys()) {
+      const o = await createRazorpayOrder(amountInr, `plan_${data.organizationId.slice(0, 8)}_${Date.now()}`, { kind: "plan", organizationId: data.organizationId, plan: data.plan });
+      return { ...o, amountInr, demo: false };
+    }
+    return { orderId: `demo_plan_${crypto.randomUUID().slice(0, 12)}`, amountInr, demo: true, keyId: "", amountPaise: 0 };
+  });
+
+export const confirmLivePlanPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ orderId: z.string().min(5).max(60), paymentId: z.string().min(5).max(60), signature: z.string().min(10).max(200) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { verifyRazorpayPayment } = await import("./razorpay.server");
+    const v = await verifyRazorpayPayment(data);
+    const orgId = v.notes["organizationId"]; const plan = PaidPlan.safeParse(v.notes["plan"]);
+    if (v.notes["kind"] !== "plan" || !orgId || !plan.success) throw new Error("Payment could not be verified.");
+    const { supabaseAdmin } = await authorize(context, orgId);
+    const dup = await supabaseAdmin.from("wallet_transactions").select("id").eq("provider_reference", data.orderId).maybeSingle();
+    if (dup.data) return { ok: true };
+    const label = plan.data === "pay_per_event" ? "Pay per event" : "Institution Pro";
+    const ins = await supabaseAdmin.from("wallet_transactions").insert({ organization_id: orgId, credits: 0, amount_minor: Math.round(v.amountInr * 100),
+      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Plan upgrade: ${label} (payment ${data.paymentId})` });
+    if (ins.error) return { ok: true };
+    const { error } = await supabaseAdmin.from("organizations").update({ tier: plan.data }).eq("id", orgId);
+    if (error) throw new Error("Payment received but plan could not be activated. Please contact support.");
+    await supabaseAdmin.from("audit_logs").insert({ action: "plan_upgrade", performed_by: context.userId, organization_id: orgId, metadata: { plan: plan.data, orderId: data.orderId, paymentId: data.paymentId, amountInr: v.amountInr } } as any);
+    return { ok: true };
   });
 
 export const confirmDemoPlanPayment = createServerFn({ method: "POST" })

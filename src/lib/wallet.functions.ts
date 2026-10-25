@@ -47,8 +47,34 @@ export const createRechargeOrder = createServerFn({ method: "POST" })
     const { data: settings } = await s.supabaseAdmin.from("platform_settings").select("credit_recharge_packs").eq("id", "global_config").single();
     const pack = ((settings?.credit_recharge_packs ?? []) as Pack[])[data.packIndex];
     if (!pack) throw new Error("Pack not found.");
-    // Demo mode: a simulated order id; real Razorpay order creation is added when keys are provided.
-    return { orderId: `demo_order_${crypto.randomUUID().slice(0, 12)}`, amountInr: pack.amount_inr, credits: pack.credits, demo: true };
+    const { razorpayKeys, createRazorpayOrder } = await import("./razorpay.server");
+    if (razorpayKeys()) {
+      const o = await createRazorpayOrder(pack.amount_inr, `wallet_${data.organizationId.slice(0, 8)}_${Date.now()}`, { kind: "wallet", organizationId: data.organizationId, packIndex: String(data.packIndex), credits: String(pack.credits) });
+      return { ...o, amountInr: pack.amount_inr, credits: pack.credits, demo: false };
+    }
+    return { orderId: `demo_order_${crypto.randomUUID().slice(0, 12)}`, amountInr: pack.amount_inr, credits: pack.credits, demo: true, keyId: "", amountPaise: 0 };
+  });
+
+export const confirmLiveRecharge = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ orderId: z.string().min(5).max(60), paymentId: z.string().min(5).max(60), signature: z.string().min(10).max(200) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await scopeFor(context);
+    const { verifyRazorpayPayment } = await import("./razorpay.server");
+    const v = await verifyRazorpayPayment(data);
+    const orgId = v.notes["organizationId"]; const credits = Number(v.notes["credits"] ?? 0);
+    if (v.notes["kind"] !== "wallet" || !orgId || !credits) throw new Error("Payment could not be verified.");
+    if (!s.platformAdmin && !s.orgIds.includes(orgId)) throw new Error("Not allowed.");
+    const dup = await s.supabaseAdmin.from("wallet_transactions").select("id").eq("provider_reference", data.orderId).maybeSingle();
+    if (dup.data) return { ok: true, credits };
+    const { data: org } = await s.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", orgId).single();
+    if (!org) throw new Error("Organization not found.");
+    const ins = await s.supabaseAdmin.from("wallet_transactions").insert({ organization_id: orgId, credits, amount_minor: Math.round(v.amountInr * 100),
+      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Recharge: ${credits} credits (payment ${data.paymentId})` });
+    if (ins.error) return { ok: true, credits };
+    await s.supabaseAdmin.from("organizations").update({ wallet_balance_credits: org.wallet_balance_credits + credits }).eq("id", orgId);
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge", performed_by: context.userId, organization_id: orgId, metadata: { orderId: data.orderId, paymentId: data.paymentId, credits, amountInr: v.amountInr } } as any);
+    return { ok: true, credits };
   });
 
 export const confirmDemoPayment = createServerFn({ method: "POST" })
