@@ -36,4 +36,4 @@
 - [ ] Pro: copy embed code for college website
 - [x] Pro: team invitations (email + WhatsApp link) for coordinators and volunteers
 
-- [ ] Razorpay live keys save karna (user dwara secure form se)
+- [x] Razorpay live keys save karna
