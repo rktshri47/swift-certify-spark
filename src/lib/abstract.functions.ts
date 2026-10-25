@@ -1,3 +1,4 @@
+import { normalizeText } from "./legacy-hindi";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -78,6 +79,9 @@ export const submitAbstract = createServerFn({ method: "POST" })
     if (settings.tracks.length && !settings.tracks.includes(data.track)) return { ok: false as const, message: "Please choose a theme." };
     const mobile = data.authorMobile.replace(/\s/g, "");
     const normMobile = mobile.startsWith("+") ? mobile : `+91${mobile.slice(-10)}`;
+    // One person, one abstract per event (matched by email or mobile).
+    const { data: dup } = await db.from("event_abstracts").select("id").eq("event_id", data.eventId).or(`author_email.eq.${data.authorEmail},author_mobile.eq.${normMobile}`).limit(1);
+    if (dup?.length) return { ok: false as const, message: "You have already sent an abstract for this event. Only one is allowed per person. Sign in to edit it before the last date." };
     let figurePath: string | null = null;
     if (data.figureBase64 && data.figureType) {
       figurePath = `papers/${data.eventId}/fig-${crypto.randomUUID()}.${data.figureType.split("/")[1]}`;
@@ -121,8 +125,45 @@ export const getMyEventAbstracts = createServerFn({ method: "GET" })
     const email = String((context.claims as any)?.email ?? "").toLowerCase();
     if (!email) return [];
     const db = await admin();
-    const { data: rows } = await db.from("event_abstracts").select("submission_no,title,status,presentation_type,created_at,updated_at").eq("event_id", data.eventId).eq("author_email", email).order("created_at", { ascending: false });
-    return (rows ?? []).map((a: any) => ({ submissionNo: a.submission_no as string, title: a.title as string, status: a.status as string, presentationType: a.presentation_type as string, submittedAt: a.created_at as string, updatedAt: (a.updated_at ?? a.created_at) as string }));
+    const [{ data: rows }, { data: s }] = await Promise.all([
+      db.from("event_abstracts").select("*").eq("event_id", data.eventId).eq("author_email", email).order("created_at", { ascending: false }),
+      db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
+    ]);
+    const open = callOpen(mapSettings(s));
+    return (rows ?? []).map((a: any) => ({ submissionNo: a.submission_no as string, title: a.title as string, status: a.status as string, presentationType: a.presentation_type as "oral" | "poster", submittedAt: a.created_at as string, updatedAt: (a.updated_at ?? a.created_at) as string,
+      canEdit: open && EDITABLE.includes(a.status),
+      fields: { title: a.title as string, track: (a.track ?? "") as string, abstractText: a.abstract_text as string, keywords: (a.keywords ?? []) as string[], authorName: a.author_name as string, authorEmail: a.author_email as string, authorMobile: a.author_mobile as string, authorAffiliation: (a.author_affiliation ?? "") as string, figureCaption: (a.figure_caption ?? "") as string, coAuthors: (a.co_authors ?? []) as { name: string; affiliation: string; email: string }[] } }));
+  });
+
+const EDITABLE = ["submitted", "revision_needed"];
+function callOpen(s: Settings) { return s.enabled && (!s.deadline || new Date(s.deadline) > new Date()); }
+
+/** The author edits their own abstract until the last date, while it is not yet decided. */
+export const updateMyAbstract = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    eventId: z.string().uuid(), submissionNo: z.string().min(5).max(40),
+    title: z.string().trim().min(5).max(300), track: z.string().trim().max(120).default(""), presentationType: z.enum(["oral", "poster"]),
+    abstractText: z.string().trim().min(30).max(6000), keywords: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
+    authorAffiliation: z.string().trim().max(200).default(""), coAuthors: z.array(coAuthor).max(10).default([]), figureCaption: z.string().trim().max(300).default(""),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const email = String((context.claims as any)?.email ?? "").toLowerCase();
+    const db = await admin();
+    const [{ data: a }, { data: s }] = await Promise.all([
+      db.from("event_abstracts").select("id,status").eq("event_id", data.eventId).eq("submission_no", data.submissionNo).eq("author_email", email).maybeSingle(),
+      db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
+    ]);
+    if (!a) return { ok: false as const, message: "Abstract not found." };
+    const settings = mapSettings(s);
+    if (!callOpen(settings)) return { ok: false as const, message: "The last date has passed, so the abstract can no longer be changed." };
+    if (!EDITABLE.includes(a.status)) return { ok: false as const, message: "This abstract has already been decided and is locked." };
+    if (countWords(data.abstractText) > settings.wordLimit) return { ok: false as const, message: `Please keep the abstract within ${settings.wordLimit} words.` };
+    if (settings.tracks.length && !settings.tracks.includes(data.track)) return { ok: false as const, message: "Please choose a theme." };
+    const { error } = await db.from("event_abstracts").update({ title: data.title, track: data.track || null, presentation_type: data.presentationType, abstract_text: data.abstractText, keywords: data.keywords,
+      author_affiliation: data.authorAffiliation || null, co_authors: data.coAuthors, figure_caption: data.figureCaption || null, status: "submitted", updated_at: new Date().toISOString() } as any).eq("id", a.id);
+    if (error) { console.error("updateMyAbstract", error); return { ok: false as const, message: "Could not save. Please try again." }; }
+    return { ok: true as const };
   });
 
 /* AI auto-fill from an uploaded PDF or Word text. Cost is paid by the organizer's wallet, never the author. */
@@ -145,7 +186,7 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     if (balance < AI_EXTRACT_COST) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
-    const instruction = `Read this research abstract and return ONLY a JSON object with keys: title (string), authors (array of {name, affiliation, email}; first is the main author), abstract (string, the abstract body only, max ${settings.wordLimit} words, no headings), keywords (array of up to 5 strings), figureCaption (string, caption of the first figure/graph if any, else ""). Keep the original language. Do not invent anything not in the document.`;
+    const instruction = `Read this research abstract and return ONLY a JSON object with keys: title (string), authors (array of {name, affiliation, email}; first is the main author), abstract (string, the abstract body only, max ${settings.wordLimit} words, no headings), keywords (array of up to 5 strings), figureCaption (string, caption of the first figure/graph if any, else ""). Detect the language and keep it exactly (any language or script; never translate). Do not invent anything not in the document.`;
     const content: any[] = [{ type: "text", text: instruction }];
     if (data.pdfBase64) content.push({ type: "file", file: { filename: "abstract.pdf", file_data: `data:application/pdf;base64,${data.pdfBase64}` } });
     else content.push({ type: "text", text: `DOCUMENT:\n${data.text!.slice(0, 50_000)}` });
@@ -162,8 +203,9 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     let parsed: any; try { parsed = JSON.parse(raw); } catch { return { ok: false as const, message: "We could not read this file. Please type your details below." }; }
     if (AI_EXTRACT_COST > 0) await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill" });
     const authors = (Array.isArray(parsed.authors) ? parsed.authors : []).map((a: any) => ({ name: String(a?.name ?? "").slice(0, 120), affiliation: String(a?.affiliation ?? "").slice(0, 200), email: String(a?.email ?? "").slice(0, 160) })).filter((a: any) => a.name);
+    const fix = (v: unknown) => normalizeText(String(v ?? "")).text;
     return { ok: true as const, fields: {
-      title: String(parsed.title ?? "").slice(0, 300), abstract: String(parsed.abstract ?? "").slice(0, 6000),
+      title: fix(parsed.title).slice(0, 300), abstract: fix(parsed.abstract).slice(0, 6000),
       keywords: (Array.isArray(parsed.keywords) ? parsed.keywords : []).map((k: any) => String(k).slice(0, 60)).slice(0, 5),
       authors, figureCaption: String(parsed.figureCaption ?? "").slice(0, 300),
     } };
