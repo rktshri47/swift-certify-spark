@@ -9,7 +9,7 @@ import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { Input } from "@/components/ui/input";
 import { adjustWalletCredits } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
-import { confirmDemoPayment, createRechargeOrder, getWallet } from "@/lib/wallet.functions";
+import { confirmDemoPayment, confirmLiveRecharge, createRechargeOrder, getWallet } from "@/lib/wallet.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/wallet")({
   head: () => ({ meta: [{ title: "Wallet | CerGeMA" }, { name: "description", content: "Recharge certificate credits for your organization." }, { property: "og:title", content: "CerGeMA Wallet" }, { property: "og:description", content: "Recharge certificate credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/wallet")({
 });
 
 function WalletPage() {
-  const fetchWallet = useServerFn(getWallet); const order = useServerFn(createRechargeOrder); const confirm = useServerFn(confirmDemoPayment);
+  const fetchWallet = useServerFn(getWallet); const order = useServerFn(createRechargeOrder); const confirm = useServerFn(confirmDemoPayment); const confirmLive = useServerFn(confirmLiveRecharge);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["wallet"], queryFn: () => fetchWallet() });
   const [activeOrg] = useActiveOrgId(); const [orgId, setOrgId] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
@@ -25,7 +25,10 @@ function WalletPage() {
   const isPlatform = activeOrg === PLATFORM_SCOPE;
   useEffect(() => { if (isPlatform) return; const list = q.data?.orgs ?? []; const pick = list.find((o) => o.id === activeOrg) ?? list[0]; if (pick) setOrgId(pick.id); }, [q.data, activeOrg, isPlatform]);
   const org = q.data?.orgs.find((o) => o.id === orgId);
-  async function buy(packIndex: number) { setBusy(true); setMsg(""); try { const r = await order({ data: { organizationId: orgId, packIndex } }); setPending({ ...r, packIndex }); } catch { setMsg("Could not start payment."); } finally { setBusy(false); } }
+  async function buy(packIndex: number) { setBusy(true); setMsg(""); try { const r = await order({ data: { organizationId: orgId, packIndex } });
+    if (!r.demo) { const { openRazorpay } = await import("@/lib/razorpay-checkout"); const proof = await openRazorpay({ keyId: r.keyId, orderId: r.orderId, amountPaise: r.amountPaise, description: `${r.credits} credits` });
+      if (!proof) { setMsg("Payment cancelled."); return; } await confirmLive({ data: proof }); setMsg(`Payment successful — ${r.credits.toLocaleString()} credits added.`); await qc.invalidateQueries({ queryKey: ["wallet"] }); return; }
+    setPending({ ...r, packIndex }); } catch (e) { setMsg(e instanceof Error ? e.message : "Could not start payment."); } finally { setBusy(false); } }
   async function pay() { if (!pending) return; setBusy(true); try { await confirm({ data: { organizationId: orgId, packIndex: pending.packIndex, orderId: pending.orderId } }); setMsg(`Test payment successful — ${pending.credits.toLocaleString()} credits added.`); setPending(null); await qc.invalidateQueries({ queryKey: ["wallet"] }); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
   if (isPlatform) return <main className="max-w-5xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">All wallets</h1>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Wallets could not be loaded.</p> : <PlatformWallet data={q.data} />}</main>;

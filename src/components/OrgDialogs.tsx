@@ -8,13 +8,13 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { createMyWorkspace, getMyWorkspaceContact, sendWorkspaceOtp } from "@/lib/onboarding.functions";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
-import { confirmDemoPlanPayment, startPlanCheckout } from "@/lib/plan.functions";
+import { confirmDemoPlanPayment, confirmLivePlanPayment, startPlanCheckout } from "@/lib/plan.functions";
 import { setActiveOrgId } from "@/hooks/use-active-org";
 
 export const TIER_LABEL: Record<string, string> = { free_community: "Free", pay_per_event: "Pay per event", institutional_pro: "Institution Pro", enterprise: "Enterprise" };
 
 export function UpgradeDialog({ org, onClose }: { org: { id: string; name: string; tier: string }; onClose: () => void }) {
-  const limitsFn = useServerFn(getPublicPlanLimits); const start = useServerFn(startPlanCheckout); const confirm = useServerFn(confirmDemoPlanPayment);
+  const limitsFn = useServerFn(getPublicPlanLimits); const start = useServerFn(startPlanCheckout); const confirm = useServerFn(confirmDemoPlanPayment); const confirmLive = useServerFn(confirmLivePlanPayment);
   const qc = useQueryClient();
   const lq = useQuery({ queryKey: ["public-plan-limits"], queryFn: () => limitsFn() });
   const [plan, setPlan] = useState<"pay_per_event" | "institutional_pro">(org.tier === "pay_per_event" ? "institutional_pro" : "pay_per_event");
@@ -25,7 +25,10 @@ export function UpgradeDialog({ org, onClose }: { org: { id: string; name: strin
     { id: "pay_per_event" as const, name: "Pay per event", price: l?.pricePayPerEvent, per: "per event", limit: l?.payPerEvent },
     { id: "institutional_pro" as const, name: "Institution Pro", price: l?.pricePro, per: "per year", limit: l?.pro },
   ].filter((o) => o.id !== org.tier);
-  async function go() { setBusy(true); setMsg(""); try { setOrder(await start({ data: { organizationId: org.id, plan } })); } catch (e) { setMsg(e instanceof Error ? e.message : "Could not start payment."); } finally { setBusy(false); } }
+  async function go() { setBusy(true); setMsg(""); try { const o = await start({ data: { organizationId: org.id, plan } });
+    if (!o.demo) { const { openRazorpay } = await import("@/lib/razorpay-checkout"); const proof = await openRazorpay({ keyId: o.keyId, orderId: o.orderId, amountPaise: o.amountPaise, description: `Plan upgrade — ${org.name}` });
+      if (!proof) { setMsg("Payment was cancelled."); return; } await confirmLive({ data: proof }); setDone(true); await qc.invalidateQueries(); return; }
+    setOrder(o); } catch (e) { setMsg(e instanceof Error ? e.message : "Could not start payment."); } finally { setBusy(false); } }
   async function pay() { if (!order) return; setBusy(true); try { await confirm({ data: { organizationId: org.id, plan, orderId: order.orderId } }); setDone(true); await qc.invalidateQueries(); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
   return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur" role="dialog" aria-modal="true">
     <div className="w-full max-w-md rounded-md border bg-card p-6 shadow-xl">
