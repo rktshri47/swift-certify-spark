@@ -9,9 +9,10 @@ import { NAME_LANGUAGES, langInfo } from "@/lib/languages";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { importParticipants, transliterateNames } from "@/lib/staff-data.functions";
+import { parsePaymentStatus, type ImportPaymentStatus } from "@/lib/roster-fee";
 
 type UserType = "student" | "professional" | "delegate" | "volunteer";
-type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; problems: string[]; fixes: string[] };
+type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; problems: string[]; fixes: string[] };
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = []; let row: string[] = []; let cell = ""; let q = false;
@@ -62,7 +63,10 @@ function lint(cells: string[][]): Row[] {
     if (email) seenE.set(email, (seenE.get(email) ?? 0) + 1);
     const t = get("userType").toLowerCase();
     const userType: UserType = (["student", "professional", "delegate", "volunteer"] as const).find((x) => t.startsWith(x)) ?? "delegate";
-    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, problems, fixes };
+    const rawPay = get("payment"); const payment = parsePaymentStatus(rawPay);
+    if (rawPay && !payment) problems.push("payment status not understood (use Paid, Pending or Exempt)");
+    const feeCategory = get("feeCategory") || null;
+    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, feeCategory, payment, problems, fixes };
   });
 }
 
@@ -103,7 +107,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType }) => ({ name, nameLocal, mobile, email, organization, designation, userType })) } });
+      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType, feeCategory, payment }) => ({ name, nameLocal, mobile, email, organization, designation, userType, ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
       if (r.ok) {
         const parts = [`Added ${r.added} new attendees.`];
         if (r.skipped) parts.push(`${r.skipped} were already registered (same mobile or email) and were kept as they are${r.skippedNames.length ? `: ${r.skippedNames.slice(0, 10).join(", ")}${r.skipped > 10 ? "…" : ""}` : ""}.`);
@@ -113,14 +117,14 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function template() {
-    const csv = "Name,Mobile,Email,Organization,Designation,Type\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student\n";
+    const csv = "Name,Mobile,Email,Organization,Designation,Type,Fee Category,Payment Status\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student,Student,Paid\nPriya Verma,9876543211,priya@example.com,City College,Professor,professional,Faculty,Pending\nRahul Singh,9876543212,rahul@example.com,City College,Guest,delegate,,Exempt\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
     <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import attendees</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
       <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type (optional). Each person gets a Registration ID. No emails are sent.</p>
+      <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type, Fee Category, Payment Status — Paid / Pending / Exempt (optional). Paid entries are counted in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
       <div className="flex flex-wrap gap-2">
         <div className="w-full space-y-2 rounded-md bg-muted/50 p-3 text-sm">
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={autoWrite} onChange={(e) => setAutoWrite(e.target.checked)} /><span>Write names in another language automatically <span className="block text-xs text-muted-foreground">Your file needs names in English only. {mode === "english_only" ? "This event's certificate currently prints English names only." : "Choose the language used on this event's certificate."}</span></span></label>
@@ -135,7 +139,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
         <div className="max-h-80 overflow-auto rounded-md border text-xs">
           {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
             <span className="text-muted-foreground">#{r.line}</span>
-            <span className="min-w-0"><span className="block truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>{!r.problems.length && autoWrite && <Input className="mt-1 h-7 text-xs" lang={lang} placeholder={`Name in ${langInfo(lang).name}`} value={r.nameLocal ?? ""} onChange={(e) => setLocal(r.line, e.target.value)} />}</span>
+            <span className="min-w-0"><span className="block truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>{(r.feeCategory || r.payment) && <span className="mt-1 flex flex-wrap gap-1">{r.feeCategory && <span className="rounded bg-muted px-1.5 py-0.5">{r.feeCategory}</span>}{r.payment && <span className={`rounded px-1.5 py-0.5 ${r.payment === "paid" ? "bg-primary/15 text-primary" : r.payment === "exempt" ? "bg-secondary text-secondary-foreground" : "bg-destructive/10 text-destructive"}`}>{r.payment === "paid" ? "Paid" : r.payment === "exempt" ? "Exempt" : "Pending"}</span>}</span>}{!r.problems.length && autoWrite && <Input className="mt-1 h-7 text-xs" lang={lang} placeholder={`Name in ${langInfo(lang).name}`} value={r.nameLocal ?? ""} onChange={(e) => setLocal(r.line, e.target.value)} />}</span>
             <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : r.fixes.join(", ") || "OK"}</span>
           </div>)}
         </div>
