@@ -139,8 +139,9 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
         if (!allowAi) { setAiMsg("Please upload a Word (.docx) file for this event, or type your details."); return; }
         payload.pdfBase64 = await fileToBase64(file);
       } else {
-        const mammoth = await import("mammoth");
-        const n = normalizeText((await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value);
+        // Font-aware reader: only old-Hindi-font text is changed; English, numbers and equations stay exactly as typed.
+        const buf = await file.arrayBuffer();
+        const n = (await import("@/lib/docx-text").then((m) => m.readDocx(buf))) ?? normalizeText((await (await import("mammoth")).extractRawText({ arrayBuffer: buf })).value);
         if (n.converted) note = "Your old Hindi font was changed to standard Hindi. " + note;
         const local = parseAbstractText(n.text);
         // AI first (keeps the original language, never translates); free reader only as backup.
@@ -252,7 +253,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
     </fieldset>}
 
     {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
-    <Button size="lg" className="w-full" disabled={busy || over}>{busy && <LoaderCircle className="animate-spin" />}{existing ? "Save changes" : "Send abstract"}</Button>
+    <Button size="lg" className="w-full" disabled={busy || over}>{busy && <LoaderCircle className="animate-spin" />}{existing ? "Preview & save" : "Preview & send"}</Button>
     {existing && <Button type="button" variant="ghost" className="w-full" onClick={onCancel}>Cancel</Button>}
   </form>;
 }
