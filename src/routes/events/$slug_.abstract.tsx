@@ -185,7 +185,27 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
+  if (preview && !done) {
+    const kw = f.keywords.split(",").map((k) => k.trim()).filter(Boolean);
+    const authors = [{ name: f.authorName, affiliation: f.authorAffiliation }, ...co.filter((c) => c.name.trim())];
+    return <div className="space-y-4">
+      <div className="rounded-md bg-primary/10 p-3 text-sm text-primary">This is how your abstract will look to reviewers and in the souvenir. Please check every word, symbol and equation.</div>
+      <article className="rounded-md border bg-card p-5">
+        <h2 className="font-display text-xl font-semibold leading-snug">{f.title}</h2>
+        <p className="mt-2 text-sm">{authors.map((a, i) => <span key={i}>{i > 0 && "; "}<b>{a.name}</b>{a.affiliation && `, ${a.affiliation}`}</span>)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{f.track && `${f.track} · `}{f.presentationType === "poster" ? "Poster" : "Oral"} · {words} words</p>
+        <p className="mt-4 whitespace-pre-line text-justify leading-7">{f.abstractText}</p>
+        {kw.length > 0 && <p className="mt-3 text-sm"><b>Keywords:</b> {kw.join(", ")}</p>}
+        {fig && <p className="mt-3 text-sm text-muted-foreground">Picture: {fig.name}{f.figureCaption && ` — ${f.figureCaption}`}</p>}
+      </article>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button type="button" variant="outline" size="lg" onClick={() => setPreview(false)} disabled={busy}><Pencil />Go back and correct</Button>
+        <Button type="button" size="lg" onClick={() => void submit()} disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}{existing ? "Looks right — save" : "Looks right — send"}</Button>
+      </div>
+    </div>;
+  }
+  if (done) return  <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
 
   if (!choice) return <div>
     <p className="text-base font-semibold">How would you like to send your abstract?</p>
