@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PublicHeader } from "@/components/PublicHeader";
-import { extractAbstractFromFile, getAbstractStatus, getMyEventAbstracts, getPaperCall, submitAbstract, updateMyAbstract } from "@/lib/abstract.functions";
+import { extractAbstractFromFile, getAbstractStatus, getMyAuthorContact, getMyEventAbstracts, getPaperCall, submitAbstract, updateMyAbstract } from "@/lib/abstract.functions";
 import { normalizeText } from "@/lib/legacy-hindi";
 import { isConfident, parseAbstractText } from "@/lib/abstract-parse";
 import { countWords } from "@/lib/abstract-rules";
