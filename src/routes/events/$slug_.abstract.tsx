@@ -125,6 +125,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   const [fig, setFig] = useState<File | null>(null);
   const [aiBusy, setAiBusy] = useState(false); const [aiMsg, setAiMsg] = useState(""); const [usedAi, setUsedAi] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [done, setDone] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
   const words = countWords(f.abstractText); const over = words > wordLimit;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -139,8 +140,9 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
         if (!allowAi) { setAiMsg("Please upload a Word (.docx) file for this event, or type your details."); return; }
         payload.pdfBase64 = await fileToBase64(file);
       } else {
-        const mammoth = await import("mammoth");
-        const n = normalizeText((await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value);
+        // Font-aware reader: only old-Hindi-font text is changed; English, numbers and equations stay exactly as typed.
+        const buf = await file.arrayBuffer();
+        const n = (await import("@/lib/docx-text").then((m) => m.readDocx(buf))) ?? normalizeText((await (await import("mammoth")).extractRawText({ arrayBuffer: buf })).value);
         if (n.converted) note = "Your old Hindi font was changed to standard Hindi. " + note;
         const local = parseAbstractText(n.text);
         // AI first (keeps the original language, never translates); free reader only as backup.
@@ -164,9 +166,10 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
     finally { setAiBusy(false); }
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setErr(""); if (over) return;
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault(); setErr(""); if (over) return;
     if (fig && !f.figureCaption.trim()) { setErr("Please write a caption for the picture."); return; }
+    if (!preview) { setPreview(true); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     setBusy(true);
     try {
       if (existing) {
@@ -182,7 +185,27 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
     finally { setBusy(false); }
   }
 
-  if (done) return <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
+  if (preview && !done) {
+    const kw = f.keywords.split(",").map((k) => k.trim()).filter(Boolean);
+    const authors = [{ name: f.authorName, affiliation: f.authorAffiliation }, ...co.filter((c) => c.name.trim())];
+    return <div className="space-y-4">
+      <div className="rounded-md bg-primary/10 p-3 text-sm text-primary">This is how your abstract will look to reviewers and in the souvenir. Please check every word, symbol and equation.</div>
+      <article className="rounded-md border bg-card p-5">
+        <h2 className="font-display text-xl font-semibold leading-snug">{f.title}</h2>
+        <p className="mt-2 text-sm">{authors.map((a, i) => <span key={i}>{i > 0 && "; "}<b>{a.name}</b>{a.affiliation && `, ${a.affiliation}`}</span>)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{f.track && `${f.track} · `}{f.presentationType === "poster" ? "Poster" : "Oral"} · {words} words</p>
+        <p className="mt-4 whitespace-pre-line text-justify leading-7">{f.abstractText}</p>
+        {kw.length > 0 && <p className="mt-3 text-sm"><b>Keywords:</b> {kw.join(", ")}</p>}
+        {fig && <p className="mt-3 text-sm text-muted-foreground">Picture: {fig.name}{f.figureCaption && ` — ${f.figureCaption}`}</p>}
+      </article>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button type="button" variant="outline" size="lg" onClick={() => setPreview(false)} disabled={busy}><Pencil />Go back and correct</Button>
+        <Button type="button" size="lg" onClick={() => void submit()} disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}{existing ? "Looks right — save" : "Looks right — send"}</Button>
+      </div>
+    </div>;
+  }
+  if (done) return  <div className="rounded-md border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
 
   if (!choice) return <div>
     <p className="text-base font-semibold">How would you like to send your abstract?</p>
@@ -252,7 +275,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
     </fieldset>}
 
     {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
-    <Button size="lg" className="w-full" disabled={busy || over}>{busy && <LoaderCircle className="animate-spin" />}{existing ? "Save changes" : "Send abstract"}</Button>
+    <Button size="lg" className="w-full" disabled={busy || over}>{busy && <LoaderCircle className="animate-spin" />}{existing ? "Preview & save" : "Preview & send"}</Button>
     {existing && <Button type="button" variant="ghost" className="w-full" onClick={onCancel}>Cancel</Button>}
   </form>;
 }
