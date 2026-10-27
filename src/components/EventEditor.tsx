@@ -3,7 +3,7 @@ import { TeaserVideoField } from "@/components/TeaserVideo";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Award, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,11 @@ type Form = { id: string | null; organizationId: string; title: string; slug: st
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false });
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+
+/** Extra sections (e.g. paper settings) register a saver; "Save event" runs it. It returns an error message or null. */
+type ExtraSaver = () => Promise<string | null>;
+const ExtraSaveCtx = createContext<React.MutableRefObject<ExtraSaver | null> | null>(null);
+export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(ExtraSaveCtx); useEffect(() => { if (!ref) return; ref.current = fn; return () => { if (ref.current === fn) ref.current = null; }; }); }
 
 export function EventEditor({ eventId, embedded = false, extraSection }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
@@ -58,9 +63,11 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
     } catch { setMsg("Could not complete the event."); } finally { setBusy(false); }
   }
 
+  const extraSave = useRef<ExtraSaver | null>(null);
   async function submit(ev: React.FormEvent) {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
+      if (extraSave.current) { const err = await extraSave.current(); if (err) { setMsg(err); return; } }
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
       const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
       if (r.ok) { const isNew = !form.id; setMsg("Saved."); set("id", r.id); void qc.invalidateQueries({ queryKey: ["org-overview"] }); void qc.invalidateQueries({ queryKey: ["staff-events"] }); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["event-editor"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
@@ -166,7 +173,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
           <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
         </div>
       </Fold>
-      {extraSection}
+      <ExtraSaveCtx.Provider value={extraSave}>{extraSection}</ExtraSaveCtx.Provider>
       <section className="rounded-md border bg-card p-5">
         <h2 className="font-semibold">Event status</h2>
         <p className="mt-1 text-sm text-muted-foreground">Set these once everything above is ready.</p>

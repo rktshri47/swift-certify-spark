@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { useRegisterExtraSave } from "@/components/EventEditor";
 import { addAbstractToRoster, getEventPapers, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
 import { toast } from "sonner";
@@ -74,11 +75,18 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data["settings"]; cost: number; onSaved: () => void }) {
   const [enabled, setEnabled] = useState<boolean>(Boolean(s.enabled)); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
-  const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload); const [busy, setBusy] = useState(false);
-  const dirty = enabled !== Boolean(s.enabled) || deadline !== (s.deadline?.slice(0, 10) ?? "");
+  const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload);
+  const tracksArr = tracks.split("\n").map((t) => t.trim()).filter(Boolean);
+  const dirty = enabled !== Boolean(s.enabled) || deadline !== (s.deadline?.slice(0, 10) ?? "") || limit !== s.wordLimit || ai !== s.allowAiUpload || tracksArr.join("\n") !== s.tracks.join("\n");
+  useRegisterExtraSave(async () => {
+    if (enabled && !deadline) return "Please choose the last date for abstracts (paper settings).";
+    if (!dirty) return null;
+    try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracksArr, wordLimit: limit, allowAiUpload: ai } }); onSaved(); return null; }
+    catch { return "Could not save paper settings."; }
+  });
   return <details className="rounded-md border bg-card p-5" open={s.enabled || enabled}>
     <summary className="cursor-pointer font-semibold">Abstract & paper submission settings (optional) <span className={`ms-2 rounded px-2 py-0.5 text-xs ${s.enabled ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{s.enabled ? "On" : "Off"}</span></summary>
-    <p className="mt-1 text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event. This box has its own Save button below.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event. Saved together with "Save event" below.</p>
     <div className="mt-4 space-y-3">
     <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
     {enabled && <>
@@ -89,8 +97,7 @@ function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data[
     <div><Label>Themes (one per line, optional)</Label><Textarea rows={4} value={tracks} onChange={(e) => setTracks(e.target.value)} placeholder={"Physics\nEnvironment\nInformation Technology"} /></div>
     <label className="flex items-center justify-between gap-3 text-sm"><span>Let authors upload Word/PDF to fill the form automatically<span className="block text-xs text-muted-foreground">Uses {cost} credits per file from your wallet. Free for authors.</span></span><Switch checked={ai} onCheckedChange={setAi} /></label>
     </>}
-    {dirty && <p className="text-xs font-medium text-destructive">Changes not saved yet — press "Save paper settings".</p>}
-    <Button type="button" variant={dirty ? "default" : "outline"} disabled={busy} onClick={async () => { if (enabled && !deadline) { toast.error("Please choose the last date for abstracts."); return; } setBusy(true); try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracks.split("\n").map((t) => t.trim()).filter(Boolean), wordLimit: limit, allowAiUpload: ai } }); toast.success("Paper settings saved"); onSaved(); } catch { toast.error("Could not save"); } setBusy(false); }}>{busy && <LoaderCircle className="animate-spin" />}Save paper settings</Button>
+    {dirty && <p className="text-xs font-medium text-primary">Will be saved when you press "Save event" below.</p>}
     </div>
   </details>;
 }
