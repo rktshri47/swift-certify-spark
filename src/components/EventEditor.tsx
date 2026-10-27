@@ -149,7 +149,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
         {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. Fee changes here are saved only for your records. People already registered keep their current fee and payment status.</p>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Toggle label="This is a paid event" checked={form.isPaid} onChange={(v) => set("isPaid", v)} />
-          {form.isPaid && form.feeTiers.length === 0 && <Field label="Fee per person (₹)"><Input type="number" min={1} max={100000} required value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
+          {form.isPaid && form.feeTiers.length === 0 && <Field label="Fee per person (₹)"><Input type="number" min={0} max={100000} value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
         </div>
         {form.isPaid && <div className="mt-4 space-y-3">
           <FeeTiersEditor tiers={form.feeTiers} showEarly={form.earlyBirdOn} onChange={(v) => set("feeTiers", v)} />

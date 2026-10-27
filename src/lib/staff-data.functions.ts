@@ -456,7 +456,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
