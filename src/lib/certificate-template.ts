@@ -48,6 +48,9 @@ export const layoutSchema = z.object({
   heading: z.string().max(80).optional(),
   /** Line under the title, e.g. "In association with …". */
   subtitle: z.string().max(160).optional(),
+  /** Optional position/size/font overrides for title and subtitle (Stage 3). */
+  headingStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
+  subtitleStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
   /** Which saved event details the common certificate shows (Stage 1 ticks). */
   include: z.object({ event: z.boolean(), date: z.boolean(), venue: z.boolean(), organization: z.boolean(), partners: z.boolean() }).optional(),
 });
