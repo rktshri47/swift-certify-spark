@@ -28,7 +28,7 @@ function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: Fo
 }
 
 type Target = string; // "name" | "secondary" | "qr" | `sig${n}` | `logo${n}`
-const STEPS = ["Background", "Content & logos", "Place & finish"] as const;
+const STEPS = ["Content & logos", "Design & background", "Fine-tune & save"] as const;
 
 function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
@@ -191,8 +191,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         </section>
 
         <aside className="space-y-5 rounded-md border bg-card p-5">
-          {step === 0 && <>
-            <div><h2 className="font-semibold">1. Choose a background</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
+          {step === 1 && <>
+            <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
             {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
               <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
                 <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
@@ -219,8 +219,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             </Tabs>
           </>}
 
-          {step === 1 && <>
-            <div><h2 className="font-semibold">2. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
+          {step === 0 && <>
+            <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
             <Button className="w-full" onClick={fillFromEvent}><Wand2 />Fill from event details</Button>
             <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under the name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
               <Textarea id="tpl-sec" rows={3} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
@@ -272,11 +272,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />Change this sentence automatically for presenters, winners, guests and other roles</label>
-                <p className="text-xs text-muted-foreground">Change the wording in step 2.</p></>}
+                <p className="text-xs text-muted-foreground">Change the wording in step 1.</p><Button size="sm" variant="ghost" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: "" } })); }}><Trash2 />Remove this line</Button></>}
               {target === "qr" && <><Label>Size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /><p className="text-xs text-muted-foreground">Scanning it opens the certificate's verification page.</p></>}
               {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = (layout.logos ?? [])[i]; return g ? <><Label>Size</Label><Slider min={0.03} max={0.4} step={0.005} value={[g.size]} onValueChange={(v) => setLogo(i, { size: v[0] ?? 0.1 })} />
                 <Button size="sm" variant="ghost" onClick={() => { setTarget("name"); toggleLogo(g.imageUrl, "", false); }}><Trash2 />Remove logo</Button></> : null; })()}
-              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Drag to move. Edit the name, title or signature picture in step 2.</p>}
+              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Drag to move. Edit the name, title or signature picture in step 1.</p>}
             </div>
             <div className="space-y-2"><Label htmlFor="tpl-title">Design name</Label><Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           </>}
