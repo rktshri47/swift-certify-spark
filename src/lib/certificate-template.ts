@@ -45,6 +45,8 @@ export const layoutSchema = z.object({
   heading: z.string().max(80).optional(),
   /** Line under the title, e.g. "In association with …". */
   subtitle: z.string().max(160).optional(),
+  /** Which saved event details the common certificate shows (Stage 1 ticks). */
+  include: z.object({ event: z.boolean(), date: z.boolean(), venue: z.boolean(), organization: z.boolean(), partners: z.boolean() }).optional(),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";
 export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {
