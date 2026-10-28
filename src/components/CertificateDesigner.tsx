@@ -373,7 +373,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
             <div className="space-y-3"><div className="flex items-center justify-between"><Label>Signatures</Label>
               <Button size="sm" variant="outline" disabled={layout.signatures.length >= 3} onClick={() => setLayout((l) => ({ ...l, signatures: [...l.signatures, { x: [0.25, 0.5, 0.75][l.signatures.length] ?? 0.5, y: 0.8, name: "", title: "", imageUrl: null }] }))}><Plus />Add</Button></div>
-              {library.length > 0 && <div className="space-y-1.5 rounded-md bg-muted/40 p-2"><p className="text-xs font-semibold">Your organization's signatories — tick to print (up to 3)</p>
+              {library.length > 0 && <div className="space-y-1.5 rounded-md bg-muted/40 p-2"><p className="text-xs font-semibold">Saved signatories — all ticked by default; untick anyone you don't want (up to 3)</p>
                 {library.map((g) => <div key={g.id} className="flex items-center gap-2 rounded-md border bg-card p-2 text-sm">
                   <input type="checkbox" aria-label={`Print ${g.name}`} checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onChange={(e) => togglePick(g, e.target.checked)} />
                   {g.imageUrl && signed[g.imageUrl] ? <img src={signed[g.imageUrl]} alt="" className="h-8 w-16 object-contain" /> : <span className="w-16 text-[10px] text-muted-foreground">No signature</span>}
