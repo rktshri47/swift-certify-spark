@@ -69,7 +69,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const events = eventsQuery.data ?? [];
   const [eventId, setEventId] = useState(initialId ?? "");
   useEffect(() => { if (!eventId && events[0]) setEventId(events[0].id); }, [events, eventId]);
-  const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId });
+  // Never refetch in the background: a refetch would overwrite unsaved fonts, colours and positions.
+  const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
 
   const [step, setStep] = useState(0);
   const [id, setId] = useState<string | null>(null);
@@ -88,7 +89,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
     setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [] }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
-    setStep(t.id ? 2 : 0);
+    setStep(t.id ? 1 : 0); setEditing(false);
   }, [tplQuery.data]);
 
   const event = events.find((e) => e.id === eventId);
@@ -293,12 +294,6 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         <aside className="space-y-5 rounded-md border bg-card p-5">
           {step === 1 && !editing && <>
             <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
-            <div className="space-y-3 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-sm">
-              <div className="flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Wand2 className="size-4" /></span><p className="text-sm font-semibold">Premium design with AI</p></div>
-              <ul className="grid grid-cols-2 gap-1.5 text-xs text-muted-foreground">{["Theme-matched artwork", "Balanced logo row", "Bold artistic title", "Clear, readable text"].map((t) => <li key={t} className="flex items-center gap-1 rounded-md border bg-card px-2 py-1"><Check className="size-3 text-primary" />{t}</li>)}</ul>
-              <Button className="w-full" disabled={aiBusy || busy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{aiBusy ? "Designing… (about 30 seconds)" : "Design with AI · 5 credits"}</Button>
-              <p className="text-xs text-muted-foreground">Uses everything you ticked in step 1.</p>
-            </div>
             {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
               <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
                 <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
@@ -378,7 +373,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
             <div className="space-y-3"><div className="flex items-center justify-between"><Label>Signatures</Label>
               <Button size="sm" variant="outline" disabled={layout.signatures.length >= 3} onClick={() => setLayout((l) => ({ ...l, signatures: [...l.signatures, { x: [0.25, 0.5, 0.75][l.signatures.length] ?? 0.5, y: 0.8, name: "", title: "", imageUrl: null }] }))}><Plus />Add</Button></div>
-              {library.length > 0 && <div className="space-y-1.5 rounded-md bg-muted/40 p-2"><p className="text-xs font-semibold">Your organization's signatories — tick to print (up to 3)</p>
+              {library.length > 0 && <div className="space-y-1.5 rounded-md bg-muted/40 p-2"><p className="text-xs font-semibold">Saved signatories — all ticked by default; untick anyone you don't want (up to 3)</p>
                 {library.map((g) => <div key={g.id} className="flex items-center gap-2 rounded-md border bg-card p-2 text-sm">
                   <input type="checkbox" aria-label={`Print ${g.name}`} checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onChange={(e) => togglePick(g, e.target.checked)} />
                   {g.imageUrl && signed[g.imageUrl] ? <img src={signed[g.imageUrl]} alt="" className="h-8 w-16 object-contain" /> : <span className="w-16 text-[10px] text-muted-foreground">No signature</span>}
@@ -386,7 +381,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                   <Button size="sm" variant="ghost" aria-label={`Remove ${g.name} from the list`} onClick={() => { if (window.confirm(`Remove ${g.name} from your organization's list?`)) void persistLibrary(library.filter((x) => x.id !== g.id), "Removed from the list."); }}><Trash2 /></Button>
                 </div>)}</div>}
               {layout.signatures.length === 0 && <p className="text-xs text-muted-foreground">No signatures yet (up to 3).</p>}
-              {layout.signatures.map((s, i) => <div key={i} className="space-y-2 rounded-md border p-3">
+              {layout.signatures.map((s, i) => library.some((g) => sigKey(g) === sigKey(s)) ? null : <div key={i} className="space-y-2 rounded-md border p-3">
                 <Input placeholder="Name" value={s.name} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
                 <Input placeholder="Title, e.g. Director" value={s.title} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
                 <div className="flex items-center gap-2">
@@ -429,7 +424,6 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             {step < 1 ? <Button className="ml-auto" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}<ChevronRight /></Button>
               : <Button className="ml-auto" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>}
           </div>
-          {step < 1 && id && <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={() => void onSave()}><Save />Save now</Button>}
           {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
         </aside>
       </div>
