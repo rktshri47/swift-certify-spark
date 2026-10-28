@@ -109,6 +109,14 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     } catch { setMsg("The design could not be copied."); } finally { setBusy(false); }
   }
 
+  async function uploadBackground(file: File) {
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      setMsg("Reading PDF…");
+      try { const { pdfFirstPageToImage } = await import("@/lib/pdf-to-image"); file = await pdfFirstPageToImage(file); }
+      catch { setMsg("Could not read this PDF. Please export it as PNG or JPG."); return; }
+    }
+    const ref = await uploadImage(file, "background"); if (ref) setBackground(ref);
+  }
   function applyPreset(pid: string) {
     const p = PRESET_THEMES.find((t) => t.id === pid); if (!p) return;
     setBackground(PRESET_PREFIX + pid);
@@ -207,13 +215,13 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <p className="col-span-2 text-xs text-muted-foreground">Free and print-sharp. Also sets matching colours and fonts.</p>
               </TabsContent>
               <TabsContent value="upload" className="space-y-2">
-                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f, "background"); e.target.value = ""; }} /></label>
-                <p className="text-xs text-muted-foreground">Best size: 3508 × 2480 px (wide) or 2480 × 3508 (tall), under 3 MB.</p>
+                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBackground(f); e.target.value = ""; }} /></label>
+                <p className="text-xs text-muted-foreground">PNG, JPG or PDF (first page is used). Best size: 3508 × 2480 px (wide) or 2480 × 3508 (tall), under 3 MB.</p>
                 {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
               </TabsContent>
               <TabsContent value="ai">
                 <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
-                  suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme.`}
+                  suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme. Keep the centre empty for the name and this line: "${layout.secondary.text.slice(0, 160)}". Leave room at the top for ${(layout.logos ?? []).length || 1} logo(s) and at the bottom for ${layout.signatures.length || 1} signature(s). No text in the image.`}
                   onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
               </TabsContent>
             </Tabs>
@@ -222,6 +230,19 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           {step === 0 && <>
             <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
             <Button className="w-full" onClick={fillFromEvent}><Wand2 />Fill from event details</Button>
+            <div className="space-y-2 rounded-md border p-3"><p className="text-sm font-semibold">Certificate language</p>
+                <Label>How the name is printed</Label>
+                <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
+                  <SelectTrigger className="h-9" aria-label="Name printing"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="english_only">English only</SelectItem><SelectItem value="bilingual">English + another language</SelectItem><SelectItem value="local_only">Only the other language</SelectItem></SelectContent>
+                </Select>
+                {layout.nameMode !== "english_only" && <><Label>Other language</Label>
+                  <Select value={layout.nameLanguage ?? "hi"} onValueChange={(v) => setLayout((l) => ({ ...l, nameLanguage: v }))}>
+                    <SelectTrigger className="h-9" aria-label="Name language"><SelectValue /></SelectTrigger>
+                    <SelectContent>{NAME_LANGUAGES.map((g) => <SelectItem key={g.code} value={g.code}>{g.name} · {g.native}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Names are written in this language automatically when you upload the attendee list. You can correct any name in the roster.</p></>}
+            </div>
             <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under the name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
               <Textarea id="tpl-sec" rows={3} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
               <p className="text-xs text-muted-foreground">{"{event}"} and {"{organization}"} are replaced automatically.</p></div>
@@ -257,17 +278,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {target === "name" && <><Label>Size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
                   <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div>
-                <Label>How the name is printed</Label>
-                <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
-                  <SelectTrigger className="h-9" aria-label="Name printing"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="english_only">English only</SelectItem><SelectItem value="bilingual">English + another language</SelectItem><SelectItem value="local_only">Only the other language</SelectItem></SelectContent>
-                </Select>
-                {layout.nameMode !== "english_only" && <><Label>Other language</Label>
-                  <Select value={layout.nameLanguage ?? "hi"} onValueChange={(v) => setLayout((l) => ({ ...l, nameLanguage: v }))}>
-                    <SelectTrigger className="h-9" aria-label="Name language"><SelectValue /></SelectTrigger>
-                    <SelectContent>{NAME_LANGUAGES.map((g) => <SelectItem key={g.code} value={g.code}>{g.name} · {g.native}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">Names are written in this language automatically when you upload the attendee list. You can correct any name in the roster.</p></>}</>}
+                </>}
               {target === "secondary" && <><Label>Size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
