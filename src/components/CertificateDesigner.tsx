@@ -239,7 +239,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const nameMode: TemplateLayout["nameMode"] = v === "en" ? "english_only" : v.includes("+") ? "bilingual" : "local_only";
       return { ...l, certLanguage: v, nameMode, nameLanguage: first !== "en" ? first : l.nameLanguage,
         ...(t ? { heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } } : {}),
-        headingStyle: first !== "en" ? { x: l.headingStyle?.x ?? 0.5, y: l.headingStyle?.y ?? 0.22, scale: l.headingStyle?.scale ?? 1, font: "rozha" } : l.headingStyle };
+        headingStyle: first !== "en" && l.headingStyle ? { ...l.headingStyle, font: "rozha" } : l.headingStyle };
     });
     setMsg("Title, text and date switched to the chosen language. You can still edit them.");
   }

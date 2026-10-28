@@ -12,3 +12,12 @@ describe("roleCitation", () => {
     expect(roleCitation("winner", "1st Prize in Debate", "Expo")).toBe("for securing 1st Prize in Debate in Expo");
   });
 });
+
+describe("roleCitation in Hindi", () => {
+  it("presenter sentence keeps paper title as typed", () => {
+    expect(roleCitation("presenter", "Solar Cells", "{event}", "hi")).toBe('को {event} में "Solar Cells" शीर्षक शोध-पत्र प्रस्तुत करने हेतु');
+  });
+  it("plain participant keeps organizer text", () => {
+    expect(roleCitation("participant", null, "{event}", "hi")).toBeNull();
+  });
+});
