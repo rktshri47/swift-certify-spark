@@ -188,7 +188,7 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     // 1) Art direction (cheap text call)
     const dirRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers,
-      body: JSON.stringify({ model: "google/gemini-2.5-flash", response_format: { type: "json_object" }, messages: [
+      body: JSON.stringify({ model: "google/gemini-3.8-flash", response_format: { type: "json_object" }, messages: [
         { role: "system", content: "You are a senior certificate designer. Reply only with JSON: {\"style\": string (vivid visual description of border, ornaments, motifs, colours and texture suited to this event; max 60 words; no text in image), \"ink\": \"#rrggbb\" (dark colour for the name), \"muted\": \"#rrggbb\" (colour for body text), \"nameFont\": one of sans|serif|cinzel|playfair, \"bodyFont\": one of sans|serif|cinzel|playfair}. Choose colours with strong contrast on the paper colour you describe. Prefer serif/cinzel for formal academic or Indian cultural events; sans for tech." },
         { role: "user", content: data.brief },
       ] }),
@@ -205,7 +205,7 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     const prompt = `Design a complete, print-quality certificate background, ${shape}. Style: ${style}. Composition: decorative border and ornaments only around the outer edges. Keep a clean, plain band across the top for ${data.logos || 1} logo(s) and a heading, a large plain empty centre for the recipient name and citation, and a plain band near the bottom for ${data.signatures || 1} signature(s). Do NOT draw any words, letters, numbers, names, logos, seals with text, QR codes or watermarks.`;
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers,
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+      body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
     });
     if (!res.ok) { console.error("AI complete certificate failed", res.status, await res.text().catch(() => "")); return fail(res.status); }
     const json = await res.json().catch(() => null) as any;
