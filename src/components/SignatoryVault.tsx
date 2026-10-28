@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { getEventTemplate, saveOrgSignatories, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
 
 function toBase64(file: File) {
@@ -16,6 +17,7 @@ export function SignatoryVault({ eventId }: { eventId: string }) {
   const q = useQuery({ queryKey: ["signatories", eventId], queryFn: () => fetchTpl({ data: { eventId } }) });
   const [list, setList] = useState<Signatory[]>([]); const [signed, setSigned] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<{ name: string; title: string; imageUrl: string | null }>({ name: "", title: "", imageUrl: null });
+  const [pending, setPending] = useState<File | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   useEffect(() => { if (q.data) { setList(q.data.signatories ?? []); setSigned(q.data.signed ?? {}); } }, [q.data]);
 
@@ -46,10 +48,11 @@ export function SignatoryVault({ eventId }: { eventId: string }) {
         <Input placeholder="Name" value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
         <Input placeholder="Designation, e.g. Director" value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} />
         <label className="flex cursor-pointer items-center gap-1 text-xs text-primary">{draft.imageUrl && signed[draft.imageUrl] ? <img src={signed[draft.imageUrl]} alt="" className="h-8 w-16 object-contain" /> : <Upload className="size-4" />}{draft.imageUrl ? "Change" : "Signature picture"}
-          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void pickImage(f); }} /></label>
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPending(f); }} /></label>
         <Button type="button" size="sm" disabled={busy || !draft.name.trim() || list.length >= 12} onClick={() => void persist([...list, { id: crypto.randomUUID(), name: draft.name.trim(), title: draft.title.trim(), imageUrl: draft.imageUrl }], `${draft.name.trim()} saved.`).then(() => setDraft({ name: "", title: "", imageUrl: null }))}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button>
       </div>
     </div>}
     {msg && <p role="status" className="mt-2 text-sm text-muted-foreground">{msg}</p>}
+    <SignatureCleaner file={pending} onCancel={() => setPending(null)} onDone={(png) => { setPending(null); void pickImage(png); }} />
   </section>;
 }
