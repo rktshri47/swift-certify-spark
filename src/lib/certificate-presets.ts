@@ -2,7 +2,7 @@ import { FONT_CHOICES, type PresetTheme } from "./certificate-template";
 import { drawFitWrapped } from "./canvas-text";
 
 /** Draws a built-in certificate design directly on the canvas (vector, print-sharp). */
-export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: number, H: number, k: number, info: { organizationName: string; heading?: string; subtitle?: string }) {
+export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: number, H: number, k: number, info: { organizationName: string; heading?: string; subtitle?: string; headingStyle?: { x: number; y: number; scale: number; font?: string | undefined } | undefined; subtitleStyle?: { x: number; y: number; scale: number; font?: string | undefined } | undefined }) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, t.paper[0]); g.addColorStop(1, t.paper[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -38,12 +38,13 @@ export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: num
   }
   ctx.restore();
   ctx.textAlign = "center"; ctx.fillStyle = t.ink;
+  const hs = info.headingStyle, ss = info.subtitleStyle;
   const head = (info.heading?.trim() || t.heading).toUpperCase();
-  const h = drawFitWrapped(ctx, head, { weight: "700", size: 92 * k, min: 40 * k, stack: FONT_CHOICES[t.nameFont].stack, maxW: W * 0.76, maxLines: 2, x: W / 2, y: H * 0.25, step: 2 * k });
+  const h = drawFitWrapped(ctx, head, { weight: "700", size: 92 * k * (hs?.scale ?? 1), min: 40 * k * (hs?.scale ?? 1), stack: FONT_CHOICES[(hs?.font as keyof typeof FONT_CHOICES) ?? t.nameFont].stack, maxW: W * 0.76, maxLines: 2, x: (hs?.x ?? 0.5) * W, y: (hs?.y ?? 0.25) * H, step: 2 * k });
   const dy = h.bottom + h.size * 0.5;
-  ctx.fillStyle = t.accent; ctx.fillRect(W / 2 - 120 * k, dy, 240 * k, 3 * k);
+  ctx.fillStyle = t.accent; ctx.fillRect((hs?.x ?? 0.5) * W - 120 * k, dy, 240 * k, 3 * k);
   ctx.fillStyle = t.muted;
-  drawFitWrapped(ctx, info.subtitle?.trim() || `${info.organizationName} proudly presents this certificate to`, { weight: "italic", size: 32 * k, min: 22 * k, stack: FONT_CHOICES.serif.stack, maxW: W * 0.72, maxLines: 2, x: W / 2, y: Math.max(H * 0.37, dy + 60 * k), step: 2 * k });
+  drawFitWrapped(ctx, info.subtitle?.trim() || `${info.organizationName} proudly presents this certificate to`, { weight: "italic", size: 32 * k * (ss?.scale ?? 1), min: 22 * k * (ss?.scale ?? 1), stack: FONT_CHOICES[(ss?.font as keyof typeof FONT_CHOICES) ?? "serif"].stack, maxW: W * 0.72, maxLines: 2, x: (ss?.x ?? 0.5) * W, y: ss ? ss.y * H : Math.max(H * 0.37, dy + 60 * k), step: 2 * k });
 }
 
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }

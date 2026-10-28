@@ -234,10 +234,15 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   // Approximate on-page boxes (fractions of the page) for the drag handles.
   const PW = orientation === "portrait" ? 2480 : 3508, PH = orientation === "portrait" ? 3508 : 2480;
-  const secLines = Math.max(1, layout.secondary.text.split("\n").length);
+  // Body text wraps at 76% of the page, so estimate wrapped lines (not only manual line breaks).
+  const charsPerLine = Math.max(10, (0.76 * PW) / (layout.secondary.size * 2 * 0.5));
+  const secLines = Math.max(1, layout.secondary.text.split("\n").reduce((n, t) => n + Math.max(1, Math.ceil(t.length / charsPerLine)), 0));
+  const hst = layout.headingStyle ?? { x: 0.5, y: 0.26, scale: 1 }, sst = layout.subtitleStyle ?? { x: 0.5, y: 0.37, scale: 1 };
   const dragItems: DragItem[] = [
+    ...(layout.heading?.trim() ? [{ key: "heading", label: "Title", x: hst.x, y: hst.y, w: 0.78, h: (92 * 2 * hst.scale * 1.3) / PH, anchor: "baseline" as const }] : []),
+    ...(layout.subtitle?.trim() ? [{ key: "subtitle", label: "Subtitle / partners", x: sst.x, y: sst.y, w: 0.74, h: (32 * 2 * sst.scale * 1.6) / PH, anchor: "baseline" as const }] : []),
     { key: "name", label: "Name", x: layout.name.x, y: layout.name.y, w: 0.7, h: (layout.name.size * 2 * 1.3) / PH, anchor: "baseline" },
-    { key: "secondary", label: "Body text", x: layout.secondary.x, y: layout.secondary.y, w: 0.7, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
+    { key: "secondary", label: "Body text", x: layout.secondary.x, y: layout.secondary.y, w: 0.78, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
     { key: "qr", label: "QR code", x: layout.qr.x, y: layout.qr.y, w: layout.qr.size, h: (layout.qr.size * PW) / PH, anchor: "center" },
     ...layout.signatures.map((s, i) => ({ key: `sig${i}`, label: s.name || `Signature ${i + 1}`, x: s.x, y: s.y + 0.012, w: 300 * 2 / PW, h: 230 * 2 / PH, anchor: "center" as const })),
     ...(layout.logos ?? []).map((l, i) => ({ key: `logo${i}`, label: l.label || `Logo ${i + 1}`, x: l.x, y: l.y, w: l.size, h: (l.size * PW * 0.6) / PH, anchor: "center" as const })),
@@ -245,6 +250,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   function moveItem(key: string, x: number, y: number) {
     setLayout((l) => {
       if (key === "name") return { ...l, name: { ...l.name, x, y } };
+      if (key === "heading") return { ...l, headingStyle: { ...(l.headingStyle ?? { scale: 1 }), x, y } };
+      if (key === "subtitle") return { ...l, subtitleStyle: { ...(l.subtitleStyle ?? { scale: 1 }), x, y } };
       if (key === "secondary") return { ...l, secondary: { ...l.secondary, x, y } };
       if (key === "qr") return { ...l, qr: { ...l.qr, x, y } };
       if (key.startsWith("logo")) { const i = Number(key.slice(4)); return { ...l, logos: (l.logos ?? []).map((g, j) => (j === i ? { ...g, x, y } : g)) }; }
@@ -399,6 +406,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
                   <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div>
                 </>}
+              {(target === "heading" || target === "subtitle") && (() => { const k2 = target === "heading" ? "headingStyle" : "subtitleStyle"; const cur = target === "heading" ? hst : sst;
+                const set = (p: Partial<typeof cur>) => setLayout((l) => ({ ...l, [k2]: { ...cur, ...p } }));
+                return <><Label>Size: {Math.round(cur.scale * 100)}%</Label><Slider min={0.4} max={1.6} step={0.05} value={[cur.scale]} onValueChange={(v) => set({ scale: v[0] ?? 1 })} />
+                  <FontPick value={cur.font ?? (target === "heading" ? layout.name.font ?? "serif" : "serif")} onChange={(f) => set({ font: f })} label={target === "heading" ? "Title font" : "Subtitle font"} />
+                  <p className="text-xs text-muted-foreground">Change the wording in step 1.</p></>; })()}
               {target === "secondary" && <><Label>Size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
