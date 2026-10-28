@@ -285,9 +285,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
           <div className="relative">
             <CertificateRenderer preview template={previewTemplate} participant={sample} />
-            {step === 1 && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} />}
+            {step === 1 && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
           </div>
-          <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it.</p>
+          <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
         </section>}
 
         <aside className="space-y-5 rounded-md border bg-card p-5">
@@ -401,7 +401,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           {step === 1 && editing && <>
             <Button size="sm" variant="outline" onClick={() => setEditing(false)}><ChevronLeft />Back to design choices</Button>
             <div className="space-y-3 rounded-md bg-muted/50 p-3">
-              <div className="flex items-center justify-between"><p className="text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button></div>
+              <div className="flex items-center justify-between gap-1"><p className="mr-auto text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button><Button size="icon" variant="ghost" className="size-8" aria-label="Close" onClick={() => setEditing(false)}>✕</Button></div>
               {target === "name" && <><Label>Size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
                   <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div>
