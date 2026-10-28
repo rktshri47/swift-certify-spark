@@ -71,7 +71,6 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
       ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
       ctx.restore();
     } catch { /* skip */ }
-      let h = logo.size * W * 0.8, w = (img.width / img.height) * h; const maxW = logo.size * W * 1.8; if (w > maxW) { h *= maxW / w; w = maxW; } ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
   }
   ctx.textAlign = "center";
   const n = layout.name;
