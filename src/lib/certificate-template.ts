@@ -10,9 +10,12 @@ export const FONT_CHOICES = {
   serif: { label: "Classic (Noto Serif)", stack: `'Noto Serif', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
   cinzel: { label: "Royal (Cinzel)", stack: `'Cinzel', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
   playfair: { label: "Elegant (Playfair)", stack: `'Playfair Display', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
+  decorative: { label: "Grand (Cinzel Decorative)", stack: `'Cinzel Decorative', 'Rozha One', ${SCRIPTS}, serif` },
+  script: { label: "Artistic script (Great Vibes)", stack: `'Great Vibes', 'Rozha One', ${SCRIPTS}, cursive` },
+  rozha: { label: "Bold Hindi (Rozha One)", stack: `'Rozha One', 'Playfair Display', ${SCRIPTS}, serif` },
 } as const;
 export type FontKey = keyof typeof FONT_CHOICES;
-const fontKey = z.enum(["sans", "serif", "cinzel", "playfair"]);
+const fontKey = z.enum(["sans", "serif", "cinzel", "playfair", "decorative", "script", "rozha"]);
 
 export const signatureSchema = z.object({
   ...point,

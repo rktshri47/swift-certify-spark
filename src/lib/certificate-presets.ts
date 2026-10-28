@@ -37,10 +37,12 @@ export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: num
   }
   ctx.restore();
   ctx.textAlign = "center"; ctx.fillStyle = t.ink;
-  ctx.font = `700 ${66 * k}px ${FONT_CHOICES[t.nameFont].stack}`;
-  ctx.fillText((info.heading?.trim() || t.heading).toUpperCase(), W / 2, H * 0.27);
+  const head = (info.heading?.trim() || t.heading).toUpperCase();
+  let hs = 92 * k; ctx.font = `700 ${hs}px ${FONT_CHOICES[t.nameFont].stack}`;
+  while (hs > 40 * k && ctx.measureText(head).width > W * 0.76) { hs -= 2 * k; ctx.font = `700 ${hs}px ${FONT_CHOICES[t.nameFont].stack}`; }
+  ctx.fillText(head, W / 2, H * 0.27);
   ctx.fillStyle = t.accent; ctx.fillRect(W / 2 - 120 * k, H * 0.295, 240 * k, 3 * k);
-  ctx.fillStyle = t.muted; ctx.font = `italic ${26 * k}px ${FONT_CHOICES.serif.stack}`;
+  ctx.fillStyle = t.muted; ctx.font = `italic ${32 * k}px ${FONT_CHOICES.serif.stack}`;
   ctx.fillText(info.subtitle?.trim() || `${info.organizationName} proudly presents this certificate to`, W / 2, H * 0.37);
 }
 
