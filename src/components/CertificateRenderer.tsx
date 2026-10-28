@@ -62,7 +62,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill();
       ctx.restore();
       ctx.save();
-      ctx.lineWidth = Math.max(2, r * 0.07); ctx.strokeStyle = layout.accentColor ?? "#8a6d2f";
+      ctx.lineWidth = Math.max(2, r * 0.07); ctx.strokeStyle = layout.name.color;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
       ctx.lineWidth = Math.max(1, r * 0.025);
       ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.stroke();
