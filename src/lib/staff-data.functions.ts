@@ -85,7 +85,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const { data, error } = await query;
     if (error) throw new Error("Events could not be loaded.");
     return data.map((event) => {
-      const content = (event.event_page_content ?? {}) as { speakers?: { name?: string; role?: string }[] };
+      const content = (event.event_page_content ?? {}) as { speakers?: { name?: string; role?: string }[]; allow_papers?: boolean; has_awards?: boolean };
       return {
         id: event.id,
         title: event.title,
@@ -95,6 +95,8 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         organizationId: event.organization_id,
         organizationName: event.organizations?.name ?? "Organization",
         venueName: event.venue_name ?? "",
+        allowPapers: Boolean(content.allow_papers),
+        hasAwards: Boolean(content.has_awards),
         speakers: (Array.isArray(content.speakers) ? content.speakers : [])
           .filter((s) => s && typeof s.name === "string" && s.name.trim())
           .slice(0, 3).map((s) => ({ name: String(s.name).slice(0, 80), role: String(s.role ?? "").slice(0, 120) })),

@@ -10,9 +10,12 @@ export const FONT_CHOICES = {
   serif: { label: "Classic (Noto Serif)", stack: `'Noto Serif', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
   cinzel: { label: "Royal (Cinzel)", stack: `'Cinzel', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
   playfair: { label: "Elegant (Playfair)", stack: `'Playfair Display', 'Noto Serif Devanagari', ${SCRIPTS}, serif` },
+  decorative: { label: "Grand (Cinzel Decorative)", stack: `'Cinzel Decorative', 'Rozha One', ${SCRIPTS}, serif` },
+  script: { label: "Artistic script (Great Vibes)", stack: `'Great Vibes', 'Rozha One', ${SCRIPTS}, cursive` },
+  rozha: { label: "Bold Hindi (Rozha One)", stack: `'Rozha One', 'Playfair Display', ${SCRIPTS}, serif` },
 } as const;
 export type FontKey = keyof typeof FONT_CHOICES;
-const fontKey = z.enum(["sans", "serif", "cinzel", "playfair"]);
+const fontKey = z.enum(["sans", "serif", "cinzel", "playfair", "decorative", "script", "rozha"]);
 
 export const signatureSchema = z.object({
   ...point,
@@ -41,6 +44,17 @@ export const layoutSchema = z.object({
   nameLanguage: z.string().min(2).max(5).default("hi"),
   /** Change the sentence automatically for presenters, winners, guests etc. */
   smartCitation: z.boolean().default(true),
+  /** Certificate title, e.g. "Certificate of Participation". Empty = design's own title. */
+  heading: z.string().max(80).optional(),
+  /** Line under the title, e.g. "In association with …". */
+  subtitle: z.string().max(160).optional(),
+  /** Optional position/size/font overrides for title and subtitle (Stage 3). */
+  headingStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
+  subtitleStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
+  /** Which saved event details the common certificate shows (Stage 1 ticks). */
+  /** Final design is locked: no edits until unlocked. */
+  locked: z.boolean().optional(),
+  include: z.object({ event: z.boolean(), date: z.boolean(), venue: z.boolean(), organization: z.boolean(), partners: z.boolean() }).optional(),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";
 export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {

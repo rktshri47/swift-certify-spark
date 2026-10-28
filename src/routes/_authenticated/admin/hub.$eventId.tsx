@@ -11,6 +11,7 @@ import { RosterPanel } from "@/components/RosterPanel";
 import { ScanPanel } from "@/components/ScanPanel";
 import { CertificateDesigner } from "@/components/CertificateDesigner";
 import { EventEditor } from "@/components/EventEditor";
+import { SignatoryVault } from "@/components/SignatoryVault";
 import { PapersPanel, PaperSettingsSection } from "@/components/PapersPanel";
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
@@ -68,7 +69,7 @@ function Hub() {
         </div>
       </nav>
 
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded extraSection={<PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded extraSection={<PaperSettingsSection eventId={eventId} />} /><SignatoryVault eventId={eventId} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />

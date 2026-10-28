@@ -5,6 +5,8 @@ import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
 import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
+import { wrapLines } from "@/lib/canvas-text";
+import { drawFitWrapped } from "@/lib/canvas-text";
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean };
 
@@ -29,11 +31,47 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   canvas.width = W; canvas.height = H;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
   const preset = presetFromRef(template?.backgroundUrl);
-  if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName });
-  else { try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ } }
+  const fill = (t?: string) => (t ?? "").replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName);
+  if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName, heading: fill(layout.heading), subtitle: fill(layout.subtitle), headingStyle: layout.headingStyle, subtitleStyle: layout.subtitleStyle });
+  else {
+    try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ }
+    ctx.textAlign = "center";
+    let subY = H * 0.36;
+    if (layout.heading?.trim()) {
+      const hs = layout.headingStyle, hx = (hs?.x ?? 0.5) * W, hsc = hs?.scale ?? 1;
+      const hStack = FONT_CHOICES[hs?.font ?? layout.name.font ?? "serif"].stack, text = fill(layout.heading).toUpperCase();
+      ctx.fillStyle = layout.name.color;
+      const h = drawFitWrapped(ctx, text, { weight: "700", size: 92 * k * hsc, min: 40 * k * hsc, stack: hStack, maxW: W * 0.76, maxLines: 2, x: hx, y: (hs?.y ?? 0.26) * H, step: 2 * k });
+      // Elegant divider: two hairlines with a centre diamond
+      const dy = h.bottom + h.size * 0.45, half = Math.min(W * 0.16, h.widest / 2);
+      ctx.strokeStyle = layout.name.color; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5 * k;
+      ctx.beginPath(); ctx.moveTo(hx - half, dy); ctx.lineTo(hx - 14 * k, dy); ctx.moveTo(hx + 14 * k, dy); ctx.lineTo(hx + half, dy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx, dy - 7 * k); ctx.lineTo(hx + 7 * k, dy); ctx.lineTo(hx, dy + 7 * k); ctx.lineTo(hx - 7 * k, dy); ctx.closePath(); ctx.fillStyle = layout.name.color; ctx.fill(); ctx.globalAlpha = 1;
+      subY = Math.max(H * 0.36, dy + 50 * k);
+    }
+    if (layout.subtitle?.trim()) { const ss = layout.subtitleStyle, sc = ss?.scale ?? 1; ctx.fillStyle = layout.secondary.color; drawFitWrapped(ctx, fill(layout.subtitle), { weight: "italic", size: 32 * k * sc, min: 22 * k * sc, stack: FONT_CHOICES[ss?.font ?? "serif"].stack, maxW: W * 0.72, maxLines: 2, x: (ss?.x ?? 0.5) * W, y: ss ? ss.y * H : subY, step: 2 * k }); }
+  }
   for (const logo of layout.logos ?? []) {
     if (!logo.imageUrl) continue;
-    try { const img = await loadImage(logo.imageUrl); const w = logo.size * W, h = (img.height / img.width) * w; ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
+    // Keep logos in true proportion and cap height so tall logos never dominate the row
+    try {
+      const img = await loadImage(logo.imageUrl);
+      // Circular seal: white disc, double ring with soft raised shadow, logo fitted inside
+      const r = logo.size * W * 0.5, cx = logo.x * W, cy = logo.y * H;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.25)"; ctx.shadowBlur = r * 0.18; ctx.shadowOffsetY = r * 0.06;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.lineWidth = Math.max(2, r * 0.07); ctx.strokeStyle = layout.name.color;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = Math.max(1, r * 0.025);
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2); ctx.clip();
+      const inner = r * 1.5, k = Math.min(inner / img.width, inner / img.height), w = img.width * k, h = img.height * k;
+      ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+      ctx.restore();
+    } catch { /* skip */ }
   }
   ctx.textAlign = "center";
   const n = layout.name;
@@ -43,8 +81,9 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
   const s = layout.secondary;
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
-  (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}")) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName).split("\n")
-    .forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
+  const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}")) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
+    ;
+  wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
   for (const sig of layout.signatures) {
     const x = sig.x * W, y = sig.y * H;
     if (sig.imageUrl) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }

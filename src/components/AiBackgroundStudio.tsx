@@ -39,14 +39,6 @@ export function AiBackgroundStudio({ eventId, orientation, suggestion, onDone }:
         <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void go("clean", f); e.target.value = ""; }} />
       </label>
     </div>
-    <div className="space-y-2 rounded-md border p-3">
-      <p className="text-sm font-semibold">Design a new border</p>
-      <Textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe your border, e.g. royal blue and gold, lotus corners" />
-      <div className="flex gap-2">
-        <Button size="sm" className="flex-1" disabled={!!busy} onClick={() => void go("border")}>{busy === "border" ? <LoaderCircle className="animate-spin" /> : <Sparkles />}Make border · 5 credits</Button>
-        <Button size="sm" variant="ghost" onClick={() => setPrompt(suggestion)}>From event</Button>
-      </div>
-    </div>
     <p className="text-xs text-muted-foreground">Credits are only taken when a design is made.</p>
     {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
   </div>;

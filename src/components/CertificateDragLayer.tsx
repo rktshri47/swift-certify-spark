@@ -6,8 +6,8 @@ export type DragItem = { key: string; label: string; x: number; y: number; w: nu
 const SNAP = 0.012;
 
 /** Transparent layer over the certificate preview: drag boxes to move items, arrow keys to nudge. */
-export function CertificateDragLayer({ items, selected, onSelect, onMove }: {
-  items: DragItem[]; selected: string; onSelect: (key: string) => void; onMove: (key: string, x: number, y: number) => void;
+export function CertificateDragLayer({ items, selected, onSelect, onMove, onDeselect }: {
+  items: DragItem[]; selected: string; onSelect: (key: string) => void; onMove: (key: string, x: number, y: number) => void; onDeselect?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ key: string; dx: number; dy: number; x: number; y: number } | null>(null);
@@ -24,6 +24,7 @@ export function CertificateDragLayer({ items, selected, onSelect, onMove }: {
       const t = e.target as HTMLElement | null;
       if (t && ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       if (t?.isContentEditable) return;
+      if (e.key === "Escape" && selected) { onDeselect?.(); return; }
       const it = items.find((i) => i.key === selected); if (!it) return;
       const step = e.shiftKey ? 0.02 : 0.004;
       const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
@@ -32,9 +33,10 @@ export function CertificateDragLayer({ items, selected, onSelect, onMove }: {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [items, selected, onMove]);
+  }, [items, selected, onMove, onDeselect]);
 
-  return <div ref={ref} className="absolute inset-0 touch-none select-none" tabIndex={-1}>
+  return <div ref={ref} className="absolute inset-0 touch-none select-none" tabIndex={-1}
+    onPointerDown={(e) => { if (e.target === e.currentTarget) onDeselect?.(); }}>
     {drag && drag.x === 0.5 && <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-primary" />}
     {items.map((it) => {
       const live = drag?.key === it.key ? drag : null;

@@ -37,18 +37,19 @@ export const getEventTemplate = createServerFn({ method: "GET" })
       supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
-      supabaseAdmin.from("organizations").select("logo_url").eq("id", event!.organization_id).maybeSingle(),
+      supabaseAdmin.from("organizations").select("logo_url,signatories").eq("id", event!.organization_id).maybeSingle(),
       supabaseAdmin.from("certificate_templates").select("event_id,title,events!inner(title)").eq("organization_id", event!.organization_id).neq("event_id", data.eventId).order("updated_at", { ascending: false }).limit(50),
     ]);
     const layout = parseLayout(row?.canvas_schema);
     const partners = readPartners(ev?.sponsors);
     const orgLogo = (org?.logo_url ?? null) as string | null;
+    const signatories = readSignatories((org as any)?.signatories);
     const { signRefs } = await import("./template-assets.server");
-    const signed = await signRefs(supabaseAdmin, [row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
+    const signed = await signRefs(supabaseAdmin, [...signatories.map((s) => s.imageUrl), row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
     const seen = new Set<string>();
     const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
-      signed, partners, orgLogo, otherDesigns,
+      signed, partners, orgLogo, otherDesigns, signatories,
       id: row?.id ?? null,
       title: row?.title ?? "Participation certificate",
       orientation: (row?.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",
@@ -74,6 +75,27 @@ export const copyEventTemplate = createServerFn({ method: "POST" })
     return { ok: true as const, signed, layout, backgroundUrl: row.background_image_url as string | null, orientation: (row.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait" };
   });
 
+export type Signatory = { id: string; name: string; title: string; imageUrl: string | null };
+export function readSignatories(v: unknown): Signatory[] {
+  return (Array.isArray(v) ? v : []).filter((s) => s && typeof s.id === "string" && typeof s.name === "string").slice(0, 12)
+    .map((s: any) => ({ id: s.id, name: String(s.name).slice(0, 80), title: String(s.title ?? "").slice(0, 80), imageUrl: typeof s.imageUrl === "string" ? s.imageUrl : null }));
+}
+
+/** Organization-wide signatory library: saved once, ticked in any event's certificate. */
+export const saveOrgSignatories = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), signatories: z.array(z.object({
+    id: z.string().min(1).max(60), name: z.string().trim().min(1).max(80), title: z.string().trim().max(80),
+    imageUrl: z.string().regex(/^asset:[\w\-./]+$/).max(300).nullable(),
+  })).max(12) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const { error } = await supabaseAdmin.from("organizations").update({ signatories: data.signatories } as any).eq("id", event!.organization_id);
+    if (error) return { ok: false as const, message: "The signatories could not be saved." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "organization_signatories_updated", organization_id: event!.organization_id, performed_by: context.userId, metadata: { count: data.signatories.length } });
+    return { ok: true as const };
+  });
+
 /** Save the organization's main logo so every event can reuse it. */
 export const setOrganizationLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -94,6 +116,10 @@ export const saveEventTemplate = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    if (data.id && data.layout.locked) {
+      const { data: cur } = await supabaseAdmin.from("certificate_templates").select("canvas_schema").eq("id", data.id).maybeSingle();
+      if ((cur?.canvas_schema as any)?.locked) return { ok: false as const, message: "This design is locked. Unlock it to make changes." };
+    }
     const row = { event_id: data.eventId, organization_id: event!.organization_id, title: data.title, orientation: data.orientation, background_image_url: data.backgroundUrl, canvas_schema: data.layout };
     const res = data.id
       ? await supabaseAdmin.from("certificate_templates").update(row).eq("id", data.id).eq("event_id", data.eventId).select("id").single()
@@ -165,4 +191,60 @@ export const aiCertificateBackground = createServerFn({ method: "POST" })
     await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: data.mode } });
     const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "", cost: AI_BG_COST, balance: balance as number };
+  });
+
+// One-click full certificate design: AI reads the whole step-1 brief, picks the style (colours, fonts)
+// and paints a matching background that leaves room for the logos, text and signatures.
+export const aiCompleteCertificate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    eventId: z.string().uuid(), orientation: z.enum(["landscape", "portrait"]),
+    brief: z.string().trim().min(10).max(3000), logos: z.number().int().min(0).max(6), signatures: z.number().int().min(0).max(3),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const orgId = event!.organization_id as string;
+    const { data: org } = await supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", orgId).maybeSingle();
+    if (!org || org.wallet_balance_credits < AI_BG_COST) return { ok: false as const, message: `This uses ${AI_BG_COST} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "The AI design tool is not set up yet." };
+    const headers = { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` };
+    const fail = (s: number) => ({ ok: false as const, message: s === 429 ? "Too many requests right now. Please wait a minute and try again." : s === 402 ? "AI credits have run out. Please add credits to continue." : "The design could not be made. Please try again." });
+
+    // 1) Art direction (cheap text call)
+    const dirRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST", headers,
+      body: JSON.stringify({ model: "google/gemini-3.8-flash", response_format: { type: "json_object" }, messages: [
+        { role: "system", content: "You are an award-winning certificate art director creating a premium, modern, clean certificate. Read the event brief, infer its subject (e.g. science, medicine, literature, Indian culture, technology, sports, environment) and reply only with JSON: {\"style\": string (max 80 words: a refined, premium design — subtle elegant frame with rounded inner corners, soft paper texture, and 1-2 tasteful, relevant illustrations or line-art motifs specific to the event subject placed only in the corners/edges; harmonious 2-3 colour palette; generous empty space; minimal unnecessary decoration; absolutely no text, numbers, percentages or layout instructions in the style), \"ink\": \"#rrggbb\" (deep colour for name and title), \"muted\": \"#rrggbb\" (readable colour for body text), \"nameFont\": one of sans|serif|cinzel|playfair, \"bodyFont\": one of sans|serif|cinzel|playfair}. Colours must have strong accessible contrast on the paper. Prefer playfair/cinzel for the name on formal academic or cultural events; serif or sans body." },
+        { role: "user", content: data.brief },
+      ] }),
+    });
+    if (!dirRes.ok) { console.error("AI art direction failed", dirRes.status); return fail(dirRes.status); }
+    const dirJson = await dirRes.json().catch(() => null) as any;
+    let dir: any = {}; try { dir = JSON.parse(String(dirJson?.choices?.[0]?.message?.content ?? "{}").replace(/^```(json)?|```$/g, "")); } catch { /* defaults below */ }
+    const hex = (v: unknown, d: string) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d;
+    const font = (v: unknown, d: "serif" | "sans" | "cinzel" | "playfair") => ["sans", "serif", "cinzel", "playfair"].includes(v as string) ? v as typeof d : d;
+    const style = typeof dir.style === "string" && dir.style.length > 5 ? dir.style.slice(0, 600) : "elegant ivory paper with a gold double border and fine ornaments";
+
+    // 2) Background painting with reserved zones
+    const shape = data.orientation === "portrait" ? "tall A4 portrait (2480x3508)" : "wide A4 landscape (3508x2480)";
+    const prompt = `A completely blank, empty certificate background sheet, ${shape}, printable artwork only. Style: ${style}. The decorative frame, ornaments and any illustrations stay only along the outer edges and in the four corners. Everything inside the frame is clean, smooth, plain light paper with nothing on it, so other content can be placed later. Perfectly symmetrical, elegant, premium, minimal. Absolutely no text of any kind: no words, no letters, no numbers, no percentages, no labels, no placeholder text, no titles, no names, no signatures, no signature lines, no logos, no emblems, no seals, no badges, no QR codes, no watermarks, no ribbons with writing, no rulers or guide marks.`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST", headers,
+      body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+    });
+    if (!res.ok) { console.error("AI complete certificate failed", res.status, await res.text().catch(() => "")); return fail(res.status); }
+    const json = await res.json().catch(() => null) as any;
+    const m = (json?.choices?.[0]?.message?.images?.[0]?.image_url?.url as string | undefined)?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return fail(500);
+    const type = ["image/png", "image/jpeg", "image/webp"].includes(m[1]!) ? m[1]! : "image/png";
+    const path = `${data.eventId}/background-ai-${crypto.randomUUID()}.${type.split("/")[1]}`;
+    const up = await supabaseAdmin.storage.from("certificate-assets").upload(path, Buffer.from(m[2]!, "base64"), { contentType: type });
+    if (up.error) return { ok: false as const, message: "The design could not be saved." };
+    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: "AI complete certificate design" });
+    if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: "complete" } });
+    const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "", cost: AI_BG_COST, balance: balance as number,
+      ink: hex(dir.ink, "#1f2a24"), muted: hex(dir.muted, "#4e5b55"), nameFont: font(dir.nameFont, "serif"), bodyFont: font(dir.bodyFont, "serif") };
   });
