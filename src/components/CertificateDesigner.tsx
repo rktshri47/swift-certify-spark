@@ -14,6 +14,7 @@ import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { AiWriter } from "@/components/AiWriter";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
+import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
 import { NAME_LANGUAGES } from "@/lib/languages";
@@ -117,6 +118,37 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     }
     const ref = await uploadImage(file, "background"); if (ref) setBackground(ref);
   }
+  const runComplete = useServerFn(aiCompleteCertificate);
+  const [aiBusy, setAiBusy] = useState(false);
+  async function designWithAi() {
+    const logos = layout.logos ?? [], sigs = layout.signatures;
+    const brief = [
+      `Event: ${event?.title ?? ""}`, `Organizer: ${event?.organizationName ?? ""}`,
+      partners.length ? `In association with: ${partners.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}`).join(", ")}` : "",
+      `Certificate title: ${layout.heading || "Certificate of Participation"}`, layout.subtitle ? `Subtitle: ${layout.subtitle}` : "",
+      `Body text: ${layout.secondary.text}`, `Name printing: ${layout.nameMode} (${layout.nameLanguage})`,
+      `Logos: ${logos.length}`, `Signatures: ${sigs.map((s) => `${s.name} – ${s.title}`).join("; ") || "none"}`, `Page: ${orientation}`,
+    ].filter(Boolean).join("\n").slice(0, 3000);
+    setAiBusy(true); setMsg("");
+    try {
+      const r = await runComplete({ data: { eventId, orientation, brief, logos: logos.length, signatures: sigs.length } });
+      if (!r.ok) return setMsg(r.message);
+      setSigned((m) => ({ ...m, [r.ref]: r.url })); setBackground(r.ref);
+      const portrait = orientation === "portrait";
+      const row = (n: number, y: number, span: number) => Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0.5 : 0.5 - span / 2 + (span * i) / (n - 1), y }));
+      const logoPos = row(logos.length, portrait ? 0.09 : 0.12, logos.length > 3 ? 0.7 : 0.5);
+      const sigPos = row(sigs.length, portrait ? 0.84 : 0.82, sigs.length === 3 ? 0.56 : 0.44);
+      setLayout((l) => ({ ...l,
+        name: { ...l.name, x: 0.5, y: portrait ? 0.47 : 0.5, color: r.ink, font: r.nameFont },
+        secondary: { ...l.secondary, x: 0.5, y: portrait ? 0.55 : 0.59, color: r.muted, font: r.bodyFont },
+        qr: { ...l.qr, x: portrait ? 0.85 : 0.88, y: portrait ? 0.93 : 0.86 },
+        logos: (l.logos ?? []).map((g, i) => ({ ...g, ...logoPos[i]!, size: logos.length > 3 ? 0.08 : 0.1 })),
+        signatures: l.signatures.map((g, i) => ({ ...g, ...sigPos[i]! })),
+      }));
+      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Go to step 3 to fine-tune, then save.`);
+    } catch { setMsg("The AI design could not finish. No credits were taken."); } finally { setAiBusy(false); }
+  }
+
   function applyPreset(pid: string) {
     const p = PRESET_THEMES.find((t) => t.id === pid); if (!p) return;
     setBackground(PRESET_PREFIX + pid);
@@ -202,6 +234,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         <aside className="space-y-5 rounded-md border bg-card p-5">
           {step === 1 && <>
             <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
+            <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+              <p className="text-sm font-semibold">Design the whole certificate with AI</p>
+              <p className="text-xs text-muted-foreground">AI uses everything from step 1 — event, title, text, logos and signatures — to choose the border, colours and fonts and arrange everything neatly.</p>
+              <Button className="w-full" disabled={aiBusy || busy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{aiBusy ? "Designing… (about 30 seconds)" : "Design with AI · 5 credits"}</Button>
+            </div>
             {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
               <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
                 <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
