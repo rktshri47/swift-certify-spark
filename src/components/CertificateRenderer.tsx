@@ -36,7 +36,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     ctx.textAlign = "center";
     if (layout.heading?.trim()) {
       const hStack = FONT_CHOICES[layout.name.font ?? "serif"].stack, text = fill(layout.heading).toUpperCase();
-      const hs = fitFont(ctx, text, "700", 64 * k, hStack, W * 0.72);
+      const hs = fitFont(ctx, text, "700", 92 * k, hStack, W * 0.76);
       ctx.fillStyle = layout.name.color; ctx.fillText(text, W / 2, H * 0.28);
       // Elegant divider: two hairlines with a centre diamond
       const dy = H * 0.28 + hs * 0.45, half = Math.min(W * 0.16, ctx.measureText(text).width / 2);
@@ -44,12 +44,13 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
       ctx.beginPath(); ctx.moveTo(W / 2 - half, dy); ctx.lineTo(W / 2 - 14 * k, dy); ctx.moveTo(W / 2 + 14 * k, dy); ctx.lineTo(W / 2 + half, dy); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(W / 2, dy - 7 * k); ctx.lineTo(W / 2 + 7 * k, dy); ctx.lineTo(W / 2, dy + 7 * k); ctx.lineTo(W / 2 - 7 * k, dy); ctx.closePath(); ctx.fillStyle = layout.name.color; ctx.fill(); ctx.globalAlpha = 1;
     }
-    if (layout.subtitle?.trim()) { ctx.fillStyle = layout.secondary.color; fitFont(ctx, fill(layout.subtitle), "italic", 28 * k, FONT_CHOICES.serif.stack, W * 0.7); ctx.fillText(fill(layout.subtitle), W / 2, H * 0.36); }
+    if (layout.subtitle?.trim()) { ctx.fillStyle = layout.secondary.color; fitFont(ctx, fill(layout.subtitle), "italic", 32 * k, FONT_CHOICES.serif.stack, W * 0.7); ctx.fillText(fill(layout.subtitle), W / 2, H * 0.36); }
   }
   for (const logo of layout.logos ?? []) {
     if (!logo.imageUrl) continue;
     // Keep logos in true proportion and cap height so tall logos never dominate the row
-    try { const img = await loadImage(logo.imageUrl); let w = logo.size * W, h = (img.height / img.width) * w; const maxH = logo.size * W * 0.9; if (h > maxH) { w *= maxH / h; h = maxH; } ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
+    try { const img = await loadImage(logo.imageUrl); // Equal visual height for every logo; very wide logos are capped in width
+      let h = logo.size * W * 0.8, w = (img.width / img.height) * h; const maxW = logo.size * W * 1.8; if (w > maxW) { h *= maxW / w; w = maxW; } ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
   }
   ctx.textAlign = "center";
   const n = layout.name;

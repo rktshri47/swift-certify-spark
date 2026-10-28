@@ -37,6 +37,12 @@ function fileToBase64(file: File) {
 }
 const LOGO_SLOTS = [{ x: 0.13, y: 0.13 }, { x: 0.87, y: 0.13 }, { x: 0.5, y: 0.1 }, { x: 0.3, y: 0.13 }, { x: 0.7, y: 0.13 }, { x: 0.5, y: 0.93 }];
 
+/** Balanced top row: 1 centred, 2 in the corners, 3+ evenly spaced; all at the same height. */
+function arrangeLogos(logos: LogoItem[]): LogoItem[] {
+  const n = logos.length, span = n <= 2 ? 0.74 : Math.min(0.8, 0.18 * (n - 1)), size = n > 4 ? 0.07 : n > 2 ? 0.08 : 0.09;
+  return logos.map((g, i) => ({ ...g, y: 0.12, size, x: n === 1 ? 0.5 : 0.5 - span / 2 + (span * i) / (n - 1) }));
+}
+
 export function CertificateDesigner({ eventId: initialId, embedded = false }: { eventId?: string | undefined; embedded?: boolean }) {
   const fetchEvents = useServerFn(getStaffEvents);
   const fetchTemplate = useServerFn(getEventTemplate);
@@ -162,10 +168,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const hasLogo = (ref: string) => (layout.logos ?? []).some((l) => l.imageUrl === ref);
   function toggleLogo(ref: string, label: string, on: boolean) {
     setLayout((l) => {
-      if (!on) return { ...l, logos: (l.logos ?? []).filter((x) => x.imageUrl !== ref) };
+      if (!on) return { ...l, logos: arrangeLogos((l.logos ?? []).filter((x) => x.imageUrl !== ref)) };
       if ((l.logos ?? []).length >= 6 || (l.logos ?? []).some((x) => x.imageUrl === ref)) return l;
-      const free = LOGO_SLOTS.find((s) => !(l.logos ?? []).some((x) => Math.abs(x.x - s.x) < 0.05 && Math.abs(x.y - s.y) < 0.05)) ?? LOGO_SLOTS[0]!;
-      return { ...l, logos: [...(l.logos ?? []), { ...free, size: 0.1, label, imageUrl: ref }] };
+      return { ...l, logos: arrangeLogos([...(l.logos ?? []), { ...LOGO_SLOTS[0]!, size: 0.1, label, imageUrl: ref }]) };
     });
   }
 
