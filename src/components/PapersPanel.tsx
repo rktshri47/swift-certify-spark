@@ -84,9 +84,8 @@ function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data[
     try { await savePaperSettings({ data: { eventId, enabled, deadline: deadline ? new Date(`${deadline}T23:59:59+05:30`).toISOString() : null, tracks: tracksArr, wordLimit: limit, allowAiUpload: ai } }); onSaved(); return null; }
     catch { return "Could not save paper settings."; }
   });
-  return <details className="rounded-md border bg-card p-5" open={s.enabled || enabled}>
-    <summary className="cursor-pointer font-semibold">Abstract & paper submission settings (optional) <span className={`ms-2 rounded px-2 py-0.5 text-xs ${s.enabled ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{s.enabled ? "On" : "Off"}</span></summary>
-    <p className="mt-1 text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event. Saved together with "Save event" below.</p>
+  return <Fold title="Abstract & paper submission (optional)" badge={enabled ? "On" : "Off"}>
+    <p className="text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event. Saved together with "Save event" below.</p>
     <div className="mt-4 space-y-3">
     <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
     {enabled && <>
@@ -99,7 +98,7 @@ function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data[
     </>}
     {dirty && <p className="text-xs font-medium text-primary">Will be saved when you press "Save event" below.</p>}
     </div>
-  </details>;
+  </Fold>;
 }
 
 function AbstractCard({ a, eventId, isPaid, wordLimit, onChange }: { a: Abs; eventId: string; isPaid: boolean; wordLimit: number; onChange: () => void }) {

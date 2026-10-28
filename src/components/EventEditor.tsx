@@ -4,11 +4,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Award, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { Award, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AiWriter } from "@/components/AiWriter";
@@ -29,10 +30,10 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 
 /** Extra sections (e.g. paper settings) register a saver; "Save event" runs it. It returns an error message or null. */
 type ExtraSaver = () => Promise<string | null>;
-const ExtraSaveCtx = createContext<React.MutableRefObject<ExtraSaver | null> | null>(null);
-export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(ExtraSaveCtx); useEffect(() => { if (!ref) return; ref.current = fn; return () => { if (ref.current === fn) ref.current = null; }; }); }
+const ExtraSaveCtx = createContext<React.MutableRefObject<Set<ExtraSaver>> | null>(null);
+export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(ExtraSaveCtx); useEffect(() => { if (!ref) return; ref.current.add(fn); return () => { ref.current.delete(fn); }; }); }
 
-export function EventEditor({ eventId, embedded = false, extraSection }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode } = {}) {
+export function EventEditor({ eventId, embedded = false, extraSection, afterPartners }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode; afterPartners?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
@@ -53,21 +54,21 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
 
-  async function finish() {
+  const [confirmDone, setConfirmDone] = useState(false); const [notify, setNotify] = useState(true);
+  async function finish(sendEmails: boolean) {
     if (!form?.id) return;
-    if (!window.confirm("Mark this event as completed? Registration will close and every checked-in attendee who hasn't been notified will get a \"certificate ready\" email.")) return;
-    setBusy(true); setMsg("");
+    setBusy(true); setMsg(""); setConfirmDone(false);
     try {
-      const r = await complete({ data: { eventId: form.id, origin: window.location.origin } });
-      if (r.ok) { setForm((f) => f && { ...f, isCompleted: true, isRegistrationOpen: false }); setMsg(`Saved. Emails sent: ${r.sent}${r.failed ? `, failed: ${r.failed}` : ""}.`); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+      const r = await complete({ data: { eventId: form.id, origin: window.location.origin, notify: sendEmails } });
+      if (r.ok) { setForm((f) => f && { ...f, isCompleted: true, isRegistrationOpen: false }); setMsg(sendEmails ? `Saved. Event completed. Emails sent: ${r.sent}${r.failed ? `, failed: ${r.failed}` : ""}.` : "Saved. Event completed."); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch { setMsg("Could not complete the event."); } finally { setBusy(false); }
   }
 
-  const extraSave = useRef<ExtraSaver | null>(null);
+  const extraSave = useRef<Set<ExtraSaver>>(new Set());
   async function submit(ev: React.FormEvent) {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
-      if (extraSave.current) { const err = await extraSave.current(); if (err) { setMsg(err); return; } }
+      for (const fn of [...extraSave.current]) { const err = await fn(); if (err) { setMsg(err); return; } }
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
       const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
       if (r.ok) { const isNew = !form.id; setMsg("Saved."); set("id", r.id); void qc.invalidateQueries({ queryKey: ["org-overview"] }); void qc.invalidateQueries({ queryKey: ["staff-events"] }); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["event-editor"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
@@ -126,7 +127,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
     {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">Events</h1>
       <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
     </div>}
-    {form && <form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
+    {form && <ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
       {!form.id ? <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /> : <Fold title="Auto-fill from flyer (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
       <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
       <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || undefined} defaultOpen={!form.id}><div className="grid gap-4 sm:grid-cols-2">
@@ -150,6 +151,7 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
       </Fold>
       <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
+      {afterPartners}
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
       <Fold title="Registration fee" badge={!form.isPaid ? "Free" : form.feeTiers.length ? `Paid · ${form.feeTiers.length} categories` : `₹${form.feeInr || 0}`}>
         <p className="text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
@@ -173,29 +175,35 @@ export function EventEditor({ eventId, embedded = false, extraSection }: { event
           <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
         </div>
       </Fold>
-      <ExtraSaveCtx.Provider value={extraSave}>{extraSection}</ExtraSaveCtx.Provider>
-      <section className="rounded-md border bg-card p-5">
-        <h2 className="font-semibold">Event status</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Set these once everything above is ready.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <StatusToggle label="Visible to public" on={form.isPublished} onText="Live — anyone can see it" offText="Draft — hidden from public" onChange={(v) => set("isPublished", v)} />
-          <StatusToggle label="Registration" on={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onText="Open — taking registrations" offText={form.isCompleted ? "Closed — event finished" : "Closed"} onChange={(v) => set("isRegistrationOpen", v)} />
-          <StatusToggle label="Event finished" on={form.isCompleted} onText="Done — certificates unlocked" offText="Not finished yet" onChange={(v) => set("isCompleted", v)} />
+      {extraSection}
+      <div className="sticky bottom-20 space-y-2 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label className="flex items-center gap-2 text-sm"><Switch checked={form.isPublished} onCheckedChange={(v) => set("isPublished", v)} />Visible to public</label>
+          <label className={`flex items-center gap-2 text-sm ${form.isCompleted ? "opacity-50" : ""}`}><Switch checked={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onCheckedChange={(v) => set("isRegistrationOpen", v)} />Registration open</label>
+          <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+            {form.id && !embedded && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
+            {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
+            {form.id && !form.isCompleted && <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmDone(true)}><CheckCircle2 />Complete event</Button>}
+            {form.id && form.isCompleted && <><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-sm font-medium text-primary"><CheckCircle2 className="size-4" />Event completed</span>
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void finish(true)}><MailCheck />Email remaining attendees</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { if (window.confirm("Reopen this event? Then press Save event.")) { setForm((f) => f && { ...f, isCompleted: false }); setMsg("Event reopened — press Save event to keep this."); } }}>Reopen</Button></>}
+          </span>
         </div>
-      </section>
-      <div className="sticky bottom-20 flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
-        <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
-        {form.id && !embedded && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
-        {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
-        {form.id && <Button type="button" variant="secondary" disabled={busy} onClick={() => void finish()}><MailCheck />{form.isCompleted ? "Notify remaining attendees" : "Mark event completed and notify attendees"}</Button>}
+        {confirmDone && <div role="dialog" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+          <p className="font-medium">Complete this event?</p>
+          <p className="text-muted-foreground">Registration will close and certificates will unlock for attendees.</p>
+          <label className="flex items-center gap-2"><Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} />Email checked-in attendees that their certificate is ready</label>
+          <div className="flex gap-2"><Button type="button" size="sm" disabled={busy} onClick={() => void finish(notify)}>Yes, complete event</Button><Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDone(false)}>Cancel</Button></div>
+        </div>}
         {msg && <p className={`text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
       </div>
-    </form>}
+    </form></ExtraSaveCtx.Provider>}
   </main>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
-function Fold({ title, badge, defaultOpen = false, children }: { title: string; badge?: string | undefined; defaultOpen?: boolean; children: React.ReactNode }) {
+export function Fold({ title, badge, defaultOpen = false, children }: { title: string; badge?: string | undefined; defaultOpen?: boolean; children: React.ReactNode }) {
   return <details className="group rounded-md border bg-card" open={defaultOpen || undefined}>
     <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold [&::-webkit-details-marker]:hidden"><ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" /><span className="mr-auto">{title}</span>{badge && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal text-muted-foreground">{badge}</span>}</summary>
     <div className="px-5 pb-5">{children}</div>
