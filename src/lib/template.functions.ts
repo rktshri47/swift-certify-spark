@@ -37,18 +37,19 @@ export const getEventTemplate = createServerFn({ method: "GET" })
       supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
-      supabaseAdmin.from("organizations").select("logo_url").eq("id", event!.organization_id).maybeSingle(),
+      supabaseAdmin.from("organizations").select("logo_url,signatories").eq("id", event!.organization_id).maybeSingle(),
       supabaseAdmin.from("certificate_templates").select("event_id,title,events!inner(title)").eq("organization_id", event!.organization_id).neq("event_id", data.eventId).order("updated_at", { ascending: false }).limit(50),
     ]);
     const layout = parseLayout(row?.canvas_schema);
     const partners = readPartners(ev?.sponsors);
     const orgLogo = (org?.logo_url ?? null) as string | null;
+    const signatories = readSignatories((org as any)?.signatories);
     const { signRefs } = await import("./template-assets.server");
-    const signed = await signRefs(supabaseAdmin, [row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
+    const signed = await signRefs(supabaseAdmin, [...signatories.map((s) => s.imageUrl), row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
     const seen = new Set<string>();
     const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
-      signed, partners, orgLogo, otherDesigns,
+      signed, partners, orgLogo, otherDesigns, signatories,
       id: row?.id ?? null,
       title: row?.title ?? "Participation certificate",
       orientation: (row?.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",
@@ -72,6 +73,27 @@ export const copyEventTemplate = createServerFn({ method: "POST" })
     const { signRefs } = await import("./template-assets.server");
     const signed = await signRefs(source.supabaseAdmin, [row.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl)]);
     return { ok: true as const, signed, layout, backgroundUrl: row.background_image_url as string | null, orientation: (row.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait" };
+  });
+
+export type Signatory = { id: string; name: string; title: string; imageUrl: string | null };
+export function readSignatories(v: unknown): Signatory[] {
+  return (Array.isArray(v) ? v : []).filter((s) => s && typeof s.id === "string" && typeof s.name === "string").slice(0, 12)
+    .map((s: any) => ({ id: s.id, name: String(s.name).slice(0, 80), title: String(s.title ?? "").slice(0, 80), imageUrl: typeof s.imageUrl === "string" ? s.imageUrl : null }));
+}
+
+/** Organization-wide signatory library: saved once, ticked in any event's certificate. */
+export const saveOrgSignatories = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), signatories: z.array(z.object({
+    id: z.string().min(1).max(60), name: z.string().trim().min(1).max(80), title: z.string().trim().max(80),
+    imageUrl: z.string().regex(/^asset:[\w\-./]+$/).max(300).nullable(),
+  })).max(12) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const { error } = await supabaseAdmin.from("organizations").update({ signatories: data.signatories } as any).eq("id", event!.organization_id);
+    if (error) return { ok: false as const, message: "The signatories could not be saved." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "organization_signatories_updated", organization_id: event!.organization_id, performed_by: context.userId, metadata: { count: data.signatories.length } });
+    return { ok: true as const };
   });
 
 /** Save the organization's main logo so every event can reuse it. */

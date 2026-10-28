@@ -424,6 +424,7 @@ export type Database = {
           preferred_languages: Json | null
           primary_email: string
           primary_mobile: string
+          signatories: Json
           slug: string
           tier: Database["public"]["Enums"]["organization_tier"]
           updated_at: string
@@ -442,6 +443,7 @@ export type Database = {
           preferred_languages?: Json | null
           primary_email: string
           primary_mobile: string
+          signatories?: Json
           slug: string
           tier?: Database["public"]["Enums"]["organization_tier"]
           updated_at?: string
@@ -460,6 +462,7 @@ export type Database = {
           preferred_languages?: Json | null
           primary_email?: string
           primary_mobile?: string
+          signatories?: Json
           slug?: string
           tier?: Database["public"]["Enums"]["organization_tier"]
           updated_at?: string

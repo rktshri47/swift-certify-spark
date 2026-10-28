@@ -18,7 +18,7 @@ import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
 import { NAME_LANGUAGES } from "@/lib/languages";
-import { copyEventTemplate, getEventTemplate, saveEventTemplate, setOrganizationLogo, uploadTemplateImage } from "@/lib/template.functions";
+import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -43,6 +43,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const upload = useServerFn(uploadTemplateImage);
   const copyFrom = useServerFn(copyEventTemplate);
   const saveOrgLogo = useServerFn(setOrganizationLogo);
+  const saveLibrary = useServerFn(saveOrgSignatories);
+  const [library, setLibrary] = useState<Signatory[]>([]);
+  const [autoFilled, setAutoFilled] = useState("");
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
   const events = eventsQuery.data ?? [];
   const [eventId, setEventId] = useState(initialId ?? "");
@@ -64,7 +67,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [] }); setSigned(t.signed); setOrgLogo(t.orgLogo); setMsg("");
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [] }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
     setStep(t.id ? 2 : 0);
   }, [tplQuery.data]);
 
@@ -165,12 +168,34 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     });
   }
 
-  function fillFromEvent() {
+  useEffect(() => {
+    const t = tplQuery.data;
+    if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) { setAutoFilled(eventId); fillFromEvent(true); }
+  });
+
+  const sigKey = (s: { name: string; imageUrl: string | null }) => `${s.name.trim().toLowerCase()}|${s.imageUrl ?? ""}`;
+  const isPicked = (g: Signatory) => layout.signatures.some((s) => sigKey(s) === sigKey(g));
+  function togglePick(g: Signatory, on: boolean) {
+    setLayout((l) => {
+      if (!on) return { ...l, signatures: l.signatures.filter((s) => sigKey(s) !== sigKey(g)) };
+      if (l.signatures.length >= 3 || l.signatures.some((s) => sigKey(s) === sigKey(g))) return l;
+      const next = [...l.signatures, { x: 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }];
+      return { ...l, signatures: next.map((s, i) => ({ ...s, x: next.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5 })) };
+    });
+  }
+  async function persistLibrary(next: Signatory[], note: string) {
+    setBusy(true);
+    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) return setMsg(r.message); setLibrary(next); setMsg(note); }
+    catch { setMsg("The signatories could not be saved."); } finally { setBusy(false); }
+  }
+
+  function fillFromEvent(silent = false) {
     if (!event) return;
     const date = event.startDate ? new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "";
     const text = `for participating in {event}${date ? `\nheld on ${date}` : ""}${event.venueName ? ` at ${event.venueName}` : ""}`.slice(0, 200);
     setLayout((l) => {
-      const sigs = event.speakers.length ? event.speakers.map((s, i, a) => ({
+      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: a.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }))
+        : event.speakers.length ? event.speakers.map((s, i, a) => ({
         x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
       })) : l.signatures;
       const partnerNames = partners.map((p) => p.name).filter(Boolean).slice(0, 3).join(", ");
@@ -178,7 +203,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
-    setMsg("Filled text, signatures and logos from the event. Check them, then continue.");
+    setMsg(silent ? "We filled this in from your event details. Untick anything you don't want, then continue." : "Filled text, signatures and logos from the event. Check them, then continue.");
   }
 
   // Approximate on-page boxes (fractions of the page) for the drag handles.
@@ -267,7 +292,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
           {step === 0 && <>
             <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
-            <Button className="w-full" onClick={fillFromEvent}><Wand2 />Fill from event details</Button>
+            <Button className="w-full" onClick={() => fillFromEvent()}><Wand2 />Fill again from event details</Button>
             <div className="space-y-2 rounded-md border p-3"><p className="text-sm font-semibold">Certificate language</p>
                 <Label>How the name is printed</Label>
                 <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
@@ -301,12 +326,20 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
             <div className="space-y-3"><div className="flex items-center justify-between"><Label>Signatures</Label>
               <Button size="sm" variant="outline" disabled={layout.signatures.length >= 3} onClick={() => setLayout((l) => ({ ...l, signatures: [...l.signatures, { x: [0.25, 0.5, 0.75][l.signatures.length] ?? 0.5, y: 0.8, name: "", title: "", imageUrl: null }] }))}><Plus />Add</Button></div>
+              {library.length > 0 && <div className="space-y-1.5 rounded-md bg-muted/40 p-2"><p className="text-xs font-semibold">Your organization's signatories — tick to print (up to 3)</p>
+                {library.map((g) => <div key={g.id} className="flex items-center gap-2 rounded-md border bg-card p-2 text-sm">
+                  <input type="checkbox" aria-label={`Print ${g.name}`} checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onChange={(e) => togglePick(g, e.target.checked)} />
+                  {g.imageUrl && signed[g.imageUrl] ? <img src={signed[g.imageUrl]} alt="" className="h-8 w-16 object-contain" /> : <span className="w-16 text-[10px] text-muted-foreground">No signature</span>}
+                  <span className="min-w-0 flex-1 truncate"><b>{g.name}</b>{g.title ? ` · ${g.title}` : ""}</span>
+                  <Button size="sm" variant="ghost" aria-label={`Remove ${g.name} from the list`} onClick={() => { if (window.confirm(`Remove ${g.name} from your organization's list?`)) void persistLibrary(library.filter((x) => x.id !== g.id), "Removed from the list."); }}><Trash2 /></Button>
+                </div>)}</div>}
               {layout.signatures.length === 0 && <p className="text-xs text-muted-foreground">No signatures yet (up to 3).</p>}
               {layout.signatures.map((s, i) => <div key={i} className="space-y-2 rounded-md border p-3">
                 <Input placeholder="Name" value={s.name} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
                 <Input placeholder="Title, e.g. Director" value={s.title} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
                 <div className="flex items-center gap-2">
                   <label className="flex cursor-pointer items-center gap-1 text-xs text-primary"><Upload className="size-3" />{s.imageUrl ? "Replace signature" : "Upload signature"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingSig({ file: f, index: i }); e.target.value = ""; }} /></label>
+                  {s.name.trim() && !library.some((g) => sigKey(g) === sigKey(s)) && <Button size="sm" variant="outline" disabled={busy || library.length >= 12} onClick={() => void persistLibrary([...library, { id: crypto.randomUUID(), name: s.name.trim(), title: s.title.trim(), imageUrl: s.imageUrl }], `${s.name} saved. Next time just tick the name.`)}><Save />Save for all events</Button>}
                   <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove</Button>
                 </div>
               </div>)}
