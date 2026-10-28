@@ -166,3 +166,59 @@ export const aiCertificateBackground = createServerFn({ method: "POST" })
     const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "", cost: AI_BG_COST, balance: balance as number };
   });
+
+// One-click full certificate design: AI reads the whole step-1 brief, picks the style (colours, fonts)
+// and paints a matching background that leaves room for the logos, text and signatures.
+export const aiCompleteCertificate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    eventId: z.string().uuid(), orientation: z.enum(["landscape", "portrait"]),
+    brief: z.string().trim().min(10).max(3000), logos: z.number().int().min(0).max(6), signatures: z.number().int().min(0).max(3),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const orgId = event!.organization_id as string;
+    const { data: org } = await supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", orgId).maybeSingle();
+    if (!org || org.wallet_balance_credits < AI_BG_COST) return { ok: false as const, message: `This uses ${AI_BG_COST} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) return { ok: false as const, message: "The AI design tool is not set up yet." };
+    const headers = { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` };
+    const fail = (s: number) => ({ ok: false as const, message: s === 429 ? "Too many requests right now. Please wait a minute and try again." : s === 402 ? "AI credits have run out. Please add credits to continue." : "The design could not be made. Please try again." });
+
+    // 1) Art direction (cheap text call)
+    const dirRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST", headers,
+      body: JSON.stringify({ model: "google/gemini-3.8-flash", response_format: { type: "json_object" }, messages: [
+        { role: "system", content: "You are a senior certificate designer. Reply only with JSON: {\"style\": string (vivid visual description of border, ornaments, motifs, colours and texture suited to this event; max 60 words; no text in image), \"ink\": \"#rrggbb\" (dark colour for the name), \"muted\": \"#rrggbb\" (colour for body text), \"nameFont\": one of sans|serif|cinzel|playfair, \"bodyFont\": one of sans|serif|cinzel|playfair}. Choose colours with strong contrast on the paper colour you describe. Prefer serif/cinzel for formal academic or Indian cultural events; sans for tech." },
+        { role: "user", content: data.brief },
+      ] }),
+    });
+    if (!dirRes.ok) { console.error("AI art direction failed", dirRes.status); return fail(dirRes.status); }
+    const dirJson = await dirRes.json().catch(() => null) as any;
+    let dir: any = {}; try { dir = JSON.parse(String(dirJson?.choices?.[0]?.message?.content ?? "{}").replace(/^```(json)?|```$/g, "")); } catch { /* defaults below */ }
+    const hex = (v: unknown, d: string) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d;
+    const font = (v: unknown, d: "serif" | "sans" | "cinzel" | "playfair") => ["sans", "serif", "cinzel", "playfair"].includes(v as string) ? v as typeof d : d;
+    const style = typeof dir.style === "string" && dir.style.length > 5 ? dir.style.slice(0, 600) : "elegant ivory paper with a gold double border and fine ornaments";
+
+    // 2) Background painting with reserved zones
+    const shape = data.orientation === "portrait" ? "tall A4 portrait (2480x3508)" : "wide A4 landscape (3508x2480)";
+    const prompt = `Design a complete, print-quality certificate background, ${shape}. Style: ${style}. Composition: decorative border and ornaments only around the outer edges. Keep a clean, plain band across the top for ${data.logos || 1} logo(s) and a heading, a large plain empty centre for the recipient name and citation, and a plain band near the bottom for ${data.signatures || 1} signature(s). Do NOT draw any words, letters, numbers, names, logos, seals with text, QR codes or watermarks.`;
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST", headers,
+      body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+    });
+    if (!res.ok) { console.error("AI complete certificate failed", res.status, await res.text().catch(() => "")); return fail(res.status); }
+    const json = await res.json().catch(() => null) as any;
+    const m = (json?.choices?.[0]?.message?.images?.[0]?.image_url?.url as string | undefined)?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return fail(500);
+    const type = ["image/png", "image/jpeg", "image/webp"].includes(m[1]!) ? m[1]! : "image/png";
+    const path = `${data.eventId}/background-ai-${crypto.randomUUID()}.${type.split("/")[1]}`;
+    const up = await supabaseAdmin.storage.from("certificate-assets").upload(path, Buffer.from(m[2]!, "base64"), { contentType: type });
+    if (up.error) return { ok: false as const, message: "The design could not be saved." };
+    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: "AI complete certificate design" });
+    if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: "complete" } });
+    const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "", cost: AI_BG_COST, balance: balance as number,
+      ink: hex(dir.ink, "#1f2a24"), muted: hex(dir.muted, "#4e5b55"), nameFont: font(dir.nameFont, "serif"), bodyFont: font(dir.bodyFont, "serif") };
+  });
