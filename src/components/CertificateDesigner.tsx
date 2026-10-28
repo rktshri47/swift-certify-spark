@@ -30,7 +30,7 @@ function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: Fo
 }
 
 type Target = string; // "name" | "secondary" | "qr" | `sig${n}` | `logo${n}`
-const STEPS = ["Content & logos", "Design & background", "Fine-tune & save"] as const;
+const STEPS = ["Content & logos", "Design, edit & save"] as const;
 
 function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
@@ -80,6 +80,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [signed, setSigned] = useState<Record<string, string>>({});
   const [orgLogo, setOrgLogo] = useState<string | null>(null);
   const [target, setTarget] = useState<Target>("name");
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [pendingSig, setPendingSig] = useState<{ file: File; index: number } | null>(null);
@@ -167,7 +168,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         logos: (l.logos ?? []).map((g, i) => ({ ...g, ...logoPos[i]!, size: logos.length > 3 ? 0.08 : 0.1 })),
         signatures: l.signatures.map((g, i) => ({ ...g, ...sigPos[i]! })),
       }));
-      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Go to step 3 to fine-tune, then save.`);
+      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Click any item on the certificate to adjust it, then save.`);
     } catch { setMsg("The AI design could not finish. No credits were taken."); } finally { setAiBusy(false); }
   }
 
@@ -266,15 +267,15 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
-    {embedded ? <p className="text-sm text-muted-foreground">Design this event's certificate in three steps, then save.</p> : <div className="flex flex-wrap items-end gap-3">
+    {embedded ? <p className="text-sm text-muted-foreground">Design this event's certificate in two steps, then save.</p> : <div className="flex flex-wrap items-end gap-3">
       <div className="mr-auto"><h1 className="font-display text-3xl">Certificate design</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Each event has its own design. Follow the three steps, then save.</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">Each event has its own design. Follow the two steps, then save.</p></div>
       {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={(v) => { setEventId(v); setStep(0); }} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
     </div>}
     {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
     {eventId && tplQuery.isLoading && <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>}
     {eventId && tplQuery.data && <>
-      <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="Steps">
+      <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Steps">
         {STEPS.map((label, i) => <li key={label}><button type="button" onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined}
           className={`flex w-full items-center gap-2 rounded-md border p-2 text-left text-sm transition md:p-3 ${step === i ? "border-primary bg-primary/10 font-semibold" : "hover:border-primary/50"}`}>
           <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${step > i ? "bg-primary text-primary-foreground" : step === i ? "border-2 border-primary" : "border"}`}>{step > i ? <Check className="size-4" /> : i + 1}</span>
@@ -284,13 +285,13 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
           <div className="relative">
             <CertificateRenderer preview template={previewTemplate} participant={sample} />
-            {step === 2 && <CertificateDragLayer items={dragItems} selected={target} onSelect={setTarget} onMove={moveItem} />}
+            {step === 1 && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} />}
           </div>
-          <p className="text-xs text-muted-foreground">{step === 2 ? "Drag any box to move it — it snaps to the middle. Arrow keys nudge the selected item (Shift for bigger steps)." : "Live preview with a sample name. You can move items in step 3."}</p>
+          <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it.</p>
         </section>}
 
         <aside className="space-y-5 rounded-md border bg-card p-5">
-          {step === 1 && <>
+          {step === 1 && !editing && <>
             <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
             <div className="space-y-3 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-sm">
               <div className="flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Wand2 className="size-4" /></span><p className="text-sm font-semibold">Premium design with AI</p></div>
@@ -397,9 +398,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             </div>
           </>}
 
-          {step === 2 && <>
-            <div><h2 className="font-semibold">3. Place and finish</h2><p className="text-xs text-muted-foreground">Click an item on the certificate or below, then drag it or change its look.</p></div>
-            <div className="flex flex-wrap gap-1.5">{dragItems.map((d) => <Button key={d.key} size="sm" variant={target === d.key ? "default" : "outline"} onClick={() => setTarget(d.key)}>{d.label}</Button>)}</div>
+          {step === 1 && editing && <>
+            <Button size="sm" variant="outline" onClick={() => setEditing(false)}><ChevronLeft />Back to design choices</Button>
             <div className="space-y-3 rounded-md bg-muted/50 p-3">
               <div className="flex items-center justify-between"><p className="text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button></div>
               {target === "name" && <><Label>Size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
@@ -426,10 +426,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
           <div className="flex gap-2 border-t pt-4">
             {step > 0 && <Button variant="outline" onClick={() => setStep(step - 1)}><ChevronLeft />Back</Button>}
-            {step < 2 ? <Button className="ml-auto" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}<ChevronRight /></Button>
+            {step < 1 ? <Button className="ml-auto" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}<ChevronRight /></Button>
               : <Button className="ml-auto" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>}
           </div>
-          {step < 2 && id && <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={() => void onSave()}><Save />Save now</Button>}
+          {step < 1 && id && <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={() => void onSave()}><Save />Save now</Button>}
           {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
         </aside>
       </div>
