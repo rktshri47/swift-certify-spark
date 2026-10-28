@@ -301,7 +301,24 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
           {step === 0 && <>
             <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
-            <Button className="w-full" onClick={() => fillFromEvent()}><Wand2 />Fill again from event details</Button>
+            {event && <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+              <p className="text-sm font-semibold">From your event settings — tick what to print</p>
+              <p className="text-xs text-muted-foreground">One common certificate for everyone. Nothing to type.</p>
+              {([
+                ["event", "Event name", event.title],
+                ["organization", "Organizer", event.organizationName],
+                ["date", "Date", eventDateText(event.startDate, event.endDate) || "Not set in event settings"],
+                ["venue", "Venue", event.venueName || "Not set in event settings"],
+                ...(partners.length ? [["partners", "In association with", partners.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}`).join(", ")]] : []),
+              ] as [keyof CertInclude, string, string][]).map(([k, label, value]) => <label key={k} className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={include[k]} onChange={(e) => setInclude(k, e.target.checked)} />
+                <span className="min-w-0"><span className="block text-xs text-muted-foreground">{label}</span><b className="break-words">{value}</b></span></label>)}
+              {(event.allowPapers || event.hasAwards) && <label className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />
+                <span><span className="block text-xs text-muted-foreground">Special certificates (on in event settings)</span><b>{[event.allowPapers && "Print paper / poster title for presenters", event.hasAwards && "Print prize and position for winners"].filter(Boolean).join(" · ")}</b>
+                  <span className="block text-xs text-muted-foreground">Others get the normal sentence above.</span></span></label>}
+              <Button size="sm" variant="outline" className="w-full" onClick={() => fillFromEvent()}><Wand2 />Reset from event details</Button>
+            </div>}
             <div className="space-y-2 rounded-md border p-3"><p className="text-sm font-semibold">Certificate language</p>
                 <Label>How the name is printed</Label>
                 <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
