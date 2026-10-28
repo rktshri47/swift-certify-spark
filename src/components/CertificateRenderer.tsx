@@ -53,8 +53,24 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   for (const logo of layout.logos ?? []) {
     if (!logo.imageUrl) continue;
     // Keep logos in true proportion and cap height so tall logos never dominate the row
-    try { const img = await loadImage(logo.imageUrl); // Equal visual height for every logo; very wide logos are capped in width
-      let h = logo.size * W * 0.8, w = (img.width / img.height) * h; const maxW = logo.size * W * 1.8; if (w > maxW) { h *= maxW / w; w = maxW; } ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }
+    try {
+      const img = await loadImage(logo.imageUrl);
+      // Circular seal: white disc, double ring with soft raised shadow, logo fitted inside
+      const r = logo.size * W * 0.5, cx = logo.x * W, cy = logo.y * H;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.25)"; ctx.shadowBlur = r * 0.18; ctx.shadowOffsetY = r * 0.06;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.lineWidth = Math.max(2, r * 0.07); ctx.strokeStyle = layout.name.color;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = Math.max(1, r * 0.025);
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2); ctx.clip();
+      const inner = r * 1.5, k = Math.min(inner / img.width, inner / img.height), w = img.width * k, h = img.height * k;
+      ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+      ctx.restore();
+    } catch { /* skip */ }
   }
   ctx.textAlign = "center";
   const n = layout.name;
