@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, Check, ChevronLeft, ChevronRight, Copy, ImagePlus, LoaderCircle, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
+import { AlignCenter, Check, ChevronLeft, ChevronRight, Copy, ImagePlus, LoaderCircle, Lock, LockOpen, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
 import { CertificateDragLayer, type DragItem } from "@/components/CertificateDragLayer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +121,19 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout } });
       if (r.ok) { setId(r.id); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
+  }
+
+  const locked = !!layout.locked;
+  async function setLock(next: boolean) {
+    if (next && !window.confirm("Lock this design as final? No one can change it until it is unlocked.")) return;
+    setBusy(true); setMsg("");
+    const nextLayout = { ...layout, locked: next };
+    try {
+      const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout: nextLayout } });
+      if (!r.ok) return setMsg(r.message);
+      setId(r.id); setLayout(nextLayout); setEditing(false); setStep(1);
+      setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
+    } catch { setMsg("Could not change the lock. Try again."); } finally { setBusy(false); }
   }
 
   async function onCopy(sourceEventId: string) {
@@ -277,7 +290,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     {eventId && tplQuery.isLoading && <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>}
     {eventId && tplQuery.data && <>
       <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Steps">
-        {STEPS.map((label, i) => <li key={label}><button type="button" onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined}
+        {STEPS.map((label, i) => <li key={label}><button type="button" disabled={locked} onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined}
           className={`flex w-full items-center gap-2 rounded-md border p-2 text-left text-sm transition md:p-3 ${step === i ? "border-primary bg-primary/10 font-semibold" : "hover:border-primary/50"}`}>
           <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${step > i ? "bg-primary text-primary-foreground" : step === i ? "border-2 border-primary" : "border"}`}>{step > i ? <Check className="size-4" /> : i + 1}</span>
           <span className="hidden sm:inline">{label}</span></button></li>)}
@@ -286,12 +299,17 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
           <div className="relative">
             <CertificateRenderer preview template={previewTemplate} participant={sample} />
-            {step === 1 && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
+            {step === 1 && !locked && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
           </div>
           <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
         </section>}
 
-        <aside className="space-y-5 rounded-md border bg-card p-5">
+        {locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+          <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design locked</h2></div>
+          <p className="text-sm text-muted-foreground">This is the final design. Certificates will use it exactly as shown. To make changes, unlock it first.</p>
+          <Button variant="outline" disabled={busy} onClick={() => void setLock(false)}>{busy ? <LoaderCircle className="animate-spin" /> : <LockOpen />}Unlock design</Button>
+          {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
+        </aside> : <aside className="space-y-5 rounded-md border bg-card p-5">
           {step === 1 && !editing && <>
             <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
             {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
@@ -413,8 +431,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             {step < 1 ? <Button className="ml-auto" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}<ChevronRight /></Button>
               : <Button className="ml-auto" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>}
           </div>
+          {step === 1 && id && <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void setLock(true)}><Lock />Lock as final design</Button>}
           {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
-        </aside>
+        </aside>}
       </div>
     </>}
     <SignatureCleaner file={pendingSig?.file ?? null} onCancel={() => setPendingSig(null)} onDone={(f) => { const i = pendingSig?.index; setPendingSig(null); if (i !== undefined) void uploadImage(f, "signature", i); }} />
