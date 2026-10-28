@@ -69,7 +69,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const events = eventsQuery.data ?? [];
   const [eventId, setEventId] = useState(initialId ?? "");
   useEffect(() => { if (!eventId && events[0]) setEventId(events[0].id); }, [events, eventId]);
-  const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId });
+  // Never refetch in the background: a refetch would overwrite unsaved fonts, colours and positions.
+  const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
 
   const [step, setStep] = useState(0);
   const [id, setId] = useState<string | null>(null);
