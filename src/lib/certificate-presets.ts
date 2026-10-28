@@ -2,7 +2,7 @@ import { FONT_CHOICES, type PresetTheme } from "./certificate-template";
 import { drawFitWrapped } from "./canvas-text";
 
 /** Draws a built-in certificate design directly on the canvas (vector, print-sharp). */
-export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: number, H: number, k: number, info: { organizationName: string; heading?: string; subtitle?: string; headingStyle?: { x: number; y: number; scale: number; font?: string }; subtitleStyle?: { x: number; y: number; scale: number; font?: string } }) {
+export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: number, H: number, k: number, info: { organizationName: string; heading?: string; subtitle?: string; headingStyle?: { x: number; y: number; scale: number; font?: string | undefined } | undefined; subtitleStyle?: { x: number; y: number; scale: number; font?: string | undefined } | undefined }) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, t.paper[0]); g.addColorStop(1, t.paper[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
