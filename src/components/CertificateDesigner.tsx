@@ -154,7 +154,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const secLines = Math.max(1, layout.secondary.text.split("\n").length);
   const dragItems: DragItem[] = [
     { key: "name", label: "Name", x: layout.name.x, y: layout.name.y, w: 0.7, h: (layout.name.size * 2 * 1.3) / PH, anchor: "baseline" },
-    { key: "secondary", label: "Line under name", x: layout.secondary.x, y: layout.secondary.y, w: 0.7, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
+    { key: "secondary", label: "Body text", x: layout.secondary.x, y: layout.secondary.y, w: 0.7, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
     { key: "qr", label: "QR code", x: layout.qr.x, y: layout.qr.y, w: layout.qr.size, h: (layout.qr.size * PW) / PH, anchor: "center" },
     ...layout.signatures.map((s, i) => ({ key: `sig${i}`, label: s.name || `Signature ${i + 1}`, x: s.x, y: s.y + 0.012, w: 300 * 2 / PW, h: 230 * 2 / PH, anchor: "center" as const })),
     ...(layout.logos ?? []).map((l, i) => ({ key: `logo${i}`, label: l.label || `Logo ${i + 1}`, x: l.x, y: l.y, w: l.size, h: (l.size * PW * 0.6) / PH, anchor: "center" as const })),
