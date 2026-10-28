@@ -1,3 +1,4 @@
+import { phrasesFor, splitCertLanguage } from "@/lib/certificate-phrases";
 /** Certificate roles. Everyone defaults to "participant"; organizers assign the rest. */
 export const PARTICIPANT_ROLES = [
   { id: "participant", label: "Participant", detail: null },
@@ -17,18 +18,9 @@ export const SELF_ROLES: ParticipantRole[] = ["participant", "presenter"];
 
 export const roleLabel = (role: string | null | undefined) => PARTICIPANT_ROLES.find((r) => r.id === role)?.label ?? "Participant";
 
-/** The certificate sentence for a role. Returns null for plain participants (keep organizer's own text). */
-export function roleCitation(role: string | null | undefined, detail: string | null | undefined, event: string): string | null {
-  const d = detail?.trim();
-  switch (role) {
-    case "presenter": return d ? `for presenting the paper titled "${d}" in ${event}` : `for presenting a paper in ${event}`;
-    case "winner": return d ? `for securing ${d} in ${event}` : `for winning a prize in ${event}`;
-    case "speaker": return d ? `in grateful recognition of the talk on "${d}" at ${event}` : `in grateful recognition of speaking at ${event}`;
-    case "chief_guest": return `in grateful recognition of gracing ${event} as ${d || "Chief Guest"}`;
-    case "judge": return d ? `for serving as a judge for ${d} in ${event}` : `for serving as a judge in ${event}`;
-    case "session_chair": return d ? `for chairing the session "${d}" in ${event}` : `for chairing a session in ${event}`;
-    case "organizer": return d ? `for valuable contribution as ${d} in organizing ${event}` : `for valuable contribution in organizing ${event}`;
-    case "volunteer": return `for dedicated service as a volunteer in ${event}`;
-    default: return null;
-  }
+/** The certificate sentence for a role, in the certificate's language(s). Returns null for plain participants (keep organizer's own text). */
+export function roleCitation(role: string | null | undefined, detail: string | null | undefined, event: string, lang = "en"): string | null {
+  const d = detail?.trim() || undefined;
+  const out = splitCertLanguage(lang).map((l) => phrasesFor(l).role(role, d, event)).filter((x): x is string => Boolean(x));
+  return out.length ? out.join("\n") : null;
 }

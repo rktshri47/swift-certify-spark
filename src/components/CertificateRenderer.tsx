@@ -81,7 +81,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
   const s = layout.secondary;
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
-  const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}")) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
+  const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
     ;
   wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
   for (const sig of layout.signatures) {

@@ -17,7 +17,8 @@ import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
-import { NAME_LANGUAGES } from "@/lib/languages";
+import { langInfo } from "@/lib/languages";
+import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
@@ -227,8 +228,20 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   function setInclude(key: keyof CertInclude, on: boolean) {
     if (!eventInfo) return;
     const next = { ...include, [key]: on };
-    const t = buildCertificateText(eventInfo, next);
+    const t = buildCertificateText(eventInfo, next, layout.certLanguage);
     setLayout((l) => ({ ...l, include: next, heading: l.heading || t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } }));
+  }
+
+  function setCertLanguage(v: string) {
+    const first = v.split("+")[0] ?? "en";
+    setLayout((l) => {
+      const t = eventInfo ? buildCertificateText(eventInfo, l.include ?? DEFAULT_INCLUDE, v) : null;
+      const nameMode: TemplateLayout["nameMode"] = v === "en" ? "english_only" : v.includes("+") ? "bilingual" : "local_only";
+      return { ...l, certLanguage: v, nameMode, nameLanguage: first !== "en" ? first : l.nameLanguage,
+        ...(t ? { heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } } : {}),
+        headingStyle: first !== "en" && l.headingStyle ? { ...l.headingStyle, font: "rozha" } : l.headingStyle };
+    });
+    setMsg("Title, text and date switched to the chosen language. You can still edit them.");
   }
 
   function fillFromEvent(silent = false) {
@@ -239,7 +252,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
       })) : l.signatures;
       const inc = l.include ?? DEFAULT_INCLUDE;
-      const t = buildCertificateText(eventInfo, inc);
+      const t = buildCertificateText(eventInfo, inc, l.certLanguage);
       return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
@@ -346,7 +359,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {([
                 ["event", "Event name", event.title],
                 ["organization", "Organizer", event.organizationName],
-                ["date", "Date", eventDateText(event.startDate, event.endDate) || "Not set in event settings"],
+                ["date", "Date", eventDateText(event.startDate, event.endDate, (layout.certLanguage ?? "en").split("+")[0]) || "Not set in event settings"],
                 ["venue", "Venue", event.venueName || "Not set in event settings"],
                 ...(partners.length ? [["partners", "In association with", partners.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}`).join(", ")]] : []),
               ] as [keyof CertInclude, string, string][]).map(([k, label, value]) => <label key={k} className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
@@ -359,17 +372,19 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               <Button size="sm" variant="outline" className="w-full" onClick={() => fillFromEvent()}><Wand2 />Reset from event details</Button>
             </div>}
             <div className="space-y-2 rounded-md border p-3"><p className="text-sm font-semibold">Certificate language</p>
-                <Label>How the name is printed</Label>
-                <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
-                  <SelectTrigger className="h-9" aria-label="Name printing"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="english_only">English only</SelectItem><SelectItem value="bilingual">English + another language</SelectItem><SelectItem value="local_only">Only the other language</SelectItem></SelectContent>
-                </Select>
-                {layout.nameMode !== "english_only" && <><Label>Other language</Label>
-                  <Select value={layout.nameLanguage ?? "hi"} onValueChange={(v) => setLayout((l) => ({ ...l, nameLanguage: v }))}>
-                    <SelectTrigger className="h-9" aria-label="Name language"><SelectValue /></SelectTrigger>
-                    <SelectContent>{NAME_LANGUAGES.map((g) => <SelectItem key={g.code} value={g.code}>{g.name} · {g.native}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">Names are written in this language automatically when you upload the attendee list. You can correct any name in the roster.</p></>}
+              <Select value={layout.certLanguage ?? "en"} onValueChange={setCertLanguage}>
+                <SelectTrigger className="h-9" aria-label="Certificate language"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en">English</SelectItem>
+                  {PHRASE_LANGUAGES.filter((c) => c !== "en").flatMap((c) => [
+                    <SelectItem key={c} value={c}>{langInfo(c).native}</SelectItem>,
+                    <SelectItem key={`${c}+en`} value={`${c}+en`}>{langInfo(c).native} + English</SelectItem>,
+                    <SelectItem key={`en+${c}`} value={`en+${c}`}>English + {langInfo(c).native}</SelectItem>,
+                  ])}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Title, sentence, date and role lines are written in this language. Your own typed text is never translated.</p>
+              {layout.certLanguage !== "en" && layout.certLanguage && <p className="text-xs text-muted-foreground">Names: each person's {langInfo((layout.certLanguage.split("+").find((c) => c !== "en")) ?? "hi").name} name is written automatically when you upload the attendee list. Check and correct names in the People list before printing.</p>}
             </div>
             <div className="space-y-3 rounded-md border p-3"><p className="text-sm font-semibold">Title and text</p>
               <div className="space-y-1.5"><Label htmlFor="tpl-head">Certificate title</Label>

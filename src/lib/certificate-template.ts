@@ -34,7 +34,7 @@ export type LogoItem = z.infer<typeof logoSchema>;
 
 export const layoutSchema = z.object({
   name: z.object({ ...point, size: z.number().min(16).max(120), color, font: fontKey.optional() }),
-  secondary: z.object({ ...point, size: z.number().min(10).max(60), color, text: z.string().max(200), font: fontKey.optional() }),
+  secondary: z.object({ ...point, size: z.number().min(10).max(60), color, text: z.string().max(400), font: fontKey.optional() }),
   qr: z.object({ ...point, size: z.number().min(0.05).max(0.3) }),
   signatures: z.array(signatureSchema).max(3),
   logos: z.array(logoSchema).max(6).default([]),
@@ -42,6 +42,8 @@ export const layoutSchema = z.object({
   nameMode: z.enum(["english_only", "bilingual", "local_only"]).default("bilingual"),
   /** Language the name is auto-written in for this event's certificate. */
   nameLanguage: z.string().min(2).max(5).default("hi"),
+  /** Language of the certificate's ready-made text: "en", "hi", or "hi+en" (bilingual). */
+  certLanguage: z.string().max(12).default("en"),
   /** Change the sentence automatically for presenters, winners, guests etc. */
   smartCitation: z.boolean().default(true),
   /** Certificate title, e.g. "Certificate of Participation". Empty = design's own title. */
@@ -75,6 +77,7 @@ export const defaultLayout: TemplateLayout = {
   logos: [],
   nameMode: "bilingual",
   nameLanguage: "hi",
+  certLanguage: "en",
   smartCitation: true,
 };
 
