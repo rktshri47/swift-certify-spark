@@ -34,7 +34,7 @@ export type LogoItem = z.infer<typeof logoSchema>;
 
 export const layoutSchema = z.object({
   name: z.object({ ...point, size: z.number().min(16).max(120), color, font: fontKey.optional() }),
-  secondary: z.object({ ...point, size: z.number().min(10).max(60), color, text: z.string().max(200), font: fontKey.optional() }),
+  secondary: z.object({ ...point, size: z.number().min(10).max(60), color, text: z.string().max(400), font: fontKey.optional() }),
   qr: z.object({ ...point, size: z.number().min(0.05).max(0.3) }),
   signatures: z.array(signatureSchema).max(3),
   logos: z.array(logoSchema).max(6).default([]),
