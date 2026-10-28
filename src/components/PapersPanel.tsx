@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { useRegisterExtraSave } from "@/components/EventEditor";
+import { Fold, useRegisterExtraSave } from "@/components/EventEditor";
 import { addAbstractToRoster, getEventPapers, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
 import { toast } from "sonner";
@@ -90,7 +90,7 @@ function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data[
     <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
     {enabled && <>
     <div className="grid gap-3 sm:grid-cols-2">
-      <div><Label>Last date *</Label><Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />{!deadline && <span className="mt-1 block text-xs text-destructive">Please choose the last date for abstracts.</span>}</div>
+      <div><Label>Last date *</Label><Input type="date" required value={deadline} onChange={(e) => setDeadline(e.target.value)} />{!deadline && <span className="mt-1 block text-xs text-destructive">Please choose the last date for abstracts.</span>}</div>
       <div><Label>Word limit</Label><Input type="number" min={100} max={1000} value={limit} onChange={(e) => setLimit(Number(e.target.value) || 300)} /></div>
     </div>
     <div><Label>Themes (one per line, optional)</Label><Textarea rows={4} value={tracks} onChange={(e) => setTracks(e.target.value)} placeholder={"Physics\nEnvironment\nInformation Technology"} /></div>
