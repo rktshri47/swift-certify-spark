@@ -371,25 +371,14 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               <p className="text-xs text-muted-foreground">Add co-hosts and sponsors with their logos on the Events page — they appear here automatically. PNG with a clear background looks best. Up to 6 logos.</p>
             </div>
 
-            <div className="space-y-3"><div className="flex items-center justify-between"><Label>Signatures</Label>
-              <Button size="sm" variant="outline" disabled={layout.signatures.length >= 3} onClick={() => setLayout((l) => ({ ...l, signatures: [...l.signatures, { x: [0.25, 0.5, 0.75][l.signatures.length] ?? 0.5, y: 0.8, name: "", title: "", imageUrl: null }] }))}><Plus />Add</Button></div>
-              {library.length > 0 && <div className="space-y-1.5 rounded-md bg-muted/40 p-2"><p className="text-xs font-semibold">Saved signatories — all ticked by default; untick anyone you don't want (up to 3)</p>
-                {library.map((g) => <div key={g.id} className="flex items-center gap-2 rounded-md border bg-card p-2 text-sm">
-                  <input type="checkbox" aria-label={`Print ${g.name}`} checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onChange={(e) => togglePick(g, e.target.checked)} />
+            <div className="space-y-2"><Label>Signatures (up to 3)</Label>
+              {library.length === 0 ? <p className="text-xs text-muted-foreground">No signatures saved yet. Add them in the event's Settings tab, under "Signatures for certificates".</p>
+                : library.map((g) => <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded-md border bg-card p-2 text-sm">
+                  <input type="checkbox" className="size-4 accent-primary" checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onChange={(e) => togglePick(g, e.target.checked)} />
                   {g.imageUrl && signed[g.imageUrl] ? <img src={signed[g.imageUrl]} alt="" className="h-8 w-16 object-contain" /> : <span className="w-16 text-[10px] text-muted-foreground">No signature</span>}
                   <span className="min-w-0 flex-1 truncate"><b>{g.name}</b>{g.title ? ` · ${g.title}` : ""}</span>
-                  <Button size="sm" variant="ghost" aria-label={`Remove ${g.name} from the list`} onClick={() => { if (window.confirm(`Remove ${g.name} from your organization's list?`)) void persistLibrary(library.filter((x) => x.id !== g.id), "Removed from the list."); }}><Trash2 /></Button>
-                </div>)}</div>}
-              {layout.signatures.length === 0 && <p className="text-xs text-muted-foreground">No signatures yet (up to 3).</p>}
-              {layout.signatures.map((s, i) => library.some((g) => sigKey(g) === sigKey(s)) ? null : <div key={i} className="space-y-2 rounded-md border p-3">
-                <Input placeholder="Name" value={s.name} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
-                <Input placeholder="Title, e.g. Director" value={s.title} onChange={(e) => setLayout((l) => ({ ...l, signatures: l.signatures.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) }))} />
-                <div className="flex items-center gap-2">
-                  <label className="flex cursor-pointer items-center gap-1 text-xs text-primary"><Upload className="size-3" />{s.imageUrl ? "Replace signature" : "Upload signature"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingSig({ file: f, index: i }); e.target.value = ""; }} /></label>
-                  {s.name.trim() && !library.some((g) => sigKey(g) === sigKey(s)) && <Button size="sm" variant="outline" disabled={busy || library.length >= 12} onClick={() => void persistLibrary([...library, { id: crypto.randomUUID(), name: s.name.trim(), title: s.title.trim(), imageUrl: s.imageUrl }], `${s.name} saved. Next time just tick the name.`)}><Save />Save for all events</Button>}
-                  <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove</Button>
-                </div>
-              </div>)}
+                </label>)}
+              {library.length > 0 && <p className="text-xs text-muted-foreground">To add a new name, go to the event's Settings tab.</p>}
             </div>
           </>}
 
