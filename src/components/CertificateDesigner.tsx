@@ -20,6 +20,7 @@ import { getStaffEvents } from "@/lib/staff-data.functions";
 import { NAME_LANGUAGES } from "@/lib/languages";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
   return <Select value={value} onValueChange={(v) => onChange(v as FontKey)}>
@@ -189,17 +190,25 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     catch { setMsg("The signatories could not be saved."); } finally { setBusy(false); }
   }
 
+  const eventInfo = event ? { title: event.title, organizationName: event.organizationName, startDate: event.startDate, endDate: event.endDate, venueName: event.venueName, partnerNames: partners.map((p) => p.name) } : null;
+  const include = layout.include ?? DEFAULT_INCLUDE;
+  function setInclude(key: keyof CertInclude, on: boolean) {
+    if (!eventInfo) return;
+    const next = { ...include, [key]: on };
+    const t = buildCertificateText(eventInfo, next);
+    setLayout((l) => ({ ...l, include: next, heading: l.heading || t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } }));
+  }
+
   function fillFromEvent(silent = false) {
-    if (!event) return;
-    const date = event.startDate ? new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "";
-    const text = `for participating in {event}${date ? `\nheld on ${date}` : ""}${event.venueName ? ` at ${event.venueName}` : ""}`.slice(0, 200);
+    if (!event || !eventInfo) return;
     setLayout((l) => {
       const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: a.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }))
         : event.speakers.length ? event.speakers.map((s, i, a) => ({
         x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
       })) : l.signatures;
-      const partnerNames = partners.map((p) => p.name).filter(Boolean).slice(0, 3).join(", ");
-      return { ...l, heading: l.heading || "Certificate of Participation", subtitle: l.subtitle || (partnerNames ? `{event} · In association with ${partnerNames}` : "{event}").slice(0, 160), secondary: { ...l.secondary, text }, signatures: sigs };
+      const inc = l.include ?? DEFAULT_INCLUDE;
+      const t = buildCertificateText(eventInfo, inc);
+      return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
@@ -292,7 +301,24 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
           {step === 0 && <>
             <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
-            <Button className="w-full" onClick={() => fillFromEvent()}><Wand2 />Fill again from event details</Button>
+            {event && <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+              <p className="text-sm font-semibold">From your event settings — tick what to print</p>
+              <p className="text-xs text-muted-foreground">One common certificate for everyone. Nothing to type.</p>
+              {([
+                ["event", "Event name", event.title],
+                ["organization", "Organizer", event.organizationName],
+                ["date", "Date", eventDateText(event.startDate, event.endDate) || "Not set in event settings"],
+                ["venue", "Venue", event.venueName || "Not set in event settings"],
+                ...(partners.length ? [["partners", "In association with", partners.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}`).join(", ")]] : []),
+              ] as [keyof CertInclude, string, string][]).map(([k, label, value]) => <label key={k} className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={include[k]} onChange={(e) => setInclude(k, e.target.checked)} />
+                <span className="min-w-0"><span className="block text-xs text-muted-foreground">{label}</span><b className="break-words">{value}</b></span></label>)}
+              {(event.allowPapers || event.hasAwards) && <label className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />
+                <span><span className="block text-xs text-muted-foreground">Special certificates (on in event settings)</span><b>{[event.allowPapers && "Print paper / poster title for presenters", event.hasAwards && "Print prize and position for winners"].filter(Boolean).join(" · ")}</b>
+                  <span className="block text-xs text-muted-foreground">Others get the normal sentence above.</span></span></label>}
+              <Button size="sm" variant="outline" className="w-full" onClick={() => fillFromEvent()}><Wand2 />Reset from event details</Button>
+            </div>}
             <div className="space-y-2 rounded-md border p-3"><p className="text-sm font-semibold">Certificate language</p>
                 <Label>How the name is printed</Label>
                 <Select value={layout.nameMode ?? "bilingual"} onValueChange={(v) => setLayout((l) => ({ ...l, nameMode: v as TemplateLayout["nameMode"] }))}>
