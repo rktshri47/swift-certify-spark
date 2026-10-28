@@ -20,6 +20,7 @@ import { getStaffEvents } from "@/lib/staff-data.functions";
 import { NAME_LANGUAGES } from "@/lib/languages";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
   return <Select value={value} onValueChange={(v) => onChange(v as FontKey)}>
@@ -189,17 +190,25 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     catch { setMsg("The signatories could not be saved."); } finally { setBusy(false); }
   }
 
+  const eventInfo = event ? { title: event.title, organizationName: event.organizationName, startDate: event.startDate, endDate: event.endDate, venueName: event.venueName, partnerNames: partners.map((p) => p.name) } : null;
+  const include = layout.include ?? DEFAULT_INCLUDE;
+  function setInclude(key: keyof CertInclude, on: boolean) {
+    if (!eventInfo) return;
+    const next = { ...include, [key]: on };
+    const t = buildCertificateText(eventInfo, next);
+    setLayout((l) => ({ ...l, include: next, heading: l.heading || t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } }));
+  }
+
   function fillFromEvent(silent = false) {
-    if (!event) return;
-    const date = event.startDate ? new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "";
-    const text = `for participating in {event}${date ? `\nheld on ${date}` : ""}${event.venueName ? ` at ${event.venueName}` : ""}`.slice(0, 200);
+    if (!event || !eventInfo) return;
     setLayout((l) => {
       const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: a.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }))
         : event.speakers.length ? event.speakers.map((s, i, a) => ({
         x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
       })) : l.signatures;
-      const partnerNames = partners.map((p) => p.name).filter(Boolean).slice(0, 3).join(", ");
-      return { ...l, heading: l.heading || "Certificate of Participation", subtitle: l.subtitle || (partnerNames ? `{event} · In association with ${partnerNames}` : "{event}").slice(0, 160), secondary: { ...l.secondary, text }, signatures: sigs };
+      const inc = l.include ?? DEFAULT_INCLUDE;
+      const t = buildCertificateText(eventInfo, inc);
+      return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
