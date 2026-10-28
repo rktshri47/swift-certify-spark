@@ -52,6 +52,8 @@ export const layoutSchema = z.object({
   headingStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
   subtitleStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
   /** Which saved event details the common certificate shows (Stage 1 ticks). */
+  /** Final design is locked: no edits until unlocked. */
+  locked: z.boolean().optional(),
   include: z.object({ event: z.boolean(), date: z.boolean(), venue: z.boolean(), organization: z.boolean(), partners: z.boolean() }).optional(),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";

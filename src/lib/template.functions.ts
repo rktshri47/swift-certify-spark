@@ -116,6 +116,10 @@ export const saveEventTemplate = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    if (data.id && data.layout.locked) {
+      const { data: cur } = await supabaseAdmin.from("certificate_templates").select("canvas_schema").eq("id", data.id).maybeSingle();
+      if ((cur?.canvas_schema as any)?.locked) return { ok: false as const, message: "This design is locked. Unlock it to make changes." };
+    }
     const row = { event_id: data.eventId, organization_id: event!.organization_id, title: data.title, orientation: data.orientation, background_image_url: data.backgroundUrl, canvas_schema: data.layout };
     const res = data.id
       ? await supabaseAdmin.from("certificate_templates").update(row).eq("id", data.id).eq("event_id", data.eventId).select("id").single()
