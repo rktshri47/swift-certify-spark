@@ -36,15 +36,16 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     ctx.textAlign = "center";
     if (layout.heading?.trim()) {
       const hStack = FONT_CHOICES[layout.name.font ?? "serif"].stack, text = fill(layout.heading).toUpperCase();
-      const hs = fitFont(ctx, text, "700", 92 * k, hStack, W * 0.76);
-      ctx.fillStyle = layout.name.color; ctx.fillText(text, W / 2, H * 0.28);
+      ctx.fillStyle = layout.name.color;
+      const h = drawFitWrapped(ctx, text, { weight: "700", size: 92 * k, min: 40 * k, stack: hStack, maxW: W * 0.76, maxLines: 2, x: W / 2, y: H * 0.26, step: 2 * k });
       // Elegant divider: two hairlines with a centre diamond
-      const dy = H * 0.28 + hs * 0.45, half = Math.min(W * 0.16, ctx.measureText(text).width / 2);
+      const dy = h.bottom + h.size * 0.45, half = Math.min(W * 0.16, h.widest / 2);
       ctx.strokeStyle = layout.name.color; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5 * k;
       ctx.beginPath(); ctx.moveTo(W / 2 - half, dy); ctx.lineTo(W / 2 - 14 * k, dy); ctx.moveTo(W / 2 + 14 * k, dy); ctx.lineTo(W / 2 + half, dy); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(W / 2, dy - 7 * k); ctx.lineTo(W / 2 + 7 * k, dy); ctx.lineTo(W / 2, dy + 7 * k); ctx.lineTo(W / 2 - 7 * k, dy); ctx.closePath(); ctx.fillStyle = layout.name.color; ctx.fill(); ctx.globalAlpha = 1;
+      subY = Math.max(H * 0.36, dy + 50 * k);
     }
-    if (layout.subtitle?.trim()) { ctx.fillStyle = layout.secondary.color; fitFont(ctx, fill(layout.subtitle), "italic", 32 * k, FONT_CHOICES.serif.stack, W * 0.7); ctx.fillText(fill(layout.subtitle), W / 2, H * 0.36); }
+    if (layout.subtitle?.trim()) { ctx.fillStyle = layout.secondary.color; drawFitWrapped(ctx, fill(layout.subtitle), { weight: "italic", size: 32 * k, min: 22 * k, stack: FONT_CHOICES.serif.stack, maxW: W * 0.72, maxLines: 2, x: W / 2, y: subY, step: 2 * k }); }
   }
   for (const logo of layout.logos ?? []) {
     if (!logo.imageUrl) continue;
