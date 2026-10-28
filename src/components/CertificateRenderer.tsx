@@ -5,6 +5,8 @@ import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
 import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
+import { wrapLines } from "@/lib/canvas-text";
+import { drawFitWrapped } from "@/lib/canvas-text";
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean };
 
@@ -34,6 +36,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   else {
     try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ }
     ctx.textAlign = "center";
+    let subY = H * 0.36;
     if (layout.heading?.trim()) {
       const hStack = FONT_CHOICES[layout.name.font ?? "serif"].stack, text = fill(layout.heading).toUpperCase();
       ctx.fillStyle = layout.name.color;
@@ -61,8 +64,9 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
   const s = layout.secondary;
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
-  (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}")) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName).split("\n")
-    .forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
+  const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}")) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
+    ;
+  wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
   for (const sig of layout.signatures) {
     const x = sig.x * W, y = sig.y * H;
     if (sig.imageUrl) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }
