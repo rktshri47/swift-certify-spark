@@ -49,7 +49,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
       ctx.beginPath(); ctx.moveTo(hx, dy - 7 * k); ctx.lineTo(hx + 7 * k, dy); ctx.lineTo(hx, dy + 7 * k); ctx.lineTo(hx - 7 * k, dy); ctx.closePath(); ctx.fillStyle = layout.name.color; ctx.fill(); ctx.globalAlpha = 1;
       subY = Math.max(H * 0.36, dy + 50 * k);
     }
-    if (layout.subtitle?.trim()) { ctx.fillStyle = layout.secondary.color; drawFitWrapped(ctx, fill(layout.subtitle), const ss = layout.subtitleStyle; drawFitWrapped(ctx, "", { weight: "italic", size: 1, min: 1, stack: "serif", maxW: 1, maxLines: 1, x: 0, y: 0, step: 1 }); void ss; }
+    if (layout.subtitle?.trim()) { const ss = layout.subtitleStyle, sc = ss?.scale ?? 1; ctx.fillStyle = layout.secondary.color; drawFitWrapped(ctx, fill(layout.subtitle), { weight: "italic", size: 32 * k * sc, min: 22 * k * sc, stack: FONT_CHOICES[ss?.font ?? "serif"].stack, maxW: W * 0.72, maxLines: 2, x: (ss?.x ?? 0.5) * W, y: ss ? ss.y * H : subY, step: 2 * k }); }
   }
   for (const logo of layout.logos ?? []) {
     if (!logo.imageUrl) continue;
