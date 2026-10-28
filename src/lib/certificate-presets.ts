@@ -1,7 +1,7 @@
 import { FONT_CHOICES, type PresetTheme } from "./certificate-template";
 
 /** Draws a built-in certificate design directly on the canvas (vector, print-sharp). */
-export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: number, H: number, k: number, info: { organizationName: string }) {
+export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: number, H: number, k: number, info: { organizationName: string; heading?: string; subtitle?: string }) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, t.paper[0]); g.addColorStop(1, t.paper[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -38,10 +38,10 @@ export function drawPreset(ctx: CanvasRenderingContext2D, t: PresetTheme, W: num
   ctx.restore();
   ctx.textAlign = "center"; ctx.fillStyle = t.ink;
   ctx.font = `700 ${66 * k}px ${FONT_CHOICES[t.nameFont].stack}`;
-  ctx.fillText(t.heading.toUpperCase(), W / 2, H * 0.27);
+  ctx.fillText((info.heading?.trim() || t.heading).toUpperCase(), W / 2, H * 0.27);
   ctx.fillStyle = t.accent; ctx.fillRect(W / 2 - 120 * k, H * 0.295, 240 * k, 3 * k);
   ctx.fillStyle = t.muted; ctx.font = `italic ${26 * k}px ${FONT_CHOICES.serif.stack}`;
-  ctx.fillText(`${info.organizationName} proudly presents this certificate to`, W / 2, H * 0.37);
+  ctx.fillText(info.subtitle?.trim() || `${info.organizationName} proudly presents this certificate to`, W / 2, H * 0.37);
 }
 
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }

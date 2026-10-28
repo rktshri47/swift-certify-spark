@@ -29,8 +29,14 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   canvas.width = W; canvas.height = H;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
   const preset = presetFromRef(template?.backgroundUrl);
-  if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName });
-  else { try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ } }
+  const fill = (t?: string) => (t ?? "").replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName);
+  if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName, heading: fill(layout.heading), subtitle: fill(layout.subtitle) });
+  else {
+    try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ }
+    ctx.textAlign = "center";
+    if (layout.heading?.trim()) { ctx.fillStyle = layout.name.color; ctx.font = `700 ${60 * k}px ${FONT_CHOICES[layout.name.font ?? "serif"].stack}`; ctx.fillText(fill(layout.heading).toUpperCase(), W / 2, H * 0.27); }
+    if (layout.subtitle?.trim()) { ctx.fillStyle = layout.secondary.color; ctx.font = `italic ${26 * k}px ${FONT_CHOICES.serif.stack}`; ctx.fillText(fill(layout.subtitle), W / 2, H * 0.35); }
+  }
   for (const logo of layout.logos ?? []) {
     if (!logo.imageUrl) continue;
     try { const img = await loadImage(logo.imageUrl); const w = logo.size * W, h = (img.height / img.width) * w; ctx.drawImage(img, logo.x * W - w / 2, logo.y * H - h / 2, w, h); } catch { /* skip */ }

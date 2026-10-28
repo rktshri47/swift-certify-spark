@@ -41,6 +41,10 @@ export const layoutSchema = z.object({
   nameLanguage: z.string().min(2).max(5).default("hi"),
   /** Change the sentence automatically for presenters, winners, guests etc. */
   smartCitation: z.boolean().default(true),
+  /** Certificate title, e.g. "Certificate of Participation". Empty = design's own title. */
+  heading: z.string().max(80).optional(),
+  /** Line under the title, e.g. "In association with …". */
+  subtitle: z.string().max(160).optional(),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";
 export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {
