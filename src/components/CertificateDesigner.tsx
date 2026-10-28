@@ -141,7 +141,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const sigs = event.speakers.length ? event.speakers.map((s, i, a) => ({
         x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
       })) : l.signatures;
-      return { ...l, secondary: { ...l.secondary, text }, signatures: sigs };
+      const partnerNames = partners.map((p) => p.name).filter(Boolean).slice(0, 3).join(", ");
+      return { ...l, heading: l.heading || "Certificate of Participation", subtitle: l.subtitle || (partnerNames ? `{event} · In association with ${partnerNames}` : "{event}").slice(0, 160), secondary: { ...l.secondary, text }, signatures: sigs };
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
@@ -189,14 +190,14 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${step > i ? "bg-primary text-primary-foreground" : step === i ? "border-2 border-primary" : "border"}`}>{step > i ? <Check className="size-4" /> : i + 1}</span>
           <span className="hidden sm:inline">{label}</span></button></li>)}
       </ol>
-      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_380px]">
-        <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
+      <div className={step === 0 ? "mx-auto mt-4 max-w-3xl" : "mt-4 grid gap-6 lg:grid-cols-[1fr_380px]"}>
+        {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
           <div className="relative">
             <CertificateRenderer preview template={previewTemplate} participant={sample} />
             {step === 2 && <CertificateDragLayer items={dragItems} selected={target} onSelect={setTarget} onMove={moveItem} />}
           </div>
           <p className="text-xs text-muted-foreground">{step === 2 ? "Drag any box to move it — it snaps to the middle. Arrow keys nudge the selected item (Shift for bigger steps)." : "Live preview with a sample name. You can move items in step 3."}</p>
-        </section>
+        </section>}
 
         <aside className="space-y-5 rounded-md border bg-card p-5">
           {step === 1 && <>
@@ -243,8 +244,13 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                   </Select>
                   <p className="text-xs text-muted-foreground">Names are written in this language automatically when you upload the attendee list. You can correct any name in the roster.</p></>}
             </div>
-            <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Line under the name</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
-              <Textarea id="tpl-sec" rows={3} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} />
+            <div className="space-y-3 rounded-md border p-3"><p className="text-sm font-semibold">Title and text</p>
+              <div className="space-y-1.5"><Label htmlFor="tpl-head">Certificate title</Label>
+                <Input id="tpl-head" maxLength={80} placeholder="e.g. Certificate of Participation" value={layout.heading ?? ""} onChange={(e) => setLayout((l) => ({ ...l, heading: e.target.value }))} /></div>
+              <div className="space-y-1.5"><Label htmlFor="tpl-sub">Subtitle (optional)</Label>
+                <Input id="tpl-sub" maxLength={160} placeholder="e.g. {event} · In association with …" value={layout.subtitle ?? ""} onChange={(e) => setLayout((l) => ({ ...l, subtitle: e.target.value }))} /></div>
+              <div className="space-y-1.5"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Body text (printed under the name)</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
+                <Textarea id="tpl-sec" rows={3} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} /></div>
               <p className="text-xs text-muted-foreground">{"{event}"} and {"{organization}"} are replaced automatically.</p></div>
 
             <div className="space-y-2"><Label>Logos on the certificate</Label>
