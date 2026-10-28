@@ -268,10 +268,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         <aside className="space-y-5 rounded-md border bg-card p-5">
           {step === 1 && <>
             <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
-            <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
-              <p className="text-sm font-semibold">Design the whole certificate with AI</p>
-              <p className="text-xs text-muted-foreground">AI uses everything from step 1 — event, title, text, logos and signatures — to choose the border, colours and fonts and arrange everything neatly.</p>
+            <div className="space-y-3 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-sm">
+              <div className="flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Wand2 className="size-4" /></span><p className="text-sm font-semibold">Premium design with AI</p></div>
+              <ul className="grid grid-cols-2 gap-1.5 text-xs text-muted-foreground">{["Theme-matched artwork", "Balanced logo row", "Bold artistic title", "Clear, readable text"].map((t) => <li key={t} className="flex items-center gap-1 rounded-md border bg-card px-2 py-1"><Check className="size-3 text-primary" />{t}</li>)}</ul>
               <Button className="w-full" disabled={aiBusy || busy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{aiBusy ? "Designing… (about 30 seconds)" : "Design with AI · 5 credits"}</Button>
+              <p className="text-xs text-muted-foreground">Uses everything you ticked in step 1.</p>
             </div>
             {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
               <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
