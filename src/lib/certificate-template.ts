@@ -42,6 +42,8 @@ export const layoutSchema = z.object({
   nameMode: z.enum(["english_only", "bilingual", "local_only"]).default("bilingual"),
   /** Language the name is auto-written in for this event's certificate. */
   nameLanguage: z.string().min(2).max(5).default("hi"),
+  /** Language of the certificate's ready-made text: "en", "hi", or "hi+en" (bilingual). */
+  certLanguage: z.string().max(12).default("en"),
   /** Change the sentence automatically for presenters, winners, guests etc. */
   smartCitation: z.boolean().default(true),
   /** Certificate title, e.g. "Certificate of Participation". Empty = design's own title. */
@@ -75,6 +77,7 @@ export const defaultLayout: TemplateLayout = {
   logos: [],
   nameMode: "bilingual",
   nameLanguage: "hi",
+  certLanguage: "en",
   smartCitation: true,
 };
 
