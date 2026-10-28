@@ -285,7 +285,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
           <div className="relative">
             <CertificateRenderer preview template={previewTemplate} participant={sample} />
-            {step === 1 && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} />}
+            {step === 1 && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} />}
           </div>
           <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it.</p>
         </section>}
