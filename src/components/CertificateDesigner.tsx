@@ -170,7 +170,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   useEffect(() => {
     const t = tplQuery.data;
-    if (t && !t.id && event && autoFilled !== eventId && layout === t.layout) { setAutoFilled(eventId); fillFromEvent(true); }
+    if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) { setAutoFilled(eventId); fillFromEvent(true); }
   });
 
   const sigKey = (s: { name: string; imageUrl: string | null }) => `${s.name.trim().toLowerCase()}|${s.imageUrl ?? ""}`;
