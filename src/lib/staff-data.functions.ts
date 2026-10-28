@@ -560,12 +560,13 @@ async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, e
 
 export const completeEventAndNotify = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ eventId: z.string().uuid(), origin: z.string().url().max(200) }).parse(input))
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), origin: z.string().url().max(200), notify: z.boolean().default(true) }).parse(input))
   .handler(async ({ context, data }) => {
     const scope = await getScope(context);
     const ev = await scope.supabaseAdmin.from("events").select("id,title,organization_id").eq("id", data.eventId).maybeSingle();
     if (!ev.data || !canManageOrg(scope, ev.data.organization_id)) return { ok: false as const, message: "You cannot manage this event." };
     await scope.supabaseAdmin.from("events").update({ is_completed: true, is_registration_open: false }).eq("id", data.eventId);
+    if (!data.notify) return { ok: true as const, sent: 0, failed: 0 };
     const r = await notifyParticipants(scope, data.eventId, ev.data.title, data.origin);
     await scope.supabaseAdmin.from("audit_logs").insert({ action: "certificate_ready_notified", event_id: data.eventId, organization_id: ev.data.organization_id, performed_by: context.userId, metadata: r });
     return { ok: true as const, ...r };

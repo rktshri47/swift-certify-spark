@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getEventPapers } from "@/lib/abstract.functions";
 import { ArrowLeft, Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UpgradeDialog } from "@/components/OrgDialogs";
@@ -33,12 +34,17 @@ function Hub() {
   const [tab, setTab] = useState<"overview" | "accounts" | "participants" | "gate" | "certificates" | "papers" | "settings">("overview");
   const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
   const d = q.data; const s = d ? summarize(d.rows) : null;
+  const papersQ = useQuery({ queryKey: ["event-papers", eventId], queryFn: () => getEventPapers({ data: { eventId } }) });
+  const showPapers = Boolean(papersQ.data?.settings.enabled);
+  const showAccounts = Boolean(d && s && (d.event.isPaid || s.collected > 0 || s.pendingCount > 0));
   const tabs = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "accounts", label: "Accounts", icon: IndianRupee },
+    ...(showAccounts ? [{ id: "accounts", label: "Accounts", icon: IndianRupee }] as const : []),
     { id: "participants", label: "People", icon: UsersRound },
     { id: "gate", label: "Gate", icon: QrCode },
   ] as const;
+  const tools = [{ id: "certificates", label: "Certificates", icon: Award }, ...(showPapers ? [{ id: "papers", label: "Papers", icon: FileText }] as const : []), { id: "settings", label: "Settings", icon: Settings }] as const;
+  useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]);
   function download() {
     if (!d) return;
     const blob = new Blob([toCsv(d.rows, (id) => (id ? d.collectors[id] ?? "Staff member" : ""))], { type: "text/csv;charset=utf-8" });
@@ -60,16 +66,16 @@ function Hub() {
       </header>
 
       <nav className="mt-5 space-y-2" aria-label="Event sections">
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 md:max-w-xl">
+        <div className="grid gap-1 rounded-lg bg-muted p-1 md:max-w-xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate">{t.label}</span></button>)}
         </div>
-        <div className="grid grid-cols-3 gap-2 md:max-w-xl">
-          {([{ id: "certificates", label: "Certificates", icon: Award }, { id: "papers", label: "Papers", icon: FileText }, { id: "settings", label: "Settings", icon: Settings }] as const).map((t) =>
+        <div className="grid gap-2 md:max-w-xl" style={{ gridTemplateColumns: `repeat(${tools.length}, minmax(0, 1fr))` }}>
+          {tools.map((t) =>
             <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs sm:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "bg-card text-muted-foreground hover:text-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate">{t.label}</span></button>)}
         </div>
       </nav>
 
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded extraSection={<PaperSettingsSection eventId={eventId} />} /><SignatoryVault eventId={eventId} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={<PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
