@@ -35,6 +35,7 @@ function Proposal() {
       const t = setTimeout(() => window.print(), 600);
       return () => clearTimeout(t);
     }
+    return undefined;
   }, []);
   return <div className="min-h-screen bg-muted/40 py-8 print:bg-background print:py-0">
     <style>{`@page{size:A4;margin:12mm}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`}</style>
