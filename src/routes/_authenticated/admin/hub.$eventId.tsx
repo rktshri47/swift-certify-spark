@@ -65,16 +65,16 @@ function Hub() {
         </p>
       </header>
 
-      <nav className="mt-5 space-y-2" aria-label="Event sections">
-        <div className="grid gap-1 rounded-lg bg-muted p-1 md:max-w-xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-          {tabs.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate">{t.label}</span></button>)}
-        </div>
-        <div className="grid gap-2 md:max-w-xl" style={{ gridTemplateColumns: `repeat(${tools.length}, minmax(0, 1fr))` }}>
-          {tools.map((t) =>
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs sm:text-sm ${tab === t.id ? "bg-background font-semibold text-foreground shadow-sm" : "bg-card text-muted-foreground hover:text-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate">{t.label}</span></button>)}
-        </div>
+      <div className="mt-5 md:flex md:items-start md:gap-6">
+      <nav aria-label="Event sections" className="sticky top-0 z-10 -mx-4 mb-2 bg-background/95 px-4 py-2 backdrop-blur md:top-4 md:mx-0 md:mb-0 md:w-52 md:shrink-0 md:rounded-xl md:border md:bg-card md:p-2">
+        <ul className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+          {[...tabs, ...tools].map((t, i) => <li key={t.id} className={i === tabs.length ? "md:mt-2 md:border-t md:pt-2" : ""}>
+            <button onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors ${tab === t.id ? "bg-primary font-semibold text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+              <t.icon className="size-4 shrink-0" /><span>{t.label}</span>
+            </button></li>)}
+        </ul>
       </nav>
-
+      <div className="min-w-0 flex-1 [&>section:first-child]:mt-0">
       {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={<PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -96,6 +96,8 @@ function Hub() {
         </>}
         <Button onClick={download}><Download />Download full sheet (Excel / CSV)</Button>
       </section>}
+      </div>
+      </div>
     </>}
   </main>;
 }
