@@ -62,7 +62,6 @@ function Hub() {
 
       <div className="mt-5">
       <nav aria-label="Event sections" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      <nav aria-label="Event sections" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + tools.length}, minmax(0, 1fr))` }}>
           {[...tabs, ...tools].map((t) => <li key={t.id}>
             <button onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }} aria-current={tab === t.id ? "page" : undefined} className={`flex h-16 w-full flex-col items-center justify-center gap-1 text-[10px] transition-colors ${tab === t.id ? "font-semibold text-primary" : "text-muted-foreground"}`}>
