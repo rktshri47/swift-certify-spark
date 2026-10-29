@@ -37,7 +37,7 @@ export const getEventTemplate = createServerFn({ method: "GET" })
       supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
-      supabaseAdmin.from("organizations").select("logo_url,signatories").eq("id", event!.organization_id).maybeSingle(),
+      supabaseAdmin.from("organizations").select("logo_url,signatories,preferred_languages").eq("id", event!.organization_id).maybeSingle(),
       supabaseAdmin.from("certificate_templates").select("event_id,title,events!inner(title)").eq("organization_id", event!.organization_id).neq("event_id", data.eventId).order("updated_at", { ascending: false }).limit(50),
     ]);
     const layout = parseLayout(row?.canvas_schema);
@@ -50,6 +50,11 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
       signed, partners, orgLogo, otherDesigns, signatories,
+      orgLanguages: await (async () => {
+        const { data: ps } = await supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle();
+        const { resolveLanguages } = await import("./languages");
+        return resolveLanguages((org as any)?.preferred_languages, (ps as any)?.default_languages);
+      })(),
       id: row?.id ?? null,
       title: row?.title ?? "Participation certificate",
       orientation: (row?.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",

@@ -95,6 +95,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   const event = events.find((e) => e.id === eventId);
   const partners = tplQuery.data?.partners ?? [];
+  const orgLanguages = tplQuery.data?.orgLanguages ?? ["en", "hi"];
+  // Only the organization's chosen local languages that have ready sentences; keep a saved choice visible.
+  const savedLocal = (layout.certLanguage ?? "en").split("+").find((c) => c !== "en");
+  const certLocalLanguages = [...new Set([...orgLanguages.filter((c) => c !== "en" && PHRASE_LANGUAGES.includes(c)), ...(savedLocal ? [savedLocal] : [])])];
   const otherDesigns = tplQuery.data?.otherDesigns ?? [];
   const resolve = (v: string | null) => (v && v.startsWith("asset:") ? signed[v] ?? null : v);
   const previewTemplate = useMemo(() => ({
@@ -376,7 +380,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <SelectTrigger className="h-9" aria-label="Certificate language"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="en">English</SelectItem>
-                  {PHRASE_LANGUAGES.filter((c) => c !== "en").flatMap((c) => [
+                  {certLocalLanguages.flatMap((c) => [
                     <SelectItem key={c} value={c}>{langInfo(c).native}</SelectItem>,
                     <SelectItem key={`${c}+en`} value={`${c}+en`}>{langInfo(c).native} + English</SelectItem>,
                     <SelectItem key={`en+${c}`} value={`en+${c}`}>English + {langInfo(c).native}</SelectItem>,
@@ -384,6 +388,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">Title, sentence, date and role lines are written in this language. Your own typed text is never translated.</p>
+              <p className="text-xs text-muted-foreground">Only your organization's chosen languages are shown ({orgLanguages.map((c) => langInfo(c).name).join(", ")}). Change them in the event's Settings tab.{orgLanguages.filter((c) => c !== "en" && !PHRASE_LANGUAGES.includes(c)).length ? ` Ready sentences for ${orgLanguages.filter((c) => c !== "en" && !PHRASE_LANGUAGES.includes(c)).map((c) => langInfo(c).name).join(", ")} are coming soon.` : ""}</p>
               {layout.certLanguage !== "en" && layout.certLanguage && <p className="text-xs text-muted-foreground">Names: each person's {langInfo((layout.certLanguage.split("+").find((c) => c !== "en")) ?? "hi").name} name is written automatically when you upload the attendee list. Check and correct names in the People list before printing.</p>}
             </div>
             <div className="space-y-3 rounded-md border p-3"><p className="text-sm font-semibold">Title and text</p>
