@@ -96,6 +96,8 @@ function Hub() {
         </>}
         <Button onClick={download}><Download />Download full sheet (Excel / CSV)</Button>
       </section>}
+      </div>
+      </div>
     </>}
   </main>;
 }
