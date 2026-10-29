@@ -66,11 +66,19 @@ function Hub() {
       </header>
 
       <div className="mt-5 md:flex md:items-start md:gap-6">
-      <nav aria-label="Event sections" className="sticky top-0 z-10 -mx-4 mb-2 bg-background/95 px-4 py-2 backdrop-blur md:top-4 md:mx-0 md:mb-0 md:w-52 md:shrink-0 md:rounded-xl md:border md:bg-card md:p-2">
-        <ul className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-          {[...tabs, ...tools].map((t, i) => <li key={t.id} className={i === tabs.length ? "md:mt-2 md:border-t md:pt-2" : ""}>
+      <nav aria-label="Event sections" className="sticky top-4 z-10 hidden w-52 shrink-0 rounded-xl border bg-card p-2 md:block">
+        <ul className="flex flex-col gap-1">
+          {[...tabs, ...tools].map((t, i) => <li key={t.id} className={i === tabs.length ? "mt-2 border-t pt-2" : ""}>
             <button onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors ${tab === t.id ? "bg-primary font-semibold text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
               <t.icon className="size-4 shrink-0" /><span>{t.label}</span>
+            </button></li>)}
+        </ul>
+      </nav>
+      <nav aria-label="Event sections" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + tools.length}, minmax(0, 1fr))` }}>
+          {[...tabs, ...tools].map((t) => <li key={t.id}>
+            <button onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }} aria-current={tab === t.id ? "page" : undefined} className={`flex h-16 w-full flex-col items-center justify-center gap-1 text-[10px] transition-colors ${tab === t.id ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              <span className={`flex h-7 w-10 items-center justify-center rounded-full ${tab === t.id ? "bg-primary/10" : ""}`}><t.icon className="size-5" /></span><span className="truncate">{t.label}</span>
             </button></li>)}
         </ul>
       </nav>
