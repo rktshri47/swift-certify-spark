@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
     { property: "og:description", content: "Everything about one event in one place." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
+  validateSearch: (search: Record<string, unknown>): { tab?: HubTab } => (HUB_TABS.includes(search.tab as HubTab) && search.tab !== "overview" ? { tab: search.tab as HubTab } : {}),
   component: Hub,
 });
 
@@ -31,21 +32,12 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
-  const [tab, setTab] = useState<"overview" | "accounts" | "participants" | "gate" | "certificates" | "papers" | "settings">("overview");
-  const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
-  const d = q.data; const s = d ? summarize(d.rows) : null;
-  const papersQ = useQuery({ queryKey: ["event-papers", eventId], queryFn: () => getEventPapers({ data: { eventId } }) });
-  const showPapers = Boolean(papersQ.data?.settings.enabled);
-  const showAccounts = Boolean(d && s && (d.event.isPaid || s.collected > 0 || s.pendingCount > 0));
-  const tabs = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard },
-    ...(showAccounts ? [{ id: "accounts", label: "Accounts", icon: IndianRupee }] as const : []),
-    { id: "participants", label: "People", icon: UsersRound },
-    { id: "gate", label: "Gate", icon: QrCode },
-  ] as const;
-  const tools = [{ id: "certificates", label: "Certificates", icon: Award }, ...(showPapers ? [{ id: "papers", label: "Papers", icon: FileText }] as const : []), { id: "settings", label: "Settings", icon: Settings }] as const;
+  const tab: HubTab = Route.useSearch().tab ?? "overview";
+  const navigate = useNavigate({ from: Route.fullPath });
+  const setTab = (t: HubTab) => void navigate({ search: t === "overview" ? {} : { tab: t }, replace: true });
+  const { q, papersQ, d, s, showPapers, showAccounts, tabs, tools } = useHubSections(eventId);
   useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
-  useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]);
+  useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]); // eslint-disable-line react-hooks/exhaustive-deps
   function download() {
     if (!d) return;
     const blob = new Blob([toCsv(d.rows, (id) => (id ? d.collectors[id] ?? "Staff member" : ""))], { type: "text/csv;charset=utf-8" });
@@ -53,10 +45,10 @@ function Hub() {
   }
 
   return <main className="p-4 pb-24 md:p-8">
-    <Link to="/admin/my-events" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />All events</Link>
+    <Link to="/admin/my-events" className="inline-flex items-center gap-1 text-sm text-muted-foreground md:hidden"><ArrowLeft className="size-4" />All events</Link>
     {q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading event…</p>
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
-      <header className="mt-3">
+      <header className="mt-3 md:mt-0">
         <p className="text-sm font-semibold text-primary">{d.event.organizationName}</p>
         <h1 className="mt-1 font-display text-3xl font-semibold">{d.event.title}</h1>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -66,15 +58,8 @@ function Hub() {
         </p>
       </header>
 
-      <div className="mt-5 md:flex md:items-start md:gap-6">
-      <nav aria-label="Event sections" className="sticky top-4 z-10 hidden w-52 shrink-0 rounded-xl border bg-card p-2 md:block">
-        <ul className="flex flex-col gap-1">
-          {[...tabs, ...tools].map((t, i) => <li key={t.id} className={i === tabs.length ? "mt-2 border-t pt-2" : ""}>
-            <button onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors ${tab === t.id ? "bg-primary font-semibold text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-              <t.icon className="size-4 shrink-0" /><span>{t.label}</span>
-            </button></li>)}
-        </ul>
-      </nav>
+      <div className="mt-5">
+      <nav aria-label="Event sections" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <nav aria-label="Event sections" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + tools.length}, minmax(0, 1fr))` }}>
           {[...tabs, ...tools].map((t) => <li key={t.id}>
