@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { Sparkles, FileText } from "lucide-react";
 
 const WHO = [
@@ -32,7 +31,15 @@ function Choice<T extends string>({ items, value, onChange }: { items: readonly 
     </button>))}</div>;
 }
 
-export function PlanFinder() {
+function downloadProposal() {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+  f.src = "/proposal?print=1";
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 120000);
+}
+
+export function PlanFinder({ onSuggest }: { onSuggest?: (plan: string | null) => void }) {
   const [who, setWho] = useState<Who | null>(null);
   const [need, setNeed] = useState<Need | null>(null);
   const s = who && need ? suggest(who, need) : null;
@@ -49,8 +56,8 @@ export function PlanFinder() {
       <p className="mt-1 font-display text-xl font-semibold text-primary">{s.plan}</p>
       <p className="mt-1 text-sm">{s.why}</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <a href="#plans" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">See this plan</a>
-        <Link to="/proposal" className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold"><FileText className="size-4"/>Get a 1-page proposal for approval</Link>
+        <a href="#plans" onClick={() => onSuggest?.(s.plan.startsWith("Free") ? "Free" : s.plan)} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">See this plan</a>
+        <button type="button" onClick={downloadProposal} className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold"><FileText className="size-4"/>Download 1-page proposal (PDF)</button>
       </div>
     </div>}
   </section>;
