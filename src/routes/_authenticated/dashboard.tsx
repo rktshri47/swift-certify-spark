@@ -76,6 +76,7 @@ function Dashboard() {
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
     {data && ownsWorkspace && !cert && <div className="mt-4 flex justify-end"><Button size="sm" variant="outline" onClick={() => setStartWs(true)}><Plus />Create another organization</Button></div>}
+    {data && !cert && <JumpChips hosted={isStaff} upcoming={upcoming.length} certs={past.length} />}
     {data && isStaff && !cert && <HostedEvents />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
