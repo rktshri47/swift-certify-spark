@@ -11,8 +11,8 @@ export const Route = createFileRoute("/_authenticated/admin/my-events")({
   component: MyEvents,
 });
 
-const statusStyle = { live: "bg-primary/15 text-primary", upcoming: "bg-muted text-foreground", completed: "bg-muted text-muted-foreground" } as const;
-const statusLabel = { live: "Live", upcoming: "Upcoming", completed: "Completed" } as const;
+const statusStyle = { live: "bg-primary/15 text-primary", upcoming: "bg-muted text-foreground", completed: "bg-muted text-muted-foreground", draft: "border border-dashed bg-accent text-accent-foreground" } as const;
+const statusLabel = { live: "Live", upcoming: "Upcoming", completed: "Completed", draft: "Draft" } as const;
 type Filter = "all" | keyof typeof statusLabel;
 
 function MyEvents() {
@@ -30,7 +30,7 @@ function MyEvents() {
       <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
     </div>
     <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-      {(["all", "live", "upcoming", "completed"] as const).map((f) => <button key={f} type="button" onClick={() => setFilter(f)}
+      {(["all", "live", "upcoming", "completed", "draft"] as const).map((f) => <button key={f} type="button" onClick={() => setFilter(f)}
         className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${filter === f ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}>
         {f === "all" ? "All" : statusLabel[f]} ({count(f)})</button>)}
     </div>
