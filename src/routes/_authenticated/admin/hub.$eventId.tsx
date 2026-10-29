@@ -44,6 +44,7 @@ function Hub() {
     { id: "gate", label: "Gate", icon: QrCode },
   ] as const;
   const tools = [{ id: "certificates", label: "Certificates", icon: Award }, ...(showPapers ? [{ id: "papers", label: "Papers", icon: FileText }] as const : []), { id: "settings", label: "Settings", icon: Settings }] as const;
+  useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
   useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]);
   function download() {
     if (!d) return;
