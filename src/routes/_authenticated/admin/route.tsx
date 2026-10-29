@@ -24,11 +24,6 @@ function AdminShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const inHub = pathname.startsWith("/admin/hub/");
   const volunteerOnly = roles.length > 0 && roles.every((r) => r === "volunteer");
-  const [lastEvent, setLastEvent] = useState("");
-
-  useEffect(() => {
-    try { setLastEvent(window.localStorage.getItem(LAST_EVENT_KEY) ?? ""); } catch { /* storage unavailable */ }
-  }, []);
 
   const nav = [
     { to: "/admin" as const, label: "Overview", icon: BarChart3, show: true },
