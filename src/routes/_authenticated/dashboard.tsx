@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { FileText, IndianRupee, ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Users, X } from "lucide-react";
+import { FileText, IndianRupee, ArrowLeft, ArrowRight, Award, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
@@ -88,7 +88,7 @@ function Dashboard() {
       <Link to="/verify/$certificateId" params={{ certificateId: cert.c.certificateId }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">Public verification page <ArrowRight className="size-4" /></Link>
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
-      <Section title="My participation — upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
+      <Section id="upcoming" tone="upcoming" title="My participation — upcoming" hint="Events you are attending — show your entry pass at the gate." empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         {r.paper ? <>
@@ -99,7 +99,7 @@ function Dashboard() {
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
         <CancelRegistration reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
-      <Section title="My certificates" empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
+      <Section id="certificates" tone="certs" title="My certificates" hint="Certificates from events you attended — open, download or verify." empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
         ? <span className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"><Clock3 className="size-3" />Fee pending{r.feePending ? `: ₹${r.feePending}` : ""} — contact the organizer</span>
         : r.checkedIn
         ? <>{r.correctionUntil && <Button size="sm" variant="outline" onClick={() => setFix(r)}><Pencil />Fix name ({hoursLeft(r.correctionUntil)}h left)</Button>}
