@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { getEventPapers } from "@/lib/abstract.functions";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { ArrowLeft, Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
