@@ -1,9 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { getEventPapers } from "@/lib/abstract.functions";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getEventPapers } from "@/lib/abstract.functions";
+import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
 import { ArrowLeft, Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UpgradeDialog } from "@/components/OrgDialogs";
@@ -25,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
     { property: "og:description", content: "Everything about one event in one place." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
-  validateSearch: (search: Record<string, unknown>): { tab?: HubTab } => (HUB_TABS.includes(search.tab as HubTab) && search.tab !== "overview" ? { tab: search.tab as HubTab } : {}),
+  validateSearch: (search: Record<string, unknown>): { tab?: HubTab } => (HUB_TABS.includes(search["tab"] as HubTab) && search["tab"] !== "overview" ? { tab: search["tab"] as HubTab } : {}),
   component: Hub,
 });
 
