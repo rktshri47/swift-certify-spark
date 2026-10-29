@@ -15,3 +15,19 @@ describe("buildCertificateText", () => {
     expect(buildCertificateText(info, { ...DEFAULT_INCLUDE, partners: false }).subtitle).toBe("{organization}");
   });
 });
+
+describe("certificate language", () => {
+  it("Hindi title, sentence and date", () => {
+    const t = buildCertificateText(info, DEFAULT_INCLUDE, "hi");
+    expect(t.heading).toBe("सहभागिता प्रमाण-पत्र");
+    expect(t.body).toBe("को {event} में सक्रिय सहभागिता हेतु यह प्रमाण-पत्र प्रदान किया जाता है\nदिनांक 15 नवंबर 2026 से 18 नवंबर 2026 तक स्थान: Delhi");
+  });
+  it("bilingual puts Hindi first, then English", () => {
+    const t = buildCertificateText(info, { ...DEFAULT_INCLUDE, date: false, venue: false }, "hi+en");
+    expect(t.heading).toBe("सहभागिता प्रमाण-पत्र · Certificate of Participation");
+    expect(t.body).toBe("को {event} में सक्रिय सहभागिता हेतु यह प्रमाण-पत्र प्रदान किया जाता है\nfor participating in {event}");
+  });
+  it("unknown language falls back to English", () => {
+    expect(buildCertificateText(info, DEFAULT_INCLUDE, "ta").heading).toBe("Certificate of Participation");
+  });
+});
