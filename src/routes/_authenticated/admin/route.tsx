@@ -1,7 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Award, BarChart3, Building2, LayoutGrid, Wallet, CalendarCog, LogOut, QrCode, UserRound, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { Award, BarChart3, Building2, LayoutGrid, Wallet, LogOut, QrCode, UserRound, Settings, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
@@ -13,8 +12,6 @@ export const Route = createFileRoute("/_authenticated/admin")({ component: Admin
 function AdminAccess() {
   return <StaffAccessGate><AdminShell /></StaffAccessGate>;
 }
-
-const LAST_EVENT_KEY = "cergema-last-event";
 
 function AdminShell() {
   const navigate = useNavigate();

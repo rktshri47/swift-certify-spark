@@ -53,7 +53,7 @@ function Hub() {
   }
 
   return <main className="p-4 pb-24 md:p-8">
-    <Link to="/admin" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />All events</Link>
+    <Link to="/admin/my-events" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" />All events</Link>
     {q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading event…</p>
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
       <header className="mt-3">
