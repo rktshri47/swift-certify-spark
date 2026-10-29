@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as GateRouteImport } from './routes/gate'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as ProposalRouteImport } from './routes/proposal'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UpdateContactRouteImport } from './routes/update-contact'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
@@ -74,6 +75,11 @@ const GateRoute = GateRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProposalRoute = ProposalRouteImport.update({
+  id: '/proposal',
+  path: '/proposal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
+  '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
+  '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
+  '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
@@ -319,6 +328,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/pricing'
+    | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/admin'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/pricing'
+    | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/dashboard'
@@ -385,6 +396,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/pricing'
+    | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/_authenticated/admin'
@@ -420,6 +432,7 @@ export interface RootRouteChildren {
   DownloadRoute: typeof DownloadRoute
   GateRoute: typeof GateRoute
   PricingRoute: typeof PricingRoute
+  ProposalRoute: typeof ProposalRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
@@ -481,6 +494,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proposal': {
+      id: '/proposal'
+      path: '/proposal'
+      fullPath: '/proposal'
+      preLoaderRoute: typeof ProposalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -720,6 +740,7 @@ const rootRouteChildren: RootRouteChildren = {
   DownloadRoute: DownloadRoute,
   GateRoute: GateRoute,
   PricingRoute: PricingRoute,
+  ProposalRoute: ProposalRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,
