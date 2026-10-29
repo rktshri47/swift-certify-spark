@@ -6,6 +6,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
 import { StaffAccessGate, useStaffAccess } from "@/components/StaffAccessGate";
+import { HubSideNav, HUB_TABS, type HubTab } from "@/components/HubSideNav";
 
 export const Route = createFileRoute("/_authenticated/admin")({ component: AdminAccess });
 
@@ -19,7 +20,10 @@ function AdminShell() {
   const { roles } = useStaffAccess();
   const canConfigure = roles.includes("platform_admin");
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const rawTab = useRouterState({ select: (s) => (s.location.search as { tab?: string }).tab });
   const inHub = pathname.startsWith("/admin/hub/");
+  const hubEventId = inHub ? pathname.split("/")[3] : undefined;
+  const hubTab: HubTab = HUB_TABS.includes(rawTab as HubTab) ? (rawTab as HubTab) : "overview";
   const volunteerOnly = roles.length > 0 && roles.every((r) => r === "volunteer");
 
   const nav = [
@@ -45,21 +49,21 @@ function AdminShell() {
   const cols = nav.length;
 
   return <div className="min-h-screen bg-muted/40">
-    {!inHub && <aside className="fixed inset-y-0 left-0 hidden w-64 border-r bg-card p-5 md:block">
+    <aside className="fixed inset-y-0 left-0 hidden w-64 overflow-y-auto border-r bg-card p-5 pb-20 md:block">
       <BrandMark />
       <nav className="mt-9 space-y-1">
-        {nav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-muted-foreground" activeProps={{ className: "bg-primary/10 text-primary font-semibold" }}><Icon className="size-4" />{label}</Link>)}
+        {inHub && hubEventId ? <HubSideNav eventId={hubEventId} tab={hubTab} /> : nav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-muted-foreground" activeProps={{ className: "bg-primary/10 text-primary font-semibold" }}><Icon className="size-4" />{label}</Link>)}
       </nav>
       <Button variant="ghost" className="absolute bottom-5 left-5" onClick={() => void signOut()}><LogOut />Sign out</Button>
-    </aside>}
-    <div className={inHub ? "" : "md:pl-64"}>
+    </aside>
+    <div className="md:pl-64">
       <header className="flex h-16 items-center border-b bg-card px-4 md:px-8">
-        <div className={inHub ? "" : "md:hidden"}><BrandMark compact /></div>
-        {!inHub && !volunteerOnly && <div className="ml-3 min-w-0"><OrgSwitcher canCreate /></div>}
+        <div className="md:hidden"><BrandMark compact /></div>
+        {!volunteerOnly && <div className={`ml-3 min-w-0 ${inHub ? "hidden md:block" : ""}`}><OrgSwitcher canCreate /></div>}
         <div className="ml-auto flex items-center gap-1">
           <p className="hidden text-xs text-muted-foreground sm:block">Secure staff workspace</p>
           <Button asChild variant="ghost" size="sm"><Link to="/dashboard"><UserRound />My account</Link></Button>
-          <Button variant="ghost" size="sm" className={inHub ? "" : "md:hidden"} onClick={() => void signOut()}><LogOut />Sign out</Button>
+          <Button variant="ghost" size="sm" className="md:hidden" onClick={() => void signOut()}><LogOut />Sign out</Button>
         </div>
       </header>
       <Outlet />
