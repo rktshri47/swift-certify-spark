@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, LoaderCircle, Trash2, UserRound } from "lucide-react";
@@ -6,12 +6,21 @@ import { Button } from "@/components/ui/button";
 import { getMyPhoto, removeMyPhoto, setMyPhoto } from "@/lib/profile-photo.functions";
 import { shrinkPhoto } from "@/lib/photo-shrink";
 
+const CACHE_KEY = "cergema-my-photo";
+
 export function AccountPhoto() {
   const get = useServerFn(getMyPhoto); const set = useServerFn(setMyPhoto); const del = useServerFn(removeMyPhoto);
-  const q = useQuery({ queryKey: ["my-photo"], queryFn: () => get() });
+  const q = useQuery({ queryKey: ["my-photo"], queryFn: () => get(), staleTime: 30 * 60 * 1000 });
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  const url = q.data?.url;
+  // Show the last known photo instantly while the fresh link loads.
+  const [cached, setCached] = useState<string | null>(null);
+  useEffect(() => { try { setCached(localStorage.getItem(CACHE_KEY)); } catch { /* ignore */ } }, []);
+  useEffect(() => {
+    if (!q.data) return;
+    try { if (q.data.url) localStorage.setItem(CACHE_KEY, q.data.url); else localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+  }, [q.data]);
+  const url = q.data ? q.data.url : cached;
 
   async function pick(f: File | undefined) {
     if (!f) return; setBusy(true); setMsg("");
@@ -25,7 +34,7 @@ export function AccountPhoto() {
 
   return <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
     <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted ring-2 ring-primary/40">
-      {q.isLoading || busy ? <LoaderCircle className="size-6 animate-spin text-muted-foreground" /> : url ? <img src={url} alt="Your photo" className="h-full w-full object-cover" /> : <UserRound className="size-10 text-muted-foreground" />}
+      {busy || (q.isLoading && !cached) ? <LoaderCircle className="size-6 animate-spin text-muted-foreground" /> : url ? <img src={url} alt="Your photo" decoding="async" className="h-full w-full object-cover" onError={() => { try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ } setCached(null); }} /> : <UserRound className="size-10 text-muted-foreground" />}
     </div>
     <div className="text-center sm:text-left">
       <p className="text-sm font-semibold">My photo</p>

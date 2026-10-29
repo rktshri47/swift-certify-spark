@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { PlanCards, rupees, type PlanLimits } from "@/components/PlanCards";
 import { Check, Minus } from "lucide-react";
+import { PlanFinder } from "@/components/PlanFinder";
 
 const n = (v: number | null, suffix: string) => (v == null ? "—" : `${v.toLocaleString("en-IN")} ${suffix}`);
 function compareRows(l: PlanLimits): { label: string; values: (string | boolean)[] }[] {
@@ -44,11 +46,13 @@ export const Route = createFileRoute("/pricing")({
 
 function PricingPage() {
   const limits = Route.useLoaderData();
+  const [suggested, setSuggested] = useState<string | null>(null);
   return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
     <p className="text-sm font-semibold uppercase text-primary">Pricing</p>
     <h1 className="mt-2 font-display text-4xl font-semibold">Start free. Grow when you need to.</h1>
     <p className="mt-3 max-w-2xl text-muted-foreground">One account for everything. Attending an event and downloading your certificate is always free.</p>
-    <div className="mt-10"><PlanCards limits={limits}/></div>
+    <div id="plans" className="mt-10 scroll-mt-24"><PlanCards limits={limits} suggested={suggested}/></div>
+    <PlanFinder onSuggest={setSuggested}/>
     <p className="mt-4 text-xs text-muted-foreground">Optional AI helpers (writing text, designing borders) use prepaid credits on any plan.</p>
     <section className="mt-16"><h2 className="font-display text-2xl font-semibold">Compare plans in detail</h2>
       <div className="mt-6 overflow-x-auto rounded-md border bg-card"><table className="w-full min-w-[640px] text-sm">

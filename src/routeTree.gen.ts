@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as GateRouteImport } from './routes/gate'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as ProposalRouteImport } from './routes/proposal'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UpdateContactRouteImport } from './routes/update-contact'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
@@ -29,6 +30,7 @@ import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certif
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminCertificatesRouteImport } from './routes/_authenticated/admin/certificates'
 import { Route as AuthenticatedAdminEventsRouteImport } from './routes/_authenticated/admin/events'
+import { Route as AuthenticatedAdminMyEventsRouteImport } from './routes/_authenticated/admin/my-events'
 import { Route as AuthenticatedAdminOrganizationsRouteImport } from './routes/_authenticated/admin/organizations'
 import { Route as AuthenticatedAdminRosterRouteImport } from './routes/_authenticated/admin/roster'
 import { Route as AuthenticatedAdminScanRouteImport } from './routes/_authenticated/admin/scan'
@@ -73,6 +75,11 @@ const GateRoute = GateRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProposalRoute = ProposalRouteImport.update({
+  id: '/proposal',
+  path: '/proposal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -140,6 +147,12 @@ const AuthenticatedAdminEventsRoute =
   AuthenticatedAdminEventsRouteImport.update({
     id: '/events',
     path: '/events',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminMyEventsRoute =
+  AuthenticatedAdminMyEventsRouteImport.update({
+    id: '/my-events',
+    path: '/my-events',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminOrganizationsRoute =
@@ -210,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
+  '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
@@ -222,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/events/': typeof EventsIndexRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/admin/events': typeof AuthenticatedAdminEventsRoute
+  '/admin/my-events': typeof AuthenticatedAdminMyEventsRoute
   '/admin/organizations': typeof AuthenticatedAdminOrganizationsRoute
   '/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/admin/scan': typeof AuthenticatedAdminScanRoute
@@ -242,6 +257,7 @@ export interface FileRoutesByTo {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
+  '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -253,6 +269,7 @@ export interface FileRoutesByTo {
   '/events': typeof EventsIndexRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/admin/events': typeof AuthenticatedAdminEventsRoute
+  '/admin/my-events': typeof AuthenticatedAdminMyEventsRoute
   '/admin/organizations': typeof AuthenticatedAdminOrganizationsRoute
   '/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/admin/scan': typeof AuthenticatedAdminScanRoute
@@ -275,6 +292,7 @@ export interface FileRoutesById {
   '/download': typeof DownloadRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
+  '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
@@ -287,6 +305,7 @@ export interface FileRoutesById {
   '/events/': typeof EventsIndexRoute
   '/_authenticated/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
   '/_authenticated/admin/events': typeof AuthenticatedAdminEventsRoute
+  '/_authenticated/admin/my-events': typeof AuthenticatedAdminMyEventsRoute
   '/_authenticated/admin/organizations': typeof AuthenticatedAdminOrganizationsRoute
   '/_authenticated/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/_authenticated/admin/scan': typeof AuthenticatedAdminScanRoute
@@ -309,6 +328,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/pricing'
+    | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/admin'
@@ -321,6 +341,7 @@ export interface FileRouteTypes {
     | '/events/'
     | '/admin/certificates'
     | '/admin/events'
+    | '/admin/my-events'
     | '/admin/organizations'
     | '/admin/roster'
     | '/admin/scan'
@@ -341,6 +362,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/pricing'
+    | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/dashboard'
@@ -352,6 +374,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/admin/certificates'
     | '/admin/events'
+    | '/admin/my-events'
     | '/admin/organizations'
     | '/admin/roster'
     | '/admin/scan'
@@ -373,6 +396,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/gate'
     | '/pricing'
+    | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/_authenticated/admin'
@@ -385,6 +409,7 @@ export interface FileRouteTypes {
     | '/events/'
     | '/_authenticated/admin/certificates'
     | '/_authenticated/admin/events'
+    | '/_authenticated/admin/my-events'
     | '/_authenticated/admin/organizations'
     | '/_authenticated/admin/roster'
     | '/_authenticated/admin/scan'
@@ -407,6 +432,7 @@ export interface RootRouteChildren {
   DownloadRoute: typeof DownloadRoute
   GateRoute: typeof GateRoute
   PricingRoute: typeof PricingRoute
+  ProposalRoute: typeof ProposalRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
@@ -468,6 +494,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proposal': {
+      id: '/proposal'
+      path: '/proposal'
+      fullPath: '/proposal'
+      preLoaderRoute: typeof ProposalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -561,6 +594,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminEventsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/my-events': {
+      id: '/_authenticated/admin/my-events'
+      path: '/my-events'
+      fullPath: '/admin/my-events'
+      preLoaderRoute: typeof AuthenticatedAdminMyEventsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/organizations': {
       id: '/_authenticated/admin/organizations'
       path: '/organizations'
@@ -644,6 +684,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminCertificatesRoute: typeof AuthenticatedAdminCertificatesRoute
   AuthenticatedAdminEventsRoute: typeof AuthenticatedAdminEventsRoute
+  AuthenticatedAdminMyEventsRoute: typeof AuthenticatedAdminMyEventsRoute
   AuthenticatedAdminOrganizationsRoute: typeof AuthenticatedAdminOrganizationsRoute
   AuthenticatedAdminRosterRoute: typeof AuthenticatedAdminRosterRoute
   AuthenticatedAdminScanRoute: typeof AuthenticatedAdminScanRoute
@@ -659,6 +700,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
   {
     AuthenticatedAdminCertificatesRoute: AuthenticatedAdminCertificatesRoute,
     AuthenticatedAdminEventsRoute: AuthenticatedAdminEventsRoute,
+    AuthenticatedAdminMyEventsRoute: AuthenticatedAdminMyEventsRoute,
     AuthenticatedAdminOrganizationsRoute: AuthenticatedAdminOrganizationsRoute,
     AuthenticatedAdminRosterRoute: AuthenticatedAdminRosterRoute,
     AuthenticatedAdminScanRoute: AuthenticatedAdminScanRoute,
@@ -698,6 +740,7 @@ const rootRouteChildren: RootRouteChildren = {
   DownloadRoute: DownloadRoute,
   GateRoute: GateRoute,
   PricingRoute: PricingRoute,
+  ProposalRoute: ProposalRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,

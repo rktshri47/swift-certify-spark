@@ -7,7 +7,7 @@ export type PlanLimits = { free: number | null; payPerEvent: number | null; pro:
 const fmt = (n: number | null) => (n == null ? null : n.toLocaleString("en-IN"));
 export const rupees = (n: number | null | undefined) => (n == null ? "—" : `₹${n.toLocaleString("en-IN")}`);
 
-export function PlanCards({ limits }: { limits: PlanLimits }) {
+export function PlanCards({ limits, suggested }: { limits: PlanLimits; suggested?: string | null }) {
   const plans = [
     { name: "Free", price: "₹0", per: "forever", for: "Students, clubs, NGOs and small workshops", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
       items: ["Unlimited events", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
@@ -18,8 +18,8 @@ export function PlanCards({ limits }: { limits: PlanLimits }) {
     { name: "Enterprise", price: "Custom", per: "yearly agreement", for: "Universities, government and large networks", limit: fmt(limits.enterprise) && `${fmt(limits.enterprise)}+ certificates every month`,
       items: ["Everything in Pro", "Your own web address", "Dedicated onboarding & support", "Custom limits"], cta: "Talk to us", highlight: false },
   ];
-  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{plans.map((p) => <div key={p.name} className={`flex flex-col rounded-md border bg-card p-6 ${p.highlight ? "border-primary shadow-xl ring-1 ring-primary" : ""}`}>
-    {p.highlight && <Badge className="mb-3 w-fit">Most popular</Badge>}
+  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{plans.map((p) => <div key={p.name} className={`flex flex-col rounded-md border bg-card p-6 transition ${suggested === p.name ? "border-accent bg-accent/10 shadow-2xl ring-4 ring-accent scale-[1.02]" : p.highlight && !suggested ? "border-primary shadow-xl ring-1 ring-primary" : suggested ? "opacity-80" : ""}`}>
+    {suggested === p.name ? <Badge className="mb-3 w-fit bg-accent text-accent-foreground">Suggested for you</Badge> : p.highlight && <Badge className="mb-3 w-fit">Most popular</Badge>}
     <h3 className="text-lg font-semibold">{p.name}</h3>
     <p className="mt-1 text-sm text-muted-foreground">{p.for}</p>
     <p className="mt-4"><span className="font-display text-3xl font-semibold">{p.price}</span> <span className="text-sm text-muted-foreground">{p.per}</span></p>
