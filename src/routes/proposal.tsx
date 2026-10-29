@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Printer, ArrowLeft } from "lucide-react";
 
@@ -29,6 +30,13 @@ const ROI: [string, string][] = [
 ];
 
 function Proposal() {
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("print") === "1") {
+      const t = setTimeout(() => window.print(), 600);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, []);
   return <div className="min-h-screen bg-muted/40 py-8 print:bg-background print:py-0">
     <style>{`@page{size:A4;margin:12mm}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`}</style>
     <div className="mx-auto mb-4 flex max-w-3xl justify-between px-4 print:hidden">
