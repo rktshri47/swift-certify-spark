@@ -5,7 +5,7 @@ import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { PlatformCockpit } from "@/components/PlatformCockpit";
 import { QuotaBanner } from "@/components/QuotaBanner";
-import { ArrowRight, BadgeCheck, CalendarDays, Plus, QrCode, UsersRound, WalletCards } from "lucide-react";
+import { BadgeCheck, CalendarDays, Plus, QrCode, UsersRound, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { getOrgOverview } from "@/lib/staff-data.functions";
@@ -15,8 +15,6 @@ export const Route = createFileRoute("/_authenticated/admin/")({
   component: Dashboard,
 });
 
-const statusStyle = { live: "bg-primary/15 text-primary", upcoming: "bg-muted text-foreground", completed: "bg-muted text-muted-foreground" } as const;
-const statusLabel = { live: "Live", upcoming: "Upcoming", completed: "Completed" } as const;
 
 function Dashboard() {
   const [orgId] = useActiveOrgId(); const [upgrade, setUpgrade] = useState(false);
