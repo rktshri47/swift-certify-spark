@@ -43,19 +43,10 @@ function Dashboard() {
       <div className="mt-6"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>
       <section className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="col-span-2 rounded-md border bg-card p-4 md:col-span-4"><div className="flex items-center gap-2"><CalendarDays className="size-4 text-primary" /><p className="text-sm font-semibold">Events</p></div>
-          <div className="mt-3 grid grid-cols-4 gap-2 text-center">{[["Total", d.totalEvents], ["Live", d.live], ["Upcoming", d.upcoming], ["Completed", d.completed]].map(([l, v]) => <div key={l as string} className="rounded-md bg-muted/60 py-2"><p className="text-2xl font-semibold">{(v as number).toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}</div></div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">{[["Total", d.totalEvents], ["Live", d.live], ["Upcoming", d.upcoming], ["Completed", d.completed], ["Draft", d.draft]].map(([l, v]) => <div key={l as string} className="rounded-md bg-muted/60 py-2"><p className="text-2xl font-semibold">{(v as number).toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}</div></div>
         {[{ l: "Registered", v: d.registered, I: UsersRound }, { l: "Attended", v: d.checkedIn, I: QrCode }, { l: "Certificates", v: d.certificates, I: BadgeCheck }, { l: "Wallet credits", v: d.walletCredits, I: WalletCards }].map(({ l, v, I }) => <div key={l} className="rounded-md border bg-card p-4"><I className="size-4 text-primary" /><p className="mt-2 text-2xl font-semibold">{v.toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}
       </section>
       {canWallet && <p className="mt-2 text-right text-xs"><Link to="/admin/wallet" className="text-primary underline-offset-2 hover:underline">Open wallet →</Link></p>}
-      <section className="mt-6"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold">All events ({d.recent.length})</h2></div>
-        {d.recent.length === 0 ? <p className="mt-3 rounded-md border bg-card p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{d.recent.map((e) => <div key={e.id} className="flex flex-col rounded-md border bg-card p-4">
-            <div className="flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
-            <p className="mt-1 text-xs text-muted-foreground">{new Date(e.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}{e.venue ? ` · ${e.venue}` : ""}</p>
-            <p className="mt-2 text-sm">{e.registered.toLocaleString()} registered</p>
-            <Button asChild size="sm" variant="outline" className="mt-3 self-start"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }}>Open event hub <ArrowRight /></Link></Button>
-          </div>)}</div>}
-      </section>
     </>}
   </main>;
 }

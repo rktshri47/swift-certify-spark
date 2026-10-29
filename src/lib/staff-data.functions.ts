@@ -149,10 +149,10 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     if (orgError) throw new Error("Organizations could not be loaded.");
     const org = orgs.find((o) => o.id === data.organizationId) ?? orgs[0];
     if (!org) return { orgs: [], org: null };
-    const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,venue_name").eq("organization_id", org.id).order("start_date", { ascending: false });
+    const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,is_published,venue_name").eq("organization_id", org.id).order("start_date", { ascending: false });
     if (error) throw new Error("Events could not be loaded.");
     const now = Date.now();
-    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" => e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" | "draft" => !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
     const ids = events.map((e) => e.id);
     const count = async (f?: "checkin" | "cert", eventIds = ids) => {
       if (eventIds.length === 0) return 0;
@@ -162,7 +162,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
       const { count: c } = await q;
       return c ?? 0;
     };
-    const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, completed: 2 } as const; return r[statusOf(a)] - r[statusOf(b)]; });
+    const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, draft: 2, completed: 3 } as const; return r[statusOf(a)] - r[statusOf(b)]; });
     const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
     const statuses = events.map(statusOf);
     return {
@@ -173,6 +173,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,
         completed: statuses.filter((s) => s === "completed").length,
+        draft: statuses.filter((s) => s === "draft").length,
         registered, checkedIn, certificates, quota: await orgQuotaStatus(db, org.id),
         recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
       },

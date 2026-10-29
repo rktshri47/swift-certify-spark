@@ -61,7 +61,7 @@ function AdminShell() {
         <div className="md:hidden"><BrandMark compact /></div>
         {!volunteerOnly && <div className={`ml-3 min-w-0 ${inHub ? "hidden md:block" : ""}`}><OrgSwitcher canCreate /></div>}
         <div className="ml-auto flex items-center gap-1">
-          <p className="hidden text-xs text-muted-foreground sm:block">Secure staff workspace</p>
+          <p className="hidden text-xs text-muted-foreground sm:block">Organizational workspace</p>
           <Button asChild variant="ghost" size="sm"><Link to="/dashboard"><UserRound />My account</Link></Button>
           <Button variant="ghost" size="sm" className="md:hidden" onClick={() => void signOut()}><LogOut />Sign out</Button>
         </div>
