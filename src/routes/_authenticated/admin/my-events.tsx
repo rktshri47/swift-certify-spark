@@ -5,6 +5,7 @@ import { ArrowRight, CalendarDays, MapPin, Plus, UsersRound } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { useActiveOrgId } from "@/hooks/use-active-org";
 import { getOrgOverview } from "@/lib/staff-data.functions";
+import { canCreateEvent } from "@/lib/event-limits";
 
 export const Route = createFileRoute("/_authenticated/admin/my-events")({
   head: () => ({ meta: [{ title: "My events | CerGeMA" }, { name: "description", content: "All events of your organization in one list." }, { property: "og:title", content: "My events | CerGeMA" }, { property: "og:description", content: "Pick an event to open its hub." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -20,7 +21,7 @@ function MyEvents() {
   const [filter, setFilter] = useState<Filter>("all");
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }) });
   const events = q.data?.org?.recent ?? [];
-  const limitReached = !!q.data?.org && q.data.org.tier === "free_community" && events.length >= 1;
+  const limitReached = !!q.data?.org && !canCreateEvent(q.data.org.tier, events.length);
   const shown = filter === "all" ? events : events.filter((e) => e.status === filter);
   const count = (f: Filter) => (f === "all" ? events.length : events.filter((e) => e.status === f).length);
 

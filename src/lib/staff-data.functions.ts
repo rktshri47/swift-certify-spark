@@ -529,7 +529,7 @@ export const saveEvent = createServerFn({ method: "POST" })
         scope.supabaseAdmin.from("organizations").select("tier").eq("id", data.organizationId).maybeSingle(),
         scope.supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("organization_id", data.organizationId),
       ]);
-      if (!canCreateEvent(org?.tier, count ?? 0, scope.platformAdmin)) return { ok: false as const, message: FREE_EVENT_LIMIT_MESSAGE };
+      if (!canCreateEvent(org?.tier, count ?? 0)) return { ok: false as const, message: FREE_EVENT_LIMIT_MESSAGE };
     }
     const row = {
       organization_id: data.organizationId, title: data.title, slug: data.slug, event_type: data.eventType,
