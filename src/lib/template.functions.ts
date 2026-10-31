@@ -14,7 +14,7 @@ async function requireManager(supabase: any, userId: string, eventId: string) {
   ]);
   const since = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString();
   const { data: verified } = await supabaseAdmin.from("otp_challenges").select("id").eq("user_id", userId)
-    .eq("purpose", "staff_auth").not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
+    .in("purpose", ["staff_auth", "workspace_mobile"]).not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
   const list = (roles ?? []) as { role: string; organization_id: string | null }[];
   const allowed = event && contact?.is_active && verified && list.some((r) =>
     r.role === "platform_admin" || (r.organization_id === event.organization_id && managerRoles.includes(r.role)));
