@@ -9,7 +9,7 @@ export async function scopeFor(context: { supabase: any; userId: string }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString();
   const { data: v } = await supabaseAdmin.from("otp_challenges").select("id").eq("user_id", context.userId)
-    .eq("purpose", "staff_auth").not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
+    .in("purpose", ["staff_auth", "workspace_mobile"]).not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
   if (!roles?.length || !v) throw new Error("Staff verification is required.");
   const platformAdmin = roles.some((r: any) => r.role === "platform_admin");
   const orgIds: string[] = roles.filter((r: any) => r.role === "org_admin" && r.organization_id).map((r: any) => r.organization_id);
