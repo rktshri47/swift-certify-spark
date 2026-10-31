@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const MAX_OWNED_WORKSPACES = 3;
+import { canCreateWorkspace, workspaceAllowance } from "./workspace-limits";
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_WINDOW_MS = 15 * 60 * 1000;
 const MAX_OTP_PER_WINDOW = 4;
@@ -99,10 +99,17 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
       mobile = data.mobile;
     }
 
-    const { count } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true })
-      .eq("user_id", context.userId).eq("role", "org_admin");
-    if ((count ?? 0) >= MAX_OWNED_WORKSPACES) {
-      return { ok: false as const, message: "You already manage the maximum number of free workspaces." };
+    const { data: roleRows } = await supabaseAdmin.from("user_roles").select("role,organization_id")
+      .eq("user_id", context.userId);
+    const isPlatformAdmin = (roleRows ?? []).some((r) => r.role === "platform_admin");
+    const ownedIds = (roleRows ?? []).filter((r) => r.role === "org_admin" && r.organization_id).map((r) => r.organization_id as string);
+    let ownedTiers: string[] = [];
+    if (ownedIds.length) {
+      const { data: owned } = await supabaseAdmin.from("organizations").select("tier").in("id", ownedIds);
+      ownedTiers = (owned ?? []).map((o) => o.tier as string);
+    }
+    if (!canCreateWorkspace(ownedTiers, isPlatformAdmin)) {
+      return { ok: false as const, message: "Your current plan includes " + workspaceAllowance(ownedTiers) + " workspace(s). Upgrade to Institutional Pro to add more branches (up to 3), or Enterprise for unlimited." };
     }
 
     const slug = `${slugify(data.name)}-${crypto.randomUUID().slice(0, 6)}`;
