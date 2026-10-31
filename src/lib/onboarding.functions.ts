@@ -136,7 +136,7 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
     let welcomeCredits = 0;
     const { count: prior } = await supabaseAdmin.from("audit_logs").select("id", { count: "exact", head: true })
       .eq("performed_by", context.userId).eq("action", "welcome_credits_granted");
-    if ((count ?? 0) === 0 && (prior ?? 0) === 0) {
+    if (ownedIds.length === 0 && (prior ?? 0) === 0) {
       const { data: st } = await supabaseAdmin.from("platform_settings").select("default_welcome_ai_credits").eq("id", "global_config").maybeSingle();
       const amount = st?.default_welcome_ai_credits ?? 0;
       if (amount > 0) {
