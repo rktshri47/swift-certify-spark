@@ -54,7 +54,7 @@ export async function requireVerifiedStaff(context: StaffContext) {
     .from("otp_challenges")
     .select("id")
     .eq("user_id", context.userId)
-    .eq("purpose", "staff_auth")
+    .in("purpose", ["staff_auth", "workspace_mobile"])
     .not("consumed_at", "is", null)
     .gte("consumed_at", since)
     .limit(1)
