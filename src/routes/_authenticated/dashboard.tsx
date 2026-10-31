@@ -1,3 +1,4 @@
+import { canCreateEvent } from "@/lib/event-limits";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -204,7 +205,7 @@ function HostedEvents() {
       <div className="flex flex-wrap items-center gap-2 border-b p-4">
         <div className="mr-auto"><p className="font-semibold">{w.name}</p><p className="text-xs text-muted-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan · {w.events.length} events</p></div>
         {w.tier !== "enterprise" && w.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier })}>Upgrade plan</Button>}
-        <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>
+        {canCreateEvent(w.tier, w.events.length) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
         <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
       </div>
       {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :

@@ -5,8 +5,8 @@ export function eventAllowance(tier: string | null | undefined): number {
   return tier === "free_community" || !tier ? FREE_PILOT_EVENT_LIMIT : Infinity;
 }
 
-export function canCreateEvent(tier: string | null | undefined, existingEvents: number, isPlatformAdmin = false): boolean {
-  if (isPlatformAdmin) return true;
+// Applies to everyone in the organization, platform admins included: the plan decides, not the viewer.
+export function canCreateEvent(tier: string | null | undefined, existingEvents: number): boolean {
   return existingEvents < eventAllowance(tier);
 }
 
