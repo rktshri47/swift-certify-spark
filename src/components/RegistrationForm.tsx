@@ -21,7 +21,7 @@ function SignedInRegistration({ eventId }: { eventId: string }) {
   const load = useServerFn(getMyEventRegistration); const register = useServerFn(expressRegister);
   const navigate = useNavigate();
   const [state, setState] = useState<Awaited<ReturnType<typeof getMyEventRegistration>> | null>(null);
-  const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [editing, setEditing] = useState(false);
   useEffect(() => { void load({ data: { eventId } }).then(setState).catch(() => setMessage("Could not check your registration.")); }, [eventId]);
   if (!state) return <div className="flex justify-center py-6 text-muted-foreground"><LoaderCircle className="animate-spin" /></div>;
   if (state.registered) return <div className="rounded-md bg-primary/10 p-5 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h3 className="mt-3 font-semibold">You are already registered</h3><p className="mt-1 font-mono text-sm font-semibold">{state.registrationId}</p><p className="mt-2 text-sm text-muted-foreground">Your pass, fee and paper submission are in My account.</p><Button asChild className="mt-4 w-full"><Link to="/dashboard"><LayoutDashboard />Open My account</Link></Button></div>;
@@ -35,13 +35,21 @@ function SignedInRegistration({ eventId }: { eventId: string }) {
       setMessage(r.message); if ("already" in r) setState({ registered: true, registrationId: "", profile: null });
     } catch { setMessage("Check your details and try again."); } finally { setBusy(false); }
   }
+  const complete = !!(p?.name && p.name.length >= 2 && p.mobile);
+  const showFields = editing || !complete;
   return <form onSubmit={submit} className="space-y-4">
-    <p className="rounded-md bg-muted p-3 text-sm">Signed in as <strong>{p?.email}</strong>. Check your details and register in one click.</p>
-    <div><Label htmlFor="nameEnglish">Full name</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} defaultValue={p?.name} className="mt-1.5 h-11" /></div>
-    <div><Label htmlFor="mobile">Mobile</Label><Input id="mobile" name="mobile" type="tel" required defaultValue={p?.mobile} className="mt-1.5 h-11" placeholder="+91 98…" /></div>
-    <div><Label htmlFor="organization">School or organization</Label><Input id="organization" name="organization" defaultValue={p?.organization} className="mt-1.5 h-11" /></div>
+    <p className="rounded-md bg-muted p-3 text-sm">Signed in as <strong>{p?.email}</strong>.</p>
+    {showFields ? <>
+      <div><Label htmlFor="nameEnglish">Full name (as on certificate)</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} defaultValue={p?.name} className="mt-1.5 h-11" /></div>
+      <div><Label htmlFor="mobile">Mobile (for entry pass)</Label><Input id="mobile" name="mobile" type="tel" required defaultValue={p?.mobile} className="mt-1.5 h-11" placeholder="+91 98…" /></div>
+      <div><Label htmlFor="organization">School or organization <span className="text-muted-foreground">(optional)</span></Label><Input id="organization" name="organization" defaultValue={p?.organization} className="mt-1.5 h-11" /></div>
+    </> : <div className="rounded-md border bg-card p-4 text-sm">
+      <input type="hidden" name="nameEnglish" value={p!.name} /><input type="hidden" name="mobile" value={p!.mobile} /><input type="hidden" name="organization" value={p!.organization} />
+      <dl className="space-y-2"><div><dt className="text-xs text-muted-foreground">Name on certificate</dt><dd className="font-semibold">{p!.name}</dd></div><div><dt className="text-xs text-muted-foreground">Mobile</dt><dd className="font-semibold">{p!.mobile}</dd></div>{p!.organization && <div><dt className="text-xs text-muted-foreground">Organization</dt><dd className="font-semibold">{p!.organization}</dd></div>}</dl>
+      <button type="button" onClick={() => setEditing(true)} className="mt-3 text-sm text-primary underline-offset-4 hover:underline">Edit details</button>
+    </div>}
     {message && <p role="status" className="text-sm text-destructive">{message}</p>}
-    <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Register now</Button>
+    <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}{showFields ? "Complete registration" : "Confirm & register"}</Button>
     <p className="text-center text-xs text-muted-foreground">No code or password needed — you are already signed in.</p>
   </form>;
 }
