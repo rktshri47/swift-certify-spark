@@ -55,6 +55,7 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
   const [cooldown, setCooldown] = useState(0);
   const [creds, setCreds] = useState({ email: "", password: "" });
   const [showPw, setShowPw] = useState(false); const [already, setAlready] = useState(false);
+  const [signInMode, setSignInMode] = useState(false); const [signInEmail, setSignInEmail] = useState("");
   useEffect(() => { if (cooldown <= 0) return; const t = window.setInterval(() => setCooldown((v) => Math.max(0, v - 1)), 1000); return () => window.clearInterval(t); }, [cooldown]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -92,13 +93,43 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
 
   if (pending) return <div><h3 className="font-semibold">Confirm your contacts</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the 4-digit code sent to your email and mobile. It expires in 10 minutes.</p><div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MailCheck className="size-4 text-primary" />{pending.emailHint}</p><p className="flex items-center gap-2"><Smartphone className="size-4 text-primary" />{pending.mobileHint}</p></div><InputOTP maxLength={4} value={code} onChange={setCode} inputMode="numeric" containerClassName="mt-6 justify-center"><InputOTPGroup>{[0, 1, 2, 3].map((i) => <InputOTPSlot key={i} index={i} className="size-12 text-lg" />)}</InputOTPGroup></InputOTP><Button type="button" size="lg" className="mt-5 w-full" disabled={busy || code.length !== 4} onClick={() => void confirm()}>{busy && <LoaderCircle className="animate-spin" />}Confirm registration</Button><Button type="button" variant="ghost" className="mt-2 w-full" disabled={busy || cooldown > 0} onClick={() => void sendAgain()}>{cooldown > 0 ? `Send again in ${cooldown}s` : "Send a new code"}</Button>{message && <p role="status" className="mt-3 rounded-md bg-muted p-3 text-sm">{message}</p>}</div>;
 
+  if (signInMode) return <QuickSignIn initialEmail={signInEmail} onBack={() => setSignInMode(false)} />;
+
   return <form onSubmit={submit} className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span>Already have a CerGeMA account?</span><Button type="button" size="sm" variant="outline" onClick={() => { setSignInEmail(""); setSignInMode(true); }}>Sign in &amp; register in 1 click</Button></div>
     <div><Label htmlFor="nameEnglish">Full name</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} className="mt-1.5 h-11" placeholder="As it should appear on your certificate" /></div>
     <div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="mobile">Mobile</Label><Input id="mobile" name="mobile" type="tel" required className="mt-1.5 h-11" placeholder="+91 98…" /></div><div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required className="mt-1.5 h-11" placeholder="you@example.com" /></div></div>
     <div><Label htmlFor="organization">School or organization</Label><Input id="organization" name="organization" className="mt-1.5 h-11" /></div>
     <div className="grid gap-4 sm:grid-cols-2">{(["password", "confirm"] as const).map((n) => <div key={n}><Label htmlFor={n}>{n === "password" ? "Create a password" : "Repeat password"}</Label><div className="relative mt-1.5"><Input id={n} name={n} type={showPw ? "text" : "password"} required minLength={6} autoComplete="new-password" className="h-11 pr-11" placeholder="At least 6 characters" /><button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground">{showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>)}</div>
-    {message && <div role="status" className="text-sm text-destructive"><p>{message}</p>{already && <Button asChild size="sm" className="mt-2"><a href="/auth">Sign in to My account</a></Button>}</div>}
+    {message && <div role="status" className="text-sm text-destructive"><p>{message}</p>{already && <Button type="button" size="sm" className="mt-2" onClick={() => setSignInMode(true)}>Sign in here</Button>}</div>}
     <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Send verification code</Button>
-    <p className="text-center text-xs leading-5 text-muted-foreground">After you confirm the code, you go straight to My account. Fee, entry pass and paper submission are all there. Already have an account? Use the same email and password.</p>
+    <p className="text-center text-xs leading-5 text-muted-foreground">After you confirm the code, you go straight to My account. Fee, entry pass and paper submission are all there.</p>
+  </form>;
+}
+
+/** Existing account holder: sign in right here; the form then switches to the prefilled 1-click registration. */
+function QuickSignIn({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+  const [email, setEmail] = useState(initialEmail); const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
+  async function signIn(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) setMessage("Email or password is not correct. Try again, or reset your password.");
+    setBusy(false);
+  }
+  async function forgot() {
+    if (!email.trim()) { setMessage("Enter your email first."); return; }
+    const { supabase } = await import("@/integrations/supabase/client");
+    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: `${window.location.origin}/reset-password` });
+    setMessage("A password reset link has been sent to your email.");
+  }
+  return <form onSubmit={signIn} className="space-y-4">
+    <div><h3 className="font-semibold">Welcome back!</h3><p className="mt-1 text-sm text-muted-foreground">Sign in and your details fill in automatically — no code needed.</p></div>
+    <div><Label htmlFor="qs-email">Email</Label><Input id="qs-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5 h-11" autoComplete="email" /></div>
+    <div><Label htmlFor="qs-pw">Password</Label><div className="relative mt-1.5"><Input id="qs-pw" type={show ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-11" autoComplete="current-password" /><button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>
+    {message && <p role="status" className="rounded-md bg-muted p-3 text-sm">{message}</p>}
+    <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Sign in &amp; continue</Button>
+    <div className="flex flex-wrap justify-between gap-2 text-sm"><button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => void forgot()}>Forgot password?</button><button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={onBack}>New here? Register with a code</button></div>
   </form>;
 }
