@@ -4,7 +4,6 @@ import { Award, BarChart3, Building2, LayoutGrid, Wallet, LogOut, QrCode, UserRo
 import { supabase } from "@/integrations/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
-import { OrgSwitcher } from "@/components/OrgSwitcher";
 import { StaffAccessGate, useStaffAccess } from "@/components/StaffAccessGate";
 import { HubSideNav, HUB_TABS, type HubTab } from "@/components/HubSideNav";
 
@@ -59,7 +58,6 @@ function AdminShell() {
     <div className="md:pl-64">
       <header className="flex h-16 items-center border-b bg-card px-4 md:px-8">
         <div className="md:hidden"><BrandMark compact /></div>
-        {!volunteerOnly && <div className={`ml-3 min-w-0 ${inHub ? "hidden md:block" : ""}`}><OrgSwitcher canCreate /></div>}
         <div className="ml-auto flex items-center gap-1">
           <p className="hidden text-xs text-muted-foreground sm:block">Organizational workspace</p>
           <Button asChild variant="ghost" size="sm"><Link to="/dashboard"><UserRound />My account</Link></Button>
