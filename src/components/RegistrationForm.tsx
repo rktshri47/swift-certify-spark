@@ -66,7 +66,7 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
     const email = String(form.get("email")).trim().toLowerCase();
     try {
       const r = await start({ data: { eventId, nameEnglish: String(form.get("nameEnglish")), nameLocal: "", mobile: String(form.get("mobile")).replace(/[\s()-]/g, ""), email, organization: String(form.get("organization")) } });
-      setAlready(!r.ok && "alreadyRegistered" in r && !!r.alreadyRegistered);
+      setAlready(!r.ok && "alreadyRegistered" in r && !!r.alreadyRegistered); setSignInEmail(email);
       if (r.ok) { setCreds({ email, password }); setPending(r); setCooldown(60); setMessage("The same code was sent to both contacts."); } else setMessage(r.message);
     } catch { setMessage("Check your details and try again."); } finally { setBusy(false); }
   }
