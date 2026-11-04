@@ -21,13 +21,12 @@ function Dashboard() {
   const [orgId] = useActiveOrgId(); const [upgrade, setUpgrade] = useState(false);
   const { roles } = useStaffAccess();
   const canWallet = roles.some((r) => r === "platform_admin" || r === "org_admin");
-  const isPlatform = orgId === PLATFORM_SCOPE && roles.includes("platform_admin");
+  // SuperAdmin with no specific organization chosen always sees the whole platform, never the alphabetically first org.
+  const isPlatform = roles.includes("platform_admin") && (!orgId || orgId === PLATFORM_SCOPE);
   const enabled = !isPlatform;
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }), enabled });
   const d = q.data?.org;
   if (isPlatform) return <main className="p-4 pb-24 md:p-8">
-    <div><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">All organizations</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Whole platform summary across every organization.</p></div>
     <PlatformCockpit />
   </main>;
   return <main className="p-4 pb-24 md:p-8">

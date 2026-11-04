@@ -136,7 +136,8 @@ export const getStaffDashboard = createServerFn({ method: "GET" })
 
 export const getOrgOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ organizationId: z.string().uuid().nullable() }).parse(input))
+  // Any stale/foreign value in the browser (e.g. the SuperAdmin "all orgs" marker) falls back to the user's first allowed organization instead of failing.
+  .inputValidator((input) => z.object({ organizationId: z.string().max(80).nullable() }).transform((v) => ({ organizationId: v.organizationId && z.string().uuid().safeParse(v.organizationId).success ? v.organizationId : null })).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const db = scope.supabaseAdmin;
