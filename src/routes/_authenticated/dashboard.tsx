@@ -201,9 +201,11 @@ function HostedEvents() {
   if (!q.data?.length) return null;
   return <section id="hosted" className={`mt-8 scroll-mt-20 rounded-lg border-2 p-4 sm:p-5 ${TONE.host.wrap}`}><SectionHead tone="host" title="Events I host" hint="Events run by your organization — open one to manage it." />
     {upgrade && <UpgradeDialog org={upgrade} onClose={() => setUpgrade(null)} />}
-    {q.data.map((w) => <div key={w.id} className="mt-3 rounded-md border bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b p-4">
-        <div className="mr-auto"><p className="font-semibold">{w.name}</p><p className="text-xs text-muted-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan · {w.events.length} events</p></div>
+    {q.data.map((w) => <div key={w.id} className="mt-4 overflow-hidden rounded-md border-2 border-chart-3/40 bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b-2 border-chart-3/40 bg-chart-3/15 p-4">
+        <div className="mr-auto flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-chart-3 text-primary-foreground"><Building2 className="size-4" /></span>
+          <div className="min-w-0"><p className="font-display text-lg font-semibold">{w.name}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.events.length} events</p></div></div>
         {w.tier !== "enterprise" && w.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier })}>Upgrade plan</Button>}
         {canCreateEvent(w.tier, w.events.length) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
         <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
@@ -213,6 +215,7 @@ function HostedEvents() {
           <div className="mr-auto min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} className="font-medium hover:text-primary">{e.title}</Link>
             <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(e.startDate)}</span><span className="inline-flex items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
           <span className={`rounded-md px-2 py-1 text-xs font-medium ${e.isCompleted ? "bg-muted" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+          <Button asChild size="sm" variant="ghost"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)}>Open hub<ArrowRight /></Link></Button>
         </li>)}</ul>}
     </div>)}
   </section>;
