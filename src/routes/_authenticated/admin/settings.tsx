@@ -67,8 +67,8 @@ function SettingsPage() {
       <Button disabled={saving || !dirty} onClick={() => void submit()}>{saving ? <LoaderCircle className="animate-spin" /> : <Save />}Save changes</Button>
     </div>
     {!s ? <p className="mt-8 text-sm text-muted-foreground">{q.isError ? "Settings could not be loaded." : "Loading settings…"}</p> : <>
-      <nav className="mt-6 flex gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1" role="tablist">
-        {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition-colors ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}><t.icon className="size-4" />{t.label}</button>)}
+      <nav className="mt-6 grid grid-cols-3 gap-1 rounded-lg border bg-muted/40 p-1" role="tablist">
+        {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-xs font-medium transition-colors sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}><t.icon className="size-4 shrink-0" /><span className="truncate sm:hidden">{t.label.split(" ")[0]}</span><span className="hidden truncate sm:inline">{t.label}</span></button>)}
       </nav>
       <div className="mt-6 space-y-6">
         {tab === "plans" && <>
