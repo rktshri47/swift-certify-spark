@@ -2,12 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Copy, Lock, LoaderCircle, MessageCircle, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { Building2, Copy, Lock, LoaderCircle, MessageCircle, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
+import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
+import { getOrgOverview } from "@/lib/staff-data.functions";
+import { TIER_LABEL } from "@/components/OrgDialogs";
 import { getTeam, inviteTeamMember, removeTeamMember, revokeTeamInvite } from "@/lib/team.functions";
 import { INVITE_ROLE_LABEL, INVITE_ROLES, type InviteRole } from "@/lib/team-rules";
 
@@ -79,5 +81,17 @@ function TeamPage() {
         <div className="mt-3 divide-y rounded-md border bg-card">{d.invites.map((i) => <div key={i.id} className="flex items-center gap-3 p-4"><div className="min-w-0 flex-1"><p className="truncate font-medium">{i.email}</p><p className="text-sm text-muted-foreground">{ROLE_NAME[i.role] ?? i.role} · {i.state === "expired" ? "Link expired — invite again" : "Invitation sent"}</p></div><Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => revoke({ data: { orgId: orgId!, inviteId: i.id } }))}>Cancel</Button></div>)}</div>
       </section>}
     </>}
+  </main>;
+}
+
+function OrgPicker() {
+  const q = useQuery({ queryKey: ["org-overview", null], queryFn: () => getOrgOverview({ data: { organizationId: null } }) });
+  const orgs = q.data?.orgs ?? [];
+  return <main className="max-w-3xl p-4 pb-24 md:p-8">
+    <h1 className="font-display text-3xl font-semibold">Team & coordinators</h1>
+    <p className="mt-2 text-muted-foreground">Select an organization to view its coordinators and team.</p>
+    {q.isLoading ? <p className="mt-6 text-sm text-muted-foreground">Loading…</p> : orgs.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">No organizations found.</p>
+      : <div className="mt-5 divide-y rounded-md border bg-card">{orgs.map((o) => <button key={o.id} type="button" onClick={() => setActiveOrgId(o.id)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-muted">
+        <Building2 className="size-4 text-chart-3" /><span className="mr-auto font-medium">{o.name}</span><span className="text-xs text-muted-foreground">{TIER_LABEL[o.tier] ?? o.tier}</span></button>)}</div>}
   </main>;
 }
