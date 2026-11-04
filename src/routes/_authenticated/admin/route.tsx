@@ -41,6 +41,7 @@ function AdminShell() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    window.localStorage.removeItem("cergema-active-org");
     await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   }
