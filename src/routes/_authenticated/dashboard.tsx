@@ -70,7 +70,7 @@ function Dashboard() {
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         {isPlatformAdmin ? <Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button>
-          : isStaff && <Button asChild><Link to="/admin"><Building2 />Open organizational workspace</Link></Button>}
+          : isStaff && <Button asChild><Link to="/admin" onClick={() => { if (window.localStorage.getItem("cergema-active-org") === PLATFORM_SCOPE) setActiveOrgId(null); }}><Building2 />Open organizational workspace</Link></Button>}
       </div>
       {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
     </section>

@@ -28,7 +28,7 @@ function MyEvents() {
   return <main className="p-4 pb-24 md:p-8">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold uppercase text-primary">Events</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">My events</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Tap an event to open its hub.</p></div>
+        <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>
       {limitReached
         ? <Button asChild variant="outline"><Link to="/pricing">Upgrade for next event</Link></Button>
         : <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>}
