@@ -18,6 +18,7 @@ import { Route as GateRouteImport } from './routes/gate'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ProposalRouteImport } from './routes/proposal'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UpdateContactRouteImport } from './routes/update-contact'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -85,6 +86,11 @@ const ProposalRoute = ProposalRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UpdateContactRoute = UpdateContactRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/update-contact': typeof UpdateContactRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/update-contact': typeof UpdateContactRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/enterprise': typeof AuthenticatedEnterpriseRoute
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/update-contact': typeof UpdateContactRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/proposal'
     | '/reset-password'
+    | '/sitemap.xml'
     | '/update-contact'
     | '/admin'
     | '/dashboard'
@@ -364,6 +374,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/proposal'
     | '/reset-password'
+    | '/sitemap.xml'
     | '/update-contact'
     | '/dashboard'
     | '/enterprise'
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/proposal'
     | '/reset-password'
+    | '/sitemap.xml'
     | '/update-contact'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
@@ -434,6 +446,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   ProposalRoute: typeof ProposalRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
   InviteTokenRoute: typeof InviteTokenRoute
@@ -508,6 +521,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/update-contact': {
@@ -742,6 +762,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   ProposalRoute: ProposalRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,
   InviteTokenRoute: InviteTokenRoute,
