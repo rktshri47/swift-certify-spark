@@ -117,7 +117,14 @@ export const getPlatformOverview = createServerFn({ method: "GET" }).middleware(
   const tiers: Record<string, number> = {};
   for (const o of list) tiers[o.tier] = (tiers[o.tier] ?? 0) + 1;
   const revenueInr = Math.round((recharges.data ?? []).reduce((a, r) => a + (r.amount_minor ?? 0), 0) / 100);
+  const walletTotal = list.reduce((a, o) => a + Number(o.wallet_balance_credits ?? 0), 0);
+  const since = new Date(); since.setMonth(since.getMonth() - 5); since.setDate(1); since.setHours(0, 0, 0, 0);
+  const { data: issued } = await db.from("participants").select("certificate_issued_at").gte("certificate_issued_at", since.toISOString()).limit(100000);
+  const trend: { label: string; count: number }[] = [];
+  for (let i = 0; i < 6; i++) { const d = new Date(since); d.setMonth(since.getMonth() + i); trend.push({ label: d.toLocaleDateString("en-IN", { month: "short" }), count: 0 }); }
+  for (const p of issued ?? []) { const d = new Date(p.certificate_issued_at as string); const idx = (d.getFullYear() - since.getFullYear()) * 12 + d.getMonth() - since.getMonth(); if (trend[idx]) trend[idx].count++; }
   return {
+    walletTotal, trend,
     orgCount: list.length, tiers, eventCount: events.count ?? 0, liveEvents: live.count ?? 0, participants: people.count ?? 0,
     certsMonth: certsMonth.count ?? 0, certsAll: certsAll.count ?? 0, revenueInr,
     lowBalance: list.filter((o) => Number(o.wallet_balance_credits) < 20).slice(0, 5).map((o) => ({ id: o.id, name: o.name, balance: Number(o.wallet_balance_credits) })),
