@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { usePlatformDirectory } from "@/components/PlatformDirectory";
 import { getOrgOverview } from "@/lib/staff-data.functions";
+import { useStaffAccess } from "@/components/StaffAccessGate";
 import { canCreateEvent } from "@/lib/event-limits";
 
 export const Route = createFileRoute("/_authenticated/admin/my-events")({
@@ -19,7 +20,8 @@ type Filter = "all" | keyof typeof statusLabel;
 
 function MyEvents() {
   const [orgId] = useActiveOrgId();
-  if (orgId === PLATFORM_SCOPE) return <AllPlatformEvents />;
+  const { roles } = useStaffAccess();
+  if (roles.includes("platform_admin") && (!orgId || orgId === PLATFORM_SCOPE)) return <AllPlatformEvents />;
   return <OrgEvents orgId={orgId} />;
 }
 

@@ -1,5 +1,7 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
+import { getOrgOverview } from "@/lib/staff-data.functions";
 import { Award, BarChart3, Building2, LayoutGrid, Wallet, LogOut, QrCode, UserRound, Settings, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
@@ -23,6 +25,10 @@ function AdminShell() {
   const inHub = pathname.startsWith("/admin/hub/");
   const hubEventId = inHub ? pathname.split("/")[3] : undefined;
   const hubTab: HubTab = HUB_TABS.includes(rawTab as HubTab) ? (rawTab as HubTab) : "overview";
+  const [activeOrg] = useActiveOrgId();
+  const inPlatform = !activeOrg || activeOrg === PLATFORM_SCOPE;
+  const orgQ = useQuery({ queryKey: ["org-overview", activeOrg], queryFn: () => getOrgOverview({ data: { organizationId: activeOrg } }), enabled: !inPlatform });
+  const orgName = inPlatform ? undefined : orgQ.data?.org?.name;
   const volunteerOnly = roles.length > 0 && roles.every((r) => r === "volunteer");
 
   const nav = [
@@ -60,7 +66,10 @@ function AdminShell() {
       <header className="flex h-16 items-center border-b bg-card px-4 md:px-8">
         <div className="md:hidden"><BrandMark compact /></div>
         <div className="ml-auto flex items-center gap-1">
-          <p className="hidden text-xs text-muted-foreground sm:block">Organizational workspace</p>
+          {canConfigure && !inPlatform
+            ? <><p className="hidden max-w-56 truncate text-xs font-medium sm:block"><Building2 className="mr-1 inline size-3.5" />{orgName ?? "Organization"}</p>
+                <Button variant="outline" size="sm" onClick={() => { setActiveOrgId(PLATFORM_SCOPE); void navigate({ to: "/admin" }); }}><ShieldCheck />SuperAdmin console</Button></>
+            : <p className="hidden text-xs font-medium text-muted-foreground sm:block">{canConfigure ? <><ShieldCheck className="mr-1 inline size-3.5 text-primary" />Platform SuperAdmin console</> : orgName ?? "Organizational workspace"}</p>}
           <Button asChild variant="ghost" size="sm"><Link to="/dashboard"><UserRound />My account</Link></Button>
           <Button variant="ghost" size="sm" className="md:hidden" onClick={() => void signOut()}><LogOut />Sign out</Button>
         </div>
