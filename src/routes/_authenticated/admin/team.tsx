@@ -35,7 +35,7 @@ function TeamPage() {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [sent, setSent] = useState<{ link: string; emailed: boolean; text: string } | null>(null);
 
-  if (!orgId) return <main className="max-w-3xl p-4 pb-24 md:p-8"><h1 className="font-display text-3xl font-semibold">Team & coordinators</h1><p className="mt-3 text-muted-foreground">Choose an organization at the top of the page to see its team.</p></main>;
+  if (!orgId) return <OrgPicker />;
 
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(""); setSent(null);

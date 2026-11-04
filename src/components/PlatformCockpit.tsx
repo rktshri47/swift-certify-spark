@@ -5,6 +5,7 @@ import { AlertTriangle, Building2, CalendarDays, FileBadge, IndianRupee, LoaderC
 import { Button } from "@/components/ui/button";
 import { getPlatformOverview } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
+import { PlatformDirectory } from "@/components/PlatformDirectory";
 
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const ACTION: Record<string, string> = { platform_settings_updated: "Platform settings changed", organization_plan_updated: "Plan changed", wallet_adjusted: "Wallet adjusted", organization_created: "Organization created", organization_verified_changed: "Verification changed" };
@@ -20,7 +21,7 @@ export function PlatformCockpit() {
     { l: "Participants", v: d.participants, i: Users }, { l: "Certificates this month", v: d.certsMonth, s: `${d.certsAll.toLocaleString("en-IN")} total`, i: FileBadge },
     { l: "Recharges this month", v: `₹${d.revenueInr.toLocaleString("en-IN")}`, i: IndianRupee }, { l: "Waiting verification", v: d.unverified, i: ShieldCheck },
   ];
-  return <section className="mt-6 rounded-md border border-primary/30 bg-card p-5 sm:p-6">
+  return <><section className="mt-6 rounded-md border border-primary/30 bg-card p-5 sm:p-6">
     <div className="flex flex-wrap items-center gap-2"><div className="mr-auto"><p className="text-sm font-semibold uppercase text-primary">Platform control</p>
       <h2 className="font-display text-xl font-semibold">Whole platform at a glance</h2></div>
       <Button asChild size="sm"><Link to="/admin/organizations"><Building2 />Organizations</Link></Button>
@@ -41,7 +42,7 @@ export function PlatformCockpit() {
       <Box title="Newest organizations">{d.recentOrgs.map((o) => <li key={o.id} className="flex items-center gap-2 text-sm"><span className="mr-auto">{o.name}</span><span className="text-xs text-muted-foreground">{TIER_LABEL[o.tier] ?? o.tier} · {fmt(o.createdAt)}</span></li>)}</Box>
       <Box title="Recent admin actions" wide>{d.audit.length === 0 ? <p className="text-sm text-muted-foreground">No actions yet.</p> : d.audit.map((a) => <li key={a.id} className="flex items-center gap-2 text-sm"><span className="mr-auto">{ACTION[a.action] ?? a.action.replace(/_/g, " ")}</span><span className="text-xs text-muted-foreground">{fmt(a.created_at)}</span></li>)}</Box>
     </div>
-  </section>;
+  </section><PlatformDirectory /></>;
 }
 
 function Box({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
