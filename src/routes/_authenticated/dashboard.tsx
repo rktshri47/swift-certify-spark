@@ -62,23 +62,19 @@ function Dashboard() {
       <h1 className="mt-1 break-all font-display text-2xl font-semibold sm:text-3xl">{data?.email ?? "Your account"}</h1>
       <div className="mt-4"><AccountPhoto /></div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {isStaff ? data!.roles.map((r, i) => <span key={i} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><ShieldCheck className="size-3.5" />{ROLE_LABEL[r.role] ?? r.role}{r.organization ? ` · ${r.organization}` : ""}</span>)
+        {isStaff ? [...new Set(data!.roles.map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><ShieldCheck className="size-3.5" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
           : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
       </div>
       <div className="mt-5 grid grid-cols-3 gap-3 text-center">
         {[{ l: "Upcoming", v: upcoming.length }, { l: "Attended", v: regs.filter((r) => r.checkedIn).length }, { l: "Certificates", v: regs.filter((r) => r.issued).length }].map((s) => <div key={s.l} className="rounded-md border p-3"><p className="text-2xl font-semibold">{s.v}</p><p className="text-xs text-muted-foreground">{s.l}</p></div>)}
       </div>
-      <div className="mt-5 flex flex-wrap gap-2">
-        {isPlatformAdmin ? <Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button>
-          : isStaff && <Button asChild><Link to="/admin" onClick={() => { if (window.localStorage.getItem("cergema-active-org") === PLATFORM_SCOPE) setActiveOrgId(null); }}><Building2 />Open organizational workspace</Link></Button>}
-      </div>
+      {isPlatformAdmin && <div className="mt-5 flex flex-wrap gap-2"><Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button></div>}
       {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
     </section>
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
-    {data && ownsWorkspace && !cert && <div className="mt-4 flex justify-end"><Button size="sm" variant="outline" onClick={() => setStartWs(true)}><Plus />Create another organization</Button></div>}
     {data && !cert && <JumpChips hosted={isStaff} upcoming={upcoming.length} certs={past.length} />}
-    {data && isStaff && !cert && <HostedEvents />}
+    {data && isStaff && !cert && <HostedEvents onNewOrg={ownsWorkspace ? () => setStartWs(true) : undefined} />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
 
@@ -194,12 +190,13 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
 }
 
 
-function HostedEvents() {
+function HostedEvents({ onNewOrg }: { onNewOrg?: () => void }) {
   const fetchWs = useServerFn(getMyHostedWorkspaces);
   const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
   const [upgrade, setUpgrade] = useState<{ id: string; name: string; tier: string } | null>(null);
   if (!q.data?.length) return null;
-  return <section id="hosted" className={`mt-8 scroll-mt-20 rounded-lg border-2 p-4 sm:p-5 ${TONE.host.wrap}`}><SectionHead tone="host" title="Events I host" hint="Events run by your organization — open one to manage it." />
+  return <section id="hosted" className={`mt-8 scroll-mt-20 rounded-lg border-2 p-4 sm:p-5 ${TONE.host.wrap}`}><div className="flex flex-wrap items-start gap-2"><div className="mr-auto"><SectionHead tone="host" title="Events I host" hint="Events run by your organization — open one to manage it." /></div>
+      {onNewOrg && <Button size="sm" variant="outline" onClick={onNewOrg}><Plus />New organization</Button>}</div>
     {upgrade && <UpgradeDialog org={upgrade} onClose={() => setUpgrade(null)} />}
     {q.data.map((w) => <div key={w.id} className="mt-4 overflow-hidden rounded-md border-2 border-chart-3/40 bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b-2 border-chart-3/40 bg-chart-3/15 p-4">
