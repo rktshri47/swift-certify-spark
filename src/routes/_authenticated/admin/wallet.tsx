@@ -22,7 +22,7 @@ function WalletPage() {
   const q = useQuery({ queryKey: ["wallet"], queryFn: () => fetchWallet() });
   const [activeOrg] = useActiveOrgId(); const [orgId, setOrgId] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [pending, setPending] = useState<{ orderId: string; amountInr: number; credits: number; packIndex: number } | null>(null);
-  const isPlatform = activeOrg === PLATFORM_SCOPE;
+  const isPlatform = Boolean(q.data?.platformAdmin) && (!activeOrg || activeOrg === PLATFORM_SCOPE);
   useEffect(() => { if (isPlatform) return; const list = q.data?.orgs ?? []; const pick = list.find((o) => o.id === activeOrg) ?? list[0]; if (pick) setOrgId(pick.id); }, [q.data, activeOrg, isPlatform]);
   const org = q.data?.orgs.find((o) => o.id === orgId);
   async function buy(packIndex: number) { setBusy(true); setMsg(""); try { const r = await order({ data: { organizationId: orgId, packIndex } });
