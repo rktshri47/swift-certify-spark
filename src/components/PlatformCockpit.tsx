@@ -7,7 +7,7 @@ import { TIER_LABEL } from "@/components/OrgDialogs";
 import { PlatformDirectory } from "@/components/PlatformDirectory";
 
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-const n = (v: number) => v.toLocaleString("en-IN");
+const n = (v: number | null | undefined) => Number(v ?? 0).toLocaleString("en-IN");
 const ACTION: Record<string, string> = { platform_settings_updated: "Prices & limits updated", organization_plan_updated: "Organization plan changed", wallet_adjusted: "Wallet balance adjusted", organization_created: "New organization created", organization_verified_changed: "Verification status changed" };
 const TIER_ORDER = ["free_community", "pay_per_event", "institutional_pro", "enterprise"];
 const TIER_COLOR: Record<string, string> = { free_community: "bg-muted-foreground/40", pay_per_event: "bg-chart-2", institutional_pro: "bg-primary", enterprise: "bg-chart-4" };
@@ -39,7 +39,7 @@ function Body({ d }: { d: D }) {
     { l: "Certificates issued", v: n(d.certsAll), s: `+${n(d.certsMonth)} this month`, i: FileBadge },
     { l: "Recharges this month", v: `₹${n(d.revenueInr)}`, s: `${n(d.walletTotal)} credits held in wallets`, i: IndianRupee },
   ];
-  const max = Math.max(1, ...d.trend.map((t) => t.count));
+  const max = Math.max(1, ...(d.trend ?? []).map((t) => t.count));
   const alerts = d.lowBalance.length + d.leads.length;
   return <>
     <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -56,7 +56,7 @@ function Body({ d }: { d: D }) {
       <div className="rounded-lg border bg-card p-5 shadow-sm lg:col-span-3">
         <div className="flex items-baseline justify-between"><h2 className="font-semibold">Certificates issued</h2><span className="text-xs text-muted-foreground">Last 6 months</span></div>
         <div className="mt-5 flex h-40 items-end gap-3">
-          {d.trend.map((t) => <div key={t.label} className="flex flex-1 flex-col items-center gap-1.5">
+          {(d.trend ?? []).map((t) => <div key={t.label} className="flex flex-1 flex-col items-center gap-1.5">
             <span className="text-xs font-semibold">{t.count ? n(t.count) : ""}</span>
             <div className="w-full rounded-t-md bg-primary/80 transition-all" style={{ height: `${Math.max(3, (t.count / max) * 120)}px` }} />
             <span className="text-xs text-muted-foreground">{t.label}</span>
