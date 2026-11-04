@@ -190,7 +190,7 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
 }
 
 
-function HostedEvents({ onNewOrg }: { onNewOrg?: () => void }) {
+function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
   const fetchWs = useServerFn(getMyHostedWorkspaces);
   const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
   const [upgrade, setUpgrade] = useState<{ id: string; name: string; tier: string } | null>(null);
