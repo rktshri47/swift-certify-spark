@@ -27,8 +27,6 @@ function Dashboard() {
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }), enabled });
   const d = q.data?.org;
   if (isPlatform) return <main className="p-4 pb-24 md:p-8">
-    <div><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">All organizations</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Whole platform summary across every organization.</p></div>
     <PlatformCockpit />
   </main>;
   return <main className="p-4 pb-24 md:p-8">

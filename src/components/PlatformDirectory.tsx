@@ -26,9 +26,9 @@ export function PlatformDirectory() {
   if (q.isError || !q.data) return <p role="alert" className="mt-6 text-sm text-destructive">Organizations could not be loaded.</p>;
   const s = search.trim().toLowerCase();
   const list = q.data.orgs.filter((o) => !s || o.name.toLowerCase().includes(s) || (o.email ?? "").toLowerCase().includes(s));
-  return <section className="mt-6 rounded-md border bg-card p-5 sm:p-6">
-    <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><p className="text-sm font-semibold uppercase text-primary">All organizations</p>
-      <h2 className="font-display text-xl font-semibold">{q.data.orgs.length} organizations · {q.data.events.length} events</h2></div>
+  return <section className="mt-6 rounded-lg border bg-card p-5 shadow-sm sm:p-6">
+    <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><h2 className="font-display text-xl font-semibold">Organizations directory</h2>
+      <p className="text-xs text-muted-foreground">{q.data.orgs.length} organizations · {q.data.events.length} events · tap a row to see its events</p></div>
       <div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or email" className="pl-9" aria-label="Search organizations" /></div>
     </div>
     <div className="mt-4 space-y-3">{list.length === 0 ? <p className="text-sm text-muted-foreground">No organization matches.</p> : list.map((o) => <div key={o.id} className="overflow-hidden rounded-md border-2 border-chart-3/40">
