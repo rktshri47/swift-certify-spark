@@ -126,3 +126,30 @@ export const getPlatformOverview = createServerFn({ method: "GET" }).middleware(
     leads: leads.data ?? [], audit: audit.data ?? [],
   };
 });
+
+/** SuperAdmin directory: every organization with its plan, wallet and events (with registration counts). */
+export const getPlatformDirectory = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const s = await requirePlatformAdmin(context);
+  const db = s.supabaseAdmin;
+  const [orgs, events, people] = await Promise.all([
+    db.from("organizations").select("id,name,primary_email,tier,wallet_balance_credits,is_verified").order("name"),
+    db.from("events").select("id,title,organization_id,start_date,end_date,is_completed,is_published,venue_name").order("start_date", { ascending: false }),
+    db.from("participants").select("event_id,certificate_issued_at").limit(100000),
+  ]);
+  const reg = new Map<string, number>(); const certs = new Map<string, number>();
+  for (const p of people.data ?? []) { reg.set(p.event_id, (reg.get(p.event_id) ?? 0) + 1); if (p.certificate_issued_at) certs.set(p.event_id, (certs.get(p.event_id) ?? 0) + 1); }
+  const now = Date.now();
+  const statusOf = (e: { is_published: boolean; is_completed: boolean; start_date: string; end_date: string }): "live" | "upcoming" | "completed" | "draft" =>
+    !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+  const orgName = new Map((orgs.data ?? []).map((o) => [o.id, o.name]));
+  const allEvents = (events.data ?? []).map((e) => ({ id: e.id, title: e.title, organizationId: e.organization_id, organizationName: orgName.get(e.organization_id) ?? "—",
+    startDate: e.start_date, venue: e.venue_name, status: statusOf(e), registered: reg.get(e.id) ?? 0, certificates: certs.get(e.id) ?? 0 }));
+  return {
+    events: allEvents,
+    orgs: (orgs.data ?? []).map((o) => {
+      const ev = allEvents.filter((e) => e.organizationId === o.id);
+      return { id: o.id, name: o.name, email: o.primary_email, tier: o.tier, wallet: Number(o.wallet_balance_credits ?? 0), verified: o.is_verified,
+        eventCount: ev.length, liveCount: ev.filter((e) => e.status === "live").length, certificates: ev.reduce((a, e) => a + e.certificates, 0), events: ev };
+    }),
+  };
+});
