@@ -32,7 +32,7 @@ export function PlatformCockpit() {
 type D = Awaited<ReturnType<typeof getPlatformOverview>>;
 
 function Body({ d }: { d: D }) {
-  const paid = d.orgCount - (d.tiers.free_community ?? 0);
+  const paid = d.orgCount - (d.tiers["free_community"] ?? 0);
   const kpis = [
     { l: "Organizations", v: n(d.orgCount), s: `${paid} paid · ${d.unverified} awaiting verification`, i: Building2 },
     { l: "Events", v: n(d.eventCount), s: `${d.liveEvents} live now · ${n(d.participants)} participants`, i: CalendarDays },
