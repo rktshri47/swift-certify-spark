@@ -7,8 +7,9 @@ import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
+import { phrasesFor, splitCertLanguage } from "@/lib/certificate-phrases";
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean; minutes?: number | null };
 
 async function loadImage(src: string) {
   const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode(); return img;
@@ -83,7 +84,14 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
   const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
     ;
-  wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
+  const bodyLines = wrapLines(ctx, bodyText, W * 0.76);
+  bodyLines.forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
+  // Hours come from entry + exit scans, so they appear only when both were recorded.
+  if (participant.minutes) {
+    const hoursText = splitCertLanguage(layout.certLanguage).map((l) => phrasesFor(l).hoursAttended(participant.minutes!)).join(" · ");
+    ctx.font = `600 ${Math.round(s.size * k * 0.8)}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
+    ctx.fillText(hoursText, s.x * W, s.y * H + bodyLines.length * s.size * k * 1.4 + s.size * k * 0.3);
+  }
   for (const sig of layout.signatures) {
     const x = sig.x * W, y = sig.y * H;
     if (sig.imageUrl) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }
@@ -118,7 +126,7 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
     try { await drawCertificate(canvas, participant, template); setRendering(false); }
     catch { setRendering(false); setError("Certificate preview could not be rendered on this device."); }
   }
-  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, JSON.stringify(template)]);
+  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, participant.minutes, JSON.stringify(template)]);
 
   function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); }
   async function pdf() {

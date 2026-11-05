@@ -9,6 +9,8 @@ import { UpgradeDialog } from "@/components/OrgDialogs";
 import { QuotaBanner } from "@/components/QuotaBanner";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
+import { attendanceTotals, eventPackHtml, openPack } from "@/lib/evidence-pack";
+import { decimalHours, formatDuration } from "@/lib/attendance-status";
 import { RosterPanel } from "@/components/RosterPanel";
 import { ScanPanel } from "@/components/ScanPanel";
 import { CertificateDesigner } from "@/components/CertificateDesigner";
@@ -101,7 +103,8 @@ type Report = Awaited<ReturnType<typeof getEventReport>>;
 
 function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () => void }) {
   const pct = s.registered ? Math.round((s.checkedIn / s.registered) * 100) : 0;
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false); const [packBlocked, setPackBlocked] = useState(false);
+  const totals = attendanceTotals(d.rows);
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}` : "";
   return <section className="mt-5 space-y-4">
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -111,7 +114,13 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
       {d.event.isPaid ? <button onClick={onAccounts} className="text-left"><Stat label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <Stat label="Fee" value="Free event" />}
     </div>
     <QuotaBanner org={{ id: d.event.organizationId, name: d.event.organizationName }} q={d.quota} canManage />
-    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.</p></Card>
+    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.{totals.withHours ? ` ${decimalHours(totals.totalMinutes)} verified hours from ${totals.withHours} exit scans (avg ${formatDuration(Math.round(totals.totalMinutes / totals.withHours))}).` : ""}</p></Card>
+    <Card title="Evidence pack">
+      <p className="text-sm text-muted-foreground">A print-ready report for NAAC, NBA or inspection files: summary, verified attendance register with entry, exit and hours, and how to verify each certificate.</p>
+      <Button size="sm" className="mt-3" disabled={!s.checkedIn} onClick={() => { if (!openPack(eventPackHtml(d.event, d.rows, { verifyBase: window.location.origin }))) setPackBlocked(true); }}><FileText />Open evidence pack</Button>
+      {!s.checkedIn && <p className="mt-2 text-xs text-muted-foreground">Available once people have checked in.</p>}
+      {packBlocked && <p role="alert" className="mt-2 text-xs text-destructive">Your browser blocked the new tab. Allow pop-ups for this site and try again.</p>}
+    </Card>
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title="Registrations by day">{s.byDay.length === 0 ? <Empty /> : <Columns items={s.byDay.slice(-14).map((b) => ({ label: new Date(b.key).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), value: b.count }))} />}</Card>
       <Card title="Who is coming">{s.byCategory.length === 0 ? <Empty /> : <Bars items={s.byCategory.map((b) => ({ label: b.key, value: b.count, note: String(b.count) }))} />}</Card>
