@@ -1,10 +1,11 @@
 // Pure aggregation for the event hub (Overview + Accounts tabs).
+import { attendedMinutes, decimalHours } from "./attendance-status";
 export type ReportRow = {
   name: string; mobile: string; email: string | null; certificateId: string;
   category: string | null; role: string; spot: boolean;
   paymentStatus: string | null; paymentMode: string | null;
   feeDue: number; amountPaid: number; collectedBy: string | null; paidAt: string | null; reference: string | null;
-  checkedIn: boolean; checkedInAt: string | null; registeredAt: string; certificateIssued: boolean;
+  checkedIn: boolean; checkedInAt: string | null; checkedOutAt: string | null; registeredAt: string; certificateIssued: boolean;
 };
 
 export type Bucket = { key: string; count: number; amount: number };
@@ -55,7 +56,7 @@ export function summarize(rows: ReportRow[]) {
 const esc = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
 export function toCsv(rows: ReportRow[], collectorName: (id: string | null) => string) {
-  const head = ["Name", "Mobile", "Email", "Registration ID", "Fee category", "Role", "Spot entry", "Fee status", "Payment mode", "Fee due (INR)", "Amount paid (INR)", "Collected by", "Paid at", "Reference", "Attended", "Check-in time", "Registered at", "Certificate issued"];
-  const lines = rows.map((r) => [r.name, r.mobile, r.email, r.certificateId, r.category ?? "General", r.role, r.spot ? "Yes" : "No", r.paymentStatus ?? "not_required", r.paymentMode, r.feeDue, r.amountPaid, collectorName(r.collectedBy), r.paidAt, r.reference, r.checkedIn ? "Yes" : "No", r.checkedInAt, r.registeredAt, r.certificateIssued ? "Yes" : "No"].map(esc).join(","));
+  const head = ["Name", "Mobile", "Email", "Registration ID", "Fee category", "Role", "Spot entry", "Fee status", "Payment mode", "Fee due (INR)", "Amount paid (INR)", "Collected by", "Paid at", "Reference", "Attended", "Check-in time", "Check-out time", "Hours attended", "Registered at", "Certificate issued"];
+  const lines = rows.map((r) => { const m = r.checkedIn ? attendedMinutes(r.checkedInAt, r.checkedOutAt) : null; return [r.name, r.mobile, r.email, r.certificateId, r.category ?? "General", r.role, r.spot ? "Yes" : "No", r.paymentStatus ?? "not_required", r.paymentMode, r.feeDue, r.amountPaid, collectorName(r.collectedBy), r.paidAt, r.reference, r.checkedIn ? "Yes" : "No", r.checkedInAt, m === null ? "" : r.checkedOutAt, m === null ? "" : decimalHours(m), r.registeredAt, r.certificateIssued ? "Yes" : "No"].map(esc).join(","); });
   return "\uFEFF" + [head.join(","), ...lines].join("\n");
 }

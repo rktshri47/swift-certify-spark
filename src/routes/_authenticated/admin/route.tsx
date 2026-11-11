@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getOrgOverview } from "@/lib/staff-data.functions";
-import { Award, BarChart3, Building2, LayoutGrid, Wallet, LogOut, QrCode, UserRound, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { Award, BarChart3, Building2, FileText, LayoutGrid, Wallet, LogOut, QrCode, UserRound, Settings, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ function AdminShell() {
     { to: "/admin/certificates" as const, label: "Designs", icon: Award, show: false },
     { to: "/admin/team" as const, label: "Team", icon: UsersRound, show: roles.some((r) => r === "platform_admin" || r === "org_admin") },
     { to: "/admin/wallet" as const, label: "Wallet", icon: Wallet, show: roles.some((r) => r === "platform_admin" || r === "org_admin") },
+    { to: "/admin/reports" as const, label: "Reports", icon: FileText, show: roles.some((r) => r === "platform_admin" || r === "org_admin") },
     { to: "/admin/organizations" as const, label: "Orgs", icon: Building2, show: canConfigure },
     { to: "/admin/staff" as const, label: "Staff", icon: ShieldCheck, show: canConfigure },
     { to: "/admin/settings" as const, label: "Settings", icon: Settings, show: canConfigure },

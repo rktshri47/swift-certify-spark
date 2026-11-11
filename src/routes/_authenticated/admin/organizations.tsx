@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStaffAccess } from "@/components/StaffAccessGate";
-import { adjustWalletCredits, createOrganization, getOrganizationsAdmin, setOrganizationVerified, updateOrganizationPlan } from "@/lib/platform-admin.functions";
+import { adjustWalletCredits, createOrganization, getOrganizationsAdmin, setOrganizationParent, setOrganizationVerified, updateOrganizationPlan } from "@/lib/platform-admin.functions";
 import { effectiveQuota, type TierDefaults } from "@/lib/quota";
 import { listEnterpriseEnquiries } from "@/lib/enterprise.functions";
 
@@ -18,8 +18,8 @@ export const Route = createFileRoute("/_authenticated/admin/organizations")({
 
 const TIERS = [["free_community", "Free Community"], ["pay_per_event", "Pay per Event"], ["institutional_pro", "Institutional Pro"], ["enterprise", "Enterprise"]] as const;
 type Tier = (typeof TIERS)[number][0];
-type Org = { id: string; name: string; slug: string; primary_email: string; is_verified: boolean; tier: Tier; wallet_balance_credits: number; custom_certificate_quota: number | null; custom_rate_per_credit: number | null; usedThisMonth: number };
-type Ctx = { defaults: TierDefaults; rate: number };
+type Org = { id: string; name: string; slug: string; primary_email: string; is_verified: boolean; tier: Tier; wallet_balance_credits: number; custom_certificate_quota: number | null; custom_rate_per_credit: number | null; parent_organization_id: string | null; usedThisMonth: number };
+type Ctx = { defaults: TierDefaults; rate: number; orgs: Org[] };
 const PRESETS = [1000, 5000, 25000, 50000, 100000];
 
 function OrganizationsPage() {
@@ -29,7 +29,7 @@ function OrganizationsPage() {
   if (!ok) return <main className="p-4 md:p-8"><h1 className="font-display text-3xl font-semibold">Platform administrator required</h1></main>;
   return <main className="max-w-5xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">Organizations</h1>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Organizations could not be loaded.</p> :
-      <><Enquiries /><NewOrg /><div className="mt-6 space-y-4">{(q.data.orgs as Org[]).map((o) => <OrgCard key={o.id} org={o} ctx={q.data} />)}</div></>}</main>;
+      <><Enquiries /><NewOrg /><div className="mt-6 space-y-4">{(q.data.orgs as Org[]).map((o) => <OrgCard key={o.id} org={o} ctx={{ ...q.data, orgs: q.data.orgs as Org[] }} />)}</div></>}</main>;
 }
 
 function Enquiries() {
@@ -71,7 +71,7 @@ function OrgCard({ org, ctx }: { org: Org; ctx: Ctx }) {
   const limit = effectiveQuota(org.tier, org.custom_certificate_quota, ctx.defaults);
   const pct = limit > 0 ? Math.min(100, (org.usedThisMonth / limit) * 100) : 100;
   const preview = effectiveQuota(tier, quota === "" ? null : Number(quota), ctx.defaults);
-  return <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="flex items-center gap-1.5 text-lg font-semibold">{org.name}{org.is_verified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}</h2><p className="text-xs text-muted-foreground">{org.primary_email}</p><label className="mt-2 flex items-center gap-2 text-xs"><Switch checked={org.is_verified} onCheckedChange={(v) => void verify({ data: { organizationId: org.id, verified: v } }).then(() => qc.invalidateQueries({ queryKey: ["admin-orgs"] }))} />Verified</label></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">{org.wallet_balance_credits.toLocaleString()}</strong> credits</p></div>
+  return <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="flex items-center gap-1.5 text-lg font-semibold">{org.name}{org.is_verified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}</h2><p className="text-xs text-muted-foreground">{org.primary_email}</p><label className="mt-2 flex items-center gap-2 text-xs"><Switch checked={org.is_verified} onCheckedChange={(v) => void verify({ data: { organizationId: org.id, verified: v } }).then(() => qc.invalidateQueries({ queryKey: ["admin-orgs"] }))} />Verified</label><HqPicker org={org} orgs={ctx.orgs} /></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">{org.wallet_balance_credits.toLocaleString()}</strong> credits</p></div>
     <div className="mt-4 rounded-md bg-muted/50 p-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span><strong>{org.usedThisMonth.toLocaleString("en-IN")}</strong> / {limit.toLocaleString("en-IN")} free certificates this month</span>
       <span className="flex gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${org.custom_certificate_quota != null ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}`}>{org.custom_certificate_quota != null ? "Special limit" : "Plan default"}</span>
         {org.custom_rate_per_credit != null && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">₹{org.custom_rate_per_credit} / credit</span>}</span></div>
@@ -87,4 +87,14 @@ function OrgCard({ org, ctx }: { org: Org; ctx: Ctx }) {
       <label className="text-xs">Reason<Input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Goodwill, correction…" className="mt-1" /></label>
       <Button variant="outline" disabled={busy || !credits || reason.trim().length < 3} onClick={() => void credit()}>{busy && <LoaderCircle className="animate-spin" />}Apply</Button></div>
     {msg && <p role="status" className="mt-3 text-sm text-muted-foreground">{msg}</p>}</section>;
+}
+
+/** Link a branch to its HQ so the HQ sees cross-branch reports. One level only: an HQ cannot be a branch. */
+function HqPicker({ org, orgs }: { org: Org; orgs: Org[] }) {
+  const save = useServerFn(setOrganizationParent); const qc = useQueryClient(); const [msg, setMsg] = useState("");
+  const hasBranches = orgs.some((o) => o.parent_organization_id === org.id);
+  if (hasBranches) return <p className="mt-2 text-xs font-medium text-primary">HQ · {orgs.filter((o) => o.parent_organization_id === org.id).length} branch(es)</p>;
+  const choices = orgs.filter((o) => o.id !== org.id && !o.parent_organization_id);
+  async function change(parentId: string) { setMsg(""); const r = await save({ data: { organizationId: org.id, parentId: parentId || null } }).catch(() => ({ ok: false as const, message: "Could not link the organization." })); if (!r.ok) setMsg(r.message); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); }
+  return <label className="mt-2 block text-xs">Branch of<select value={org.parent_organization_id ?? ""} onChange={(e) => void change(e.target.value)} className="ml-2 h-8 rounded-md border bg-background px-2 text-xs"><option value="">— independent —</option>{choices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>{msg && <span role="alert" className="ml-2 text-destructive">{msg}</span>}</label>;
 }

@@ -42,7 +42,7 @@ export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([
 
 export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const s = await requirePlatformAdmin(context);
-  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,slug,primary_email,is_verified,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit").order("name");
+  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,slug,primary_email,is_verified,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit,parent_organization_id").order("name");
   const { data: used } = await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").gte("certificate_issued_at", monthStartIST());
   const { data: st } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   const counts = new Map<string, number>();
@@ -94,6 +94,17 @@ export const setOrganizationVerified = createServerFn({ method: "POST" }).middle
     if (error) throw new Error("Could not update.");
     await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_verified_changed", performed_by: context.userId, metadata: data } as any);
     return { ok: true };
+  });
+
+/** Attach a branch to its HQ (or detach with null). The database trigger keeps the tree one level deep. */
+export const setOrganizationParent = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), parentId: z.string().uuid().nullable() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await requirePlatformAdmin(context);
+    const { error } = await s.supabaseAdmin.from("organizations").update({ parent_organization_id: data.parentId }).eq("id", data.organizationId);
+    if (error) return { ok: false as const, message: error.message.includes("HQ") || error.message.includes("branch") ? error.message : "Could not link the organization." };
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_parent_changed", organization_id: data.organizationId, performed_by: context.userId, metadata: data } as any);
+    return { ok: true as const };
   });
 
 export const getPlatformOverview = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
