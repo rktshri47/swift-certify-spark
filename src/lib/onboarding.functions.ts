@@ -162,7 +162,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
     if (orgIds.length === 0) return [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: orgs }, { data: events }] = await Promise.all([
-      supabaseAdmin.from("organizations").select("id,name,tier").in("id", orgIds),
+      supabaseAdmin.from("organizations").select("id,name,tier,paid_event_passes").in("id", orgIds),
       supabaseAdmin.from("events").select("id,organization_id,title,slug,start_date,is_published,is_completed")
         .in("organization_id", orgIds).order("start_date", { ascending: false }).limit(100),
     ]);
@@ -173,7 +173,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
       for (const p of parts ?? []) counts.set(p.event_id, (counts.get(p.event_id) ?? 0) + 1);
     }
     return (orgs ?? []).map((o) => ({
-      id: o.id, name: o.name, tier: o.tier,
+      id: o.id, name: o.name, tier: o.tier, passes: o.paid_event_passes ?? 0,
       canEdit: (roles ?? []).some((r) => r.role === "org_admin" && r.organization_id === o.id),
       events: (events ?? []).filter((e) => e.organization_id === o.id).map((e) => ({
         id: e.id, title: e.title, slug: e.slug, startDate: e.start_date,

@@ -34,7 +34,7 @@ function Dashboard() {
       <div><p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">{d?.name ?? "Overview"}</h1>{d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><BadgeCheck className="size-3.5" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>{canWallet && d.tier !== "enterprise" && d.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade(true)}>Upgrade plan</Button>}</div>}
         <p className="mt-2 text-sm text-muted-foreground">All your events and totals at a glance.</p>{upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} onClose={() => setUpgrade(false)} />}</div>
       <div className="flex flex-wrap gap-2">
-                {d && !canCreateEvent(d.tier, d.recent.length) ? <Button asChild variant="outline"><Link to="/pricing">Upgrade for next event</Link></Button> : <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>}
+                {d && !canCreateEvent(d.tier, d.recent.length, d.passes) ? <Button asChild variant="outline"><Link to="/pricing">Get an Event Pass</Link></Button> : <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>}
       </div>
     </div>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>

@@ -635,6 +635,7 @@ export type Database = {
           logo_url: string | null
           low_balance_notified_at: string | null
           name: string
+          paid_event_passes: number
           preferred_languages: Json | null
           primary_email: string
           primary_mobile: string
@@ -654,6 +655,7 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name: string
+          paid_event_passes?: number
           preferred_languages?: Json | null
           primary_email: string
           primary_mobile: string
@@ -673,6 +675,7 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name?: string
+          paid_event_passes?: number
           preferred_languages?: Json | null
           primary_email?: string
           primary_mobile?: string
@@ -761,6 +764,7 @@ export type Database = {
           id: string
           is_locked: boolean
           is_spot_registration: boolean
+          issued_org_name: string | null
           mobile_number: string
           name_devanagari: string | null
           name_english: string
@@ -799,6 +803,7 @@ export type Database = {
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
+          issued_org_name?: string | null
           mobile_number: string
           name_devanagari?: string | null
           name_english: string
@@ -837,6 +842,7 @@ export type Database = {
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
+          issued_org_name?: string | null
           mobile_number?: string
           name_devanagari?: string | null
           name_english?: string

@@ -141,6 +141,13 @@
       "when": 1794500005000,
       "tag": "0019_org_bank_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794504190819,
+      "tag": "0020_event_passes_and_issued_org_name",
+      "breakpoints": true
     }
   ]
 }
