@@ -174,6 +174,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
     }
     return (orgs ?? []).map((o) => ({
       id: o.id, name: o.name, tier: o.tier,
+      canEdit: (roles ?? []).some((r) => r.role === "org_admin" && r.organization_id === o.id),
       events: (events ?? []).filter((e) => e.organization_id === o.id).map((e) => ({
         id: e.id, title: e.title, slug: e.slug, startDate: e.start_date,
         isPublished: e.is_published, isCompleted: e.is_completed, registrations: counts.get(e.id) ?? 0,

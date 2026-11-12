@@ -23,3 +23,18 @@ export function canRecordInstallment(amount: number, balance: number) {
 export const PAYOUT_STATUS_LABEL: Record<PayoutStatus, string> = {
   nothing_due: "No online money yet", pending: "Not paid yet", partial: "Partly paid", settled: "Fully settled",
 };
+
+// Bank accounts: an organization can keep several; each event uses its chosen one, else the primary.
+export type BankStatus = "pending" | "verified" | "rejected";
+export const MAX_BANK_ACCOUNTS = 10;
+export const BANK_STATUS_LABEL: Record<BankStatus, string> = { pending: "Waiting for verification", verified: "Verified", rejected: "Not accepted" };
+export function pickEventAccount(accounts: { id: string; isPrimary: boolean }[], chosenId: string | null): string | null {
+  if (chosenId && accounts.some((a) => a.id === chosenId)) return chosenId;
+  return accounts.find((a) => a.isPrimary)?.id ?? accounts[0]?.id ?? null;
+}
+/** Changing holder, account number or IFSC needs fresh verification; label/UPI/bank name edits do not. */
+export function bankStatusAfterEdit(old: { status: BankStatus; holder: string; account: string; ifsc: string }, next: { holder: string; account: string; ifsc: string }): BankStatus {
+  const same = old.holder.trim().toLowerCase() === next.holder.trim().toLowerCase() && old.account === next.account && old.ifsc.toUpperCase() === next.ifsc.toUpperCase();
+  return same ? old.status : "pending";
+}
+export const canPayToAccount = (status: BankStatus) => status === "verified";

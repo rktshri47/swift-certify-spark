@@ -1,3 +1,4 @@
+import { EditOrgButton } from "@/components/EditOrgButton";
 import { canCreateEvent } from "@/lib/event-limits";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -206,6 +207,7 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
         {w.tier !== "enterprise" && w.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier })}>Upgrade plan</Button>}
         {canCreateEvent(w.tier, w.events.length) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
         <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
+        {w.canEdit && <EditOrgButton organizationId={w.id} />}
       </div>
       {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
         <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">

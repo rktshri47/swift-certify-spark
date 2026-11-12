@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Banknote, Download, LoaderCircle, Send } from "lucide-react";
+import { Banknote, Clock, Download, LoaderCircle, Pencil, Plus, Send, ShieldCheck, Star, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getEventPayout, recordPayout, requestPayout, saveBankAccount, setPayoutFees } from "@/lib/payout.functions";
-import { PAYOUT_STATUS_LABEL } from "@/lib/payout-ledger";
+import { chooseEventBank, getEventPayout, manageBankAccount, recordPayout, requestPayout, reviewBankAccount, saveBankAccount, setPayoutFees } from "@/lib/payout.functions";
+import { BANK_STATUS_LABEL, PAYOUT_STATUS_LABEL, type BankStatus } from "@/lib/payout-ledger";
 
 const inr = (n: number) => "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const STATUS_CLS: Record<string, string> = { settled: "bg-primary/15 text-primary", partial: "bg-chart-4/20 text-foreground", pending: "bg-destructive/10 text-destructive", nothing_due: "bg-muted text-muted-foreground" };
@@ -46,9 +46,9 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
     <Bank d={d} onSaved={refresh} />
 
     {!d.isPlatformAdmin && d.canEditBank && s.balance > 0 && <div className="flex flex-wrap items-center gap-2">
-      <Button disabled={busy || !d.bank} onClick={async () => { setBusy(true); try { await reqFn({ data: { eventId } }); toast.success("Payout request sent."); refresh(); } catch (e) { err(e); } finally { setBusy(false); } }}><Send />{d.requestedAt ? "Request again" : "Request payout"}</Button>
+      <Button disabled={busy || d.bank?.status !== "verified"} onClick={async () => { setBusy(true); try { await reqFn({ data: { eventId } }); toast.success("Payout request sent."); refresh(); } catch (e) { err(e); } finally { setBusy(false); } }}><Send />{d.requestedAt ? "Request again" : "Request payout"}</Button>
       {d.requestedAt && <span className="text-xs text-muted-foreground">Requested on {new Date(d.requestedAt).toLocaleDateString("en-IN")}</span>}
-      {!d.bank && <span className="text-xs text-muted-foreground">Add bank details first.</span>}
+      {!d.bank ? <span className="text-xs text-muted-foreground">Add bank details first.</span> : d.bank.status !== "verified" && <span className="text-xs text-muted-foreground">Request opens after the account is verified.</span>}
     </div>}
 
     <div>
@@ -66,25 +66,58 @@ function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return <div className="rounded-md border bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className={`tabular-nums ${strong ? "text-lg font-semibold" : "font-medium"}`}>{v}</dd></div>;
 }
 
+const BADGE: Record<string, string> = { verified: "bg-primary/15 text-primary", pending: "bg-chart-4/20 text-foreground", rejected: "bg-destructive/10 text-destructive" };
+const EMPTY = { id: "", label: "", holder: "", account: "", ifsc: "", bankName: "", branch: "", upi: "" };
+
 function Bank({ d, onSaved }: { d: any; onSaved: () => void }) {
-  const save = useServerFn(saveBankAccount);
-  const [edit, setEdit] = useState(false);
-  const [f, setF] = useState({ holder: "", account: "", ifsc: "", bankName: "", upi: "" });
+  const save = useServerFn(saveBankAccount), manage = useServerFn(manageBankAccount), choose = useServerFn(chooseEventBank), review = useServerFn(reviewBankAccount);
+  const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!edit) return <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-3 text-sm">
-    {d.bank ? <span className="mr-auto"><b>{d.bank.holder}</b> · A/c {d.bank.account} · {d.bank.ifsc}{d.bank.bankName && ` · ${d.bank.bankName}`}{d.bank.upi && ` · UPI ${d.bank.upi}`}</span> : <span className="mr-auto text-muted-foreground">No bank account added for payouts.</span>}
-    {d.canEditBank && <Button size="sm" variant="outline" onClick={() => { setF({ holder: d.bank?.holder ?? "", account: "", ifsc: d.bank?.ifsc ?? "", bankName: d.bank?.bankName ?? "", upi: d.bank?.upi ?? "" }); setEdit(true); }}>{d.bank ? "Change" : "Add bank details"}</Button>}
+  const [ifscInfo, setIfscInfo] = useState("");
+  const accounts: any[] = d.accounts ?? [];
+  const orgId = d.event.organizationId;
+  const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); try { await fn(); toast.success(ok); onSaved(); } catch (x) { err(x); } finally { setBusy(false); } };
+  async function lookupIfsc(code: string) {
+    setIfscInfo("");
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) return;
+    try { const r = await fetch(`https://ifsc.razorpay.com/${code}`); if (!r.ok) { setIfscInfo("IFSC not found — please check."); return; }
+      const j = await r.json(); setIfscInfo(`${j.BANK}, ${j.BRANCH}`); setForm((f) => f && { ...f, bankName: f.bankName || j.BANK, branch: j.BRANCH ?? f.branch }); } catch { /* offline: skip */ }
+  }
+  return <div className="space-y-2 rounded-md border border-dashed p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">Bank account for this event</h3>
+      {d.canEditBank && !form && <Button size="sm" variant="outline" onClick={() => { setIfscInfo(""); setForm({ ...EMPTY }); }}><Plus />Add another account</Button>}</div>
+    {accounts.length === 0 && !form && <p className="text-muted-foreground">No bank account saved yet. Add one — it will be remembered for your next events.</p>}
+    <ul className="space-y-2">{accounts.map((b) => { const sel = d.bank?.id === b.id; return <li key={b.id} className={`rounded-md border p-2.5 ${sel ? "border-primary bg-primary/5" : "bg-background"}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="mr-auto flex min-w-0 cursor-pointer items-start gap-2">
+          <input type="radio" className="mt-1" checked={sel} disabled={!d.canEditBank || busy} onChange={() => run(() => choose({ data: { eventId: d.event.id, accountId: b.id } }), "This event will use this account.")} />
+          <span className="min-w-0"><b>{b.label || b.holder}</b>{b.isPrimary && <span className="ml-1 text-xs text-muted-foreground">(main)</span>}
+            <span className="block break-all text-xs text-muted-foreground">{b.holder} · A/c {b.account} · {b.ifsc}{b.bankName && ` · ${b.bankName}`}{b.branch && `, ${b.branch}`}{b.upi && ` · UPI ${b.upi}`}</span></span>
+        </label>
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${BADGE[b.status]}`}>{b.status === "verified" ? <ShieldCheck className="size-3" /> : b.status === "pending" ? <Clock className="size-3" /> : <XCircle className="size-3" />}{BANK_STATUS_LABEL[b.status as BankStatus]}</span>
+      </div>
+      {b.status === "rejected" && b.reviewNote && <p className="mt-1 text-xs text-destructive">Reason: {b.reviewNote}</p>}
+      {d.canEditBank && <div className="mt-2 flex flex-wrap gap-1">
+        <Button size="sm" variant="ghost" onClick={() => { setIfscInfo(""); setForm({ id: b.id, label: b.label, holder: b.holder, account: "", ifsc: b.ifsc, bankName: b.bankName, branch: b.branch, upi: b.upi }); }}><Pencil />Edit</Button>
+        {!b.isPrimary && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => manage({ data: { organizationId: orgId, id: b.id, action: "make_primary" } }), "Set as main account.")}><Star />Make main</Button>}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (confirm("Remove this bank account? Past payment records stay safe.")) run(() => manage({ data: { organizationId: orgId, id: b.id, action: "remove" } }), "Bank account removed."); }}><Trash2 />Remove</Button>
+        {d.isPlatformAdmin && b.status !== "verified" && <Button size="sm" disabled={busy} onClick={() => run(() => review({ data: { id: b.id, status: "verified" } }), "Account verified.")}><ShieldCheck />Verify</Button>}
+        {d.isPlatformAdmin && b.status !== "rejected" && <Button size="sm" variant="outline" disabled={busy} onClick={() => { const note = prompt("Reason for not accepting (shown to organizer):"); if (note) run(() => review({ data: { id: b.id, status: "rejected", note } }), "Marked as not accepted."); }}><XCircle />Reject</Button>}
+      </div>}
+    </li>; })}</ul>
+    {d.bank && d.bank.status !== "verified" && <p className="rounded-md bg-chart-4/15 p-2 text-xs">Money is sent only to a verified account. Our team checks the account name with the bank and verifies it, usually within 1–2 working days. To help, email a photo of a cancelled cheque or passbook first page to support.</p>}
+    {form && <form className="grid gap-2 rounded-md border bg-background p-3 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); const { id, ...rest } = form;
+      await run(() => save({ data: { organizationId: orgId, eventId: d.event.id, ...(id ? { id } : {}), ...rest } }), id ? "Bank details updated." : "Bank account saved."); setForm(null); }}>
+      <p className="text-xs text-muted-foreground sm:col-span-2">{form.id ? "Changing the name, account number or IFSC needs verification again. Please type the full account number." : "Account holder name should match the bank records."}</p>
+      <Input placeholder="Short name (e.g. Main account, Seminar fund)" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+      <Input required placeholder="Account holder name" value={form.holder} onChange={(e) => setForm({ ...form, holder: e.target.value })} />
+      <Input required inputMode="numeric" placeholder="Account number" value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value.replace(/\D/g, "") })} />
+      <div><Input required placeholder="IFSC code" value={form.ifsc} onChange={(e) => { const v = e.target.value.toUpperCase().trim(); setForm({ ...form, ifsc: v }); lookupIfsc(v); }} />{ifscInfo && <p className="mt-1 text-xs text-muted-foreground">{ifscInfo}</p>}</div>
+      <Input placeholder="Bank name" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
+      <Input placeholder="UPI ID (optional)" value={form.upi} onChange={(e) => setForm({ ...form, upi: e.target.value })} />
+      <div className="flex gap-2 sm:col-span-2"><Button disabled={busy} type="submit">Save</Button><Button type="button" variant="ghost" onClick={() => setForm(null)}>Cancel</Button></div>
+    </form>}
   </div>;
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  return <form className="grid gap-2 rounded-md border p-3 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true);
-    try { await save({ data: { organizationId: d.event.organizationId, ...f } }); toast.success("Bank details saved."); setEdit(false); onSaved(); } catch (x) { err(x); } finally { setBusy(false); } }}>
-    <Input required placeholder="Account holder name" value={f.holder} onChange={set("holder")} />
-    <Input required inputMode="numeric" placeholder="Account number" value={f.account} onChange={set("account")} />
-    <Input required placeholder="IFSC code" value={f.ifsc} onChange={set("ifsc")} />
-    <Input placeholder="Bank name (optional)" value={f.bankName} onChange={set("bankName")} />
-    <Input placeholder="UPI ID (optional)" value={f.upi} onChange={set("upi")} />
-    <div className="flex gap-2"><Button disabled={busy} type="submit">Save</Button><Button type="button" variant="ghost" onClick={() => setEdit(false)}>Cancel</Button></div>
-  </form>;
 }
 
 function AdminTools({ eventId, balance, gateway, platform, requestedAt, onDone, custom }: { custom: boolean; eventId: string; balance: number; gateway: number; platform: number; requestedAt: string | null; onDone: () => void }) {

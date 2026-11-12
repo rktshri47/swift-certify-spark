@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { getPlatformDirectory } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
 import { setActiveOrgId } from "@/hooks/use-active-org";
+import { EditOrgButton } from "@/components/EditOrgButton";
 
 export const STATUS_LABEL = { live: "Live", upcoming: "Upcoming", completed: "Completed", draft: "Draft" } as const;
 export const STATUS_STYLE = { live: "bg-primary/15 text-primary", upcoming: "bg-muted text-foreground", completed: "bg-muted text-muted-foreground", draft: "border border-dashed bg-accent text-accent-foreground" } as const;
@@ -39,6 +40,7 @@ export function PlatformDirectory() {
             <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 font-medium text-foreground">{TIER_LABEL[o.tier] ?? o.tier}</span><span>{o.eventCount} events{o.liveCount ? ` · ${o.liveCount} live` : ""}</span><span>{o.certificates} certificates</span><span>{o.wallet} credits</span>{o.email && <span>{o.email}</span>}</span></span>
           <ChevronDown className={`size-4 shrink-0 transition ${open === o.id ? "rotate-180" : ""}`} />
         </button>
+        <EditOrgButton organizationId={o.id} />
         <Button asChild size="sm" variant="outline"><Link to="/admin/my-events" onClick={() => setActiveOrgId(o.id)}>Manage</Link></Button>
       </div>
       {open === o.id && <div className="divide-y bg-card">{o.events.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No events yet.</p> : o.events.map((e) => <div key={e.id} className="flex flex-wrap items-center gap-2 p-3 text-sm">

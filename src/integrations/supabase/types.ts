@@ -314,6 +314,7 @@ export type Database = {
         Row: {
           event_id: string
           gateway_fee_percent: number | null
+          payout_account_id: string | null
           platform_fee_percent: number | null
           request_note: string | null
           requested_at: string | null
@@ -323,6 +324,7 @@ export type Database = {
         Insert: {
           event_id: string
           gateway_fee_percent?: number | null
+          payout_account_id?: string | null
           platform_fee_percent?: number | null
           request_note?: string | null
           requested_at?: string | null
@@ -332,6 +334,7 @@ export type Database = {
         Update: {
           event_id?: string
           gateway_fee_percent?: number | null
+          payout_account_id?: string | null
           platform_fee_percent?: number | null
           request_note?: string | null
           requested_at?: string | null
@@ -344,6 +347,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: true
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_payout_settings_payout_account_id_fkey"
+            columns: ["payout_account_id"]
+            isOneToOne: false
+            referencedRelation: "organization_bank_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -496,6 +506,77 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_bank_accounts: {
+        Row: {
+          account_holder: string
+          account_number: string
+          archived_at: string | null
+          bank_name: string | null
+          branch: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          ifsc: string
+          is_primary: boolean
+          label: string | null
+          organization_id: string
+          review_note: string | null
+          status: string
+          updated_at: string
+          upi_id: string | null
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          account_holder: string
+          account_number: string
+          archived_at?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ifsc: string
+          is_primary?: boolean
+          label?: string | null
+          organization_id: string
+          review_note?: string | null
+          status?: string
+          updated_at?: string
+          upi_id?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          account_holder?: string
+          account_number?: string
+          archived_at?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ifsc?: string
+          is_primary?: boolean
+          label?: string | null
+          organization_id?: string
+          review_note?: string | null
+          status?: string
+          updated_at?: string
+          upi_id?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_bank_accounts_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"

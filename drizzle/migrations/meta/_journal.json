@@ -134,6 +134,13 @@
       "when": 1794496350340,
       "tag": "0018_platform_default_payout_fees",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794500005000,
+      "tag": "0019_org_bank_accounts",
+      "breakpoints": true
     }
   ]
 }

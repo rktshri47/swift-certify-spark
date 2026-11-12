@@ -18,3 +18,22 @@ describe("payout ledger", () => {
     expect(canRecordInstallment(4800, 4800)).toBe(true);
   });
 });
+
+import { bankStatusAfterEdit, canPayToAccount, pickEventAccount } from "./payout-ledger";
+describe("bank accounts", () => {
+  it("event uses its chosen account, else the primary", () => {
+    const a = [{ id: "x", isPrimary: false }, { id: "p", isPrimary: true }];
+    expect(pickEventAccount(a, "x")).toBe("x");
+    expect(pickEventAccount(a, null)).toBe("p");
+    expect(pickEventAccount(a, "gone")).toBe("p");
+  });
+  it("changing account number needs re-verification", () => {
+    expect(bankStatusAfterEdit({ status: "verified", holder: "A", account: "123456", ifsc: "SBIN0001234" }, { holder: "A", account: "999999", ifsc: "SBIN0001234" })).toBe("pending");
+    expect(bankStatusAfterEdit({ status: "verified", holder: "A", account: "123456", ifsc: "SBIN0001234" }, { holder: "a", account: "123456", ifsc: "sbin0001234" })).toBe("verified");
+  });
+  it("money goes only to verified accounts", () => {
+    expect(canPayToAccount("verified")).toBe(true);
+    expect(canPayToAccount("pending")).toBe(false);
+    expect(canPayToAccount("rejected")).toBe(false);
+  });
+});
