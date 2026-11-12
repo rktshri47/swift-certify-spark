@@ -66,7 +66,7 @@ export const verifyCertificate = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<CertificateVerification | null> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("participants")
-      .select("certificate_id,event_id,name_english,name_devanagari,certificate_hash_sha256,certificate_issued_at,checkin_status,checkin_timestamp,checkout_timestamp,participant_role,role_detail,events!inner(title,start_date,is_published,organizations!inner(name,is_verified,parent_organization_id))")
+      .select("certificate_id,event_id,name_english,name_devanagari,certificate_hash_sha256,certificate_issued_at,checkin_status,checkin_timestamp,participant_role,role_detail,events!inner(title,start_date,is_published,organizations!inner(name))")
       .eq("certificate_id", data.certificateId.toUpperCase()).eq("events.is_published", true).not("certificate_issued_at", "is", null).maybeSingle();
     if (result.error || !result.data || !result.data.certificate_issued_at || !result.data.certificate_hash_sha256) return null;
     const event = result.data.events;
@@ -78,13 +78,10 @@ export const verifyCertificate = createServerFn({ method: "GET" })
       orientation: tpl.data.orientation === "portrait" ? "portrait" : "landscape",
       backgroundUrl: tpl.data.background_image_url, layout: parseLayout(tpl.data.canvas_schema),
     }) : null;
-    const parentId = event.organizations.parent_organization_id;
-    const parent = parentId ? (await supabaseAdmin.from("organizations").select("name").eq("id", parentId).maybeSingle()).data : null;
     return { certificateId: result.data.certificate_id, participantName: result.data.name_english,
       participantNameLocal: result.data.name_devanagari, eventTitle: event.title, eventDate: event.start_date,
-      organizationName: event.organizations.name, organizationVerified: event.organizations.is_verified, parentOrganizationName: parent?.name ?? null,
-      certificateHash: result.data.certificate_hash_sha256,
-      issuedAt: result.data.certificate_issued_at, checkinStatus: result.data.checkin_status, checkinTimestamp: result.data.checkin_timestamp, checkoutTimestamp: result.data.checkout_timestamp,
+      organizationName: event.organizations.name, certificateHash: result.data.certificate_hash_sha256,
+      issuedAt: result.data.certificate_issued_at, checkinStatus: result.data.checkin_status, checkinTimestamp: result.data.checkin_timestamp,
       role: result.data.participant_role, roleDetail: result.data.role_detail, template };
   });
 

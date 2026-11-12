@@ -362,7 +362,7 @@ export const getScanRoster = createServerFn({ method: "GET" })
     const event = await requireEventAccess(scope, data.eventId);
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,checkout_timestamp,organization_or_school,participant_role,role_detail,photo_url,payment_status,fee_due_inr,fee_category")
+      .select("id,certificate_id,name_english,mobile_number,checkin_status,checkin_timestamp,organization_or_school,participant_role,role_detail,photo_url,payment_status,fee_due_inr,fee_category")
       .eq("event_id", data.eventId);
     if (error) throw new Error("The roster could not be downloaded.");
     // Photo links last a full event day so the gate can match faces after one download.
@@ -383,7 +383,6 @@ export const getScanRoster = createServerFn({ method: "GET" })
         mobileSuffix: p.mobile_number.slice(-4),
         checkinStatus: p.checkin_status,
         checkedInAt: p.checkin_timestamp ?? undefined,
-        checkedOutAt: p.checkout_timestamp ?? undefined,
         organization: p.organization_or_school ?? undefined,
         role: p.participant_role,
         roleDetail: p.role_detail ?? undefined,
@@ -441,57 +440,6 @@ export const syncCheckins = createServerFn({ method: "POST" })
         metadata: {
           accepted: results.filter((r) => r.status === "accepted").length,
           duplicates: results.filter((r) => r.status === "duplicate").map((r) => r.certificateId),
-          unknown: results.filter((r) => r.status === "unknown").map((r) => r.certificateId),
-        },
-      });
-    }
-    return { results };
-  });
-
-/** Exit scans. The latest exit wins so someone who steps out and returns is counted until they finally leave. */
-export const syncCheckouts = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({
-    eventId: z.string().uuid(),
-    checkouts: z.array(z.object({ certificateId: z.string().min(3).max(24), checkedOutAt: z.string().datetime() })).max(500),
-  }).parse(input))
-  .handler(async ({ data, context }) => {
-    const scope = await getScope(context);
-    const event = await requireEventAccess(scope, data.eventId);
-    const results: { certificateId: string; status: "accepted" | "ignored" | "unknown"; checkedOutAt?: string | undefined }[] = [];
-    for (const item of data.checkouts) {
-      const certificateId = item.certificateId.toUpperCase();
-      const checkedOutAt = new Date(Math.min(new Date(item.checkedOutAt).getTime(), Date.now())).toISOString();
-      const { data: updated, error } = await scope.supabaseAdmin
-        .from("participants")
-        .update({ checkout_timestamp: checkedOutAt, checkout_operator_id: context.userId })
-        .eq("event_id", data.eventId)
-        .eq("certificate_id", certificateId)
-        .eq("checkin_status", true)
-        .lte("checkin_timestamp", checkedOutAt)
-        .or(`checkout_timestamp.is.null,checkout_timestamp.lt."${checkedOutAt}"`)
-        .select("id")
-        .maybeSingle();
-      if (error) throw new Error("Exit scans could not be synced.");
-      if (updated) { results.push({ certificateId, status: "accepted", checkedOutAt }); continue; }
-      const { data: existing } = await scope.supabaseAdmin
-        .from("participants")
-        .select("checkout_timestamp")
-        .eq("event_id", data.eventId)
-        .eq("certificate_id", certificateId)
-        .maybeSingle();
-      // Ignored: not checked in on the server, or a later exit is already recorded.
-      results.push(existing ? { certificateId, status: "ignored", checkedOutAt: existing.checkout_timestamp ?? undefined } : { certificateId, status: "unknown" });
-    }
-    if (results.length) {
-      await scope.supabaseAdmin.from("audit_logs").insert({
-        organization_id: event.organization_id,
-        event_id: data.eventId,
-        action: "gate_checkouts_synced",
-        performed_by: context.userId,
-        metadata: {
-          accepted: results.filter((r) => r.status === "accepted").length,
-          ignored: results.filter((r) => r.status === "ignored").map((r) => r.certificateId),
           unknown: results.filter((r) => r.status === "unknown").map((r) => r.certificateId),
         },
       });
@@ -1078,13 +1026,11 @@ export const getEventReport = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const { data: event } = await scope.supabaseAdmin.from("events")
-      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,organization_id,organizations(name,tier,parent_organization_id)")
+      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,organization_id,organizations(name,tier)")
       .eq("id", data.eventId).maybeSingle();
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
-    const parentId = event.organizations?.parent_organization_id;
-    const parent = parentId ? (await scope.supabaseAdmin.from("organizations").select("name").eq("id", parentId).maybeSingle()).data : null;
     const { data: ps, error } = await scope.supabaseAdmin.from("participants")
-      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,checkout_timestamp,created_at,certificate_issued_at")
+      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,created_at,certificate_issued_at")
       .eq("event_id", data.eventId).order("name_english");
     if (error) throw new Error("The report could not be loaded.");
     const rows = ps.map((p) => ({
@@ -1092,65 +1038,15 @@ export const getEventReport = createServerFn({ method: "GET" })
       category: p.fee_category, role: p.participant_role ?? "participant", spot: Boolean(p.is_spot_registration),
       paymentStatus: p.payment_status, paymentMode: p.payment_mode, feeDue: Number(p.fee_due_inr ?? 0), amountPaid: Number(p.amount_paid_inr ?? 0),
       collectedBy: p.payment_collected_by, paidAt: p.payment_received_at, reference: p.payment_reference,
-      checkedIn: Boolean(p.checkin_status), checkedInAt: p.checkin_timestamp, checkedOutAt: p.checkout_timestamp, registeredAt: p.created_at, certificateIssued: Boolean(p.certificate_issued_at),
+      checkedIn: Boolean(p.checkin_status), checkedInAt: p.checkin_timestamp, registeredAt: p.created_at, certificateIssued: Boolean(p.certificate_issued_at),
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};
     await Promise.all(ids.map(async (id) => { const u = await scope.supabaseAdmin.auth.admin.getUserById(id); collectors[id] = u.data.user?.email ?? "Staff member"; }));
     return {
-      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", parentOrganizationName: parent?.name ?? null, tier: String(event.organizations?.tier ?? "free_community") },
+      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota: await orgQuotaStatus(scope.supabaseAdmin, event.organization_id),
       rows, collectors,
-    };
-  });
-
-/** Activity across an organization and its branches for a date range: one row per event with attendance and hours. Org admins of the HQ (or platform admins) only. */
-export const getOrgReport = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ organizationId: z.string().uuid(), from: z.string().date(), to: z.string().date() }).parse(input))
-  .handler(async ({ data, context }) => {
-    const scope = await getScope(context);
-    if (!scope.platformAdmin && !scope.roles.some((r) => r.role === "org_admin" && r.organization_id === data.organizationId)) throw new Error("Only organization admins can see this report.");
-    const db = scope.supabaseAdmin;
-    const { data: org } = await db.from("organizations").select("id,name,is_verified,parent_organization_id").eq("id", data.organizationId).maybeSingle();
-    if (!org) throw new Error("Organization not found.");
-    const { data: branches } = await db.from("organizations").select("id,name").eq("parent_organization_id", org.id).order("name");
-    const orgs = [{ id: org.id, name: org.name }, ...(branches ?? [])];
-    const names = new Map(orgs.map((o) => [o.id, o.name]));
-    const { data: events, error } = await db.from("events")
-      .select("id,title,slug,start_date,end_date,venue_name,organization_id")
-      .in("organization_id", orgs.map((o) => o.id))
-      .gte("start_date", `${data.from}T00:00:00+05:30`).lte("start_date", `${data.to}T23:59:59+05:30`)
-      .order("start_date").limit(2000);
-    if (error) throw new Error("The report could not be loaded.");
-    const { attendedMinutes } = await import("./attendance-status");
-    const totals = new Map((events ?? []).map((e) => [e.id, { registered: 0, attended: 0, certificates: 0, totalMinutes: 0, withHours: 0 }]));
-    const ids = [...totals.keys()];
-    // PostgREST caps each response, so page through participants.
-    for (let i = 0; i < ids.length; i += 100) {
-      const chunk = ids.slice(i, i + 100);
-      for (let from = 0; ; from += 1000) {
-        const { data: ps, error: pe } = await db.from("participants")
-          .select("event_id,checkin_status,checkin_timestamp,checkout_timestamp,certificate_issued_at")
-          .in("event_id", chunk).order("id").range(from, from + 999);
-        if (pe) throw new Error("The report could not be loaded.");
-        for (const p of ps) {
-          const t = totals.get(p.event_id)!;
-          t.registered += 1;
-          if (p.checkin_status) {
-            t.attended += 1;
-            const m = attendedMinutes(p.checkin_timestamp, p.checkout_timestamp);
-            if (m !== null) { t.totalMinutes += m; t.withHours += 1; }
-          }
-          if (p.certificate_issued_at) t.certificates += 1;
-        }
-        if (ps.length < 1000) break;
-      }
-    }
-    return {
-      organization: { id: org.id, name: org.name, verified: org.is_verified, isBranch: Boolean(org.parent_organization_id) },
-      branches: orgs,
-      events: (events ?? []).map((e) => ({ id: e.id, title: e.title, slug: e.slug, startDate: e.start_date, endDate: e.end_date, venue: e.venue_name ?? "", branchId: e.organization_id, branchName: names.get(e.organization_id) ?? "", ...totals.get(e.id)! })),
     };
   });
