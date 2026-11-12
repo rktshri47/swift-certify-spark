@@ -176,27 +176,31 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
         </div>
       </Fold>
       {extraSection}
-      <div className="sticky bottom-20 space-y-2 rounded-md border bg-card p-3 shadow-lg md:bottom-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label className="flex items-center gap-2 text-sm"><Switch checked={form.isPublished} onCheckedChange={(v) => set("isPublished", v)} />Visible to public</label>
-          <label className={`flex items-center gap-2 text-sm ${form.isCompleted ? "opacity-50" : ""}`}><Switch checked={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onCheckedChange={(v) => set("isRegistrationOpen", v)} />Registration open</label>
-          <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            <Button type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
-            {form.id && !embedded && <Button asChild variant="outline"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Design certificate</Link></Button>}
-            {form.id && form.isPublished && <Button asChild variant="outline"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
-            {form.id && !form.isCompleted && <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmDone(true)}><CheckCircle2 />Complete event</Button>}
-            {form.id && form.isCompleted && <><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-sm font-medium text-primary"><CheckCircle2 className="size-4" />Event completed</span>
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void finish(true)}><MailCheck />Email remaining attendees</Button>
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { if (window.confirm("Reopen this event? Then press Save event.")) { setForm((f) => f && { ...f, isCompleted: false }); setMsg("Event reopened — press Save event to keep this."); } }}>Reopen</Button></>}
-          </span>
+      <Fold title="Event status & controls" badge={form.isCompleted ? "Completed" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <StatusToggle label="Visible to public" on={form.isPublished} onText="Anyone can see the event page" offText="Draft — only your team can see it" onChange={(v) => set("isPublished", v)} />
+          <StatusToggle label="Registration open" on={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onText="People can register now" offText={form.isCompleted ? "Closed because the event is completed" : "New registrations are closed"} onChange={(v) => set("isRegistrationOpen", v)} />
         </div>
-        {confirmDone && <div role="dialog" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-          <p className="font-medium">Complete this event?</p>
-          <p className="text-muted-foreground">Registration will close and certificates will unlock for attendees.</p>
-          <label className="flex items-center gap-2"><Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} />Email checked-in attendees that their certificate is ready</label>
-          <div className="flex gap-2"><Button type="button" size="sm" disabled={busy} onClick={() => void finish(notify)}>Yes, complete event</Button><Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDone(false)}>Cancel</Button></div>
+        {form.id && <div className="mt-3 rounded-md border p-3 text-sm">
+          {!form.isCompleted ? <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block font-medium">Complete event</span><span className="block text-xs text-muted-foreground">Closes registration and unlocks certificates.</span></span><Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmDone(true)}><CheckCircle2 />Complete event</Button></div>
+          : <div className="flex flex-wrap items-center gap-2"><span className="mr-auto inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary"><CheckCircle2 className="size-4" />Event completed</span>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void finish(true)}><MailCheck />Email remaining attendees</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { if (window.confirm("Reopen this event? Then press Save event.")) { setForm((f) => f && { ...f, isCompleted: false }); setMsg("Event reopened — press Save event to keep this."); } }}>Reopen</Button></div>}
+          {confirmDone && <div role="dialog" className="mt-3 space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+            <p className="font-medium">Complete this event?</p>
+            <p className="text-muted-foreground">Registration will close and certificates will unlock for attendees.</p>
+            <label className="flex items-center gap-2"><Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} />Email checked-in attendees that their certificate is ready</label>
+            <div className="flex gap-2"><Button type="button" size="sm" disabled={busy} onClick={() => void finish(notify)}>Yes, complete event</Button><Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDone(false)}>Cancel</Button></div>
+          </div>}
         </div>}
-        {msg && <p className={`text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
+      </Fold>
+      <div className="sticky bottom-20 rounded-md border bg-card/95 p-2 shadow-lg backdrop-blur md:bottom-4">
+        <div className="flex items-center gap-2">
+          {form.id && form.isPublished && <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
+          {form.id && !embedded && <Button asChild variant="outline" size="sm"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Certificate</Link></Button>}
+          <Button type="submit" disabled={busy} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+        </div>
+        {msg && <p className={`mt-1 px-1 text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
       </div>
     </form></ExtraSaveCtx.Provider>}
   </main>;
