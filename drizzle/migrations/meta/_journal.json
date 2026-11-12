@@ -120,6 +120,13 @@
       "when": 1793183542173,
       "tag": "0016_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794476993240,
+      "tag": "0017_event_payout_ledger",
+      "breakpoints": true
     }
   ]
 }

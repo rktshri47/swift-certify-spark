@@ -9,6 +9,7 @@ import { UpgradeDialog } from "@/components/OrgDialogs";
 import { QuotaBanner } from "@/components/QuotaBanner";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
+import { PayoutPanel } from "@/components/PayoutPanel";
 import { RosterPanel } from "@/components/RosterPanel";
 import { ScanPanel } from "@/components/ScanPanel";
 import { CertificateDesigner } from "@/components/CertificateDesigner";
@@ -88,6 +89,7 @@ function Hub() {
             {s.byCollector.length === 0 ? <Empty /> : <ul className="divide-y text-sm">{s.byCollector.map((c) => <li key={c.key} className="flex justify-between py-2"><span className="break-all">{d.collectors[c.key] ?? "Staff member"}</span><span className="font-semibold">{inr(c.amount)} <span className="font-normal text-muted-foreground">· {c.count}</span></span></li>)}</ul>}
           </Card>
         </>}
+        {(d.event.isPaid || s.collected > 0) && <PayoutPanel eventId={eventId} />}
         <Button onClick={download}><Download />Download full sheet (Excel / CSV)</Button>
       </section>}
       </div>

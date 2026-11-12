@@ -310,6 +310,98 @@ export type Database = {
           },
         ]
       }
+      event_payout_settings: {
+        Row: {
+          event_id: string
+          gateway_fee_percent: number
+          platform_fee_percent: number
+          request_note: string | null
+          requested_at: string | null
+          requested_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          event_id: string
+          gateway_fee_percent?: number
+          platform_fee_percent?: number
+          request_note?: string | null
+          requested_at?: string | null
+          requested_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          event_id?: string
+          gateway_fee_percent?: number
+          platform_fee_percent?: number
+          request_note?: string | null
+          requested_at?: string | null
+          requested_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_payout_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_payouts: {
+        Row: {
+          amount_inr: number
+          created_at: string
+          event_id: string
+          id: string
+          method: string
+          note: string | null
+          organization_id: string
+          paid_on: string
+          recorded_by: string | null
+          utr: string
+        }
+        Insert: {
+          amount_inr: number
+          created_at?: string
+          event_id: string
+          id?: string
+          method?: string
+          note?: string | null
+          organization_id: string
+          paid_on?: string
+          recorded_by?: string | null
+          utr: string
+        }
+        Update: {
+          amount_inr?: number
+          created_at?: string
+          event_id?: string
+          id?: string
+          method?: string
+          note?: string | null
+          organization_id?: string
+          paid_on?: string
+          recorded_by?: string | null
+          utr?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_payouts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_payouts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           allow_spot_payment: boolean
@@ -406,6 +498,47 @@ export type Database = {
             foreignKeyName: "events_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_payout_accounts: {
+        Row: {
+          account_holder: string
+          account_number: string
+          bank_name: string | null
+          ifsc: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+          upi_id: string | null
+        }
+        Insert: {
+          account_holder: string
+          account_number: string
+          bank_name?: string | null
+          ifsc: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+          upi_id?: string | null
+        }
+        Update: {
+          account_holder?: string
+          account_number?: string
+          bank_name?: string | null
+          ifsc?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          upi_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_payout_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
             referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
