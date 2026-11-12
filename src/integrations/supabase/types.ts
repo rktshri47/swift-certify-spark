@@ -313,8 +313,8 @@ export type Database = {
       event_payout_settings: {
         Row: {
           event_id: string
-          gateway_fee_percent: number
-          platform_fee_percent: number
+          gateway_fee_percent: number | null
+          platform_fee_percent: number | null
           request_note: string | null
           requested_at: string | null
           requested_by: string | null
@@ -322,8 +322,8 @@ export type Database = {
         }
         Insert: {
           event_id: string
-          gateway_fee_percent?: number
-          platform_fee_percent?: number
+          gateway_fee_percent?: number | null
+          platform_fee_percent?: number | null
           request_note?: string | null
           requested_at?: string | null
           requested_by?: string | null
@@ -331,8 +331,8 @@ export type Database = {
         }
         Update: {
           event_id?: string
-          gateway_fee_percent?: number
-          platform_fee_percent?: number
+          gateway_fee_percent?: number | null
+          platform_fee_percent?: number | null
           request_note?: string | null
           requested_at?: string | null
           requested_by?: string | null
@@ -856,9 +856,11 @@ export type Database = {
           credit_to_inr_rate: number
           default_enterprise_quota: number
           default_free_tier_monthly_quota: number
+          default_gateway_fee_percent: number
           default_institutional_pro_quota: number
           default_languages: Json
           default_pay_per_event_quota: number
+          default_platform_fee_percent: number
           default_welcome_ai_credits: number
           id: string
           price_institutional_pro_inr: number
@@ -873,9 +875,11 @@ export type Database = {
           credit_to_inr_rate?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
+          default_gateway_fee_percent?: number
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_platform_fee_percent?: number
           default_welcome_ai_credits?: number
           id?: string
           price_institutional_pro_inr?: number
@@ -890,9 +894,11 @@ export type Database = {
           credit_to_inr_rate?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
+          default_gateway_fee_percent?: number
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_platform_fee_percent?: number
           default_welcome_ai_credits?: number
           id?: string
           price_institutional_pro_inr?: number

@@ -1,0 +1,3 @@
+ALTER TABLE public.platform_settings ADD COLUMN IF NOT EXISTS default_gateway_fee_percent numeric NOT NULL DEFAULT 2.36, ADD COLUMN IF NOT EXISTS default_platform_fee_percent numeric NOT NULL DEFAULT 0;
+ALTER TABLE public.event_payout_settings ALTER COLUMN gateway_fee_percent DROP DEFAULT, ALTER COLUMN platform_fee_percent DROP DEFAULT;
+ALTER TABLE public.event_payout_settings ALTER COLUMN gateway_fee_percent DROP NOT NULL, ALTER COLUMN platform_fee_percent DROP NOT NULL;

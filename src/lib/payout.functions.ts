@@ -14,18 +14,20 @@ async function scope(context: any) {
 const mask = (n: string) => n.length <= 4 ? n : "•".repeat(Math.min(8, n.length - 4)) + n.slice(-4);
 
 async function ledgerFor(db: any, eventId: string) {
-  const [{ data: ev }, { data: ps }, { data: st }, { data: entries }] = await Promise.all([
+  const [{ data: ev }, { data: ps }, { data: st }, { data: gl }, { data: entries }] = await Promise.all([
     db.from("events").select("id,title,organization_id,organizations(name)").eq("id", eventId).maybeSingle(),
     db.from("participants").select("amount_paid_inr").eq("event_id", eventId).eq("payment_status", "paid").eq("payment_mode", "online"),
     db.from("event_payout_settings").select("*").eq("event_id", eventId).maybeSingle(),
+    db.from("platform_settings").select("default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle(),
     db.from("event_payouts").select("id,amount_inr,method,utr,paid_on,note,created_at").eq("event_id", eventId).order("paid_on").order("created_at"),
   ]);
   if (!ev) throw new Error("Event not found.");
   const onlineCollected = (ps ?? []).reduce((s: number, p: any) => s + Number(p.amount_paid_inr ?? 0), 0);
-  const gatewayFeePercent = Number(st?.gateway_fee_percent ?? 2.36), platformFeePercent = Number(st?.platform_fee_percent ?? 0);
+  const customFees = st?.gateway_fee_percent != null || st?.platform_fee_percent != null;
+  const gatewayFeePercent = Number(st?.gateway_fee_percent ?? gl?.default_gateway_fee_percent ?? 2.36), platformFeePercent = Number(st?.platform_fee_percent ?? gl?.default_platform_fee_percent ?? 0);
   const list: { id: string; amount: number; method: string; utr: string; paidOn: string; note: string }[] = (entries ?? []).map((e: any) => ({ id: e.id, amount: Number(e.amount_inr), method: e.method, utr: e.utr, paidOn: e.paid_on, note: e.note ?? "" }));
   return { event: { id: ev.id, title: ev.title, organizationId: ev.organization_id, organizationName: ev.organizations?.name ?? "" },
-    onlinePayments: (ps ?? []).length, gatewayFeePercent, platformFeePercent,
+    onlinePayments: (ps ?? []).length, customFees, gatewayFeePercent, platformFeePercent,
     requestedAt: st?.requested_at ?? null, requestNote: st?.request_note ?? "",
     summary: payoutSummary({ onlineCollected, gatewayFeePercent, platformFeePercent, entries: list }), entries: list };
 }
@@ -84,7 +86,7 @@ export const recordPayout = createServerFn({ method: "POST" }).middleware([requi
   });
 
 export const setPayoutFees = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ eventId: z.string().uuid(), gateway: z.number().min(0).max(10), platform: z.number().min(0).max(30) }).parse(i))
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), gateway: z.number().min(0).max(10).nullable(), platform: z.number().min(0).max(30).nullable() }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requireAdmin(context);
     await s.supabaseAdmin.from("event_payout_settings").upsert({ event_id: data.eventId, gateway_fee_percent: data.gateway, platform_fee_percent: data.platform, updated_at: new Date().toISOString() });

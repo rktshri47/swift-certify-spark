@@ -58,7 +58,7 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
           <tbody className="divide-y">{d.entries.map((e, i) => <tr key={e.id}><td className="py-1.5">{i + 1}</td><td>{new Date(e.paidOn).toLocaleDateString("en-IN")}</td><td>{e.method.toUpperCase()}</td><td className="break-all">{e.utr}{e.note && <span className="block text-xs text-muted-foreground">{e.note}</span>}</td><td className="text-right font-medium">{inr(e.amount)}</td></tr>)}</tbody></table></div>}
     </div>
 
-    {d.isPlatformAdmin && <AdminTools eventId={eventId} balance={s.balance} gateway={d.gatewayFeePercent} platform={d.platformFeePercent} requestedAt={d.requestedAt} onDone={refresh} />}
+    {d.isPlatformAdmin && <AdminTools eventId={eventId} balance={s.balance} gateway={d.gatewayFeePercent} platform={d.platformFeePercent} custom={d.customFees} requestedAt={d.requestedAt} onDone={refresh} />}
   </section>;
 }
 
@@ -87,7 +87,7 @@ function Bank({ d, onSaved }: { d: any; onSaved: () => void }) {
   </form>;
 }
 
-function AdminTools({ eventId, balance, gateway, platform, requestedAt, onDone }: { eventId: string; balance: number; gateway: number; platform: number; requestedAt: string | null; onDone: () => void }) {
+function AdminTools({ eventId, balance, gateway, platform, requestedAt, onDone, custom }: { custom: boolean; eventId: string; balance: number; gateway: number; platform: number; requestedAt: string | null; onDone: () => void }) {
   const rec = useServerFn(recordPayout), fees = useServerFn(setPayoutFees);
   const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({ amount: "", method: "neft", utr: "", paidOn: today, note: "" });
@@ -108,6 +108,8 @@ function AdminTools({ eventId, balance, gateway, platform, requestedAt, onDone }
       <label>Payment charges %<Input className="w-24" type="number" step="0.01" value={g.gateway} onChange={(e) => setG({ ...g, gateway: e.target.value })} /></label>
       <label>Service fee %<Input className="w-24" type="number" step="0.01" value={g.platform} onChange={(e) => setG({ ...g, platform: e.target.value })} /></label>
       <Button size="sm" variant="outline" type="submit">Update charges</Button>
+      {custom ? <Button size="sm" variant="ghost" type="button" onClick={async () => { try { await fees({ data: { eventId, gateway: null, platform: null } }); toast.success("Using platform default charges."); onDone(); } catch (x) { err(x); } }}>Use platform default</Button>
+        : <span className="text-xs text-muted-foreground">Using platform default (change in Settings)</span>}
     </form>
   </div>;
 }
