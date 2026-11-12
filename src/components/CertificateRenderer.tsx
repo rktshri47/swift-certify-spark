@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, ImageDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
-import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
+import { certificateName, defaultLayout, designForRole, FONT_CHOICES, presetFromRef, type CertificateTemplate } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
@@ -22,7 +22,8 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, si
 }
 
 /** Draws one certificate at print quality onto the given canvas. Shared by preview and batch printing. */
-export async function drawCertificate(canvas: HTMLCanvasElement, participant: Participant, template?: CertificateTemplate | null) {
+export async function drawCertificate(canvas: HTMLCanvasElement, participant: Participant, baseTemplate?: CertificateTemplate | null) {
+  const template = baseTemplate ? designForRole(baseTemplate, participant.role) : baseTemplate;
   const portrait = template?.orientation === "portrait";
   const layout = template?.layout ?? defaultLayout;
   await document.fonts.ready;

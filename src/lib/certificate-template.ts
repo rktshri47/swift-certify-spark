@@ -32,6 +32,13 @@ export const logoSchema = z.object({
 });
 export type LogoItem = z.infer<typeof logoSchema>;
 
+/** A role's own background (preset or upload) and optional title; everything else follows the main design. */
+export const roleDesignSchema = z.object({
+  backgroundUrl: z.string().max(500).nullable(),
+  heading: z.string().max(80).optional(),
+});
+export type RoleDesign = z.infer<typeof roleDesignSchema>;
+
 export const layoutSchema = z.object({
   name: z.object({ ...point, size: z.number().min(16).max(120), color, font: fontKey.optional() }),
   secondary: z.object({ ...point, size: z.number().min(10).max(60), color, text: z.string().max(400), font: fontKey.optional() }),
@@ -57,6 +64,8 @@ export const layoutSchema = z.object({
   /** Final design is locked: no edits until unlocked. */
   locked: z.boolean().optional(),
   include: z.object({ event: z.boolean(), date: z.boolean(), venue: z.boolean(), organization: z.boolean(), partners: z.boolean() }).optional(),
+  /** Own look per certificate role (e.g. gold design for winners). Roles not listed use the main design. */
+  roleDesigns: z.record(z.string().max(30), roleDesignSchema).refine((r) => Object.keys(r).length <= 12).optional(),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";
 export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {
@@ -106,3 +115,14 @@ export const PRESET_THEMES: PresetTheme[] = [
 export const PRESET_PREFIX = "preset:";
 export const presetFromRef = (ref: string | null | undefined) =>
   ref && ref.startsWith(PRESET_PREFIX) ? PRESET_THEMES.find((p) => p.id === ref.slice(PRESET_PREFIX.length)) ?? null : null;
+
+/** The template as one role sees it: its own background/title if set, the main design otherwise. */
+export function designForRole(t: CertificateTemplate, role: string | null | undefined): CertificateTemplate {
+  const d = role ? t.layout.roleDesigns?.[role] : undefined;
+  if (!d || (!d.backgroundUrl && !d.heading?.trim())) return t;
+  const p = presetFromRef(d.backgroundUrl);
+  const layout = { ...t.layout, heading: d.heading?.trim() ? d.heading : t.layout.heading };
+  // A preset brings its own ink, so the name stays readable on it.
+  if (p) { layout.name = { ...layout.name, color: p.ink, font: p.nameFont }; layout.secondary = { ...layout.secondary, color: p.muted, font: p.bodyFont }; }
+  return { ...t, backgroundUrl: d.backgroundUrl ?? t.backgroundUrl, layout };
+}

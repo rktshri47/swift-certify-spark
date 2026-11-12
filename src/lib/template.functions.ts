@@ -45,7 +45,7 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const orgLogo = (org?.logo_url ?? null) as string | null;
     const signatories = readSignatories((org as any)?.signatories);
     const { signRefs } = await import("./template-assets.server");
-    const signed = await signRefs(supabaseAdmin, [...signatories.map((s) => s.imageUrl), row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
+    const signed = await signRefs(supabaseAdmin, [...signatories.map((s) => s.imageUrl), row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl), ...Object.values(layout.roleDesigns ?? {}).map((d) => d.backgroundUrl)]);
     const seen = new Set<string>();
     const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
@@ -76,7 +76,7 @@ export const copyEventTemplate = createServerFn({ method: "POST" })
     if (!row) return { ok: false as const, message: "That event has no saved design yet." };
     const layout = parseLayout(row.canvas_schema);
     const { signRefs } = await import("./template-assets.server");
-    const signed = await signRefs(source.supabaseAdmin, [row.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl)]);
+    const signed = await signRefs(source.supabaseAdmin, [row.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), ...Object.values(layout.roleDesigns ?? {}).map((d) => d.backgroundUrl)]);
     return { ok: true as const, signed, layout, backgroundUrl: row.background_image_url as string | null, orientation: (row.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait" };
   });
 

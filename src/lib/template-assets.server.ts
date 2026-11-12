@@ -15,7 +15,9 @@ export async function signRefs(admin: any, refs: (string | null | undefined)[]) 
 
 export async function resolveTemplate(admin: any, t: CertificateTemplate): Promise<CertificateTemplate> {
   const logos = t.layout.logos ?? [];
-  const map = await signRefs(admin, [t.backgroundUrl, ...t.layout.signatures.map((s) => s.imageUrl), ...logos.map((l) => l.imageUrl)]);
+  const roles = Object.entries(t.layout.roleDesigns ?? {});
+  const map = await signRefs(admin, [t.backgroundUrl, ...t.layout.signatures.map((s) => s.imageUrl), ...logos.map((l) => l.imageUrl), ...roles.map(([, d]) => d.backgroundUrl)]);
   const r = (v: string | null) => (v && v.startsWith(ASSET_PREFIX) ? map[v] ?? null : v);
-  return { ...t, backgroundUrl: r(t.backgroundUrl), layout: { ...t.layout, signatures: t.layout.signatures.map((s) => ({ ...s, imageUrl: r(s.imageUrl) })), logos: logos.map((l) => ({ ...l, imageUrl: r(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) } };
+  const roleDesigns = Object.fromEntries(roles.map(([k, d]) => [k, { ...d, backgroundUrl: r(d.backgroundUrl) }]));
+  return { ...t, backgroundUrl: r(t.backgroundUrl), layout: { ...t.layout, roleDesigns, signatures: t.layout.signatures.map((s) => ({ ...s, imageUrl: r(s.imageUrl) })), logos: logos.map((l) => ({ ...l, imageUrl: r(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) } };
 }

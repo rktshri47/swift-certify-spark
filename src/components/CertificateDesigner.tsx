@@ -14,13 +14,14 @@ import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { AiWriter } from "@/components/AiWriter";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
-import { aiCompleteCertificate } from "@/lib/template.functions";
+import { aiCertificateBackground, aiCompleteCertificate } from "@/lib/template.functions";
+import { PARTICIPANT_ROLES } from "@/lib/participant-roles";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
-import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type RoleDesign, type TemplateLayout } from "@/lib/certificate-template";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -86,6 +87,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [pendingSig, setPendingSig] = useState<{ file: File; index: number } | null>(null);
+  const [previewRole, setPreviewRole] = useState<string>("participant");
+  const [lastUpload, setLastUpload] = useState<File | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const runClean = useServerFn(aiCertificateBackground);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
@@ -103,7 +108,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const resolve = (v: string | null) => (v && v.startsWith("asset:") ? signed[v] ?? null : v);
   const previewTemplate = useMemo(() => ({
     orientation, backgroundUrl: resolve(background),
-    layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })), logos: (layout.logos ?? []).map((l) => ({ ...l, imageUrl: resolve(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) },
+    layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })), logos: (layout.logos ?? []).map((l) => ({ ...l, imageUrl: resolve(l.imageUrl) ?? "" })).filter((l) => l.imageUrl),
+      roleDesigns: Object.fromEntries(Object.entries(layout.roleDesigns ?? {}).map(([k, d]) => [k, { ...d, backgroundUrl: resolve(d.backgroundUrl) }])) },
   }), [orientation, background, layout, signed]);
 
   async function uploadImage(file: File, kind: "background" | "signature" | "logo", sigIndex?: number) {
@@ -114,7 +120,6 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await upload({ data: { eventId, kind, contentType: file.type as "image/png", base64: await fileToBase64(file) } });
       if (!r.ok) { setMsg(r.message); return null; }
       setSigned((m) => ({ ...m, [r.ref]: r.url }));
-      if (kind === "background") setBackground(r.ref);
       if (kind === "signature") setLayout((l) => ({ ...l, signatures: l.signatures.map((s, j) => (j === sigIndex ? { ...s, imageUrl: r.ref } : s)) }));
       return r.ref;
     } catch { setMsg("The picture could not be uploaded."); return null; } finally { setBusy(false); }
@@ -152,13 +157,34 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     } catch { setMsg("The design could not be copied."); } finally { setBusy(false); }
   }
 
-  async function uploadBackground(file: File) {
-    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-      setMsg("Reading PDF…");
-      try { const { pdfFirstPageToImage } = await import("@/lib/pdf-to-image"); file = await pdfFirstPageToImage(file); }
-      catch { setMsg("Could not read this PDF. Please export it as PNG or JPG."); return; }
-    }
-    const ref = await uploadImage(file, "background"); if (ref) setBackground(ref);
+  // PDFs (e.g. Canva "PDF Print") become an image; big exports are shrunk to fit the 3 MB limit instead of being refused.
+  async function uploadBackground(file: File, onRef: (ref: string) => void = setBackground) {
+    try {
+      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) { setMsg("Reading PDF…"); const { pdfFirstPageToImage } = await import("@/lib/pdf-to-image"); file = await pdfFirstPageToImage(file); }
+      const { fitUnderLimit } = await import("@/lib/photo-shrink"); file = await fitUnderLimit(file);
+    } catch { setMsg("Could not read this file. Please export it as PNG or JPG."); return; }
+    const ref = await uploadImage(file, "background"); if (!ref) return;
+    onRef(ref); setLastUpload(onRef === setBackground ? file : null);
+  }
+
+  async function cleanLastUpload() {
+    if (!lastUpload) return;
+    setCleaning(true); setMsg("");
+    try {
+      const r = await runClean({ data: { eventId, mode: "clean", orientation, prompt: "", contentType: lastUpload.type as "image/png", base64: await fileToBase64(lastUpload) } });
+      if (!r.ok) return setMsg(r.message);
+      setSigned((m) => ({ ...m, [r.ref]: r.url })); setBackground(r.ref); setLastUpload(null);
+      setMsg(`Old names and signatures removed. ${r.cost} credits used, ${r.balance} left.`);
+    } catch { setMsg("The AI tool could not finish. No credits were taken."); } finally { setCleaning(false); }
+  }
+
+  function setRoleDesign(role: string, patch: Partial<RoleDesign>) {
+    setLayout((l) => {
+      const all = { ...(l.roleDesigns ?? {}) };
+      const next: RoleDesign = { backgroundUrl: null, ...all[role], ...patch };
+      if (!next.backgroundUrl && !next.heading?.trim()) delete all[role]; else all[role] = next;
+      return { ...l, roleDesigns: all };
+    });
   }
   const runComplete = useServerFn(aiCompleteCertificate);
   const [aiBusy, setAiBusy] = useState(false);
@@ -294,7 +320,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   function centerSelected() { const it = dragItems.find((d) => d.key === target); if (it) moveItem(it.key, 0.5, it.y); }
   const setLogo = (i: number, p: Partial<LogoItem>) => setLayout((l) => ({ ...l, logos: (l.logos ?? []).map((g, j) => (j === i ? { ...g, ...p } : g)) }));
 
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) };
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64),
+    role: previewRole, roleDetail: previewRole === "winner" ? "1st Prize in Debate" : previewRole === "presenter" ? "AI in Rural Healthcare" : null };
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
@@ -344,15 +371,38 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               </TabsContent>
               <TabsContent value="upload" className="space-y-2">
                 <label className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBackground(f); e.target.value = ""; }} /></label>
-                <p className="text-xs text-muted-foreground">PNG, JPG or PDF (first page is used). Best size: 3508 × 2480 px (wide) or 2480 × 3508 (tall), under 3 MB.</p>
+                <p className="text-xs text-muted-foreground">PNG, JPG or PDF (first page is used). Large files are shrunk automatically.</p>
+                {lastUpload && <Button size="sm" variant="secondary" className="w-full" disabled={cleaning} onClick={() => void cleanLastUpload()}>{cleaning ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{cleaning ? "Cleaning… (about 20 seconds)" : "Old names or signatures on it? Clean with AI · 5 credits"}</Button>}
+                <details className="rounded-md border p-2 text-xs text-muted-foreground"><summary className="cursor-pointer font-semibold text-foreground">Made it in Canva?</summary>
+                  <ol className="mt-2 list-decimal space-y-1 pl-4"><li>Use an A4 design and delete the sample name, date and signatures (or leave them and use AI clean).</li><li>Share → Download → choose <b>PNG</b> or <b>PDF Print</b>.</li><li>Upload the file here. We place names, QR code and signatures on top.</li></ol></details>
                 {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
               </TabsContent>
-              <TabsContent value="ai">
+              <TabsContent value="ai" className="space-y-4">
+                <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3"><p className="text-sm font-semibold">Design it for me</p>
+                  <p className="text-xs text-muted-foreground">AI reads your event, title, logos and signatures, paints a matching background and picks colours and fonts.</p>
+                  <Button className="w-full" disabled={aiBusy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{aiBusy ? "Designing… (about 30 seconds)" : "Design the whole certificate · 5 credits"}</Button></div>
                 <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
                   suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme. Keep the centre empty for the name and this line: "${layout.secondary.text.slice(0, 160)}". Leave room at the top for ${(layout.logos ?? []).length || 1} logo(s) and at the bottom for ${layout.signatures.length || 1} signature(s). No text in the image.`}
                   onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
               </TabsContent>
             </Tabs>
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm font-semibold">Different look per role</p>
+              <p className="text-xs text-muted-foreground">Optional. Give winners, speakers or guests their own design and title. Everyone else gets the main design.</p>
+              <Select value={previewRole} onValueChange={setPreviewRole}><SelectTrigger className="h-9" aria-label="Preview as role"><SelectValue /></SelectTrigger>
+                <SelectContent>{PARTICIPANT_ROLES.map((r) => <SelectItem key={r.id} value={r.id}>{r.id === "participant" ? "Participant (main design)" : `${r.label}${layout.roleDesigns?.[r.id] ? " · own design" : ""}`}</SelectItem>)}</SelectContent></Select>
+              {previewRole !== "participant" && (() => { const d = layout.roleDesigns?.[previewRole]; const bg = d?.backgroundUrl ?? null; return <>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button type="button" onClick={() => setRoleDesign(previewRole, { backgroundUrl: null })} className={`rounded-md border p-1.5 text-[10px] ${!bg ? "border-primary ring-2 ring-primary" : "hover:border-primary/60"}`}>Same as main</button>
+                  {PRESET_THEMES.map((p) => <button key={p.id} type="button" title={p.label} aria-label={p.label} onClick={() => setRoleDesign(previewRole, { backgroundUrl: PRESET_PREFIX + p.id })}
+                    className={`h-10 rounded-sm border-4 ${bg === PRESET_PREFIX + p.id ? "ring-2 ring-primary ring-offset-1" : ""}`} style={{ background: `linear-gradient(135deg, ${p.paper[0]}, ${p.paper[1]})`, borderColor: p.frame }} />)}
+                </div>
+                <label className={`flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-2 text-xs ${bg && !bg.startsWith(PRESET_PREFIX) ? "border-primary" : ""}`}><Upload className="size-4" />{bg && !bg.startsWith(PRESET_PREFIX) ? "Own picture uploaded · replace" : "Upload a design for this role"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; const role = previewRole; if (f) void uploadBackground(f, (ref) => setRoleDesign(role, { backgroundUrl: ref })); }} /></label>
+                <div className="space-y-1.5"><Label htmlFor="role-head">Title for this role</Label>
+                  <Input id="role-head" maxLength={80} placeholder={layout.heading || "Same title as the main design"} value={d?.heading ?? ""} onChange={(e) => setRoleDesign(previewRole, { heading: e.target.value })} /></div>
+              </>; })()}
+            </div>
           </>}
 
           {step === 0 && <>
