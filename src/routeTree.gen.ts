@@ -33,7 +33,6 @@ import { Route as AuthenticatedAdminCertificatesRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminEventsRouteImport } from './routes/_authenticated/admin/events'
 import { Route as AuthenticatedAdminMyEventsRouteImport } from './routes/_authenticated/admin/my-events'
 import { Route as AuthenticatedAdminOrganizationsRouteImport } from './routes/_authenticated/admin/organizations'
-import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin/reports'
 import { Route as AuthenticatedAdminRosterRouteImport } from './routes/_authenticated/admin/roster'
 import { Route as AuthenticatedAdminScanRouteImport } from './routes/_authenticated/admin/scan'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
@@ -168,12 +167,6 @@ const AuthenticatedAdminOrganizationsRoute =
     path: '/organizations',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedAdminReportsRoute =
-  AuthenticatedAdminReportsRouteImport.update({
-    id: '/reports',
-    path: '/reports',
-    getParentRoute: () => AuthenticatedAdminRouteRoute,
-  } as any)
 const AuthenticatedAdminRosterRoute =
   AuthenticatedAdminRosterRouteImport.update({
     id: '/roster',
@@ -252,7 +245,6 @@ export interface FileRoutesByFullPath {
   '/admin/events': typeof AuthenticatedAdminEventsRoute
   '/admin/my-events': typeof AuthenticatedAdminMyEventsRoute
   '/admin/organizations': typeof AuthenticatedAdminOrganizationsRoute
-  '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/admin/scan': typeof AuthenticatedAdminScanRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -287,7 +279,6 @@ export interface FileRoutesByTo {
   '/admin/events': typeof AuthenticatedAdminEventsRoute
   '/admin/my-events': typeof AuthenticatedAdminMyEventsRoute
   '/admin/organizations': typeof AuthenticatedAdminOrganizationsRoute
-  '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/admin/scan': typeof AuthenticatedAdminScanRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -325,7 +316,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/events': typeof AuthenticatedAdminEventsRoute
   '/_authenticated/admin/my-events': typeof AuthenticatedAdminMyEventsRoute
   '/_authenticated/admin/organizations': typeof AuthenticatedAdminOrganizationsRoute
-  '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/roster': typeof AuthenticatedAdminRosterRoute
   '/_authenticated/admin/scan': typeof AuthenticatedAdminScanRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -363,7 +353,6 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/my-events'
     | '/admin/organizations'
-    | '/admin/reports'
     | '/admin/roster'
     | '/admin/scan'
     | '/admin/settings'
@@ -398,7 +387,6 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/my-events'
     | '/admin/organizations'
-    | '/admin/reports'
     | '/admin/roster'
     | '/admin/scan'
     | '/admin/settings'
@@ -435,7 +423,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/events'
     | '/_authenticated/admin/my-events'
     | '/_authenticated/admin/organizations'
-    | '/_authenticated/admin/reports'
     | '/_authenticated/admin/roster'
     | '/_authenticated/admin/scan'
     | '/_authenticated/admin/settings'
@@ -641,13 +628,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminOrganizationsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/admin/reports': {
-      id: '/_authenticated/admin/reports'
-      path: '/reports'
-      fullPath: '/admin/reports'
-      preLoaderRoute: typeof AuthenticatedAdminReportsRouteImport
-      parentRoute: typeof AuthenticatedAdminRouteRoute
-    }
     '/_authenticated/admin/roster': {
       id: '/_authenticated/admin/roster'
       path: '/roster'
@@ -726,7 +706,6 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminEventsRoute: typeof AuthenticatedAdminEventsRoute
   AuthenticatedAdminMyEventsRoute: typeof AuthenticatedAdminMyEventsRoute
   AuthenticatedAdminOrganizationsRoute: typeof AuthenticatedAdminOrganizationsRoute
-  AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminRosterRoute: typeof AuthenticatedAdminRosterRoute
   AuthenticatedAdminScanRoute: typeof AuthenticatedAdminScanRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
@@ -743,7 +722,6 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminEventsRoute: AuthenticatedAdminEventsRoute,
     AuthenticatedAdminMyEventsRoute: AuthenticatedAdminMyEventsRoute,
     AuthenticatedAdminOrganizationsRoute: AuthenticatedAdminOrganizationsRoute,
-    AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
     AuthenticatedAdminRosterRoute: AuthenticatedAdminRosterRoute,
     AuthenticatedAdminScanRoute: AuthenticatedAdminScanRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,

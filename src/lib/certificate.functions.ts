@@ -2,7 +2,6 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { CertificateTemplate } from "./certificate-template";
-import { attendedMinutes } from "./attendance-status";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -15,8 +14,6 @@ export type IssuedCertificate = {
   certificateId: string; nameEnglish: string; nameLocal: string | null;
   eventTitle: string; organizationName: string; hash: string; issuedAt: string;
   role?: string; roleDetail?: string | null; poweredBy?: boolean;
-  /** Minutes between entry and exit scans; printed on the certificate, not part of the hash. */
-  minutes?: number | null;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -153,7 +150,7 @@ const FEE_MSG = "Your registration fee is pending. Please pay the organizer to u
 
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,participant_role,role_detail,certificate_enabled,payment_status,checkin_status,checkin_timestamp,checkout_timestamp,events!inner(title,organizations!inner(name,tier))")
+      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,organizations!inner(name,tier))")
       .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
     if (p.data.payment_status === "pending") return { ok: false, message: FEE_MSG };
@@ -192,7 +189,6 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.events.organizations.name, hash, issuedAt,
       role: p.data.participant_role, roleDetail: p.data.role_detail, poweredBy: p.data.events.organizations.tier === "free_community",
-      minutes: p.data.checkin_status ? attendedMinutes(p.data.checkin_timestamp, p.data.checkout_timestamp) : null,
     }, template };
 }
 

@@ -40,15 +40,10 @@ export type CertificateVerification = {
   eventTitle: string;
   eventDate: string;
   organizationName: string;
-  /** Issuer passed CerGeMA's institution check (organizations.is_verified). */
-  organizationVerified: boolean;
-  /** HQ the issuing branch belongs to, if any. */
-  parentOrganizationName: string | null;
   certificateHash: string;
   issuedAt: string;
   checkinStatus: boolean;
   checkinTimestamp: string | null;
-  checkoutTimestamp: string | null;
   role: string;
   roleDetail: string | null;
   template: CertificateTemplate | null;

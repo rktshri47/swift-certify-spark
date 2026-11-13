@@ -1,15 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, LogIn, LogOut, RefreshCw, XCircle, IndianRupee } from "lucide-react";
+import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { roleLabel } from "@/lib/participant-roles";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { SpotRegistration } from "@/components/SpotRegistration";
-import { collectFeeAndCheckIn, getScanRoster, getStaffEvents, syncCheckins, syncCheckouts } from "@/lib/staff-data.functions";
+import { collectFeeAndCheckIn, getScanRoster, getStaffEvents, syncCheckins } from "@/lib/staff-data.functions";
 import {
-  applyCheckoutResults, applySyncResults, getCachedEvent, markFeeCollected, normalizeBadgeToken, pendingCheckins, pendingCheckouts, precacheEventRoster,
-  processGateCheckin, processGateCheckout, rosterStats, unsyncedCount, type CachedEvent,
+  applySyncResults, getCachedEvent, markFeeCollected, normalizeBadgeToken, pendingCheckins, precacheEventRoster,
+  processGateCheckin, rosterStats, unsyncedCount, type CachedEvent,
 } from "@/lib/offlineScanner";
 
 type Result = { success: boolean; kind: "ok" | "duplicate" | "invalid" | "fee_due"; message: string; person?: { feeDue?: number; feeCategory?: string | undefined; name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string; photoUrl?: string | undefined } };
@@ -39,9 +39,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
   const [eventId, setEventId] = useState(fixedId ?? "");
   useEffect(() => { if (fixedId) setEventId(fixedId); }, [fixedId]);
   const [cached, setCached] = useState<CachedEvent | undefined>();
-  const [stats, setStats] = useState({ total: 0, checkedIn: 0, checkedOut: 0 });
-  // Exit scans record when people leave so certificates can show hours attended.
-  const [direction, setDirection] = useState<"in" | "out">("in");
+  const [stats, setStats] = useState({ total: 0, checkedIn: 0 });
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState<"" | "download" | "sync">("");
@@ -65,27 +63,15 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
   const sync = useCallback(async () => {
     if (!eventId || syncing.current || !navigator.onLine) return;
     const items = await pendingCheckins(eventId);
-    const exits = await pendingCheckouts(eventId);
-    if (!items.length && !exits.length) return;
+    if (!items.length) return;
     syncing.current = true; setBusy("sync");
     try {
-      const notes: string[] = [];
-      // Entries first: the server accepts an exit only for someone it already has as checked in.
-      if (items.length) {
-        const { results } = await syncCheckins({ data: { eventId, checkins: items.map((p) => ({ certificateId: p.certificateId, checkedInAt: p.checkedInAt ?? new Date().toISOString() })) } });
-        await applySyncResults(results);
-        const dup = results.filter((r) => r.status === "duplicate").length;
-        const unknown = results.filter((r) => r.status === "unknown").length;
-        notes.push(`Synced ${results.length - dup - unknown} check-in(s).${dup ? ` ${dup} were already checked in on another device.` : ""}${unknown ? ` ${unknown} badge(s) were not found.` : ""}`);
-      }
-      const outs = exits.filter((p) => p.checkedOutAt);
-      if (outs.length) {
-        const { results } = await syncCheckouts({ data: { eventId, checkouts: outs.map((p) => ({ certificateId: p.certificateId, checkedOutAt: p.checkedOutAt! })) } });
-        await applyCheckoutResults(results);
-        notes.push(`Synced ${results.filter((r) => r.status === "accepted").length} exit scan(s).`);
-      }
-      setNote(notes.join(" "));
-    } catch { setNote("Sync failed. Scans are saved on this device and will retry."); }
+      const { results } = await syncCheckins({ data: { eventId, checkins: items.map((p) => ({ certificateId: p.certificateId, checkedInAt: p.checkedInAt ?? new Date().toISOString() })) } });
+      await applySyncResults(results);
+      const dup = results.filter((r) => r.status === "duplicate").length;
+      const unknown = results.filter((r) => r.status === "unknown").length;
+      setNote(`Synced ${results.length - dup - unknown} check-in(s).${dup ? ` ${dup} were already checked in on another device.` : ""}${unknown ? ` ${unknown} badge(s) were not found.` : ""}`);
+    } catch { setNote("Sync failed. Check-ins are saved on this device and will retry."); }
     finally { syncing.current = false; setBusy(""); await refresh(); }
   }, [eventId, refresh]);
 
@@ -131,7 +117,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
   }
   const check = useCallback(async (value: string) => {
     if (!eventId || !value.trim()) return;
-    const response = direction === "out" ? await processGateCheckout(eventId, value) : await processGateCheckin(eventId, value);
+    const response = await processGateCheckin(eventId, value);
     setResult(response);
     playTone(response.success);
     if (navigator.vibrate) navigator.vibrate(response.success ? 80 : [60, 60, 60]);
@@ -140,7 +126,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
     if (response.kind !== "fee_due") clearTimer.current = window.setTimeout(() => setResult(null), response.success ? 3000 : 5000);
     await refresh();
     if (response.success) void sync();
-  }, [eventId, direction, refresh, sync]);
+  }, [eventId, refresh, sync]);
 
   // Camera scanning: native BarcodeDetector when available, jsQR fallback otherwise.
   useEffect(() => {
@@ -188,12 +174,8 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
   return <div className={embedded ? "max-w-2xl" : "mx-auto max-w-2xl p-4 pb-24 md:p-8"}>
     <div className="flex items-start justify-between gap-4">{embedded ? <p className="text-sm font-semibold">Gate check-in</p> : <div><p className="text-sm font-semibold uppercase text-primary">Gate check-in</p><h1 className="mt-1 font-display text-4xl font-semibold">Badge scanner</h1></div>}<span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-primary/10 text-primary" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
     {!embedded && <div className="mt-6">{eventsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading events…</p> : events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">No events are assigned to you.</p>}</div>}
-    {eventId && <section className="mt-4 rounded-md border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in{stats.checkedOut ? ` · ${stats.checkedOut} left` : ""}</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
-    {eventId && direction === "in" && <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} />}
-    {eventId && <div role="radiogroup" aria-label="Scan direction" className="mt-4 grid grid-cols-2 gap-1 rounded-md border bg-muted p-1">
-      {(["in", "out"] as const).map((d) => <button key={d} type="button" role="radio" aria-checked={direction === d} onClick={() => { setDirection(d); setResult(null); }} className={`flex h-11 items-center justify-center gap-2 rounded-sm text-sm font-semibold transition-colors ${direction === d ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{d === "in" ? <><LogIn className="size-4" />Entry</> : <><LogOut className="size-4" />Exit</>}</button>)}
-    </div>}
-    {direction === "out" && <p className="mt-2 text-xs text-muted-foreground">Scan badges as people leave. Their certificate will show the hours between entry and exit.</p>}
+    {eventId && <section className="mt-4 rounded-md border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
+    {eventId && <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} />}
     <div className="relative mt-4 grid aspect-square max-h-[420px] w-full place-items-center overflow-hidden rounded-md bg-foreground text-background">
       <video ref={videoRef} playsInline muted className={`absolute inset-0 size-full object-cover ${cameraOn ? "" : "hidden"}`} />
       {cameraOn ? <div className="pointer-events-none relative size-3/5 rounded-md border-4 border-background/80" /> : <div className="px-6 text-center"><Camera className="mx-auto size-14 opacity-70" /><p className="mt-3 text-sm text-background/70">{cameraError || "Point the camera at the attendee's badge QR code."}</p></div>}
@@ -220,7 +202,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
       </div>}
       {!result.person && <p className="mt-2 text-sm">Ask the attendee to show the pass from their registration, or check their name in the roster.</p>}
     </div>}
-    <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} scan{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
+    <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} check-in{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
     {note && <p className="mt-2 rounded-md bg-muted p-3 text-sm">{note}</p>}
   </div>;
 }

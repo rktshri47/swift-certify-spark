@@ -1,5 +1,4 @@
 /** Ready-made certificate sentences per language. Text the organizer types is never translated. */
-import { formatDuration } from "./attendance-status";
 export type PhraseSet = {
   heading: string;
   inAssociation: (names: string) => string;
@@ -7,8 +6,6 @@ export type PhraseSet = {
   heldOn: (date: string) => string;
   at: (venue: string) => string;
   dateRange: (a: string, b: string) => string;
-  /** Line printed under the body when entry and exit were both scanned. */
-  hoursAttended: (minutes: number) => string;
   role: (role: string | null | undefined, d: string | undefined, event: string) => string | null;
 };
 
@@ -19,7 +16,6 @@ const en: PhraseSet = {
   heldOn: (d) => `held on ${d}`,
   at: (v) => `at ${v}`,
   dateRange: (a, b) => `${a} to ${b}`,
-  hoursAttended: (m) => `Verified attendance: ${formatDuration(m)}`,
   role: (role, d, event) => {
     switch (role) {
       case "presenter": return d ? `for presenting the paper titled "${d}" in ${event}` : `for presenting a paper in ${event}`;
@@ -42,7 +38,6 @@ const hi: PhraseSet = {
   heldOn: (d) => `दिनांक ${d}`,
   at: (v) => `स्थान: ${v}`,
   dateRange: (a, b) => `${a} से ${b} तक`,
-  hoursAttended: (m) => `सत्यापित उपस्थिति: ${[Math.floor(m / 60) ? `${Math.floor(m / 60)} घंटे` : "", m % 60 ? `${m % 60} मिनट` : ""].filter(Boolean).join(" ")}`,
   role: (role, d, event) => {
     switch (role) {
       case "presenter": return d ? `को ${event} में "${d}" शीर्षक शोध-पत्र प्रस्तुत करने हेतु` : `को ${event} में शोध-पत्र प्रस्तुत करने हेतु`;

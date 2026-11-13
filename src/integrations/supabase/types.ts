@@ -421,8 +421,6 @@ export type Database = {
           logo_url: string | null
           low_balance_notified_at: string | null
           name: string
-
-          parent_organization_id: string | null
           preferred_languages: Json | null
           primary_email: string
           primary_mobile: string
@@ -442,8 +440,6 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name: string
-
-          parent_organization_id?: string | null
           preferred_languages?: Json | null
           primary_email: string
           primary_mobile: string
@@ -463,8 +459,6 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name?: string
-
-          parent_organization_id?: string | null
           preferred_languages?: Json | null
           primary_email?: string
           primary_mobile?: string
@@ -542,10 +536,6 @@ export type Database = {
           checkin_operator_id: string | null
           checkin_status: boolean
           checkin_timestamp: string | null
-
-          checkout_operator_id: string | null
-
-          checkout_timestamp: string | null
           created_at: string
           designation_or_grade: string | null
           email: string
@@ -584,10 +574,6 @@ export type Database = {
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
-
-          checkout_operator_id?: string | null
-
-          checkout_timestamp?: string | null
           created_at?: string
           designation_or_grade?: string | null
           email: string
@@ -626,10 +612,6 @@ export type Database = {
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
-
-          checkout_operator_id?: string | null
-
-          checkout_timestamp?: string | null
           created_at?: string
           designation_or_grade?: string | null
           email?: string
