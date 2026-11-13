@@ -121,10 +121,10 @@ export const sendStaffOtp = createServerFn({ method: "POST" })
       otp_digest: digestCode(code, challengeId, context.userId, pepper),
       expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString(),
       email_dispatched: true,
-      mobile_dispatched: true,
+      mobile_dispatched: smsOk,
     });
     if (error) return { ok: false as const, message: "The verification code could not be activated. Please request another." };
-    return { ok: true as const, challengeId, expiresInSeconds: CODE_TTL_MS / 1000 };
+    return { ok: true as const, challengeId, smsSent: smsOk, expiresInSeconds: CODE_TTL_MS / 1000 };
   });
 
 export const verifyStaffOtp = createServerFn({ method: "POST" })
