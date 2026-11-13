@@ -68,11 +68,11 @@ export const getEnterprisePrefill = createServerFn({ method: "GET" })
     if (orgId) { const { data } = await sb.from("organizations").select("name, primary_mobile").eq("id", orgId).maybeSingle(); org = data; }
     const str = (v: unknown) => (typeof v === "string" ? v : "");
     return {
-      name: str(meta.full_name) || str(meta.name),
+      name: str(meta["full_name"]) || str(meta["name"]),
       email: user?.email ?? "",
-      mobile: contact?.mobile_number || user?.phone || str(meta.mobile) || org?.primary_mobile || "",
+      mobile: contact?.mobile_number || user?.phone || str(meta["mobile"]) || org?.primary_mobile || "",
       institution: org?.name ?? "",
-      city: str(meta.city),
+      city: str(meta["city"]),
     };
   });
 
