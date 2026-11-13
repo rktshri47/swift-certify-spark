@@ -1,3 +1,4 @@
+export type CommitteeGroup = { group: string; names: string };
 import type { CertificateTemplate } from "./certificate-template";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
@@ -11,7 +12,7 @@ export type EventContent = {
   schedule?: ScheduleItem[];
   show_downloads?: boolean;
   video_teaser_url?: string;
-  committee?: Speaker[];
+  committee?: CommitteeGroup[];
   early_fee_inr?: number | null;
 };
 

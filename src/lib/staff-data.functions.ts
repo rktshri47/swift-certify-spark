@@ -500,7 +500,7 @@ const eventSchema = z.object({
   feeTiers: z.array(z.object({ name: z.string().trim().min(1).max(60), fee: z.number().int().min(0).max(100000), earlyFee: z.number().int().min(0).max(100000).nullable() })).max(10).default([]),
   earlyBirdUntil: z.string().datetime({ offset: true }).nullable().default(null),
   earlyFeeInr: z.number().int().min(0).max(100000).nullable().default(null),
-  committee: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(60).default([]),
+  committee: z.array(z.object({ group: z.string().trim().max(80), names: z.string().max(3000) })).max(15).default([]),
   venueName: z.string().trim().max(200).nullable(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
