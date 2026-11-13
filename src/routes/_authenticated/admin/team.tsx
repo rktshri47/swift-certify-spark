@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/admin/team")({
   component: TeamPage,
 });
 
-const ROLE_NAME: Record<string, string> = { org_admin: "Organization Admin", platform_admin: "SuperAdmin", ...INVITE_ROLE_LABEL };
+const ROLE_NAME: Record<string, string> = { platform_admin: "SuperAdmin", ...INVITE_ROLE_LABEL, org_admin: "Organization Admin" };
 
 function TeamPage() {
   const [activeOrg] = useActiveOrgId();
@@ -54,7 +54,7 @@ function TeamPage() {
   return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-sm font-semibold uppercase text-primary">{d?.org.name ?? "Organization"}</p>
     <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Team & coordinators</h1>
-    <p className="mt-2 text-muted-foreground">Coordinators can see registrations, certificates and papers, and run the entry desk. Volunteers only scan entry passes. Neither can touch the wallet or plan.</p>
+    <p className="mt-2 text-muted-foreground">Co-admins have the same rights as the owner (plan, team, bank and payouts). Coordinators run events, certificates and papers, and can buy an Event Pass. Volunteers only scan entry passes.</p>
 
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading team…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">{q.error instanceof Error ? q.error.message : "The team could not be loaded."}</p> : d && <>
       {d.canInvite ? <form onSubmit={send} className="mt-6 grid gap-4 rounded-md border bg-card p-5 md:grid-cols-[1fr_220px_auto] md:items-end">
@@ -74,7 +74,7 @@ function TeamPage() {
       </div>}
 
       <section className="mt-8"><h2 className="flex items-center gap-2 font-display text-xl font-semibold"><UsersRound className="size-5 text-primary" />Team members</h2>
-        <div className="mt-3 divide-y rounded-md border bg-card">{d.members.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No one yet.</p> : d.members.map((m) => <div key={m.id} className="flex items-center gap-3 p-4"><div className="min-w-0 flex-1"><p className="truncate font-medium">{m.email}{m.isMe && <span className="text-muted-foreground"> (you)</span>}</p><p className="text-sm text-muted-foreground">{ROLE_NAME[m.role] ?? m.role}</p></div>{(INVITE_ROLES as readonly string[]).includes(m.role) && <Button size="icon" variant="ghost" aria-label={`Remove ${m.email}`} disabled={busy} onClick={() => { if (confirm(`Remove ${m.email} from the team?`)) void act(() => remove({ data: { orgId: orgId!, roleId: m.id } })); }}><Trash2 /></Button>}</div>)}</div>
+        <div className="mt-3 divide-y rounded-md border bg-card">{d.members.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No one yet.</p> : d.members.map((m) => <div key={m.id} className="flex items-center gap-3 p-4"><div className="min-w-0 flex-1"><p className="truncate font-medium">{m.email}{m.isMe && <span className="text-muted-foreground"> (you)</span>}</p><p className="text-sm text-muted-foreground">{ROLE_NAME[m.role] ?? m.role}</p></div>{!m.isMe && (INVITE_ROLES as readonly string[]).includes(m.role) && <Button size="icon" variant="ghost" aria-label={`Remove ${m.email}`} disabled={busy} onClick={() => { if (confirm(`Remove ${m.email} from the team?`)) void act(() => remove({ data: { orgId: orgId!, roleId: m.id } })); }}><Trash2 /></Button>}</div>)}</div>
       </section>
 
       {d.invites.length > 0 && <section className="mt-8"><h2 className="font-display text-xl font-semibold">Waiting to accept</h2>

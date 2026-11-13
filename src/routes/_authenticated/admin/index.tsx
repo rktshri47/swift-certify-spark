@@ -5,7 +5,7 @@ import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { PlatformCockpit } from "@/components/PlatformCockpit";
 import { QuotaBanner } from "@/components/QuotaBanner";
-import { BadgeCheck, CalendarDays, ChevronRight, LayoutDashboard, LayoutGrid, MapPin, Plus, QrCode, UsersRound, WalletCards, Zap } from "lucide-react";
+import { BadgeCheck, CalendarDays, ChevronRight, LayoutDashboard, MapPin, Plus, QrCode, UsersRound, WalletCards, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { getOrgOverview } from "@/lib/staff-data.functions";
@@ -22,6 +22,7 @@ function Dashboard() {
   const { roles } = useStaffAccess();
   const navigate = useNavigate();
   const volunteer = roles.length > 0 && roles.every((r) => r === "volunteer");
+  const canBuy = roles.some((r) => r === "platform_admin" || r === "org_admin" || r === "event_manager");
   const canWallet = roles.some((r) => r === "platform_admin" || r === "org_admin");
   // SuperAdmin with no specific organization chosen always sees the whole platform, never the alphabetically first org.
   const isPlatform = roles.includes("platform_admin") && (!orgId || orgId === PLATFORM_SCOPE);
@@ -40,15 +41,15 @@ function Dashboard() {
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Organization</p>
         <h1 className="mt-1 truncate font-display text-2xl font-semibold sm:text-3xl lg:text-4xl">{d?.name ?? "Overview"}</h1>
         {d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><BadgeCheck className="size-3.5" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>
-          {canWallet && d.tier !== "enterprise" && d.tier !== "institutional_pro" && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Zap />Upgrade</Button>}</div>}
+          {canBuy && d.tier !== "enterprise" && d.tier !== "institutional_pro" && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Zap />Upgrade</Button>}</div>}
       </div>
       {!volunteer && <Button className="shrink-0" onClick={() => canNew ? void navigate({ to: "/admin/events", search: { eventId: "new" } }) : setUpgrade(true)}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
     </header>
     {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} onClose={() => setUpgrade(false)} />}
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
       {canWallet && <div className="mt-5"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>}
-      <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        <section className="rounded-lg border bg-card p-5 shadow-sm lg:col-span-2">
+      <div className="mt-5">
+        <section className="rounded-lg border bg-card p-5 shadow-sm">
           {top ? <>
             <div className="flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${top.status === "live" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{STATUS[top.status]}</span><span className="text-xs text-muted-foreground">Your main event</span></div>
             <h2 className="mt-2 font-display text-xl font-semibold sm:text-2xl">{top.title}</h2>
@@ -59,12 +60,6 @@ function Dashboard() {
               <Button asChild variant="outline"><Link to="/admin/roster" search={{ eventId: top.id }}><UsersRound />Attendee list</Link></Button>
             </div>
           </> : <div className="py-6 text-center"><CalendarDays className="mx-auto size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-semibold">Create your first event</h2><p className="mt-1 text-sm text-muted-foreground">Set up registration, gate check-in and certificates in a few steps.</p>{!volunteer && <Button className="mt-4" onClick={() => canNew ? void navigate({ to: "/admin/events", search: { eventId: "new" } }) : setUpgrade(true)}><Plus />New event</Button>}</div>}
-        </section>
-        <section className="rounded-lg border bg-card p-5 shadow-sm">
-          <h2 className="text-sm font-semibold">Quick actions</h2>
-          <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
-            {[!volunteer && { to: "/admin/my-events", l: "All events", I: LayoutGrid }, canWallet && { to: "/admin/team", l: "Team", I: UsersRound }, canWallet && { to: "/admin/wallet", l: "Wallet", I: WalletCards }, { to: "/admin/scan", l: "Gate scan", I: QrCode }].filter(Boolean).map((x) => { const { to, l, I } = x as { to: string; l: string; I: typeof QrCode }; return <Link key={to} to={to as never} className="flex items-center gap-2 rounded-md border px-3 py-2.5 text-sm font-medium hover:border-primary hover:bg-primary/5"><I className="size-4 shrink-0 text-primary" /><span className="truncate">{l}</span><ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" /></Link>; })}
-          </div>
         </section>
       </div>
       <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
