@@ -151,13 +151,13 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
         <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
         <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
       </Fold>
-      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
-      <div className="space-y-3 rounded-md border p-4"><div><h3 className="font-semibold">Organizing team</h3><p className="text-xs text-muted-foreground">Add groups like Patrons, Advisory Committee, Convener. These also fill the souvenir book automatically.</p></div>
+      <Fold title="Organizing team" badge={form.committee.filter((c) => c.group.trim() || c.names.trim()).length ? `${form.committee.filter((c) => c.group.trim() || c.names.trim()).length} groups` : "None"}><div className="space-y-3"><p className="text-xs text-muted-foreground">Add groups like Patrons, Advisory Committee, Convener. These also fill the souvenir book automatically.</p>
         {form.committee.map((c, i) => <div key={i} className="grid gap-2 sm:grid-cols-[200px_1fr_auto]"><Input placeholder="Group (e.g. Patrons)" value={c.group} onChange={(e) => set("committee", form.committee.map((x, j) => (j === i ? { ...x, group: e.target.value } : x)))} />
           <Textarea rows={3} placeholder={"One name per line, e.g.\nDr. A. Sharma, Principal"} value={c.names} onChange={(e) => set("committee", form.committee.map((x, j) => (j === i ? { ...x, names: e.target.value } : x)))} />
           <Button type="button" size="icon" variant="ghost" aria-label="Remove group" onClick={() => set("committee", form.committee.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
         {form.committee.length < 15 && <Button type="button" size="sm" variant="outline" onClick={() => set("committee", [...form.committee, { group: "", names: "" }])}><Plus />Add group</Button>}
-      </div>
+      </div></Fold>
+      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
       {afterPartners}
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
