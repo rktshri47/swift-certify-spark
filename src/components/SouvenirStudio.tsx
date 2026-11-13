@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { compileSouvenir, getSouvenir, getSouvenirPreview, polishMessage, saveSouvenir, unlockSouvenir, uploadSouvenirImage, type SouvenirConfig } from "@/lib/souvenir.functions";
+import { mergeCommittee } from "@/lib/committee";
 import { SouvenirBook, type SouvenirSnapshot } from "@/components/SouvenirBook";
 
 type Msg = SouvenirConfig["messages"][number];
@@ -91,7 +92,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
           <Button size="sm" variant="outline" onClick={() => set({ messages: [...cfg.messages, { id: crypto.randomUUID().slice(0, 8), kind: "letterhead", name: "", designation: "", text: "", photoRef: null, imageRef: null }] })}><Plus />Signed letter (picture)</Button></div>}
       </div>
 
-      <div className="space-y-3 rounded-md border bg-card p-4"><h3 className="font-semibold">Organising committee</h3>
+      <div className="space-y-3 rounded-md border bg-card p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Organising committee</h3>{d.eventCommittee.length > 0 && !locked && <Button size="sm" variant="outline" onClick={() => { set({ committee: mergeCommittee(cfg.committee, d.eventCommittee) }); toast.success("Team from event settings added. Save to keep it."); }}>Fill from event settings</Button>}</div>
         {cfg.committee.map((c, i) => <div key={i} className="grid gap-2 sm:grid-cols-[200px_1fr_auto]"><Input placeholder="Group (e.g. Patrons)" value={c.group} onChange={(e) => set({ committee: cfg.committee.map((x, j) => (j === i ? { ...x, group: e.target.value } : x)) })} />
           <Textarea rows={2} placeholder="One name per line" value={c.names} onChange={(e) => set({ committee: cfg.committee.map((x, j) => (j === i ? { ...x, names: e.target.value } : x)) })} />
           <Button size="icon" variant="ghost" aria-label="Remove group" onClick={() => set({ committee: cfg.committee.filter((_, j) => j !== i) })}><Trash2 /></Button></div>)}

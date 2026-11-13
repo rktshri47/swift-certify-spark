@@ -46,3 +46,13 @@ describe("No Fee = No Certificate", () => {
     expect(feeBlocksCertificate("not_required")).toBe(false);
   });
 });
+
+describe("single-fee early bird", () => {
+  const until = "2026-10-15T23:59:59+05:30";
+  it("charges the early fee till the last date", () => {
+    expect(feeFor({ flatFee: 500, tiers: [], earlyBirdUntil: until, flatEarlyFee: 400, now: new Date("2026-10-10T10:00:00+05:30") }).amount).toBe(400);
+  });
+  it("charges the regular fee after the last date", () => {
+    expect(feeFor({ flatFee: 500, tiers: [], earlyBirdUntil: until, flatEarlyFee: 400, now: new Date("2026-10-16T10:00:00+05:30") }).amount).toBe(500);
+  });
+});

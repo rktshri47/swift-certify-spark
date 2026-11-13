@@ -198,7 +198,7 @@ export type MyRegistration = {
   checkedIn: boolean; isCompleted: boolean; issued: boolean; correctionUntil: string | null;
   allowPapers: boolean; paper: { no: string; status: string } | null; role: string; roleDetail: string | null; feePending: number | null;
   isPaid: boolean; paymentStatus: string; feeCategory: string | null; amountPaid: number;
-  feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null;
+  feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null; flatEarlyFee: number | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -235,7 +235,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
       role: p.participant_role, roleDetail: p.role_detail,
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
       isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0),
-      feeTiers: (Array.isArray(p.events.fee_tiers) ? p.events.fee_tiers : []) as MyRegistration["feeTiers"], flatFee: Number(p.events.registration_fee_inr ?? 0), earlyBirdUntil: p.events.early_bird_until,
+      feeTiers: (Array.isArray(p.events.fee_tiers) ? p.events.fee_tiers : []) as MyRegistration["feeTiers"], flatFee: Number(p.events.registration_fee_inr ?? 0), earlyBirdUntil: p.events.early_bird_until, flatEarlyFee: ((p.events.event_page_content ?? {}) as { early_fee_inr?: number | null }).early_fee_inr ?? null,
     }));
     return { email, roles, registrations };
   });

@@ -127,7 +127,7 @@ export const startRegistration = createServerFn({ method: "POST" })
     const pepper = process.env["CERGEMA_OTP_PEPPER"];
     if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until").eq("id", data.eventId).maybeSingle();
+    const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", data.eventId).maybeSingle();
     if (!eventResult.data?.is_published || !eventResult.data.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
     const ev0 = eventResult.data;
     const tiers = (Array.isArray(ev0.fee_tiers) ? ev0.fee_tiers : []) as FeeTier[];
@@ -135,7 +135,7 @@ export const startRegistration = createServerFn({ method: "POST" })
     // Category for slab fees is chosen later on the attendee's dashboard; flat fees are fixed now.
     if (ev0.is_paid) {
       if (tiers.length && data.feeCategory && tiers.some((t) => t.name === data.feeCategory)) feeCategory = data.feeCategory;
-      if (!tiers.length || feeCategory) feeDue = feeFor({ flatFee: ev0.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev0.early_bird_until, category: feeCategory }).amount;
+      if (!tiers.length || feeCategory) feeDue = feeFor({ flatFee: ev0.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev0.early_bird_until, flatEarlyFee: (ev0.event_page_content as { early_fee_inr?: number | null } | null)?.early_fee_inr ?? null, category: feeCategory }).amount;
     }
     const emailLike = data.email.toLowerCase().replace(/[%_\\]/g, "\\$&");
     const [byMobile, byEmail] = await Promise.all([
@@ -305,7 +305,7 @@ export const expressRegister = createServerFn({ method: "POST" })
     const email = sessionEmail(context.claims);
     if (!email) return { ok: false as const, message: "Please sign in again." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: ev } = await supabaseAdmin.from("events").select("title,is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until").eq("id", data.eventId).maybeSingle();
+    const { data: ev } = await supabaseAdmin.from("events").select("title,is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", data.eventId).maybeSingle();
     if (!ev?.is_published || !ev.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
     const like = email.replace(/[%_\\]/g, "\\$&");
     const [byMobile, byEmail] = await Promise.all([
@@ -314,7 +314,7 @@ export const expressRegister = createServerFn({ method: "POST" })
     ]);
     if (byMobile.data?.length || byEmail.data?.length) return { ok: false as const, already: true as const, message: "You are already registered for this event." };
     const tiers = (Array.isArray(ev.fee_tiers) ? ev.fee_tiers : []) as FeeTier[];
-    const feeDue = ev.is_paid && !tiers.length ? feeFor({ flatFee: ev.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev.early_bird_until, category: null }).amount : null;
+    const feeDue = ev.is_paid && !tiers.length ? feeFor({ flatFee: ev.registration_fee_inr ?? 0, tiers, earlyBirdUntil: ev.early_bird_until, flatEarlyFee: (ev.event_page_content as { early_fee_inr?: number | null } | null)?.early_fee_inr ?? null, category: null }).amount : null;
     const feeOwed = (feeDue ?? 0) > 0 || (!!ev.is_paid && feeDue == null);
     let localName: string | null = null;
     try {

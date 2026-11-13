@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { normalizeCommittee } from "@/lib/committee";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { abstractBadge, souvenirPlan } from "./abstract-rules";
@@ -47,12 +48,15 @@ export const getSouvenir = createServerFn({ method: "GET" })
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const { s, items } = await loadState(db, data.eventId);
     const config = readConfig(s?.souvenir);
+    const { data: ev } = await db.from("events").select("event_page_content").eq("id", data.eventId).maybeSingle();
+    const eventCommittee = normalizeCommittee((ev?.event_page_content as { committee?: unknown } | null)?.committee);
+    if (!config.committee.length && eventCommittee.length) config.committee = eventCommittee.slice(0, 15);
     const rate = await creditPrice(db, "souvenir_credits_per_abstract", 5);
     const plan = souvenirPlan(items, s?.souvenir_paid_ids ?? [], config.onlyPaidAuthors, rate);
     const { data: org } = await db.from("organizations").select("wallet_balance_credits").eq("id", event.organization_id).maybeSingle();
     const previews: Record<string, string> = {};
     for (const ref of [config.coverRef, ...config.messages.flatMap((m) => [m.photoRef, m.imageRef])]) { if (ref) { const u = await sign(db, ref); if (u) previews[ref] = u; } }
-    return { slug: event.slug, eventTitle: event.title, config, previews, rate, plan, balance: Number(org?.wallet_balance_credits ?? 0),
+    return { slug: event.slug, eventTitle: event.title, config, eventCommittee, previews, rate, plan, balance: Number(org?.wallet_balance_credits ?? 0),
       locked: !!s?.souvenir_locked_at, lockedAt: s?.souvenir_locked_at ?? null, published: !!s?.souvenir_published, enabled: !!s?.enabled };
   });
 

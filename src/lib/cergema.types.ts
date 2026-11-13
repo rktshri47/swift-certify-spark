@@ -1,3 +1,4 @@
+export type CommitteeGroup = { group: string; names: string };
 import type { CertificateTemplate } from "./certificate-template";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
@@ -11,6 +12,8 @@ export type EventContent = {
   schedule?: ScheduleItem[];
   show_downloads?: boolean;
   video_teaser_url?: string;
+  committee?: CommitteeGroup[];
+  early_fee_inr?: number | null;
 };
 
 export type PublicEvent = {
@@ -30,7 +33,7 @@ export type PublicEvent = {
   registrationOpen: boolean;
   completed: boolean;
   organizationName: string;
-  fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null };
+  fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null; flatEarlyFee: number | null };
 };
 
 export type CertificateVerification = {
