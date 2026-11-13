@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity, AlertTriangle, ArrowRight, Building2, CalendarDays, CheckCircle2, FileBadge, IndianRupee, LoaderCircle, ShieldCheck, Users } from "lucide-react";
 import { getPlatformOverview } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
+import { SettlementsPanel } from "@/components/SettlementsPanel";
+import { BankReviewsPanel } from "@/components/BankReviewsPanel";
 import { PlatformDirectory } from "@/components/PlatformDirectory";
 
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -25,6 +27,8 @@ export function PlatformCockpit() {
     {q.isLoading ? <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading platform summary…</p>
       : q.isError || !q.data ? <p role="alert" className="mt-6 text-sm text-destructive">Platform summary could not be loaded.</p>
       : <Body d={q.data} />}
+    <BankReviewsPanel />
+    <SettlementsPanel />
     <PlatformDirectory />
   </>;
 }

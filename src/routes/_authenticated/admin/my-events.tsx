@@ -62,7 +62,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
   const [filter, setFilter] = useState<Filter>("all");
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }) });
   const events = q.data?.org?.recent ?? [];
-  const limitReached = !!q.data?.org && !canCreateEvent(q.data.org.tier, events.length);
+  const limitReached = !!q.data?.org && !canCreateEvent(q.data.org.tier, events.length, q.data.org.passes);
   const shown = filter === "all" ? events : events.filter((e) => e.status === filter);
   const count = (f: Filter) => (f === "all" ? events.length : events.filter((e) => e.status === f).length);
 

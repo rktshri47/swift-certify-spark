@@ -141,7 +141,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const db = scope.supabaseAdmin;
-    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier").order("name");
+    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier,paid_event_passes").order("name");
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return { orgs: [], org: null };
       orgQuery = orgQuery.in("id", scope.organizationIds);
@@ -169,7 +169,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     return {
       orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
       org: {
-        id: org.id, name: org.name, tier: org.tier, walletCredits: org.wallet_balance_credits ?? 0,
+        id: org.id, name: org.name, tier: org.tier, walletCredits: org.wallet_balance_credits ?? 0, passes: org.paid_event_passes ?? 0,
         totalEvents: events.length,
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,
@@ -525,12 +525,19 @@ export const saveEvent = createServerFn({ method: "POST" })
       const existing = await scope.supabaseAdmin.from("events").select("organization_id").eq("id", data.id).maybeSingle();
       if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
     } else {
-      const { canCreateEvent, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
+      const { canCreateEvent, needsEventPass, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
       const [{ data: org }, { count }] = await Promise.all([
-        scope.supabaseAdmin.from("organizations").select("tier").eq("id", data.organizationId).maybeSingle(),
+        scope.supabaseAdmin.from("organizations").select("tier,paid_event_passes").eq("id", data.organizationId).maybeSingle(),
         scope.supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("organization_id", data.organizationId),
       ]);
-      if (!canCreateEvent(org?.tier, count ?? 0)) return { ok: false as const, message: FREE_EVENT_LIMIT_MESSAGE };
+      const passes = org?.paid_event_passes ?? 0;
+      if (!canCreateEvent(org?.tier, count ?? 0, passes)) return { ok: false as const, message: FREE_EVENT_LIMIT_MESSAGE };
+      if (needsEventPass(org?.tier, count ?? 0)) {
+        // Use up one pass; the equality check stops two saves spending the same pass.
+        const used = await scope.supabaseAdmin.from("organizations").update({ paid_event_passes: passes - 1 }).eq("id", data.organizationId).eq("paid_event_passes", passes).select("id");
+        if (!used.data?.length) return { ok: false as const, message: "Please try again." };
+        await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, title: data.title } });
+      }
     }
     const row = {
       organization_id: data.organizationId, title: data.title, slug: data.slug, event_type: data.eventType,

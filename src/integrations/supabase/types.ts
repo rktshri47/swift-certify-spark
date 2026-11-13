@@ -310,6 +310,108 @@ export type Database = {
           },
         ]
       }
+      event_payout_settings: {
+        Row: {
+          event_id: string
+          gateway_fee_percent: number | null
+          payout_account_id: string | null
+          platform_fee_percent: number | null
+          request_note: string | null
+          requested_at: string | null
+          requested_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          event_id: string
+          gateway_fee_percent?: number | null
+          payout_account_id?: string | null
+          platform_fee_percent?: number | null
+          request_note?: string | null
+          requested_at?: string | null
+          requested_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          event_id?: string
+          gateway_fee_percent?: number | null
+          payout_account_id?: string | null
+          platform_fee_percent?: number | null
+          request_note?: string | null
+          requested_at?: string | null
+          requested_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_payout_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_payout_settings_payout_account_id_fkey"
+            columns: ["payout_account_id"]
+            isOneToOne: false
+            referencedRelation: "organization_bank_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_payouts: {
+        Row: {
+          amount_inr: number
+          created_at: string
+          event_id: string
+          id: string
+          method: string
+          note: string | null
+          organization_id: string
+          paid_on: string
+          recorded_by: string | null
+          utr: string
+        }
+        Insert: {
+          amount_inr: number
+          created_at?: string
+          event_id: string
+          id?: string
+          method?: string
+          note?: string | null
+          organization_id: string
+          paid_on?: string
+          recorded_by?: string | null
+          utr: string
+        }
+        Update: {
+          amount_inr?: number
+          created_at?: string
+          event_id?: string
+          id?: string
+          method?: string
+          note?: string | null
+          organization_id?: string
+          paid_on?: string
+          recorded_by?: string | null
+          utr?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_payouts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_payouts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           allow_spot_payment: boolean
@@ -411,6 +513,118 @@ export type Database = {
           },
         ]
       }
+      organization_bank_accounts: {
+        Row: {
+          account_holder: string
+          account_number: string
+          archived_at: string | null
+          bank_name: string | null
+          branch: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          ifsc: string
+          is_primary: boolean
+          label: string | null
+          organization_id: string
+          review_note: string | null
+          status: string
+          updated_at: string
+          upi_id: string | null
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          account_holder: string
+          account_number: string
+          archived_at?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ifsc: string
+          is_primary?: boolean
+          label?: string | null
+          organization_id: string
+          review_note?: string | null
+          status?: string
+          updated_at?: string
+          upi_id?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          account_holder?: string
+          account_number?: string
+          archived_at?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ifsc?: string
+          is_primary?: boolean
+          label?: string | null
+          organization_id?: string
+          review_note?: string | null
+          status?: string
+          updated_at?: string
+          upi_id?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_bank_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_payout_accounts: {
+        Row: {
+          account_holder: string
+          account_number: string
+          bank_name: string | null
+          ifsc: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+          upi_id: string | null
+        }
+        Insert: {
+          account_holder: string
+          account_number: string
+          bank_name?: string | null
+          ifsc: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+          upi_id?: string | null
+        }
+        Update: {
+          account_holder?: string
+          account_number?: string
+          bank_name?: string | null
+          ifsc?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          upi_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_payout_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           created_at: string
@@ -421,6 +635,7 @@ export type Database = {
           logo_url: string | null
           low_balance_notified_at: string | null
           name: string
+          paid_event_passes: number
           preferred_languages: Json | null
           primary_email: string
           primary_mobile: string
@@ -440,6 +655,7 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name: string
+          paid_event_passes?: number
           preferred_languages?: Json | null
           primary_email: string
           primary_mobile: string
@@ -459,6 +675,7 @@ export type Database = {
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name?: string
+          paid_event_passes?: number
           preferred_languages?: Json | null
           primary_email?: string
           primary_mobile?: string
@@ -547,6 +764,7 @@ export type Database = {
           id: string
           is_locked: boolean
           is_spot_registration: boolean
+          issued_org_name: string | null
           mobile_number: string
           name_devanagari: string | null
           name_english: string
@@ -585,6 +803,7 @@ export type Database = {
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
+          issued_org_name?: string | null
           mobile_number: string
           name_devanagari?: string | null
           name_english: string
@@ -623,6 +842,7 @@ export type Database = {
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
+          issued_org_name?: string | null
           mobile_number?: string
           name_devanagari?: string | null
           name_english?: string
@@ -723,9 +943,11 @@ export type Database = {
           credit_to_inr_rate: number
           default_enterprise_quota: number
           default_free_tier_monthly_quota: number
+          default_gateway_fee_percent: number
           default_institutional_pro_quota: number
           default_languages: Json
           default_pay_per_event_quota: number
+          default_platform_fee_percent: number
           default_welcome_ai_credits: number
           id: string
           price_institutional_pro_inr: number
@@ -740,9 +962,11 @@ export type Database = {
           credit_to_inr_rate?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
+          default_gateway_fee_percent?: number
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_platform_fee_percent?: number
           default_welcome_ai_credits?: number
           id?: string
           price_institutional_pro_inr?: number
@@ -757,9 +981,11 @@ export type Database = {
           credit_to_inr_rate?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
+          default_gateway_fee_percent?: number
           default_institutional_pro_quota?: number
           default_languages?: Json
           default_pay_per_event_quota?: number
+          default_platform_fee_percent?: number
           default_welcome_ai_credits?: number
           id?: string
           price_institutional_pro_inr?: number

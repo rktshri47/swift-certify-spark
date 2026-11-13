@@ -1,3 +1,4 @@
+import { EditOrgButton } from "@/components/EditOrgButton";
 import { canCreateEvent } from "@/lib/event-limits";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -202,10 +203,11 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
       <div className="flex flex-wrap items-center gap-2 border-b-2 border-chart-3/40 bg-chart-3/15 p-4">
         <div className="mr-auto flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-chart-3 text-primary-foreground"><Building2 className="size-4" /></span>
           <div className="min-w-0"><p className="font-display text-lg font-semibold">{w.name}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.events.length} events</p></div></div>
+            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.events.length} events{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div></div>
         {w.tier !== "enterprise" && w.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier })}>Upgrade plan</Button>}
-        {canCreateEvent(w.tier, w.events.length) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
+        {canCreateEvent(w.tier, w.events.length, w.passes) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
         <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
+        {w.canEdit && <EditOrgButton organizationId={w.id} />}
       </div>
       {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
         <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">

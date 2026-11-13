@@ -13,6 +13,17 @@ async function authorize(context: { supabase: any; userId: string }, organizatio
   return { supabaseAdmin, prices: { pay_per_event: s?.price_pay_per_event_inr ?? null, institutional_pro: s?.price_institutional_pro_inr ?? null } as Record<string, number | null> };
 }
 
+/** Pay-per-Event adds one Event Pass (keeps a higher plan); Institutional Pro switches the plan. */
+async function applyPlan(db: any, orgId: string, plan: "pay_per_event" | "institutional_pro") {
+  const { data: o } = await db.from("organizations").select("tier,paid_event_passes").eq("id", orgId).single();
+  if (!o) return "not found";
+  const update = plan === "pay_per_event"
+    ? { paid_event_passes: (o.paid_event_passes ?? 0) + 1, ...(o.tier === "free_community" ? { tier: "pay_per_event" } : {}) }
+    : { tier: plan };
+  const { error } = await db.from("organizations").update(update).eq("id", orgId);
+  return error;
+}
+
 export const startPlanCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ organizationId: z.string().uuid(), plan: PaidPlan }).parse(i))
@@ -43,7 +54,7 @@ export const confirmLivePlanPayment = createServerFn({ method: "POST" })
     const ins = await supabaseAdmin.from("wallet_transactions").insert({ organization_id: orgId, credits: 0, amount_minor: Math.round(v.amountInr * 100),
       currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Plan upgrade: ${label} (payment ${data.paymentId})` });
     if (ins.error) return { ok: true };
-    const { error } = await supabaseAdmin.from("organizations").update({ tier: plan.data }).eq("id", orgId);
+    const error = await applyPlan(supabaseAdmin, orgId, plan.data);
     if (error) throw new Error("Payment received but plan could not be activated. Please contact support.");
     await supabaseAdmin.from("audit_logs").insert({ action: "plan_upgrade", performed_by: context.userId, organization_id: orgId, metadata: { plan: plan.data, orderId: data.orderId, paymentId: data.paymentId, amountInr: v.amountInr } } as any);
     return { ok: true };
@@ -61,7 +72,7 @@ export const confirmDemoPlanPayment = createServerFn({ method: "POST" })
     const label = data.plan === "pay_per_event" ? "Pay per event" : "Institution Pro";
     await supabaseAdmin.from("wallet_transactions").insert({ organization_id: data.organizationId, credits: 0, amount_minor: amountInr * 100,
       currency: "INR", transaction_type: "recharge", payment_provider: "razorpay_demo", provider_reference: data.orderId, description: `Demo plan upgrade: ${label}` });
-    const { error } = await supabaseAdmin.from("organizations").update({ tier: data.plan }).eq("id", data.organizationId);
+    const error = await applyPlan(supabaseAdmin, data.organizationId, data.plan);
     if (error) throw new Error("Plan could not be activated.");
     await supabaseAdmin.from("audit_logs").insert({ action: "plan_upgrade_demo", performed_by: context.userId, metadata: { organizationId: data.organizationId, plan: data.plan, orderId: data.orderId, amountInr } } as any);
     return { ok: true };

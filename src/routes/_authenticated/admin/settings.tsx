@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; rate: number; packs: Pack[]; languages: string[] };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number };
 type Tab = "plans" | "credits" | "languages";
 
 const int = (v: string, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -36,6 +36,14 @@ function Field({ label, hint, prefix, suffix, value, onChange, max }: { label: s
       <Input type="number" min={0} max={max} value={value} onChange={(e) => onChange(int(e.target.value, max))} className="border-0 shadow-none focus-visible:ring-0" />
       {suffix && <span className="whitespace-nowrap pr-3 text-xs text-muted-foreground">{suffix}</span>}
     </div>{hint && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}</label>;
+}
+
+function Pct({ label, hint, value, max, onChange }: { label: string; hint: string; value: number; max: number; onChange: (n: number) => void }) {
+  return <label className="block text-sm"><span className="font-medium">{label}</span>
+    <div className="mt-1.5 flex items-center rounded-md border bg-background focus-within:ring-2 focus-within:ring-ring">
+      <Input type="number" step="0.01" min={0} max={max} value={value} onChange={(e) => onChange(Math.min(max, Math.max(0, Math.round((Number(e.target.value) || 0) * 100) / 100)))} className="border-0 shadow-none focus-visible:ring-0" />
+      <span className="pr-3 text-xs text-muted-foreground">%</span>
+    </div><span className="mt-1 block text-xs text-muted-foreground">{hint}</span></label>;
 }
 
 function QuotaRow({ label, badge, value, max, step, onChange }: { label: string; badge: string; value: number; max: number; step: number; onChange: (n: number) => void }) {
@@ -92,6 +100,12 @@ function SettingsPage() {
               <Field label="Welcome credits" suffix="credits" max={1000} hint="First workspace only. 0 to stop." value={s.welcomeCredits} onChange={(n) => set({ welcomeCredits: n })} />
               <Field label="Auto-fill from Word/PDF" suffix="per file" max={1000} value={s.autofillCredits} onChange={(n) => set({ autofillCredits: n })} />
               <Field label="Souvenir book" suffix="per abstract" max={1000} hint="Charged once per abstract." value={s.souvenirCredits} onChange={(n) => set({ souvenirCredits: n })} />
+            </div>
+          </Section>
+          <Section icon={IndianRupee} title="Online fee charges" desc="Deducted from online registration fees before payout to organizers. Applies to every event unless changed for one event.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Pct label="Payment charges" hint="Gateway fee incl. GST (e.g. 2% + 18% GST = 2.36%)." value={s.gatewayFee} max={10} onChange={(n) => set({ gatewayFee: n })} />
+              <Pct label="Service fee" hint="CerGeMA's own charge. 0 for none." value={s.serviceFee} max={30} onChange={(n) => set({ serviceFee: n })} />
             </div>
           </Section>
           <Section icon={Package} title="Recharge packs" desc="Packs organizers can buy to top up their wallet (up to 6).">

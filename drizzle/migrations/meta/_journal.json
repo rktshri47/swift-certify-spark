@@ -120,6 +120,41 @@
       "when": 1793183542173,
       "tag": "0016_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794476993240,
+      "tag": "0017_event_payout_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794496350340,
+      "tag": "0018_platform_default_payout_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794500005000,
+      "tag": "0019_org_bank_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794504190819,
+      "tag": "0020_event_passes_and_issued_org_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794505014000,
+      "tag": "0021_lock_direct_event_and_participant_writes",
+      "breakpoints": true
     }
   ]
 }
