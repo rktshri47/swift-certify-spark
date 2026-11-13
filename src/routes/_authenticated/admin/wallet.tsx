@@ -30,9 +30,9 @@ function WalletPage() {
       if (!proof) { setMsg("Payment cancelled."); return; } await confirmLive({ data: proof }); setMsg(`Payment successful — ${r.credits.toLocaleString()} credits added.`); await qc.invalidateQueries({ queryKey: ["wallet"] }); return; }
     setPending({ ...r, packIndex }); } catch (e) { setMsg(e instanceof Error ? e.message : "Could not start payment."); } finally { setBusy(false); } }
   async function pay() { if (!pending) return; setBusy(true); try { await confirm({ data: { organizationId: orgId, packIndex: pending.packIndex, orderId: pending.orderId } }); setMsg(`Test payment successful — ${pending.credits.toLocaleString()} credits added.`); setPending(null); await qc.invalidateQueries({ queryKey: ["wallet"] }); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
-  if (isPlatform) return <main className="max-w-5xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">All wallets</h1>
+  if (isPlatform) return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><p className="text-sm font-semibold uppercase text-primary">Platform</p><h1 className="mt-1 font-display text-4xl font-semibold">All wallets</h1>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Wallets could not be loaded.</p> : <PlatformWallet data={q.data} />}</main>;
-  return <main className="max-w-4xl p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-sm font-semibold uppercase text-primary">Organization</p><h1 className="mt-1 font-display text-4xl font-semibold">Wallet</h1>
     {q.data?.demo && <p className="mt-4 rounded-md border border-primary/30 bg-primary/10 p-3 text-sm">Demo mode — payments are simulated. No real money is charged.</p>}
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p className="mt-8 text-sm text-destructive">Wallet could not be loaded.</p> : !q.data?.orgs.length ? <p className="mt-8 text-sm text-muted-foreground">Only organization admins can manage the wallet.</p> : <>

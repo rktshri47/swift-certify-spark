@@ -6,8 +6,8 @@ const PaidPlan = z.enum(["pay_per_event", "institutional_pro"]);
 
 async function authorize(context: { supabase: any; userId: string }, organizationId: string) {
   const { data: roles } = await context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId);
-  const ok = (roles ?? []).some((r: any) => r.role === "platform_admin" || (r.role === "org_admin" && r.organization_id === organizationId));
-  if (!ok) throw new Error("Only the workspace owner can change its plan.");
+  const ok = (roles ?? []).some((r: any) => r.role === "platform_admin" || ((r.role === "org_admin" || r.role === "event_manager") && r.organization_id === organizationId));
+  if (!ok) throw new Error("Only the organization admin or an event coordinator can buy a plan.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: s } = await supabaseAdmin.from("platform_settings").select("price_pay_per_event_inr,price_institutional_pro_inr").eq("id", "global_config").single();
   return { supabaseAdmin, prices: { pay_per_event: s?.price_pay_per_event_inr ?? null, institutional_pro: s?.price_institutional_pro_inr ?? null } as Record<string, number | null> };

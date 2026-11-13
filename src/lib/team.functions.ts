@@ -86,6 +86,8 @@ export const removeTeamMember = createServerFn({ method: "POST" })
     const { db } = await requireTeamManager(context, data.orgId);
     const { data: row } = await db.from("user_roles").select("id,user_id,role").eq("id", data.roleId).eq("organization_id", data.orgId).maybeSingle();
     if (!row) return { ok: false as const, message: "Team member not found." };
+    if (row.user_id === context.userId) return { ok: false as const, message: "You cannot remove yourself." };
+    if (row.role === "org_admin") { const { count } = await db.from("user_roles").select("id", { count: "exact", head: true }).eq("organization_id", data.orgId).eq("role", "org_admin"); if ((count ?? 0) <= 1) return { ok: false as const, message: "An organization needs at least one admin." }; }
     if (!(INVITE_ROLES as readonly string[]).includes(row.role)) return { ok: false as const, message: "Only coordinators and volunteers can be removed here." };
     await db.from("user_roles").delete().eq("id", row.id);
     await db.from("audit_logs").insert({ organization_id: data.orgId, action: "staff_removed", performed_by: context.userId, metadata: { user_id: row.user_id, role: row.role } });

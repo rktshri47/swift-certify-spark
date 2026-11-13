@@ -8,6 +8,7 @@ import { usePlatformDirectory } from "@/components/PlatformDirectory";
 import { getOrgOverview } from "@/lib/staff-data.functions";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { canCreateEvent } from "@/lib/event-limits";
+import { UpgradeDialog } from "@/components/OrgDialogs";
 
 export const Route = createFileRoute("/_authenticated/admin/my-events")({
   head: () => ({ meta: [{ title: "My events | CerGeMA" }, { name: "description", content: "All events of your organization in one list." }, { property: "og:title", content: "My events | CerGeMA" }, { property: "og:description", content: "Pick an event to open its hub." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -32,7 +33,7 @@ function AllPlatformEvents() {
   const all = q.data?.events ?? [];
   const byOrg = org === "all" ? all : all.filter((e) => e.organizationId === org);
   const shown = filter === "all" ? byOrg : byOrg.filter((e) => e.status === filter);
-  return <main className="p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-sm font-semibold uppercase text-primary">SuperAdmin</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">All platform events</h1>
     <p className="mt-2 text-sm text-muted-foreground">Every event from every organization. Pick an organization to narrow the list.</p>
     <div className="mt-5 flex flex-wrap gap-2">
@@ -60,18 +61,21 @@ function AllPlatformEvents() {
 
 function OrgEvents({ orgId }: { orgId: string | null }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [upgrade, setUpgrade] = useState(false);
+  const { roles } = useStaffAccess();
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }) });
   const events = q.data?.org?.recent ?? [];
   const limitReached = !!q.data?.org && !canCreateEvent(q.data.org.tier, events.length, q.data.org.passes);
   const shown = filter === "all" ? events : events.filter((e) => e.status === filter);
   const count = (f: Filter) => (f === "all" ? events.length : events.filter((e) => e.status === f).length);
 
-  return <main className="p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold uppercase text-primary">Events</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">My events</h1>
         <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>
       {limitReached
-        ? <Button asChild variant="outline"><Link to="/pricing">Upgrade for next event</Link></Button>
+        ? (roles.some((r) => r === "volunteer") && !roles.some((r) => r === "org_admin" || r === "event_manager" || r === "platform_admin")
+          ? null : <Button variant="outline" onClick={() => setUpgrade(true)}>Upgrade for next event</Button>)
         : <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>}
     </div>
     {limitReached && <p className="mt-4 rounded-md border bg-accent p-3 text-sm text-accent-foreground">1 of 1 free pilot event used. For your next event, choose a Pay-per-Event pass or Institutional Pro.</p>}
@@ -92,5 +96,6 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
           <div className="mt-3 flex items-center justify-between"><span className="flex items-center gap-1.5 text-sm"><UsersRound className="size-4 text-primary" />{e.registered.toLocaleString()} registered</span>
             <span className="flex items-center gap-1 text-sm font-medium text-primary">Open hub <ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span></div>
         </Link>)}</div>}
+    {upgrade && q.data?.org && <UpgradeDialog org={{ id: q.data.org.id, name: q.data.org.name, tier: q.data.org.tier }} onClose={() => setUpgrade(false)} />}
   </main>;
 }

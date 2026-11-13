@@ -122,7 +122,7 @@ export type Database = {
           message: string | null
           mobile: string
           status: string
-          user_id: string
+          user_id: string | null
           yearly_certificates: number | null
         }
         Insert: {
@@ -136,7 +136,7 @@ export type Database = {
           message?: string | null
           mobile: string
           status?: string
-          user_id: string
+          user_id?: string | null
           yearly_certificates?: number | null
         }
         Update: {
@@ -150,7 +150,7 @@ export type Database = {
           message?: string | null
           mobile?: string
           status?: string
-          user_id?: string
+          user_id?: string | null
           yearly_certificates?: number | null
         }
         Relationships: []

@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { getOrgOverview } from "@/lib/staff-data.functions";
+import { useActiveOrgId, PLATFORM_SCOPE } from "@/hooks/use-active-org";
+import { UpgradeDialog } from "@/components/OrgDialogs";
 import { createFileRoute } from "@tanstack/react-router";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
@@ -47,11 +51,27 @@ export const Route = createFileRoute("/pricing")({
 function PricingPage() {
   const limits = Route.useLoaderData();
   const [suggested, setSuggested] = useState<string | null>(null);
+  const [activeOrg] = useActiveOrgId();
+  const [org, setOrg] = useState<{ id: string; name: string; tier: string } | null>(null);
+  const [upgrade, setUpgrade] = useState(false);
+  useEffect(() => {
+    let live = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session) return;
+      try {
+        const r = await getOrgOverview({ data: { organizationId: activeOrg && activeOrg !== PLATFORM_SCOPE ? activeOrg : null } });
+        if (live && r?.org) setOrg({ id: r.org.id, name: r.org.name, tier: r.org.tier });
+      } catch { /* signed-in user without a workspace sees the public plans */ }
+    });
+    return () => { live = false; };
+  }, [activeOrg]);
   return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
     <p className="text-sm font-semibold uppercase text-primary">Pricing</p>
     <h1 className="mt-2 font-display text-4xl font-semibold">Start free. Grow when you need to.</h1>
     <p className="mt-3 max-w-2xl text-muted-foreground">One account for everything. Attending an event and downloading your certificate is always free.</p>
-    <div id="plans" className="mt-10 scroll-mt-24"><PlanCards limits={limits} suggested={suggested}/></div>
+    <div id="plans" className="mt-10 scroll-mt-24">{org && <p className="mb-4 rounded-md border bg-card p-3 text-sm"><span className="font-medium">{org.name}</span> is on its current plan below. Choose a bigger plan to grow.</p>}
+      <PlanCards limits={limits} suggested={suggested} currentTier={org?.tier ?? null} onUpgrade={() => setUpgrade(true)}/>
+      {upgrade && org && <UpgradeDialog org={org} onClose={() => setUpgrade(false)} />}</div>
     <PlanFinder onSuggest={setSuggested}/>
     <p className="mt-4 text-xs text-muted-foreground">Optional AI helpers (writing text, designing borders) use prepaid credits on any plan.</p>
     <section className="mt-16"><h2 className="font-display text-2xl font-semibold">Compare plans in detail</h2>

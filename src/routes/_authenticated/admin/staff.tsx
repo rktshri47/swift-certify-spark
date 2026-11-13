@@ -76,9 +76,9 @@ function StaffPage() {
     }
   }
 
-  if (!canManage) return <main className="max-w-3xl p-4 pb-24 md:p-8"><p className="text-sm font-semibold uppercase text-destructive">Restricted</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform administrator required</h1><p className="mt-3 text-muted-foreground">Only a Platform SuperAdmin can assign staff access.</p></main>;
+  if (!canManage) return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><p className="text-sm font-semibold uppercase text-destructive">Restricted</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform administrator required</h1><p className="mt-3 text-muted-foreground">Only a Platform SuperAdmin can assign staff access.</p></main>;
   const data = managementQuery.data;
-  return <main className="max-w-5xl p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-sm font-semibold uppercase text-primary">Access control</p>
     <h1 className="mt-1 font-display text-4xl font-semibold">Staff access</h1>
     <p className="mt-2 text-muted-foreground">Assign roles only after the staff member has created and confirmed their account.</p>
