@@ -32,7 +32,7 @@ function AllPlatformEvents() {
   const all = q.data?.events ?? [];
   const byOrg = org === "all" ? all : all.filter((e) => e.organizationId === org);
   const shown = filter === "all" ? byOrg : byOrg.filter((e) => e.status === filter);
-  return <main className="p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-sm font-semibold uppercase text-primary">SuperAdmin</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">All platform events</h1>
     <p className="mt-2 text-sm text-muted-foreground">Every event from every organization. Pick an organization to narrow the list.</p>
     <div className="mt-5 flex flex-wrap gap-2">
@@ -66,7 +66,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
   const shown = filter === "all" ? events : events.filter((e) => e.status === filter);
   const count = (f: Filter) => (f === "all" ? events.length : events.filter((e) => e.status === f).length);
 
-  return <main className="p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold uppercase text-primary">Events</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">My events</h1>
         <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>

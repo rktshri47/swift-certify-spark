@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
@@ -53,6 +54,8 @@ function AdminShell() {
   }
 
   const cols = nav.length;
+  // Volunteers only do gate work, so they land straight on the scanner.
+  useEffect(() => { if (volunteerOnly && pathname === "/admin") void navigate({ to: "/admin/scan", replace: true }); }, [volunteerOnly, pathname, navigate]);
 
   return <div className="min-h-screen bg-muted/40">
     <aside className="fixed inset-y-0 left-0 hidden w-64 overflow-y-auto border-r bg-card p-5 pb-20 md:block">

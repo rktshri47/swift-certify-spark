@@ -51,7 +51,7 @@ function TeamPage() {
   async function act(fn: () => Promise<unknown>) { setBusy(true); try { await fn(); await qc.invalidateQueries({ queryKey: ["team", orgId] }); } finally { setBusy(false); } }
 
   const d = q.data;
-  return <main className="max-w-4xl p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-sm font-semibold uppercase text-primary">{d?.org.name ?? "Organization"}</p>
     <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Team & coordinators</h1>
     <p className="mt-2 text-muted-foreground">Coordinators can see registrations, certificates and papers, and run the entry desk. Volunteers only scan entry passes. Neither can touch the wallet or plan.</p>
@@ -87,7 +87,7 @@ function TeamPage() {
 function OrgPicker() {
   const q = useQuery({ queryKey: ["org-overview", null], queryFn: () => getOrgOverview({ data: { organizationId: null } }) });
   const orgs = q.data?.orgs ?? [];
-  return <main className="max-w-3xl p-4 pb-24 md:p-8">
+  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <h1 className="font-display text-3xl font-semibold">Team & coordinators</h1>
     <p className="mt-2 text-muted-foreground">Select an organization to view its coordinators and team.</p>
     {q.isLoading ? <p className="mt-6 text-sm text-muted-foreground">Loading…</p> : orgs.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">No organizations found.</p>
