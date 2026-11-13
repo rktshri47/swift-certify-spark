@@ -21,7 +21,7 @@ function mapEvent(row: Database["public"]["Tables"]["events"]["Row"] & { organiz
     organizationName: row.organizations?.name ?? "CerGeMA Partner",
     fee: { isPaid: !!row.is_paid, flatFee: row.registration_fee_inr ?? 0,
       tiers: (Array.isArray(row.fee_tiers) ? row.fee_tiers : []) as PublicEvent["fee"]["tiers"],
-      earlyBirdUntil: row.early_bird_until ?? null },
+      earlyBirdUntil: row.early_bird_until ?? null, flatEarlyFee: (content as EventContent).early_fee_inr ?? null },
   };
 }
 

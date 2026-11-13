@@ -499,6 +499,8 @@ const eventSchema = z.object({
   allowSpotPayment: z.boolean().default(true),
   feeTiers: z.array(z.object({ name: z.string().trim().min(1).max(60), fee: z.number().int().min(0).max(100000), earlyFee: z.number().int().min(0).max(100000).nullable() })).max(10).default([]),
   earlyBirdUntil: z.string().datetime({ offset: true }).nullable().default(null),
+  earlyFeeInr: z.number().int().min(0).max(100000).nullable().default(null),
+  committee: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(60).default([]),
   venueName: z.string().trim().max(200).nullable(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
@@ -544,7 +546,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards },
+      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
@@ -680,8 +682,8 @@ const importRow = z.object({
 const feeInput = z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) });
 
 async function loadEventFees(scope: Awaited<ReturnType<typeof getScope>>, eventId: string) {
-  const { data: e } = await scope.supabaseAdmin.from("events").select("is_paid,registration_fee_inr,fee_tiers,early_bird_until").eq("id", eventId).maybeSingle();
-  return { isPaid: !!e?.is_paid, flatFee: Number(e?.registration_fee_inr ?? 0), tiers: (Array.isArray(e?.fee_tiers) ? e.fee_tiers : []) as FeeTier[], earlyBirdUntil: e?.early_bird_until ?? null };
+  const { data: e } = await scope.supabaseAdmin.from("events").select("is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", eventId).maybeSingle();
+  return { isPaid: !!e?.is_paid, flatFee: Number(e?.registration_fee_inr ?? 0), tiers: (Array.isArray(e?.fee_tiers) ? e.fee_tiers : []) as FeeTier[], earlyBirdUntil: e?.early_bird_until ?? null, flatEarlyFee: ((e?.event_page_content ?? {}) as { early_fee_inr?: number | null }).early_fee_inr ?? null };
 }
 
 /** Fee setup for organizer forms (categories and current amounts). */
