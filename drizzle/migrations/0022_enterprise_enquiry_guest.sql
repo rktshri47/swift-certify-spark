@@ -1,0 +1,1 @@
+ALTER TABLE public.enterprise_enquiries ALTER COLUMN user_id DROP NOT NULL;

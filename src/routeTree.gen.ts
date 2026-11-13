@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DownloadRouteImport } from './routes/download'
+import { Route as EnterpriseRouteImport } from './routes/enterprise'
 import { Route as GateRouteImport } from './routes/gate'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ProposalRouteImport } from './routes/proposal'
@@ -21,7 +22,6 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UpdateContactRouteImport } from './routes/update-contact'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedEnterpriseRouteImport } from './routes/_authenticated/enterprise'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
@@ -67,6 +67,11 @@ const DownloadRoute = DownloadRouteImport.update({
   path: '/download',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnterpriseRoute = EnterpriseRouteImport.update({
+  id: '/enterprise',
+  path: '/enterprise',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GateRoute = GateRouteImport.update({
   id: '/gate',
   path: '/gate',
@@ -100,11 +105,6 @@ const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedEnterpriseRoute = AuthenticatedEnterpriseRouteImport.update({
-  id: '/enterprise',
-  path: '/enterprise',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const EventsIndexRoute = EventsIndexRouteImport.update({
@@ -221,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
+  '/enterprise': typeof EnterpriseRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
   '/proposal': typeof ProposalRoute
@@ -228,7 +229,6 @@ export interface FileRoutesByFullPath {
   '/update-contact': typeof UpdateContactRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
@@ -255,13 +255,13 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
+  '/enterprise': typeof EnterpriseRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
   '/proposal': typeof ProposalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/update-contact': typeof UpdateContactRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
@@ -290,6 +290,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/download': typeof DownloadRoute
+  '/enterprise': typeof EnterpriseRoute
   '/gate': typeof GateRoute
   '/pricing': typeof PricingRoute
   '/proposal': typeof ProposalRoute
@@ -297,7 +298,6 @@ export interface FileRoutesById {
   '/update-contact': typeof UpdateContactRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/enterprise': typeof AuthenticatedEnterpriseRoute
   '/events/$slug': typeof EventsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
@@ -326,6 +326,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/download'
+    | '/enterprise'
     | '/gate'
     | '/pricing'
     | '/proposal'
@@ -333,7 +334,6 @@ export interface FileRouteTypes {
     | '/update-contact'
     | '/admin'
     | '/dashboard'
-    | '/enterprise'
     | '/events/$slug'
     | '/invite/$token'
     | '/pass/$registrationId'
@@ -360,13 +360,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/download'
+    | '/enterprise'
     | '/gate'
     | '/pricing'
     | '/proposal'
     | '/reset-password'
     | '/update-contact'
     | '/dashboard'
-    | '/enterprise'
     | '/events/$slug'
     | '/invite/$token'
     | '/pass/$registrationId'
@@ -394,6 +394,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/download'
+    | '/enterprise'
     | '/gate'
     | '/pricing'
     | '/proposal'
@@ -401,7 +402,6 @@ export interface FileRouteTypes {
     | '/update-contact'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
-    | '/_authenticated/enterprise'
     | '/events/$slug'
     | '/invite/$token'
     | '/pass/$registrationId'
@@ -430,6 +430,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   DownloadRoute: typeof DownloadRoute
+  EnterpriseRoute: typeof EnterpriseRoute
   GateRoute: typeof GateRoute
   PricingRoute: typeof PricingRoute
   ProposalRoute: typeof ProposalRoute
@@ -482,6 +483,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/enterprise': {
+      id: '/enterprise'
+      path: '/enterprise'
+      fullPath: '/enterprise'
+      preLoaderRoute: typeof EnterpriseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/gate': {
       id: '/gate'
       path: '/gate'
@@ -529,13 +537,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/enterprise': {
-      id: '/_authenticated/enterprise'
-      path: '/enterprise'
-      fullPath: '/enterprise'
-      preLoaderRoute: typeof AuthenticatedEnterpriseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/events/': {
@@ -720,13 +721,11 @@ const AuthenticatedAdminRouteRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedEnterpriseRoute: typeof AuthenticatedEnterpriseRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedEnterpriseRoute: AuthenticatedEnterpriseRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -738,6 +737,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   DownloadRoute: DownloadRoute,
+  EnterpriseRoute: EnterpriseRoute,
   GateRoute: GateRoute,
   PricingRoute: PricingRoute,
   ProposalRoute: ProposalRoute,
