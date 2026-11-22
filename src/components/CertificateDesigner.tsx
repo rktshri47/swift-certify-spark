@@ -307,7 +307,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   const roster = rosterQuery.data ?? [];
   const realPick = roster.find((r) => r.id === previewAs);
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
