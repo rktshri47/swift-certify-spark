@@ -970,6 +970,19 @@ export const manualCheckIn = createServerFn({ method: "POST" })
     return { ok: true as const, message: `${p.name_english} checked in.` };
   });
 
+/** Mark every not-yet-checked-in attendee of an event as attended (online events). Safe to repeat: only new ones change. */
+export const markAllAttended = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { count, error } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }, { count: "exact" }).eq("event_id", data.eventId).eq("checkin_status", false);
+    if (error) return { ok: false as const, message: "Could not mark attendance." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "bulk_checkin", performed_by: context.userId, metadata: { count: count ?? 0 } });
+    return { ok: true as const, count: count ?? 0, message: count ? `${count} attendee${count === 1 ? "" : "s"} marked as attended.` : "Everyone is already marked as attended." };
+  });
+
 /** Counter volunteer collected the pending fee (cash/UPI) — mark paid and check in together. */
 export const collectFeeAndCheckIn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
