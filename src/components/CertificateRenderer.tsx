@@ -8,7 +8,7 @@ import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean; sample?: boolean };
 
 async function loadImage(src: string) {
   const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode(); return img;
@@ -100,11 +100,16 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.textAlign = "left"; ctx.fillText(`ID ${participant.certificateId}`, 90 * k, H - 22 * k);
   ctx.textAlign = "right"; ctx.font = `${11 * k}px monospace`;
   ctx.fillText(`SHA-256 ${participant.hash}`, W - 90 * k, H - 22 * k);
+  if (participant.sample) {
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-Math.atan2(H, W)); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.globalAlpha = 0.13; ctx.fillStyle = "#b42318"; ctx.font = `800 ${150 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("SAMPLE", 0, -60 * k);
+    ctx.font = `700 ${46 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("केवल जाँच हेतु · For testing only", 0, 70 * k); ctx.restore();
+  }
   if (participant.poweredBy) { ctx.textAlign = "center"; ctx.font = `500 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.muted ?? "#55635c"; ctx.globalAlpha = 0.8; ctx.fillText("Powered by CerGeMA · A Mangal Hands Initiative", W / 2, H - 48 * k); ctx.globalAlpha = 1; }
 }
 
-export function CertificateRenderer({ participant, template, preview, onPick }: {
-  participant: Participant; template?: CertificateTemplate | null; preview?: boolean; onPick?: (x: number, y: number) => void;
+export function CertificateRenderer({ participant, template, preview, onPick, sampleDownload }: {
+  participant: Participant; template?: CertificateTemplate | null; preview?: boolean; onPick?: (x: number, y: number) => void; sampleDownload?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendering, setRendering] = useState(true);
@@ -118,7 +123,7 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
     try { await drawCertificate(canvas, participant, template); setRendering(false); }
     catch { setRendering(false); setError("Certificate preview could not be rendered on this device."); }
   }
-  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, JSON.stringify(template)]);
+  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, participant.nameEnglish, participant.nameLocal, participant.sample, JSON.stringify(template)]);
 
   function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); }
   async function pdf() {
@@ -127,7 +132,7 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
     const doc = new jsPDF({ orientation: portrait ? "portrait" : "landscape", unit: "mm", format: "a4" });
     const w = portrait ? 210 : 297, h = portrait ? 297 : 210;
     doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, w, h);
-    doc.save(`Certificate_${participant.certificateId}.pdf`);
+    doc.save(participant.sample ? `Sample_certificate_${participant.nameEnglish.replace(/\W+/g, "_")}.pdf` : `Certificate_${participant.certificateId}.pdf`);
   }
   function pick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (!onPick) return; const r = e.currentTarget.getBoundingClientRect();
@@ -139,6 +144,7 @@ export function CertificateRenderer({ participant, template, preview, onPick }: 
       {rendering && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><LoaderCircle className="size-7 animate-spin text-primary" /></div>}
     </div>
     {error && <p className="text-sm text-destructive">{error}</p>}
+    {sampleDownload && <Button variant="outline" onClick={() => void pdf()} disabled={rendering}><Download />Download sample PDF (free test)</Button>}
     {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering}><Download />Download PDF (print, 300 DPI)</Button><Button variant="outline" onClick={png} disabled={rendering}><ImageDown />Save PNG</Button></div>}
   </div>;
 }

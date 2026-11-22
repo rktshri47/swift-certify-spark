@@ -751,6 +751,9 @@ export const updateParticipantByStaff = createServerFn({ method: "POST" })
     if (!p) return { ok: false as const, message: "Participant not found." };
     const event = await requireEventAccess(scope, p.event_id);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can edit attendees." };
+    const { issuedEditProblem } = await import("./issued-lock");
+    const lockProblem = issuedEditProblem(!!p.certificate_issued_at, { name: p.name_english, mobile: p.mobile_number, email: p.email }, { name: data.name, mobile: data.mobile, email: data.email });
+    if (lockProblem) return { ok: false as const, message: lockProblem };
     const { data: clash } = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).or(`mobile_number.eq.${data.mobile},email.eq.${data.email}`).limit(1);
     if (clash?.length) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
     const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null, participant_role: data.role, role_detail: data.roleDetail || null, certificate_enabled: data.certificateEnabled };

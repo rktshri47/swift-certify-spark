@@ -16,7 +16,7 @@ import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
-import { getStaffEvents } from "@/lib/staff-data.functions";
+import { getStaffEvents, getStaffRoster } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
@@ -86,10 +86,16 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [pendingSig, setPendingSig] = useState<{ file: File; index: number } | null>(null);
+  const fetchRoster = useServerFn(getStaffRoster);
+  const rosterQuery = useQuery({ queryKey: ["designer-roster", eventId], queryFn: () => fetchRoster({ data: { eventId } }), enabled: !!eventId, staleTime: 60_000 });
+  const [previewAs, setPreviewAs] = useState("sample");
+  const issuedCount = tplQuery.data?.issuedCount ?? 0;
+  const [override, setOverride] = useState(false);
+  useEffect(() => { setOverride(false); setPreviewAs("sample"); }, [eventId]);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [] }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; }) }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
     setStep(t.id ? 1 : 0); setEditing(false);
   }, [tplQuery.data]);
 
@@ -123,18 +129,23 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   async function onSave() {
     setBusy(true); setMsg("");
     try {
-      const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout } });
+      const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
       if (r.ok) { setId(r.id); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
-  const locked = !!layout.locked;
+  const protectedByIssue = issuedCount > 0 && !override;
+  const locked = !!layout.locked || protectedByIssue;
+  function allowChange() {
+    if (!window.confirm(`Careful: ${issuedCount} people already have this certificate. If you change the design or signatures, their certificate will also show the new design when opened or checked online. Change it anyway?`)) return;
+    setOverride(true); setMsg("You can now change the design. Saving will record this change.");
+  }
   async function setLock(next: boolean) {
     if (next && !window.confirm("Lock this design as final? No one can change it until it is unlocked.")) return;
     setBusy(true); setMsg("");
     const nextLayout = { ...layout, locked: next };
     try {
-      const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout: nextLayout } });
+      const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout: nextLayout, confirmAfterIssue: issuedCount > 0 } });
       if (!r.ok) return setMsg(r.message);
       setId(r.id); setLayout(nextLayout); setEditing(false); setStep(1);
       setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
@@ -211,7 +222,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) { setAutoFilled(eventId); fillFromEvent(true); }
   });
 
-  const sigKey = (s: { name: string; imageUrl: string | null }) => `${s.name.trim().toLowerCase()}|${s.imageUrl ?? ""}`;
+  const sigKey = (s: { name: string }) => s.name.trim().toLowerCase();
   const isPicked = (g: Signatory) => layout.signatures.some((s) => sigKey(s) === sigKey(g));
   function togglePick(g: Signatory, on: boolean) {
     setLayout((l) => {
@@ -294,7 +305,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   function centerSelected() { const it = dragItems.find((d) => d.key === target); if (it) moveItem(it.key, 0.5, it.y); }
   const setLogo = (i: number, p: Partial<LogoItem>) => setLayout((l) => ({ ...l, logos: (l.logos ?? []).map((g, j) => (j === i ? { ...g, ...p } : g)) }));
 
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: "Aarav Sharma", nameLocal: "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64) };
+  const roster = rosterQuery.data ?? [];
+  const realPick = roster.find((r) => r.id === previewAs);
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
@@ -318,10 +331,25 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             <CertificateRenderer preview template={previewTemplate} participant={sample} />
             {step === 1 && !locked && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
           </div>
-          <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2">
+            <Label className="text-xs">Check with</Label>
+            <Select value={previewAs} onValueChange={setPreviewAs}>
+              <SelectTrigger className="h-8 min-w-40 flex-1" aria-label="Preview with attendee"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="sample">Sample name (Aarav Sharma)</SelectItem>
+                {[...roster].sort((a, b) => b.name.length - a.name.length).slice(0, 200).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+            </Select>
+            <SampleDownload template={previewTemplate} participant={sample} />
+          </div>
+          <p className="text-xs text-muted-foreground">The sample is free: it does not use any certificate from your limit. Longest names are listed first so you can check they fit.</p>
+<p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
         </section>}
 
-        {locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+        {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+          <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design protected</h2></div>
+          <p className="text-sm text-muted-foreground">{issuedCount} certificates are already issued with this design, so it is protected from accidental changes.</p>
+          <Button variant="outline" disabled={busy} onClick={allowChange}><LockOpen />Change it anyway</Button>
+          {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
+        </aside> : locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
           <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design locked</h2></div>
           <p className="text-sm text-muted-foreground">This is the final design. Certificates will use it exactly as shown. To make changes, unlock it first.</p>
           <Button variant="outline" disabled={busy} onClick={() => void setLock(false)}>{busy ? <LoaderCircle className="animate-spin" /> : <LockOpen />}Unlock design</Button>
@@ -466,4 +494,21 @@ function LogoRow({ label, url, checked, disabled, onToggle, action }: { label: s
     <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded border bg-background">{url ? <img src={url} alt="" className="size-full object-contain" /> : <ImagePlus className="size-4 text-muted-foreground" />}</span>
     <span className="min-w-0 flex-1 truncate text-sm">{label}</span>{action}
   </div>;
+}
+
+/** Free test copy with a SAMPLE watermark, so organizers can print-check before issuing. */
+function SampleDownload({ template, participant }: { template: Parameters<typeof CertificateRenderer>[0]["template"]; participant: Parameters<typeof CertificateRenderer>[0]["participant"] }) {
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    setBusy(true);
+    try {
+      const { drawCertificate } = await import("@/components/CertificateRenderer");
+      const c = document.createElement("canvas"); await drawCertificate(c, participant, template);
+      const { jsPDF } = await import("jspdf"); const portrait = template?.orientation === "portrait";
+      const doc = new jsPDF({ orientation: portrait ? "portrait" : "landscape", unit: "mm", format: "a4" });
+      doc.addImage(c.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, portrait ? 210 : 297, portrait ? 297 : 210);
+      doc.save(`Sample_certificate_${participant.nameEnglish.replace(/\W+/g, "_")}.pdf`);
+    } finally { setBusy(false); }
+  }
+  return <Button size="sm" variant="outline" disabled={busy} onClick={() => void run()}>{busy ? <LoaderCircle className="animate-spin" /> : <Upload className="rotate-180" />}Sample PDF</Button>;
 }
