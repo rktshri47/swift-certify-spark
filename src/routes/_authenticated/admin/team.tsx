@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Building2, Copy, Lock, LoaderCircle, MessageCircle, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { Building2, Copy, Lock, LoaderCircle, Mail, MessageCircle, Phone, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +57,7 @@ function TeamPage() {
     <p className="mt-2 text-muted-foreground">Co-admins have the same rights as the owner (plan, team, bank and payouts). Coordinators run events, certificates and papers, and can buy an Event Pass. Volunteers only scan entry passes.</p>
 
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading team…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">{q.error instanceof Error ? q.error.message : "The team could not be loaded."}</p> : d && <>
-      {d.canInvite ? <form onSubmit={send} className="mt-6 grid gap-4 rounded-md border bg-card p-5 md:grid-cols-[1fr_220px_auto] md:items-end">
+      {!d.canManage ? <p className="mt-6 rounded-md border bg-card p-4 text-sm text-muted-foreground">Need a recharge, a plan change or bank details updated? Contact your Organization Admin below.</p> : d.canInvite ? <form onSubmit={send} className="mt-6 grid gap-4 rounded-md border bg-card p-5 md:grid-cols-[1fr_220px_auto] md:items-end">
         <div><Label htmlFor="inv-email">Email of the person</Label><Input id="inv-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="professor@college.edu" className="mt-1.5 h-11" /></div>
         <div><Label>Role</Label><Select value={role} onValueChange={(v) => setRole(v as InviteRole)}><SelectTrigger className="mt-1.5 h-11"><SelectValue /></SelectTrigger><SelectContent>{INVITE_ROLES.map((r) => <SelectItem key={r} value={r}>{INVITE_ROLE_LABEL[r]}</SelectItem>)}</SelectContent></Select></div>
         <Button className="h-11" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <UserPlus />}Send invitation</Button>
@@ -74,7 +74,13 @@ function TeamPage() {
       </div>}
 
       <section className="mt-8"><h2 className="flex items-center gap-2 font-display text-xl font-semibold"><UsersRound className="size-5 text-primary" />Team members</h2>
-        <div className="mt-3 divide-y rounded-md border bg-card">{d.members.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No one yet.</p> : d.members.map((m) => <div key={m.id} className="flex items-center gap-3 p-4"><div className="min-w-0 flex-1"><p className="truncate font-medium">{m.email}{m.isMe && <span className="text-muted-foreground"> (you)</span>}</p><p className="text-sm text-muted-foreground">{ROLE_NAME[m.role] ?? m.role}</p></div>{!m.isMe && (INVITE_ROLES as readonly string[]).includes(m.role) && <Button size="icon" variant="ghost" aria-label={`Remove ${m.email}`} disabled={busy} onClick={() => { if (confirm(`Remove ${m.email} from the team?`)) void act(() => remove({ data: { orgId: orgId!, roleId: m.id } })); }}><Trash2 /></Button>}</div>)}</div>
+        <div className="mt-3 divide-y rounded-md border bg-card">{d.members.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No one yet.</p> : d.members.map((m) => { const wa = m.mobile ? m.mobile.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1") : null; return <div key={m.id} className="flex flex-wrap items-center gap-3 p-4"><div className="min-w-0 flex-1"><p className="truncate font-medium">{m.name ?? m.email}{m.isMe && <span className="text-muted-foreground"> (you)</span>}</p><p className="text-sm"><span className="font-medium text-primary">{ROLE_NAME[m.role] ?? m.role}</span>{m.name && <span className="text-muted-foreground"> · {m.email}</span>}{m.mobile && <span className="text-muted-foreground"> · {m.mobile}</span>}</p></div>
+          {!m.isMe && <div className="flex items-center gap-1">
+            {m.mobile && <Button size="icon" variant="outline" asChild><a href={`tel:${m.mobile}`} aria-label={`Call ${m.email}`}><Phone /></a></Button>}
+            {wa && <Button size="icon" variant="outline" asChild><a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${m.email}`}><MessageCircle /></a></Button>}
+            <Button size="icon" variant="outline" asChild><a href={`mailto:${m.email}`} aria-label={`Email ${m.email}`}><Mail /></a></Button>
+            {d.canManage && (INVITE_ROLES as readonly string[]).includes(m.role) && <Button size="icon" variant="ghost" aria-label={`Remove ${m.email}`} disabled={busy} onClick={() => { if (confirm(`Remove ${m.email} from the team?`)) void act(() => remove({ data: { orgId: orgId!, roleId: m.id } })); }}><Trash2 /></Button>}
+          </div>}</div>; })}</div>
       </section>
 
       {d.invites.length > 0 && <section className="mt-8"><h2 className="font-display text-xl font-semibold">Waiting to accept</h2>

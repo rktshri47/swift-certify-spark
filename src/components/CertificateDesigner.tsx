@@ -1,3 +1,4 @@
+import { QuotaNote } from "@/components/QuotaNote";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -340,6 +341,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             </Select>
             <SampleDownload template={previewTemplate} participant={sample} />
           </div>
+          {eventId && <QuotaNote eventId={eventId} />}
           <p className="text-xs text-muted-foreground">The sample is free: it does not use any certificate from your limit. Longest names are listed first so you can check they fit.</p>
 <p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
         </section>}

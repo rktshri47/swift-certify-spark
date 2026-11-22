@@ -19,3 +19,8 @@ export function istMonthStart(now = new Date()) {
   const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 5.5 * 3600 * 1000);
 }
+
+/** Free certificates still available this month (never negative). */
+export function freeLeft(quota: number, used: number) {
+  return Math.max(0, quota - used);
+}

@@ -25,22 +25,40 @@ async function requireTeamManager(context: Parameters<typeof requireVerifiedStaf
   return { db: access.supabaseAdmin, org, platformAdmin };
 }
 
+/** Any member of the organization may see the team directory; only admins manage it. */
+async function requireTeamViewer(context: Parameters<typeof requireVerifiedStaff>[0], orgId: string) {
+  const access = await requireVerifiedStaff(context);
+  const platformAdmin = access.roles.some((r) => r.role === "platform_admin");
+  const orgAdmin = access.roles.some((r) => r.role === "org_admin" && r.organization_id === orgId);
+  const member = access.roles.some((r) => r.organization_id === orgId);
+  if (!platformAdmin && !member) throw new Error("You are not part of this organization.");
+  const { data: org } = await access.supabaseAdmin.from("organizations").select("id,name,tier").eq("id", orgId).maybeSingle();
+  if (!org) throw new Error("Organization not found.");
+  return { db: access.supabaseAdmin, org, platformAdmin, canManage: platformAdmin || orgAdmin };
+}
+
 export const getTeam = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ orgId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { db, org, platformAdmin } = await requireTeamManager(context, data.orgId);
+    const { db, org, platformAdmin, canManage } = await requireTeamViewer(context, data.orgId);
     const [{ data: roles }, { data: invites }] = await Promise.all([
       db.from("user_roles").select("id,user_id,role").eq("organization_id", org.id),
-      db.from("staff_invitations").select("id,email,role,accepted_at,revoked_at,expires_at,created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(100),
+      canManage ? db.from("staff_invitations").select("id,email,role,accepted_at,revoked_at,expires_at,created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] as never[] }),
     ]);
-    const members = await Promise.all((roles ?? []).map(async (r) => {
+    const ids = [...new Set((roles ?? []).map((r) => r.user_id))];
+    const { data: contacts } = ids.length ? await db.from("staff_contacts").select("user_id,mobile_number,is_active").in("user_id", ids) : { data: [] };
+    const phone = new Map((contacts ?? []).filter((c) => c.is_active).map((c) => [c.user_id, c.mobile_number]));
+    const order: Record<string, number> = { org_admin: 0, event_manager: 1, volunteer: 2 };
+    const members = (await Promise.all((roles ?? []).map(async (r) => {
       const u = await db.auth.admin.getUserById(r.user_id);
-      return { id: r.id, email: u.data.user?.email ?? "Unknown", role: r.role, isMe: r.user_id === context.userId };
-    }));
+      const meta = (u.data.user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+      return { id: r.id, email: u.data.user?.email ?? "Unknown", name: meta.full_name ?? meta.name ?? null, mobile: phone.get(r.user_id) ?? null, role: r.role, isMe: r.user_id === context.userId };
+    }))).sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9));
     return {
       org: { id: org.id, name: org.name, tier: org.tier },
-      canInvite: canInviteTeam(org.tier, platformAdmin),
+      canManage,
+      canInvite: canManage && canInviteTeam(org.tier, platformAdmin),
       members,
       invites: (invites ?? []).map((i) => ({ id: i.id, email: i.email, role: i.role, state: inviteState(i), createdAt: i.created_at })).filter((i) => i.state === "pending" || i.state === "expired"),
     };

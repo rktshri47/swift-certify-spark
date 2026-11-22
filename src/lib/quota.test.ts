@@ -19,3 +19,9 @@ describe("quotaState", () => {
 describe("istMonthStart", () => {
   it("1 Oct 00:10 India time is already October", () => expect(istMonthStart(new Date("2026-09-30T18:40:00Z")).toISOString()).toBe("2026-09-30T18:30:00.000Z"));
 });
+
+import { freeLeft } from "./quota";
+describe("freeLeft", () => {
+  it("10 quota, 4 used leaves 6", () => expect(freeLeft(10, 4)).toBe(6));
+  it("never below zero", () => expect(freeLeft(10, 12)).toBe(0));
+});

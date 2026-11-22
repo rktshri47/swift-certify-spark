@@ -92,6 +92,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "CerGeMA" },
       { name: "description", content: "Smart events and instant, verifiable certificates." },
       { name: "author", content: "CerGeMA" },
+      { name: "google-site-verification", content: "Tx0Diy_GrAUnVanucg3AP5QowVjdSuNAIg5G2PYatvo" },
       { property: "og:title", content: "CerGeMA" },
       { property: "og:description", content: "Smart events and instant, verifiable certificates." },
       { property: "og:type", content: "website" },

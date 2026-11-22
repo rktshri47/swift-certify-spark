@@ -12,7 +12,7 @@ export async function scopeFor(context: { supabase: any; userId: string }) {
     .in("purpose", ["staff_auth", "workspace_mobile"]).not("consumed_at", "is", null).gte("consumed_at", since).limit(1).maybeSingle();
   if (!roles?.length || !v) throw new Error("Staff verification is required.");
   const platformAdmin = roles.some((r: any) => r.role === "platform_admin");
-  const orgIds: string[] = roles.filter((r: any) => r.role === "org_admin" && r.organization_id).map((r: any) => r.organization_id);
+  const orgIds: string[] = roles.filter((r: any) => (r.role === "org_admin" || r.role === "event_manager") && r.organization_id).map((r: any) => r.organization_id);
   return { supabaseAdmin, platformAdmin, orgIds };
 }
 
@@ -94,6 +94,6 @@ export const confirmDemoPayment = createServerFn({ method: "POST" })
     await s.supabaseAdmin.from("wallet_transactions").insert({ organization_id: data.organizationId, credits: pack.credits, amount_minor: pack.amount_inr * 100,
       currency: "INR", transaction_type: "recharge", payment_provider: "razorpay_demo", provider_reference: data.orderId, description: `Demo recharge: ${pack.credits} credits` });
     await s.supabaseAdmin.from("organizations").update({ wallet_balance_credits: org.wallet_balance_credits + pack.credits }).eq("id", data.organizationId);
-    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge_demo", performed_by: context.userId, metadata: { organizationId: data.organizationId, orderId: data.orderId, credits: pack.credits } } as any);
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge_demo", performed_by: context.userId, organization_id: data.organizationId, metadata: { organizationId: data.organizationId, orderId: data.orderId, credits: pack.credits } } as any);
     return { ok: true };
   });
