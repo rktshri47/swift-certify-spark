@@ -33,12 +33,13 @@ export const getEventTemplate = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
-    const [{ data: row }, { data: ev }, { data: org }, { data: siblings }] = await Promise.all([
+    const [{ data: row }, { data: ev }, { data: org }, { data: siblings }, { count: issuedCount }] = await Promise.all([
       supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
       supabaseAdmin.from("organizations").select("logo_url,signatories,preferred_languages").eq("id", event!.organization_id).maybeSingle(),
       supabaseAdmin.from("certificate_templates").select("event_id,title,events!inner(title)").eq("organization_id", event!.organization_id).neq("event_id", data.eventId).order("updated_at", { ascending: false }).limit(50),
+      supabaseAdmin.from("participants").select("id", { count: "exact", head: true }).eq("event_id", data.eventId).not("certificate_issued_at", "is", null),
     ]);
     const layout = parseLayout(row?.canvas_schema);
     const partners = readPartners(ev?.sponsors);
@@ -49,7 +50,7 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const seen = new Set<string>();
     const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
-      signed, partners, orgLogo, otherDesigns, signatories,
+      signed, partners, orgLogo, otherDesigns, signatories, issuedCount: issuedCount ?? 0,
       orgLanguages: await (async () => {
         const { data: ps } = await supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle();
         const { resolveLanguages } = await import("./languages");
@@ -118,9 +119,12 @@ export const saveEventTemplate = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({
     eventId: z.string().uuid(), id: z.string().uuid().nullable(), title: z.string().trim().min(2).max(120),
     orientation: z.enum(["landscape", "portrait"]), backgroundUrl: z.string().max(500).nullable(), layout: layoutSchema,
+    confirmAfterIssue: z.boolean().optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const { count: issued } = await supabaseAdmin.from("participants").select("id", { count: "exact", head: true }).eq("event_id", data.eventId).not("certificate_issued_at", "is", null);
+    if ((issued ?? 0) > 0 && !data.confirmAfterIssue) return { ok: false as const, message: `${issued} certificates are already issued, so this design is protected. Confirm the change first.` };
     if (data.id && data.layout.locked) {
       const { data: cur } = await supabaseAdmin.from("certificate_templates").select("canvas_schema").eq("id", data.id).maybeSingle();
       if ((cur?.canvas_schema as any)?.locked) return { ok: false as const, message: "This design is locked. Unlock it to make changes." };
@@ -130,7 +134,8 @@ export const saveEventTemplate = createServerFn({ method: "POST" })
       ? await supabaseAdmin.from("certificate_templates").update(row).eq("id", data.id).eq("event_id", data.eventId).select("id").single()
       : await supabaseAdmin.from("certificate_templates").insert(row).select("id").single();
     if (res.error) return { ok: false as const, message: "The design could not be saved." };
-    await supabaseAdmin.from("audit_logs").insert({ action: "certificate_template_saved", event_id: data.eventId, organization_id: event!.organization_id, performed_by: context.userId, metadata: { templateId: res.data.id } });
+    await supabaseAdmin.from("audit_logs").insert({ action: "certificate_template_saved", event_id: data.eventId, organization_id: event!.organization_id, performed_by: context.userId, metadata: { templateId: res.data.id, issuedBefore: issued ?? 0 } });
+    if ((issued ?? 0) > 0) await supabaseAdmin.from("audit_logs").insert({ action: "certificate_template_changed_after_issue", event_id: data.eventId, organization_id: event!.organization_id, performed_by: context.userId, metadata: { templateId: res.data.id, issuedBefore: issued } });
     return { ok: true as const, id: res.data.id };
   });
 
