@@ -3,7 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { UpgradeDialog } from "@/components/OrgDialogs";
-import type { QuotaState } from "@/lib/quota";
+import { freeLeft, type QuotaState } from "@/lib/quota";
 
 type Q = { tier: string; quota: number; used: number; walletCredits: number; state: QuotaState };
 
@@ -16,10 +16,15 @@ export function QuotaBanner({ org, q, canManage }: { org: { id: string; name: st
     : q.state === "using_credits" ? `This month's free certificates are used up. Each new certificate now uses 1 credit (${q.walletCredits.toLocaleString("en-IN")} left).`
     : q.state === "near" ? "You have almost used this month's free certificates." : null;
   return <div className={`rounded-md border p-4 ${q.state === "blocked" ? "border-destructive/50 bg-destructive/10" : msg ? "border-primary/40 bg-primary/5" : "bg-card"}`}>
-    <div className="flex justify-between text-sm"><span className="font-medium">Free certificates this month</span><span className="font-semibold tabular-nums">{q.used.toLocaleString("en-IN")} / {q.quota.toLocaleString("en-IN")}</span></div>
-    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${q.state === "blocked" ? "bg-destructive" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-sm font-semibold">Usage & balance</h2>
+      {canManage && <div className="flex flex-wrap gap-2">{canUpgrade && <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Upgrade plan</Button>}<Button size="sm" asChild><Link to="/admin/wallet">Add credits</Link></Button></div>}</div>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div><p className="text-2xl font-semibold tabular-nums">{freeLeft(q.quota, q.used).toLocaleString("en-IN")} <span className="text-sm font-normal text-muted-foreground">free certificates left</span></p><p className="text-xs text-muted-foreground">{q.used.toLocaleString("en-IN")} of {q.quota.toLocaleString("en-IN")} used this month · refills on the 1st</p></div>
+      <div><p className="text-2xl font-semibold tabular-nums">{q.walletCredits.toLocaleString("en-IN")} <span className="text-sm font-normal text-muted-foreground">credits</span></p><p className="text-xs text-muted-foreground">Used for AI help, and 1 per certificate after the free ones</p></div>
+    </div>
+    <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${q.state === "blocked" ? "bg-destructive" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
     {msg && <><p className="mt-3 flex gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{msg}</p>
-      {canManage && <div className="mt-3 flex flex-wrap gap-2">{canUpgrade && <Button size="sm" onClick={() => setOpen(true)}>Upgrade plan</Button>}<Button size="sm" variant="outline" asChild><Link to="/admin/wallet">Add credits</Link></Button></div>}</>}
+</>}
     {open && <UpgradeDialog org={{ ...org, tier: q.tier }} onClose={() => setOpen(false)} />}
   </div>;
 }
