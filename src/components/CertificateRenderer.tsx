@@ -7,6 +7,9 @@ import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
+import { markCertificateDownloaded } from "@/lib/certificate.functions";
+
+function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean; sample?: boolean };
 
@@ -125,7 +128,7 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
   }
   useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, participant.nameEnglish, participant.nameLocal, participant.sample, JSON.stringify(template)]);
 
-  function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); }
+  function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); track(participant); }
   async function pdf() {
     const canvas = canvasRef.current; if (!canvas) return;
     const { jsPDF } = await import("jspdf");
@@ -133,6 +136,7 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
     const w = portrait ? 210 : 297, h = portrait ? 297 : 210;
     doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, w, h);
     doc.save(participant.sample ? `Sample_certificate_${participant.nameEnglish.replace(/\W+/g, "_")}.pdf` : `Certificate_${participant.certificateId}.pdf`);
+    track(participant);
   }
   function pick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (!onPick) return; const r = e.currentTarget.getBoundingClientRect();

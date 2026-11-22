@@ -745,6 +745,7 @@ export type Database = {
         Row: {
           amount_paid_inr: number | null
           apaar_id: string | null
+          certificate_downloaded_at: string | null
           certificate_enabled: boolean
           certificate_hash_sha256: string | null
           certificate_id: string
@@ -784,6 +785,7 @@ export type Database = {
         Insert: {
           amount_paid_inr?: number | null
           apaar_id?: string | null
+          certificate_downloaded_at?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
           certificate_id: string
@@ -823,6 +825,7 @@ export type Database = {
         Update: {
           amount_paid_inr?: number | null
           apaar_id?: string | null
+          certificate_downloaded_at?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
           certificate_id?: string

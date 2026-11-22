@@ -425,3 +425,13 @@ export const cancelMyRegistration = createServerFn({ method: "POST" })
     await supabaseAdmin.from("audit_logs").insert({ action: "registration_cancelled_by_attendee", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, registrationId: p.data.certificate_id, paymentStatus: p.data.payment_status } });
     return { ok: true as const, wasPaid: p.data.payment_status === "paid" };
   });
+
+/** Records the first time the holder downloads their certificate; the stored hash proves they hold it. */
+export const markCertificateDownloaded = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ certificateId: z.string().min(3).max(64), hash: z.string().min(16).max(128) }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("participants").update({ certificate_downloaded_at: new Date().toISOString() })
+      .eq("certificate_id", data.certificateId.toUpperCase()).eq("certificate_hash_sha256", data.hash).is("certificate_downloaded_at", null);
+    return { ok: true as const };
+  });
