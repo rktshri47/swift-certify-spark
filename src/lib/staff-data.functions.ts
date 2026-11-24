@@ -1078,3 +1078,26 @@ export const getEventReport = createServerFn({ method: "GET" })
       rows, collectors,
     };
   });
+
+/** Email a fee reminder only to attendees whose fee is still unpaid. */
+export const sendFeeReminders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), origin: z.string().url().max(200), participantId: z.string().uuid().optional() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { needsFeeReminder } = await import("./fee-reminder");
+    const { sendFeeReminderEmail } = await import("./mail.server");
+    const ev = await scope.supabaseAdmin.from("events").select("title").eq("id", data.eventId).single();
+    let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id,payment_status,fee_due_inr").eq("event_id", data.eventId).eq("payment_status", "pending");
+    if (data.participantId) q = q.eq("id", data.participantId);
+    const { data: rows } = await q.limit(2000);
+    let sent = 0, failed = 0;
+    for (const p of (rows ?? []).filter(needsFeeReminder)) {
+      const ok = await sendFeeReminderEmail({ email: p.email, name: p.name_english, eventTitle: ev.data?.title ?? "your event", registrationId: p.certificate_id, amount: Number(p.fee_due_inr), origin: data.origin });
+      if (ok) sent++; else failed++;
+    }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "fee_reminder_sent", performed_by: context.userId, metadata: { sent, failed, participantId: data.participantId ?? null } });
+    if (!sent && !failed) return { ok: true as const, message: "No one has an unpaid fee — no reminder sent." };
+    return { ok: failed === 0, message: `Fee reminder emailed to ${sent} unpaid attendee${sent === 1 ? "" : "s"}${failed ? `; ${failed} could not be sent` : ""}.` };
+  });

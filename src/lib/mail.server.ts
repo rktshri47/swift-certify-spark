@@ -22,3 +22,12 @@ export async function sendCertificateReadyEmail(p: { email: string; name: string
     `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Your certificate is ready, ${escapeHtml(p.name)}</h1><p>Thank you for attending <b>${escapeHtml(p.eventTitle)}</b>.</p><p>Your Registration ID:</p><p style="font-size:24px;font-weight:700;letter-spacing:2px;font-family:monospace">${p.registrationId}</p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Download certificate</a></p><p style="color:#555;font-size:13px">Use this Registration ID or this email address. We'll email you a 4-digit code to open your certificate.</p></div>`,
   );
 }
+
+export async function sendFeeReminderEmail(p: { email: string; name: string; eventTitle: string; registrationId: string; amount: number; origin: string }) {
+  const link = `${p.origin}/dashboard`;
+  return sendEmail(
+    p.email,
+    `Complete your fee for ${p.eventTitle} to unlock your certificate`,
+    `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Hello ${escapeHtml(p.name)},</h1><p>Thank you for being part of <b>${escapeHtml(p.eventTitle)}</b>.</p><p>One last step: your fee of <b>₹${p.amount}</b> is still pending. Once it is paid, your certificate will be unlocked.</p><p>Your Registration ID: <b style="font-family:monospace">${escapeHtml(p.registrationId)}</b></p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Pay ₹${p.amount} now</a></p><p style="color:#555;font-size:13px">Sign in with this email address to pay. If you have already paid in cash or another way, please contact the organizing team.</p></div>`,
+  );
+}
