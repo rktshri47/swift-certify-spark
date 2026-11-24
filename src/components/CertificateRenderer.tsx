@@ -108,7 +108,15 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     ctx.globalAlpha = 0.13; ctx.fillStyle = "#b42318"; ctx.font = `800 ${150 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("SAMPLE", 0, -60 * k);
     ctx.font = `700 ${46 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("केवल जाँच हेतु · For testing only", 0, 70 * k); ctx.restore();
   }
-  if (participant.poweredBy) { ctx.textAlign = "center"; ctx.font = `500 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.muted ?? "#55635c"; ctx.globalAlpha = 0.8; ctx.fillText("Powered by CerGeMA · A Mangal Hands Initiative", W / 2, H - 48 * k); ctx.globalAlpha = 1; }
+  if (participant.poweredBy) {
+    // Sits on the footer strip outside every border; drops below the ID/hash line if they would collide
+    const label = "Powered by CerGeMA · A Mangal Hands Initiative";
+    ctx.textAlign = "center"; ctx.font = `600 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.ink ?? "#17211d";
+    ctx.save(); ctx.font = `600 ${15 * k}px monospace`; const idW = ctx.measureText(`ID ${participant.certificateId}`).width; ctx.font = `${11 * k}px monospace`; const hashW = ctx.measureText(`SHA-256 ${participant.hash}`).width; ctx.restore();
+    const half = ctx.measureText(label).width / 2, gap = 24 * k;
+    const fits = W / 2 - half > 90 * k + idW + gap && W / 2 + half < W - 90 * k - hashW - gap;
+    ctx.globalAlpha = 0.85; ctx.fillText(label, W / 2, fits ? H - 22 * k : H - 6 * k); ctx.globalAlpha = 1;
+  }
 }
 
 export function CertificateRenderer({ participant, template, preview, onPick, sampleDownload }: {
