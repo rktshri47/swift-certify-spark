@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -53,7 +54,7 @@ function Dashboard() {
           {top ? <>
             <div className="flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${top.status === "live" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{STATUS[top.status]}</span><span className="text-xs text-muted-foreground">Your main event</span></div>
             <h2 className="mt-2 font-display text-xl font-semibold sm:text-2xl">{top.title}</h2>
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{top.startDate ? new Date(top.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Date not set"}</span>{top.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{top.venue}</span>}<span className="inline-flex items-center gap-1"><UsersRound className="size-4" />{top.registered.toLocaleString()} registered</span></p>
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{top.startDate ? eventDateRange(top.startDate, top.endDate) : "Date not set"}</span>{top.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{top.venue}</span>}<span className="inline-flex items-center gap-1"><UsersRound className="size-4" />{top.registered.toLocaleString()} registered</span></p>
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
               {!volunteer && <Button asChild><Link to="/admin/hub/$eventId" params={{ eventId: top.id }}><LayoutDashboard />Open event</Link></Button>}
               <Button asChild variant="outline"><Link to="/admin/scan" search={{ eventId: top.id }}><QrCode />Gate scanner</Link></Button>

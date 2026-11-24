@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -44,7 +45,7 @@ export function PlatformDirectory() {
         <Button asChild size="sm" variant="outline"><Link to="/admin/my-events" onClick={() => setActiveOrgId(o.id)}>Manage</Link></Button>
       </div>
       {open === o.id && <div className="divide-y bg-card">{o.events.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No events yet.</p> : o.events.map((e) => <div key={e.id} className="flex flex-wrap items-center gap-2 p-3 text-sm">
-        <span className="mr-auto min-w-0"><span className="font-medium">{e.title}</span><span className="block text-xs text-muted-foreground">{new Date(e.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })} · {e.registered} registered · {e.certificates} certificates</span></span>
+        <span className="mr-auto min-w-0"><span className="font-medium">{e.title}</span><span className="block text-xs text-muted-foreground">{eventDateRange(e.startDate, e.endDate)} · {e.registered} registered · {e.certificates} certificates</span></span>
         <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[e.status]}`}>{STATUS_LABEL[e.status]}</span>
         <Button asChild size="sm" variant="ghost"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(o.id)}>Open hub<ArrowRight /></Link></Button>
       </div>)}</div>}

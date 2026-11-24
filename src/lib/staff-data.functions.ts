@@ -176,7 +176,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
         completed: statuses.filter((s) => s === "completed").length,
         draft: statuses.filter((s) => s === "draft").length,
         registered, checkedIn, certificates, quota: await orgQuotaStatus(db, org.id),
-        recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
+        recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
       },
     };
   });

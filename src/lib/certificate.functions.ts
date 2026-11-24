@@ -17,7 +17,7 @@ export type IssuedCertificate = {
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
-  eventDate: string; status: "ready" | "event_not_completed" | "not_checked_in" | "fee_pending"; feeDue?: number;
+  eventDate: string; eventEndDate: string | null; status: "ready" | "event_not_completed" | "not_checked_in" | "fee_pending"; feeDue?: number;
 };
 
 function createCode() {
@@ -37,7 +37,7 @@ const lookupSchema = z.discriminatedUnion("mode", [
 type Lookup = z.infer<typeof lookupSchema>;
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
-const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,event_id,events!inner(title,start_date,is_completed,is_published,organizations!inner(name))";
+const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,event_id,events!inner(title,start_date,end_date,is_completed,is_published,organizations!inner(name))";
 
 /** Resolve the email a lookup is tied to (for ID lookups, the email on file). */
 async function resolveEmail(admin: Admin, lookup: Lookup) {
@@ -52,7 +52,7 @@ async function listFor(admin: Admin, lookup: Lookup, email: string): Promise<Cer
   const { data } = await q.order("created_at", { ascending: false }).limit(100);
   return (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
     participantId: p.id, registrationId: p.certificate_id, name: p.name_english,
-    eventTitle: p.events.title, organizationName: p.events.organizations.name, eventDate: p.events.start_date,
+    eventTitle: p.events.title, organizationName: p.events.organizations.name, eventDate: p.events.start_date, eventEndDate: (p.events as any).end_date ?? null,
     status: !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : p.payment_status === "pending" ? "fee_pending" : "ready", feeDue: Number(p.fee_due_inr ?? 0),
   }));
 }

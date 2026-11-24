@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -52,7 +53,7 @@ function AllPlatformEvents() {
         <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className="group flex flex-col rounded-md border bg-card p-4 transition hover:border-primary">
           <p className="flex items-center gap-1.5 text-xs font-medium text-chart-3"><Building2 className="size-3.5" />{e.organizationName}</p>
           <div className="mt-1 flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{new Date(e.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{eventDateRange(e.startDate, e.endDate)}</p>
           <div className="mt-3 flex items-center justify-between"><span className="flex items-center gap-1.5 text-sm"><UsersRound className="size-4 text-primary" />{e.registered.toLocaleString()} registered</span>
             <span className="flex items-center gap-1 text-sm font-medium text-primary">Open hub <ArrowRight className="size-4" /></span></div>
         </Link>)}</div>}
@@ -91,7 +92,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
       : <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((e) =>
         <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className="group flex flex-col rounded-md border bg-card p-4 transition hover:border-primary">
           <div className="flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{new Date(e.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{eventDateRange(e.startDate, e.endDate)}</p>
           {e.venue && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{e.venue}</p>}
           <div className="mt-3 flex items-center justify-between"><span className="flex items-center gap-1.5 text-sm"><UsersRound className="size-4 text-primary" />{e.registered.toLocaleString()} registered</span>
             <span className="flex items-center gap-1 text-sm font-medium text-primary">Open hub <ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span></div>

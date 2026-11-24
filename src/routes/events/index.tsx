@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { CalendarDays, MapPin, Search } from "lucide-react";
@@ -29,7 +30,7 @@ function EventsPage() {
       <div className="aspect-[16/8] overflow-hidden bg-muted"><img loading="lazy" src={event.heroImageUrl ?? summitHero.url} alt="" onError={(e) => { if (e.currentTarget.src !== summitHero.url) e.currentTarget.src = summitHero.url; }} className="size-full object-cover"/></div>
       <div className="p-5"><div className="flex items-center justify-between gap-3"><Badge variant="secondary" className="capitalize">{event.eventType.replace("_", " ")}</Badge><span className="truncate text-xs text-muted-foreground">{event.organizationName}</span></div>
         <h2 className="mt-3 font-display text-xl font-semibold">{event.title}</h2>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{eventDateRange(event.startDate, event.endDate)}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div>
     </Link>)}</div>}
     {shown < list.length && <div className="mt-8 text-center"><button className="rounded-md border px-5 py-2 text-sm font-medium hover:bg-muted" onClick={() => setShown((n) => n + PAGE)}>Show more</button></div>}
   </main><MobileBar/></div>;
