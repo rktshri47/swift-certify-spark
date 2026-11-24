@@ -191,7 +191,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,fee_category,fee_due_inr")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -215,6 +215,8 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       hasPhoto: Boolean(participant.photo_url),
       certificateEnabled: participant.certificate_enabled,
       paymentStatus: participant.payment_status,
+      paymentMode: participant.payment_mode,
+      amountPaid: participant.amount_paid_inr ?? 0,
       feeCategory: participant.fee_category,
       feeDue: participant.fee_due_inr ?? 0,
     }));
