@@ -81,8 +81,9 @@ function DownloadPage() {
           <div className="mr-auto min-w-0"><p className="font-semibold">{i.eventTitle}</p>
             <p className="text-sm text-muted-foreground">{i.organizationName} · {eventDateRange(i.eventDate, i.eventEndDate)}</p>
             <p className="mt-1 font-mono text-xs text-muted-foreground">{i.registrationId} · {i.name}</p></div>
-          {i.status === "ready" ? <Button size="sm" disabled={!!busy} onClick={() => void open(i.participantId)}>{busy === i.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}Open certificate</Button>
-            : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{i.status === "event_not_completed" ? "Available after the event ends" : i.status === "fee_pending" ? `Fee pending${i.feeDue ? `: ₹${i.feeDue}` : ""} — please contact the organizer` : "Not checked in"}</span>}
+          {i.status === "fee_pending" ? <Button asChild size="sm"><Link to="/pay/$registrationId" params={{ registrationId: i.registrationId }}>Pay{i.feeDue ? ` ₹${i.feeDue}` : ""} to unlock</Link></Button>
+            : i.status === "ready" ? <Button size="sm" disabled={!!busy} onClick={() => void open(i.participantId)}>{busy === i.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}Open certificate</Button>
+            : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{i.status === "event_not_completed" ? "Available after the event ends" : "Not checked in"}</span>}
         </li>)}</ul>}
       {msg && <p className="text-sm text-destructive">{msg}</p>}
     </div> : !challengeId ? <form onSubmit={send} className={card}>
