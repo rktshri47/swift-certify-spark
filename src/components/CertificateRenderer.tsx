@@ -7,6 +7,9 @@ import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
+import { markCertificateDownloaded } from "@/lib/certificate.functions";
+
+function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean; sample?: boolean };
 
@@ -105,7 +108,15 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     ctx.globalAlpha = 0.13; ctx.fillStyle = "#b42318"; ctx.font = `800 ${150 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("SAMPLE", 0, -60 * k);
     ctx.font = `700 ${46 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("केवल जाँच हेतु · For testing only", 0, 70 * k); ctx.restore();
   }
-  if (participant.poweredBy) { ctx.textAlign = "center"; ctx.font = `500 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.muted ?? "#55635c"; ctx.globalAlpha = 0.8; ctx.fillText("Powered by CerGeMA · A Mangal Hands Initiative", W / 2, H - 48 * k); ctx.globalAlpha = 1; }
+  if (participant.poweredBy) {
+    // Sits on the footer strip outside every border; drops below the ID/hash line if they would collide
+    const label = "Powered by CerGeMA · A Mangal Hands Initiative";
+    ctx.textAlign = "center"; ctx.font = `600 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.ink ?? "#17211d";
+    ctx.save(); ctx.font = `600 ${15 * k}px monospace`; const idW = ctx.measureText(`ID ${participant.certificateId}`).width; ctx.font = `${11 * k}px monospace`; const hashW = ctx.measureText(`SHA-256 ${participant.hash}`).width; ctx.restore();
+    const half = ctx.measureText(label).width / 2, gap = 24 * k;
+    const fits = W / 2 - half > 90 * k + idW + gap && W / 2 + half < W - 90 * k - hashW - gap;
+    ctx.globalAlpha = 0.85; ctx.fillText(label, W / 2, fits ? H - 22 * k : H - 6 * k); ctx.globalAlpha = 1;
+  }
 }
 
 export function CertificateRenderer({ participant, template, preview, onPick, sampleDownload }: {
@@ -125,7 +136,7 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
   }
   useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, participant.nameEnglish, participant.nameLocal, participant.sample, JSON.stringify(template)]);
 
-  function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); }
+  function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); track(participant); }
   async function pdf() {
     const canvas = canvasRef.current; if (!canvas) return;
     const { jsPDF } = await import("jspdf");
@@ -133,6 +144,7 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
     const w = portrait ? 210 : 297, h = portrait ? 297 : 210;
     doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, w, h);
     doc.save(participant.sample ? `Sample_certificate_${participant.nameEnglish.replace(/\W+/g, "_")}.pdf` : `Certificate_${participant.certificateId}.pdf`);
+    track(participant);
   }
   function pick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (!onPick) return; const r = e.currentTarget.getBoundingClientRect();

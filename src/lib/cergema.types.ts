@@ -36,7 +36,7 @@ export type PublicEvent = {
   fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null; flatEarlyFee: number | null };
 };
 
-export type CertificateVerification = {
+export type CertificateVerification = { poweredBy?: boolean;
   certificateId: string;
   participantName: string;
   participantNameLocal: string | null;

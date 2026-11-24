@@ -191,7 +191,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,fee_category,fee_due_inr")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -208,12 +208,15 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       checkedIn: participant.checkin_status,
       checkedInAt: participant.checkin_timestamp,
       certificateIssued: Boolean(participant.certificate_issued_at),
+      certificateDownloaded: Boolean(participant.certificate_downloaded_at),
       readyNotified: Boolean(participant.certificate_ready_notified_at),
       role: participant.participant_role,
       roleDetail: participant.role_detail,
       hasPhoto: Boolean(participant.photo_url),
       certificateEnabled: participant.certificate_enabled,
       paymentStatus: participant.payment_status,
+      paymentMode: participant.payment_mode,
+      amountPaid: participant.amount_paid_inr ?? 0,
       feeCategory: participant.fee_category,
       feeDue: participant.fee_due_inr ?? 0,
     }));
@@ -970,6 +973,19 @@ export const manualCheckIn = createServerFn({ method: "POST" })
     return { ok: true as const, message: `${p.name_english} checked in.` };
   });
 
+/** Mark every not-yet-checked-in attendee of an event as attended (online events). Safe to repeat: only new ones change. */
+export const markAllAttended = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { count, error } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }, { count: "exact" }).eq("event_id", data.eventId).eq("checkin_status", false);
+    if (error) return { ok: false as const, message: "Could not mark attendance." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "bulk_checkin", performed_by: context.userId, metadata: { count: count ?? 0 } });
+    return { ok: true as const, count: count ?? 0, message: count ? `${count} attendee${count === 1 ? "" : "s"} marked as attended.` : "Everyone is already marked as attended." };
+  });
+
 /** Counter volunteer collected the pending fee (cash/UPI) — mark paid and check in together. */
 export const collectFeeAndCheckIn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1061,4 +1077,27 @@ export const getEventReport = createServerFn({ method: "GET" })
       quota: await orgQuotaStatus(scope.supabaseAdmin, event.organization_id),
       rows, collectors,
     };
+  });
+
+/** Email a fee reminder only to attendees whose fee is still unpaid. */
+export const sendFeeReminders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), origin: z.string().url().max(200), participantId: z.string().uuid().optional() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const event = await requireEventAccess(scope, data.eventId);
+    const { needsFeeReminder } = await import("./fee-reminder");
+    const { sendFeeReminderEmail } = await import("./mail.server");
+    const ev = await scope.supabaseAdmin.from("events").select("title").eq("id", data.eventId).single();
+    let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id,payment_status,fee_due_inr").eq("event_id", data.eventId).eq("payment_status", "pending");
+    if (data.participantId) q = q.eq("id", data.participantId);
+    const { data: rows } = await q.limit(2000);
+    let sent = 0, failed = 0;
+    for (const p of (rows ?? []).filter(needsFeeReminder)) {
+      const ok = await sendFeeReminderEmail({ email: p.email, name: p.name_english, eventTitle: ev.data?.title ?? "your event", registrationId: p.certificate_id, amount: Number(p.fee_due_inr), origin: data.origin });
+      if (ok) sent++; else failed++;
+    }
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "fee_reminder_sent", performed_by: context.userId, metadata: { sent, failed, participantId: data.participantId ?? null } });
+    if (!sent && !failed) return { ok: true as const, message: "No one has an unpaid fee — no reminder sent." };
+    return { ok: failed === 0, message: `Fee reminder emailed to ${sent} unpaid attendee${sent === 1 ? "" : "s"}${failed ? `; ${failed} could not be sent` : ""}.` };
   });

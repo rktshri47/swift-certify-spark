@@ -39,9 +39,10 @@ export function EditAttendee({ person, eventId, onDone }: { person: EditablePers
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setF(person); setRv(initRole()); setFee(initFee()); setMsg(""); setForce(false); auto.reset(); } }}>
     <DialogTrigger asChild><Button size="sm" variant="ghost" aria-label={`Edit ${person.name}`}><Pencil />Edit</Button></DialogTrigger>
-    <DialogContent className="max-w-md">
-      <DialogHeader><DialogTitle>Edit attendee</DialogTitle></DialogHeader>
-      <form className="space-y-3" onSubmit={submit}>
+    <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-lg p-0">
+      <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12"><DialogTitle>Edit attendee</DialogTitle></DialogHeader>
+      <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
         {person.certificateIssued && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">This person already has a certificate. If you change the name, their certificate will show the new name. The certificate number stays the same.</p>}
         <div className="space-y-1"><Label htmlFor="ea-name">Name (English)</Label><Input id="ea-name" required minLength={2} value={f.name} onChange={set("name")} /></div>
         {auto.needed && <div className="space-y-1"><div className="flex items-center justify-between"><Label htmlFor="ea-local">Name in {auto.languageName}</Label><Button type="button" size="sm" variant="ghost" className="h-7 text-xs" disabled={auto.busy || f.name.trim().length < 2} onClick={() => { setForce(true); auto.regenerate(); }}>Write again</Button></div><Input id="ea-local" value={localValue} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Changes automatically when you correct the English name. You can also correct it here."}</p></div>}
@@ -54,8 +55,11 @@ export function EditAttendee({ person, eventId, onDone }: { person: EditablePers
         <FeeFields idPrefix="ea" eventId={eventId} value={fee} onChange={setFee} />
         <RoleFields idPrefix="ea" value={rv} onChange={setRv} />
         <PhotoField participantId={person.id} hasPhoto={!!person.hasPhoto} onDone={onDone} />
+        </div>
+        <div className="shrink-0 space-y-2 border-t bg-background px-5 py-3">
         {msg && <p role="alert" className="text-sm text-destructive">{msg}</p>}
         <Button type="submit" disabled={busy} className="w-full">{busy && <LoaderCircle className="animate-spin" />}Save changes</Button>
+        </div>
       </form>
     </DialogContent>
   </Dialog>;
