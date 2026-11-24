@@ -27,6 +27,7 @@ import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as PassRegistrationIdRouteImport } from './routes/pass/$registrationId'
+import { Route as PayRegistrationIdRouteImport } from './routes/pay/$registrationId'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify/$certificateId'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminCertificatesRouteImport } from './routes/_authenticated/admin/certificates'
@@ -131,6 +132,11 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
 const PassRegistrationIdRoute = PassRegistrationIdRouteImport.update({
   id: '/pass/$registrationId',
   path: '/pass/$registrationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PayRegistrationIdRoute = PayRegistrationIdRouteImport.update({
+  id: '/pay/$registrationId',
+  path: '/pay/$registrationId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/events/$slug': typeof EventsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
+  '/pay/$registrationId': typeof PayRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events/': typeof EventsIndexRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -273,6 +280,7 @@ export interface FileRoutesByTo {
   '/events/$slug': typeof EventsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
+  '/pay/$registrationId': typeof PayRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events': typeof EventsIndexRoute
   '/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/events/$slug': typeof EventsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
+  '/pay/$registrationId': typeof PayRegistrationIdRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/events/': typeof EventsIndexRoute
   '/_authenticated/admin/certificates': typeof AuthenticatedAdminCertificatesRoute
@@ -347,6 +356,7 @@ export interface FileRouteTypes {
     | '/events/$slug'
     | '/invite/$token'
     | '/pass/$registrationId'
+    | '/pay/$registrationId'
     | '/verify/$certificateId'
     | '/events/'
     | '/admin/certificates'
@@ -381,6 +391,7 @@ export interface FileRouteTypes {
     | '/events/$slug'
     | '/invite/$token'
     | '/pass/$registrationId'
+    | '/pay/$registrationId'
     | '/verify/$certificateId'
     | '/events'
     | '/admin/certificates'
@@ -417,6 +428,7 @@ export interface FileRouteTypes {
     | '/events/$slug'
     | '/invite/$token'
     | '/pass/$registrationId'
+    | '/pay/$registrationId'
     | '/verify/$certificateId'
     | '/events/'
     | '/_authenticated/admin/certificates'
@@ -452,6 +464,7 @@ export interface RootRouteChildren {
   EventsSlugRoute: typeof EventsSlugRoute
   InviteTokenRoute: typeof InviteTokenRoute
   PassRegistrationIdRoute: typeof PassRegistrationIdRoute
+  PayRegistrationIdRoute: typeof PayRegistrationIdRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
@@ -585,6 +598,13 @@ declare module '@tanstack/react-router' {
       path: '/pass/$registrationId'
       fullPath: '/pass/$registrationId'
       preLoaderRoute: typeof PassRegistrationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pay/$registrationId': {
+      id: '/pay/$registrationId'
+      path: '/pay/$registrationId'
+      fullPath: '/pay/$registrationId'
+      preLoaderRoute: typeof PayRegistrationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify/$certificateId': {
@@ -767,6 +787,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsSlugRoute: EventsSlugRoute,
   InviteTokenRoute: InviteTokenRoute,
   PassRegistrationIdRoute: PassRegistrationIdRoute,
+  PayRegistrationIdRoute: PayRegistrationIdRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
