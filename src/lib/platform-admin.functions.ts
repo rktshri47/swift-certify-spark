@@ -150,7 +150,7 @@ export const getPlatformDirectory = createServerFn({ method: "GET" }).middleware
     !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
   const orgName = new Map((orgs.data ?? []).map((o) => [o.id, o.name]));
   const allEvents = (events.data ?? []).map((e) => ({ id: e.id, title: e.title, organizationId: e.organization_id, organizationName: orgName.get(e.organization_id) ?? "—",
-    startDate: e.start_date, venue: e.venue_name, status: statusOf(e), registered: reg.get(e.id) ?? 0, certificates: certs.get(e.id) ?? 0 }));
+    startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name, status: statusOf(e), registered: reg.get(e.id) ?? 0, certificates: certs.get(e.id) ?? 0 }));
   return {
     events: allEvents,
     orgs: (orgs.data ?? []).map((o) => {

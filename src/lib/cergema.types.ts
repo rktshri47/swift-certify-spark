@@ -42,6 +42,7 @@ export type CertificateVerification = { poweredBy?: boolean;
   participantNameLocal: string | null;
   eventTitle: string;
   eventDate: string;
+  eventEndDate: string | null;
   organizationName: string;
   certificateHash: string;
   issuedAt: string;

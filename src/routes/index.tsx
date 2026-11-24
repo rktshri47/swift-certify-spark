@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin, PenLine, QrCode, ScanLine, ShieldCheck, Smartphone, Sparkles, Users } from "lucide-react";
 import { getPublicPlanLimits, listFeaturedEvents } from "@/lib/cergema.functions";
@@ -87,7 +88,7 @@ function Index() {
         <div className="aspect-[16/7] overflow-hidden bg-muted"><img src={event.heroImageUrl ?? summitHero.url} alt="" onError={(e) => { if (e.currentTarget.src !== summitHero.url) e.currentTarget.src = summitHero.url; }} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/></div>
         <div className="p-5 md:p-6"><div className="flex items-center justify-between gap-3"><div className="flex flex-wrap gap-2"><Badge variant="secondary" className="capitalize">{event.eventType.replace("_", " ")}</Badge>{event.isConcluded && <Badge variant="outline">Concluded · Certificates issued</Badge>}</div><span className="text-xs text-muted-foreground">{event.organizationName}</span></div>
           <h3 className="mt-4 font-display text-2xl font-semibold">{event.title}</h3><p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{event.description.en}</p>
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{new Date(event.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{eventDateRange(event.startDate, event.endDate)}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div>
       </Link>)}</div>
     </div></section>}
   </main><MobileBar/></div>;

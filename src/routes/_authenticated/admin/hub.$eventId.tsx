@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -54,7 +55,7 @@ function Hub() {
         <p className="text-sm font-semibold text-primary">{d.event.organizationName}</p>
         <h1 className="mt-1 font-display text-3xl font-semibold">{d.event.title}</h1>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{new Date(d.event.startDate).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+          <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
           {d.event.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{d.event.venue}</span>}
           <span className="rounded-md bg-primary/10 px-2 text-primary">{d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>

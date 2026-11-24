@@ -1,3 +1,4 @@
+import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BadgeCheck, Clock3, Download, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -78,7 +79,7 @@ function DownloadPage() {
       {items.length === 0 ? <p className="text-sm text-muted-foreground">No registrations were found.</p> :
         <ul className="divide-y rounded-md border">{items.map(i => <li key={i.participantId} className="flex flex-wrap items-center gap-3 p-4">
           <div className="mr-auto min-w-0"><p className="font-semibold">{i.eventTitle}</p>
-            <p className="text-sm text-muted-foreground">{i.organizationName} · {new Date(i.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+            <p className="text-sm text-muted-foreground">{i.organizationName} · {eventDateRange(i.eventDate, i.eventEndDate)}</p>
             <p className="mt-1 font-mono text-xs text-muted-foreground">{i.registrationId} · {i.name}</p></div>
           {i.status === "ready" ? <Button size="sm" disabled={!!busy} onClick={() => void open(i.participantId)}>{busy === i.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}Open certificate</Button>
             : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{i.status === "event_not_completed" ? "Available after the event ends" : i.status === "fee_pending" ? `Fee pending${i.feeDue ? `: ₹${i.feeDue}` : ""} — please contact the organizer` : "Not checked in"}</span>}
