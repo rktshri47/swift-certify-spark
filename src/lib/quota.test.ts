@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveQuota, istMonthStart, quotaState } from "./quota";
+import { effectiveQuota, issuableNow, istMonthStart, quotaState } from "./quota";
 
 const d = { free_community: 100, pay_per_event: 1000, institutional_pro: 15000, enterprise: 15000 };
 
@@ -24,4 +24,10 @@ import { freeLeft } from "./quota";
 describe("freeLeft", () => {
   it("10 quota, 4 used leaves 6", () => expect(freeLeft(10, 4)).toBe(6));
   it("never below zero", () => expect(freeLeft(10, 12)).toBe(0));
+});
+
+describe("certificate credit cost from SuperAdmin", () => {
+  it("cost 2: 8 free left + 100 credits = 58 certificates", () => expect(issuableNow(10, 2, 100, 2)).toBe(58));
+  it("cost 0 never blocks", () => expect(quotaState(10, 10, 0, 0)).toBe("using_credits"));
+  it("cost 3 with 2 credits is blocked", () => expect(quotaState(10, 10, 2, 3)).toBe("blocked"));
 });

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
 type Tab = "plans" | "credits" | "languages";
 
 const int = (v: string, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -80,7 +80,7 @@ function SettingsPage() {
       </nav>
       <div className="mt-6 space-y-6">
         {tab === "plans" && <>
-          <Section icon={WalletCards} title="Free certificates per month" desc="Beyond this, each certificate uses 1 credit. Organizers see a warning at 80% and an upgrade message at the limit.">
+          <Section icon={WalletCards} title="Free certificates per month" desc="Beyond this, each certificate uses the credits set in Credits & recharge. Organizers see a warning at 80% and an upgrade message at the limit.">
             <QuotaRow label="Free Community" badge="Pilot plan" value={s.free} max={1000} step={10} onChange={(n) => set({ free: n })} />
             <QuotaRow label="Pay per Event" badge="Per event pass" value={s.payPerEvent} max={5000} step={50} onChange={(n) => set({ payPerEvent: n })} />
             <QuotaRow label="Institutional Pro" badge="Yearly" value={s.pro} max={15000} step={100} onChange={(n) => set({ pro: n })} />
@@ -96,7 +96,8 @@ function SettingsPage() {
         {tab === "credits" && <>
           <Section icon={Coins} title="Credit value & usage" desc="How credits are priced and what AI tools cost. Taken from the organizer's wallet; authors never pay.">
             <div className="rounded-md border bg-muted/30 p-4"><div className="flex items-center justify-between text-sm"><span className="font-medium">1 credit equals</span><strong className="font-display text-xl">₹{s.rate.toFixed(2)}</strong></div><Slider value={[s.rate]} onValueChange={(v) => set({ rate: v[0] ?? s.rate })} min={0.5} max={2} step={0.05} className="mt-3" /></div>
-            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Each certificate (after free ones)" suffix="credits" max={100} hint="0 = no charge after free limit." value={s.certCredits} onChange={(n) => set({ certCredits: n })} />
               <Field label="Welcome credits" suffix="credits" max={1000} hint="First workspace only. 0 to stop." value={s.welcomeCredits} onChange={(n) => set({ welcomeCredits: n })} />
               <Field label="Auto-fill from Word/PDF" suffix="per file" max={1000} value={s.autofillCredits} onChange={(n) => set({ autofillCredits: n })} />
               <Field label="Souvenir book" suffix="per abstract" max={1000} hint="Charged once per abstract." value={s.souvenirCredits} onChange={(n) => set({ souvenirCredits: n })} />

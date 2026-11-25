@@ -8,8 +8,8 @@ export function effectiveQuota(tier: keyof TierDefaults, customQuota: number | n
 export type QuotaState = "ok" | "near" | "using_credits" | "blocked";
 
 /** Near = 80% of the monthly free certificates used. Past the limit, credits are used; with no credits, new certificates stop. */
-export function quotaState(quota: number, used: number, walletCredits: number): QuotaState {
-  if (used >= quota) return walletCredits >= 1 ? "using_credits" : "blocked";
+export function quotaState(quota: number, used: number, walletCredits: number, certCost = 1): QuotaState {
+  if (used >= quota) return certCost <= 0 || walletCredits >= certCost ? "using_credits" : "blocked";
   if (quota > 0 && used >= quota * 0.8) return "near";
   return "ok";
 }
@@ -23,4 +23,11 @@ export function istMonthStart(now = new Date()) {
 /** Free certificates still available this month (never negative). */
 export function freeLeft(quota: number, used: number) {
   return Math.max(0, quota - used);
+}
+
+/** How many certificates can still be issued now: free ones left plus what the wallet covers at the SuperAdmin cost. Infinity when extra certificates cost 0. */
+export function issuableNow(quota: number, used: number, walletCredits: number, certCost: number) {
+  const left = Math.max(0, quota - used);
+  if (certCost <= 0) return Infinity;
+  return left + Math.floor(walletCredits / certCost);
 }
