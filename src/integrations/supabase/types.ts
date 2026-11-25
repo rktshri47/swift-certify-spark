@@ -944,6 +944,7 @@ export type Database = {
           created_at: string
           credit_recharge_packs: Json
           credit_to_inr_rate: number
+          credits_per_certificate: number
           default_enterprise_quota: number
           default_free_tier_monthly_quota: number
           default_gateway_fee_percent: number
@@ -963,6 +964,7 @@ export type Database = {
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
+          credits_per_certificate?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_gateway_fee_percent?: number
@@ -982,6 +984,7 @@ export type Database = {
           created_at?: string
           credit_recharge_packs?: Json
           credit_to_inr_rate?: number
+          credits_per_certificate?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_gateway_fee_percent?: number
