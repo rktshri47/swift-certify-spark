@@ -20,7 +20,7 @@ async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string) {
   const { effectiveQuota, istMonthStart, quotaState } = await import("./quota");
   const [{ data: o }, { data: s }] = await Promise.all([
     db.from("organizations").select("tier,custom_certificate_quota,wallet_balance_credits").eq("id", orgId).maybeSingle(),
-    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota").eq("id", "global_config").maybeSingle(),
+    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
   ]);
   const tier = (o?.tier ?? "free_community") as "free_community" | "pay_per_event" | "institutional_pro" | "enterprise";
   const quota = effectiveQuota(tier, o?.custom_certificate_quota ?? null, {
@@ -30,7 +30,8 @@ async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string) {
   const { count } = await db.from("participants").select("id,events!inner(organization_id)", { count: "exact", head: true })
     .eq("events.organization_id", orgId).gte("certificate_issued_at", istMonthStart().toISOString());
   const used = count ?? 0; const walletCredits = o?.wallet_balance_credits ?? 0;
-  return { tier, quota, used, walletCredits, state: quotaState(quota, used, walletCredits) };
+  const certCost = Math.max(0, Number(s?.credits_per_certificate ?? 1));
+  return { tier, quota, used, walletCredits, certCost, state: quotaState(quota, used, walletCredits, certCost) };
 }
 type StaffRole = Database["public"]["Enums"]["app_role"];
 
