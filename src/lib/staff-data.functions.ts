@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FALLBACK_LANGUAGES, LANGUAGE_CODES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
-import { feeFor, paymentFieldsFor, type FeeTier } from "./event-fees";
+import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
 
 type StaffContext = {
   supabase: SupabaseClient<Database>;
@@ -562,7 +562,22 @@ export const saveEvent = createServerFn({ method: "POST" })
       : await scope.supabaseAdmin.from("events").insert(row).select("id,slug").single();
     if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
     await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { title: data.title } });
-    return { ok: true as const, id: res.data.id, slug: res.data.slug };
+    let feesUpdated = 0;
+    if (data.id) {
+      // Unpaid attendees follow the new event fee; paid and exempt records stay as they are.
+      const fees = await loadEventFees(scope, data.id);
+      const { data: pend } = await scope.supabaseAdmin.from("participants").select("id,payment_status,fee_category,fee_due_inr").eq("event_id", data.id).eq("payment_status", "pending").limit(5000);
+      const ups = pendingFeeUpdates(pend ?? [], fees);
+      const groups = new Map<string, string[]>();
+      for (const u of ups) { const k = `${u.payment_status}|${u.fee_due_inr}`; groups.set(k, [...(groups.get(k) ?? []), u.id]); }
+      for (const [k, ids] of groups) {
+        const [status, due] = k.split("|");
+        const { count } = await scope.supabaseAdmin.from("participants").update({ payment_status: status ?? "pending", fee_due_inr: Number(due) }, { count: "exact" }).in("id", ids).eq("payment_status", "pending");
+        feesUpdated += count ?? 0;
+      }
+      if (feesUpdated) await scope.supabaseAdmin.from("audit_logs").insert({ action: "pending_fees_synced", event_id: data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { updated: feesUpdated } });
+    }
+    return { ok: true as const, id: res.data.id, slug: res.data.slug, feesUpdated };
   });
 
 async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
