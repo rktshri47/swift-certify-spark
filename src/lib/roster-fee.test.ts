@@ -41,3 +41,16 @@ describe("feeBadge", () => {
     expect(feeBadge({ paymentStatus: "not_required", paymentMode: null, amountPaid: 0, feeDue: 0 })).toBeNull();
   });
 });
+
+import { matchesFeeFilter } from "./roster-fee";
+describe("roster fee filter", () => {
+  it("pending shows only people with money still due", () => {
+    expect(matchesFeeFilter({ paymentStatus: "pending", feeDue: 250 }, "pending")).toBe(true);
+    expect(matchesFeeFilter({ paymentStatus: "pending", feeDue: 0 }, "pending")).toBe(false);
+    expect(matchesFeeFilter({ paymentStatus: "paid", feeDue: 250 }, "pending")).toBe(false);
+  });
+  it("complimentary shows only waived people", () => {
+    expect(matchesFeeFilter({ paymentStatus: "exempt" }, "exempt")).toBe(true);
+    expect(matchesFeeFilter({ paymentStatus: "paid" }, "exempt")).toBe(false);
+  });
+});

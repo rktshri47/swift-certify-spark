@@ -10,6 +10,7 @@ import { UpgradeDialog } from "@/components/OrgDialogs";
 import { QuotaBanner } from "@/components/QuotaBanner";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
+import { FEE_FILTERS, type FeeFilter } from "@/lib/roster-fee";
 import { PayoutPanel } from "@/components/PayoutPanel";
 import { RosterPanel } from "@/components/RosterPanel";
 import { ScanPanel } from "@/components/ScanPanel";
@@ -26,7 +27,12 @@ export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
     { property: "og:description", content: "Everything about one event in one place." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
-  validateSearch: (search: Record<string, unknown>): { tab?: HubTab } => (HUB_TABS.includes(search["tab"] as HubTab) && search["tab"] !== "overview" ? { tab: search["tab"] as HubTab } : {}),
+  validateSearch: (search: Record<string, unknown>): { tab?: HubTab; fee?: FeeFilter } => {
+    const out: { tab?: HubTab; fee?: FeeFilter } = {};
+    if (HUB_TABS.includes(search["tab"] as HubTab) && search["tab"] !== "overview") out.tab = search["tab"] as HubTab;
+    if (out.tab === "participants" && FEE_FILTERS.includes(search["fee"] as FeeFilter) && search["fee"] !== "all") out.fee = search["fee"] as FeeFilter;
+    return out;
+  },
   component: Hub,
 });
 
@@ -35,7 +41,9 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
-  const tab: HubTab = Route.useSearch().tab ?? "overview";
+  const search = Route.useSearch();
+  const tab: HubTab = search.tab ?? "overview";
+  const showPeople = (fee: FeeFilter) => void navigate({ search: { tab: "participants", fee }, replace: false });
   const navigate = useNavigate({ from: Route.fullPath });
   const setTab = (t: HubTab) => void navigate({ search: t === "overview" ? {} : { tab: t }, replace: true });
   const { q, papersQ, d, s, showPapers, showAccounts, tabs, tools } = useHubSections(eventId);
@@ -71,13 +79,13 @@ function Hub() {
         </ul>
       </nav>
       <div className="min-w-0 flex-1 [&>section:first-child]:mt-0">
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={<PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={<PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
-            <Stat label="Collected" value={inr(s.collected)} sub={`${s.paidCount} people`} />
-            <Stat label="Still to collect" value={inr(s.pendingAmount)} sub={`${s.pendingCount} people`} />
-            <Stat label="Complimentary" value={String(s.exemptCount)} sub="no fee taken" />
+            <button type="button" className="text-left" onClick={() => showPeople("paid")}><Stat label="Collected" value={inr(s.collected)} sub={`${s.paidCount} people · see list →`} /></button>
+            <button type="button" className="text-left" onClick={() => showPeople("pending")}><Stat label="Still to collect" value={inr(s.pendingAmount)} sub={`${s.pendingCount} people · see list →`} /></button>
+            <button type="button" className="text-left" onClick={() => showPeople("exempt")}><Stat label="Complimentary" value={String(s.exemptCount)} sub="no fee taken · see list →" /></button>
           </div>
           <Card title="How the money came in">
             {s.byMode.length === 0 ? <Empty /> : <Bars items={s.byMode.map((b) => ({ label: MODE[b.key] ?? b.key, value: b.amount, note: `${inr(b.amount)} · ${b.count}` }))} />}
