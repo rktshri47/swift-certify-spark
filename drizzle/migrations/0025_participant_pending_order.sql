@@ -1,0 +1,2 @@
+ALTER TABLE public.participants ADD COLUMN IF NOT EXISTS pending_order_id text;
+CREATE INDEX IF NOT EXISTS participants_pending_order_idx ON public.participants (pending_order_id) WHERE pending_order_id IS NOT NULL;

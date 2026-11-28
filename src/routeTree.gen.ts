@@ -40,6 +40,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
 import { Route as AuthenticatedAdminTeamRouteImport } from './routes/_authenticated/admin/team'
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin/wallet'
+import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
 import { Route as EventsSlugSouvenirRouteImport } from './routes/events/$slug_.souvenir'
@@ -206,6 +207,12 @@ const AuthenticatedAdminWalletRoute =
     path: '/wallet',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const ApiPublicRazorpayWebhookRoute =
+  ApiPublicRazorpayWebhookRouteImport.update({
+    id: '/api/public/razorpay-webhook',
+    path: '/api/public/razorpay-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EmbedEventsSlugRoute = EmbedEventsSlugRouteImport.update({
   id: '/embed/events/$slug',
   path: '/embed/events/$slug',
@@ -258,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/admin/team': typeof AuthenticatedAdminTeamRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
   '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
@@ -293,6 +301,7 @@ export interface FileRoutesByTo {
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/admin/team': typeof AuthenticatedAdminTeamRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
   '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
@@ -331,6 +340,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/_authenticated/admin/team': typeof AuthenticatedAdminTeamRoute
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug_/abstract': typeof EventsSlugAbstractRoute
   '/events/$slug_/souvenir': typeof EventsSlugSouvenirRoute
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/admin/staff'
     | '/admin/team'
     | '/admin/wallet'
+    | '/api/public/razorpay-webhook'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
     | '/events/$slug/souvenir'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/admin/staff'
     | '/admin/team'
     | '/admin/wallet'
+    | '/api/public/razorpay-webhook'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
     | '/events/$slug/souvenir'
@@ -441,6 +453,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/staff'
     | '/_authenticated/admin/team'
     | '/_authenticated/admin/wallet'
+    | '/api/public/razorpay-webhook'
     | '/embed/events/$slug'
     | '/events/$slug_/abstract'
     | '/events/$slug_/souvenir'
@@ -467,6 +480,7 @@ export interface RootRouteChildren {
   PayRegistrationIdRoute: typeof PayRegistrationIdRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
+  ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   EmbedEventsSlugRoute: typeof EmbedEventsSlugRoute
   EventsSlugAbstractRoute: typeof EventsSlugAbstractRoute
   EventsSlugSouvenirRoute: typeof EventsSlugSouvenirRoute
@@ -691,6 +705,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminWalletRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/api/public/razorpay-webhook': {
+      id: '/api/public/razorpay-webhook'
+      path: '/api/public/razorpay-webhook'
+      fullPath: '/api/public/razorpay-webhook'
+      preLoaderRoute: typeof ApiPublicRazorpayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/embed/events/$slug': {
       id: '/embed/events/$slug'
       path: '/embed/events/$slug'
@@ -790,6 +811,7 @@ const rootRouteChildren: RootRouteChildren = {
   PayRegistrationIdRoute: PayRegistrationIdRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   EventsIndexRoute: EventsIndexRoute,
+  ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   EmbedEventsSlugRoute: EmbedEventsSlugRoute,
   EventsSlugAbstractRoute: EventsSlugAbstractRoute,
   EventsSlugSouvenirRoute: EventsSlugSouvenirRoute,

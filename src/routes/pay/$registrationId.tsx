@@ -45,7 +45,7 @@ function PayPage() {
       if (!o.ok) { setErr(o.message); return; }
       const { openRazorpay } = await import("@/lib/razorpay-checkout");
       const proof = await openRazorpay({ keyId: o.keyId, orderId: o.orderId, amountPaise: o.amountPaise, description: o.description, prefill: o.prefill });
-      if (!proof) { setErr("Payment was cancelled."); return; }
+      if (!proof) { await refresh(); setErr("Payment window closed. If money was deducted, reopen this page in a minute — it will update automatically."); return; }
       const r = await confirm({ data: { registrationId, ...proof } });
       if (r.ok) { setDone(r.reference); await refresh(); } else setErr(r.message);
     } catch { setErr("Something went wrong. Please try again."); } finally { setBusy(false); }

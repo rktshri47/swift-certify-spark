@@ -776,6 +776,7 @@ export type Database = {
           payment_received_at: string | null
           payment_reference: string | null
           payment_status: string
+          pending_order_id: string | null
           photo_url: string | null
           registration_source: string
           role_detail: string | null
@@ -816,6 +817,7 @@ export type Database = {
           payment_received_at?: string | null
           payment_reference?: string | null
           payment_status?: string
+          pending_order_id?: string | null
           photo_url?: string | null
           registration_source?: string
           role_detail?: string | null
@@ -856,6 +858,7 @@ export type Database = {
           payment_received_at?: string | null
           payment_reference?: string | null
           payment_status?: string
+          pending_order_id?: string | null
           photo_url?: string | null
           registration_source?: string
           role_detail?: string | null

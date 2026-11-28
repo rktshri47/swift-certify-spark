@@ -32,3 +32,16 @@ export function paymentFieldsFor(choice: FeeChoice, due: number) {
 
 /** "No Fee = No Certificate": only a pending (unpaid) fee blocks the certificate. */
 export const feeBlocksCertificate = (paymentStatus: string | null | undefined) => paymentStatus === "pending";
+
+/** When an organizer changes the event fee, unpaid attendees move to the new rate. Paid/exempt rows are never touched; tiered rows without a category wait for the attendee to choose. */
+export function pendingFeeUpdates(rows: { id: string; payment_status: string; fee_category: string | null; fee_due_inr: number | null }[], fees: { isPaid: boolean; flatFee: number; tiers: FeeTier[]; earlyBirdUntil: string | null; flatEarlyFee?: number | null }, now?: Date) {
+  const out: { id: string; payment_status: string; fee_due_inr: number }[] = [];
+  for (const r of rows) {
+    if (r.payment_status !== "pending") continue;
+    if (fees.tiers.length && !fees.tiers.some((t) => t.name === r.fee_category)) continue;
+    const due = fees.isPaid ? feeFor({ ...fees, category: r.fee_category, ...(now ? { now } : {}) }).amount : 0;
+    if (due === (r.fee_due_inr ?? 0)) continue;
+    out.push({ id: r.id, payment_status: due > 0 ? "pending" : "not_required", fee_due_inr: due });
+  }
+  return out;
+}

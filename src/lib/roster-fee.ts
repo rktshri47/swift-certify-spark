@@ -40,3 +40,13 @@ export function parsePaymentStatus(raw: string): ImportPaymentStatus | null {
   if (/^(pending|unpaid|no|n|due|not paid)$/.test(v)) return "pending";
   return null;
 }
+
+export type FeeFilter = "all" | "paid" | "pending" | "exempt";
+export const FEE_FILTERS: FeeFilter[] = ["all", "paid", "pending", "exempt"];
+
+/** Same buckets as the Accounts totals, so a card count always equals the filtered list. */
+export function matchesFeeFilter(p: { paymentStatus: string | null | undefined; feeDue?: number | string | null }, f: FeeFilter): boolean {
+  if (f === "all") return true;
+  if (f === "pending") return p.paymentStatus === "pending" && Number(p.feeDue ?? 0) > 0;
+  return p.paymentStatus === f;
+}
