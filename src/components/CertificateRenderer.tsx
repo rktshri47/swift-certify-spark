@@ -8,14 +8,11 @@ import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
 import { markCertificateDownloaded } from "@/lib/certificate.functions";
+import { loadCertificateImage as loadImage } from "@/lib/certificate-image-cache";
 
 function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
 type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean; sample?: boolean };
-
-async function loadImage(src: string) {
-  const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode(); return img;
-}
 
 function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, size: number, stack: string, maxW: number) {
   let s = size; ctx.font = `${weight} ${s}px ${stack}`;
@@ -27,13 +24,22 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, si
 export async function drawCertificate(canvas: HTMLCanvasElement, participant: Participant, template?: CertificateTemplate | null) {
   const portrait = template?.orientation === "portrait";
   const layout = template?.layout ?? defaultLayout;
-  await document.fonts.ready;
+  const preset = presetFromRef(template?.backgroundUrl);
+  const W = portrait ? 2480 : 3508, H = portrait ? 3508 : 2480, k = 2;
+  const size = Math.round(layout.qr.size * W);
+  const qrReady = import("qrcode").then(async ({ default: QRCode }) =>
+    loadImage(await QRCode.toDataURL(`${window.location.origin}/verify/${participant.certificateId}`, { margin: 1, width: size, color: { dark: "#17211d", light: "#ffffff" } })));
+  const sources = [
+    ...(!preset ? [template?.backgroundUrl || certificateBackground.url] : []),
+    ...(layout.logos ?? []).map(logo => logo.imageUrl),
+    ...layout.signatures.map(signature => signature.imageUrl),
+  ].filter((src): src is string => Boolean(src));
+  // Decode every required asset together before drawing anything, including the QR.
+  const [qr] = await Promise.all([qrReady, document.fonts.ready, ...sources.map(loadImage)]);
   const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("no canvas");
   // True A4 at 300 DPI. Layout sizes are authored on a 150 DPI grid, scaled by k.
-  const W = portrait ? 2480 : 3508, H = portrait ? 3508 : 2480, k = 2;
   canvas.width = W; canvas.height = H;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-  const preset = presetFromRef(template?.backgroundUrl);
   const fill = (t?: string) => (t ?? "").replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName);
   if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName, heading: fill(layout.heading), subtitle: fill(layout.subtitle), headingStyle: layout.headingStyle, subtitleStyle: layout.subtitleStyle });
   else {
@@ -94,9 +100,6 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     ctx.fillStyle = preset?.ink ?? "#17211d"; ctx.font = `600 ${24 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.name, x, y + 24 * k);
     ctx.fillStyle = preset?.muted ?? "#4e5b55"; ctx.font = `${18 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.title, x, y + 50 * k);
   }
-  const QRCode = (await import("qrcode")).default;
-  const size = Math.round(layout.qr.size * W);
-  const qr = await loadImage(await QRCode.toDataURL(`${window.location.origin}/verify/${participant.certificateId}`, { margin: 1, width: size, color: { dark: "#17211d", light: "#ffffff" } }));
   ctx.drawImage(qr, layout.qr.x * W - size / 2, layout.qr.y * H - size / 2, size, size);
   // Footer: permanent ID + forensic micro-hash
   ctx.font = `600 ${15 * k}px monospace`; ctx.fillStyle = preset?.muted ?? "#55635c";
@@ -124,17 +127,35 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendering, setRendering] = useState(true);
+  const [hasFrame, setHasFrame] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState("");
   const portrait = template?.orientation === "portrait";
-  const layout = template?.layout ?? defaultLayout;
+  const participantKey = JSON.stringify(participant);
+  const templateKey = JSON.stringify(template);
 
-  async function render() {
-    const canvas = canvasRef.current; if (!canvas) return;
+  useEffect(() => {
+    let cancelled = false;
     setRendering(true); setError("");
-    try { await drawCertificate(canvas, participant, template); setRendering(false); }
-    catch { setRendering(false); setError("Certificate preview could not be rendered on this device."); }
-  }
-  useEffect(() => { void render(); }, [participant.certificateId, participant.eventTitle, participant.organizationName, participant.role, participant.roleDetail, participant.nameEnglish, participant.nameLocal, participant.sample, JSON.stringify(template)]);
+    async function render() {
+      const buffer = document.createElement("canvas");
+      try {
+        await drawCertificate(buffer, JSON.parse(participantKey) as Participant, templateKey ? JSON.parse(templateKey) as CertificateTemplate | null : undefined);
+        if (cancelled) return;
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext("2d");
+        if (!canvas || !ctx) return;
+        // Commit the complete frame synchronously; stale edits never overwrite newer ones.
+        canvas.width = buffer.width; canvas.height = buffer.height;
+        ctx.drawImage(buffer, 0, 0);
+        setHasFrame(true); setRendering(false);
+      } catch {
+        if (!cancelled) { setRendering(false); setError("Certificate could not be loaded. Please try again."); }
+      } finally { buffer.width = 0; buffer.height = 0; }
+    }
+    const timer = window.setTimeout(() => void render(), preview ? 60 : 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [participantKey, templateKey, preview, retry]);
 
   function png() { const a = document.createElement("a"); a.download = `Certificate_${participant.certificateId}.png`; a.href = canvasRef.current?.toDataURL("image/png", 1) ?? ""; a.click(); track(participant); }
   async function pdf() {
@@ -151,12 +172,14 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
     onPick(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)));
   }
   return <div className="space-y-4">
-    <div className="relative overflow-hidden rounded-md border bg-muted">
-      <canvas ref={canvasRef} onClick={pick} className={`h-auto w-full ${onPick ? "cursor-crosshair" : ""}`} aria-label="Certificate preview" />
-      {rendering && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><LoaderCircle className="size-7 animate-spin text-primary" /></div>}
+    <div aria-busy={rendering} className={`relative overflow-hidden rounded-md border bg-muted ${!hasFrame ? portrait ? "aspect-[2480/3508]" : "aspect-[3508/2480]" : ""}`}>
+      <canvas ref={canvasRef} onClick={pick} className={`block h-auto w-full transition-opacity duration-200 motion-reduce:transition-none ${hasFrame ? "opacity-100" : "opacity-0"} ${onPick ? "cursor-crosshair" : ""}`} aria-label="Certificate preview" />
+      {rendering && (!hasFrame
+        ? <div role="status" aria-label="Loading certificate" className="pointer-events-none absolute inset-0 grid place-items-center bg-background"><LoaderCircle className="size-7 animate-spin motion-reduce:animate-none text-primary" /></div>
+        : <div role="status" aria-label="Updating certificate" className="pointer-events-none absolute right-2 top-2 rounded-md bg-background p-2"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none text-primary" /></div>)}
     </div>
-    {error && <p className="text-sm text-destructive">{error}</p>}
-    {sampleDownload && <Button variant="outline" onClick={() => void pdf()} disabled={rendering}><Download />Download sample PDF (free test)</Button>}
-    {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering}><Download />Download PDF (print, 300 DPI)</Button><Button variant="outline" onClick={png} disabled={rendering}><ImageDown />Save PNG</Button></div>}
+    {error && <div role="alert" className="flex flex-wrap items-center gap-2"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => setRetry(value => value + 1)}>Try again</Button></div>}
+    {sampleDownload && <Button variant="outline" onClick={() => void pdf()} disabled={rendering || !hasFrame || Boolean(error)}><Download />Download sample PDF (free test)</Button>}
+    {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering || !hasFrame || Boolean(error)}><Download />Download PDF (print, 300 DPI)</Button><Button variant="outline" onClick={png} disabled={rendering || !hasFrame || Boolean(error)}><ImageDown />Save PNG</Button></div>}
   </div>;
 }

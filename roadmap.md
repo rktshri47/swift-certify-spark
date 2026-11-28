@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Complete-frame certificate display and cached designer updates; verified signed-in event previews, sample PDF download, and mobile layout.
+
 - [x] Enable Lovable Cloud
 - [x] Create secure event, participant, OTP, wallet, role, and audit schema
 - [x] Build shared design system and responsive shell
