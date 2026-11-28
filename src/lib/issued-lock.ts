@@ -22,10 +22,20 @@ export function isMinorNameFix(oldName: string, newName: string): boolean {
   return distance(a, b) <= Math.max(2, Math.floor(Math.max(a.length, b.length) * 0.25));
 }
 
+/** Same phone number written with or without the India (+91) prefix; other country codes must match exactly. */
+export function samePhone(a: string, b: string): boolean {
+  const d = (x: string) => x.replace(/[^\d+]/g, "");
+  const x = d(a), y = d(b);
+  if (x === y) return true;
+  const local = (v: string) => (/^\+91\d{10}$/.test(v) ? v.slice(3) : /^0?\d{10}$/.test(v) ? v.slice(-10) : null);
+  const lx = local(x), ly = local(y);
+  return lx !== null && lx === ly;
+}
+
 /** What may change on an attendee whose certificate is already issued. */
 export function issuedEditProblem(issued: boolean, before: { name: string; mobile: string; email: string }, after: { name: string; mobile: string; email: string }): string | null {
   if (!issued) return null;
-  if (before.mobile !== after.mobile || before.email.toLowerCase() !== after.email.toLowerCase()) return "This person already has a certificate, so the mobile number and email cannot be changed.";
+  if (!samePhone(before.mobile, after.mobile) || before.email.toLowerCase() !== after.email.toLowerCase()) return "This person already has a certificate, so the mobile number and email cannot be changed.";
   if (!isMinorNameFix(before.name, after.name)) return "This person already has a certificate. You can only fix small spelling mistakes in the name, not put in a different person's name.";
   return null;
 }
