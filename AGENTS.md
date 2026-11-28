@@ -25,3 +25,5 @@
 - Every org gets one lifetime pilot event; beyond that, non-Pro/Enterprise orgs spend one organizations.paid_event_passes per new event (rules in src/lib/event-limits.ts), and a DB trigger blocks non-platform users from editing billing fields, because plans must not be bypassable via direct API writes.
 - Certificates show participants.issued_org_name (frozen by trigger at first issue), falling back to the live name, so renaming an org never alters already-issued certificates.
 - Fee payments confirm themselves: the pay page re-checks the participant's last Razorpay order, and /api/public/razorpay-webhook re-reads the order from Razorpay (body untrusted), because UPI payers often never return to the browser.
+- Certificate previews preload decoded assets through a bounded browser cache and commit complete off-screen frames with stale-render cancellation, so download pages and the designer never expose partial certificates.
+- Roster communication visibility uses the pure roster-actions rules and RosterCommunication component; server eligibility stays unchanged, so status-aware actions do not duplicate authorization or issuance logic.

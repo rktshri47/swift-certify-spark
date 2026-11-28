@@ -1,5 +1,9 @@
 # CerGeMA roadmap
 
+- [x] Status-aware roster email/WhatsApp actions, compact email indicator, and resend menu; verified live downloaded/notified/unpaid participants, resend confirmation, and desktop/mobile roster.
+
+- [x] Complete-frame certificate display and cached designer updates; verified signed-in event previews, sample PDF download, and mobile layout.
+
 - [x] Enable Lovable Cloud
 - [x] Create secure event, participant, OTP, wallet, role, and audit schema
 - [x] Build shared design system and responsive shell
