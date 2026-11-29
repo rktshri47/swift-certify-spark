@@ -1,0 +1,187 @@
+# CerGeMA User Manual
+## Version 6.0 — A Mangal Hands Initiative
+
+# 1. Introduction
+CerGeMA is a mobile-first platform for running events end to end: registration, fee collection, attendance, beautiful bilingual certificates, and instant public verification. It works in any modern browser and can be installed on a phone like an app.
+
+## Key benefits
+- Certificates that cannot be faked: every certificate has a unique ID (for example CGM-2026-1G57226J1) issued and sealed by the server.
+- Anyone can verify a certificate by scanning its QR code — no login needed.
+- English and Hindi (Devanagari) on the same certificate.
+- Attendance can be recorded even with a weak internet connection.
+- Online fee collection with automatic confirmation.
+
+## What you need
+- A smartphone, tablet or computer with Chrome, Edge, Safari or Firefox.
+- An internet connection (check-in desks can continue briefly offline).
+- A verified email and mobile number for the organization.
+
+# 2. User Roles
+| Role | What they can do |
+|---|---|
+| Platform SuperAdmin | Sets plan prices, certificate limits, credits per certificate, gateway fee and platform-wide settings. |
+| Organization Admin | Manages the organization profile, logo, team, wallet, bank accounts and payouts, and all events. |
+| Event Manager | Creates and runs events, manages participants, designs certificates, uses the wallet. |
+| Event Coordinator | Helps run assigned events: participants, attendance and communication. |
+| Volunteer / Desk Staff | Scans QR passes and records attendance at the venue. |
+| Participant | Registers, pays fees, receives a pass, and downloads the certificate. |
+
+Team members join only through a one-time invitation link sent by an Organization Admin. The number of team members depends on your plan.
+
+# 3. Organization, Plans and Wallet
+## 3.1 Creating your organization
+1. Open the website and choose Sign up as organizer.
+2. Enter the organization name, your name, email and mobile.
+3. Your organization starts on the Free Community plan and you become its Organization Admin.
+4. Upload your logo once in Organization settings — it appears on every event's certificate design.
+
+If you belong to more than one organization, switch between them from My Account.
+
+## 3.2 Plans
+- Free Community: one lifetime pilot event per organization, one branch.
+- Pay-per-Event: buy an event pass for each new event.
+- Institutional Pro: unlimited events, up to three branches.
+- Enterprise: unlimited events and branches, custom needs.
+
+Current prices and certificate limits are always shown in the app; they are set by the platform and may change. Use the Plan Finder to pick the right plan.
+
+## 3.3 Wallet and credits
+Each certificate uses a fixed number of credits (set by the platform). Free credits included with your plan are used first, then your organization wallet. Add credit from the Event Hub Overview or the Organization Wallet page. Organization Admins and Event Managers can see the wallet.
+
+# 4. Events and the Event Hub
+## 4.1 Creating an event
+1. Go to My Events and press New event.
+2. Fill in title, dates (single day or a date range), venue, and mode: Offline, Online or Hybrid.
+3. Add co-hosts or sponsors with their logos if needed.
+4. Set the fee (or keep it free) and turn Registration open on.
+5. Save. Share the public event page link.
+
+Registration is controlled only by the Registration open switch, not by the event dates.
+
+## 4.2 The Event Hub
+Every event has one hub with these sections:
+- Overview — key numbers, quota and credit status.
+- Participants (People) — the single list of everyone in the event.
+- Accounts — fee collected, pending and exempt totals. Tap any card to open the matching participant list.
+- Papers — abstracts and souvenir book.
+- Certificate Studio — design the certificate.
+- Volunteer Desk — scanning and attendance.
+
+## 4.3 Event status
+- Draft: being prepared, not public.
+- Published: visible, registration can be open.
+- Completed: event is over; eligible participants can now get certificates. Marking an event completed hides public registration.
+
+# 5. Participants
+## 5.1 Adding participants
+- Public registration: participants fill a short form and set a password. Fee category and papers are handled later on their dashboard.
+- Bulk import: upload a CSV or Excel file with name (English and Hindi), mobile and email. Duplicates (same mobile or email) are skipped and existing payment records are never touched.
+- Manual add: add one person from the Participants tab.
+
+## 5.2 Certificate eligibility — all five must be true
+1. Attendance recorded (checked in).
+2. Fee paid or exempted.
+3. Certificate enabled for that person.
+4. Event marked Completed.
+5. Enough certificate quota or credits.
+
+## 5.3 Roles on certificates
+Each participant can have a role (Participant, Speaker, Volunteer, Organizer, etc.) with an optional detail. The role sentence on the certificate is generated automatically and looks the same in preview, download and printing.
+
+## 5.4 Filters and badges
+Use the chips Paid, Pending and Exempt to filter the list. Badges show progress: green fee badge (paid), award badge (certificate opened), file badge (certificate downloaded).
+
+## 5.5 Smart actions
+Buttons next to each person change with their status:
+
+| Status | What you see |
+|---|---|
+| Not checked in | Check-in and send pass |
+| Checked in, fee pending | Send pay link |
+| Eligible, not yet emailed | Email certificate link |
+| Emailed, not downloaded | WhatsApp link and "Email sent" indicator |
+| Downloaded | Only badges; resend options in the three-dots menu |
+
+For many people at once, use Email certificate link to all — it only reaches eligible people who have not been emailed yet.
+
+## 5.6 Attendance for online and hybrid events
+Use Mark all attended for a whole group, or check in people one by one. Every bulk action is recorded in the activity log.
+
+# 6. Fees and Accounts
+## 6.1 Fee settings
+Set the fee for the event and any exempt categories. If you change the fee later, all unpaid participants are updated automatically; paid and exempt people are never changed.
+
+## 6.2 Online payments
+Participants pay through a secure payment page — no login needed. Each person has a personal pay link that you can send by email or WhatsApp. Payments confirm themselves automatically, even if the participant closes the browser after paying through UPI.
+
+## 6.3 Offline payments
+For cash or bank transfer, open the person and choose Mark paid (Offline).
+
+## 6.4 Fee reminders
+Reminder emails go only to people with pending fees and a valid email, and include their pay link.
+
+## 6.5 Bank accounts and payouts (paid events only)
+1. Organization Admin adds one or more bank accounts; one is marked primary.
+2. The account must be verified before any money can be requested.
+3. Each paid event chooses its payout account.
+4. The Accounts section shows total collected, the payment gateway fee (shown in the app), and net amount due.
+5. Payouts can be partial; each payout is recorded in the ledger.
+
+# 7. Certificate Studio
+- Choose a background or template, portrait or landscape A4.
+- Place text fields such as name, Hindi name, role, event title, dates, certificate ID and QR code.
+- Add your organization logo and sponsor logos.
+- Preview with real participant data. The full certificate appears at once, sharp and print-quality.
+- Certificates on the free plan include a small "Powered by CerGeMA · A Mangal Hands Initiative" footer.
+
+# 8. Issuing and Downloading Certificates
+## 8.1 How participants get their certificate
+1. Open the email link, or visit the Download page directly.
+2. Enter email or Registration ID.
+3. Enter the 4-digit code received.
+4. Press Open certificate, then Download.
+
+Both paths work exactly the same and update the badges.
+
+## 8.2 Verification
+Anyone can scan the QR code on a certificate or open the verify page and enter the certificate ID. The page confirms the name, event and organization.
+
+## 8.3 Name corrections after issue
+Open Participants, find the person, press Edit and correct the spelling. The certificate ID and QR remain the same; the certificate is re-sealed and the participant sees the corrected name on the same link. Mobile and email cannot be changed after a certificate is issued (the same Indian number with or without +91 is treated as unchanged). Your organization name on old certificates stays as it was when issued.
+
+# 9. Call for Papers and Souvenir
+## 9.1 Abstracts
+Turn on Call for papers in the Papers section. Participants submit abstracts from their dashboard; staff review and mark them approved or rejected.
+
+## 9.2 Old Hindi fonts
+Files typed in older Hindi fonts are converted to standard Hindi text automatically, free of cost. Smart AI reading is used only when needed and when the event allows it.
+
+## 9.3 Souvenir book
+1. Review all abstracts.
+2. Press Final Lock to freeze the content.
+3. Generate the A4 souvenir book and print or save as PDF.
+Recompiling later charges only for newly added abstracts.
+
+# 10. Volunteer Desk
+1. Volunteers sign in and open the Scan page.
+2. Allow camera access and scan the participant's QR pass.
+3. Attendance is recorded instantly.
+4. If the internet drops, scans are kept on the device and synced later. The server always has the final say.
+
+# 11. Troubleshooting and FAQ
+**A participant did not get the email.** Check spam, then use Resend from the three-dots menu or send the WhatsApp link.
+
+**Payment done but shows pending.** Ask the participant to reopen their pay link — it re-checks automatically. If paid in cash, use Mark paid (Offline).
+
+**Certificate shows "ready" but registration is needed.** The event may be marked Completed; reopen registration or import the participants.
+
+**Name spelling wrong.** Use Edit as described in section 8.3.
+
+**Duplicate entries after import.** Duplicates are skipped automatically; check the import summary.
+
+**Not enough credits.** Add credit from Event Hub Overview or Organization Wallet.
+
+**Who did what?** Important actions (bulk attendance, fee changes, edits) are kept in the activity log.
+
+# 12. Support
+For help contact your platform administrator. CerGeMA — A Mangal Hands Initiative. Website: cergema.mangalhands.com
