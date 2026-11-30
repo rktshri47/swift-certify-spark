@@ -42,3 +42,4 @@
 
 - [x] Razorpay live keys save karna
 - [x] GST tax invoices for plan & wallet payments (Wallet history link, A4 print/PDF, email receipt, buyer GSTIN until month end)
+- [x] SuperAdmin "Revenue" page: net earnings, month-by-month (plans, credits, commission, GST, charges), payments list with invoices
