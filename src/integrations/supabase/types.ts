@@ -513,6 +513,21 @@ export type Database = {
           },
         ]
       }
+      invoice_counters: {
+        Row: {
+          financial_year: string
+          last_number: number
+        }
+        Insert: {
+          financial_year: string
+          last_number?: number
+        }
+        Update: {
+          financial_year?: string
+          last_number?: number
+        }
+        Relationships: []
+      }
       organization_bank_accounts: {
         Row: {
           account_holder: string
@@ -627,6 +642,9 @@ export type Database = {
       }
       organizations: {
         Row: {
+          billing_address: string | null
+          billing_gstin: string | null
+          billing_state: string | null
           created_at: string
           custom_certificate_quota: number | null
           custom_rate_per_credit: number | null
@@ -647,6 +665,9 @@ export type Database = {
           white_label_domain: string | null
         }
         Insert: {
+          billing_address?: string | null
+          billing_gstin?: string | null
+          billing_state?: string | null
           created_at?: string
           custom_certificate_quota?: number | null
           custom_rate_per_credit?: number | null
@@ -667,6 +688,9 @@ export type Database = {
           white_label_domain?: string | null
         }
         Update: {
+          billing_address?: string | null
+          billing_gstin?: string | null
+          billing_state?: string | null
           created_at?: string
           custom_certificate_quota?: number | null
           custom_rate_per_credit?: number | null
@@ -1118,6 +1142,8 @@ export type Database = {
           currency: string | null
           description: string | null
           id: string
+          invoice_buyer: Json | null
+          invoice_number: string | null
           organization_id: string
           payment_provider: string | null
           provider_reference: string | null
@@ -1130,6 +1156,8 @@ export type Database = {
           currency?: string | null
           description?: string | null
           id?: string
+          invoice_buyer?: Json | null
+          invoice_number?: string | null
           organization_id: string
           payment_provider?: string | null
           provider_reference?: string | null
@@ -1142,6 +1170,8 @@ export type Database = {
           currency?: string | null
           description?: string | null
           id?: string
+          invoice_buyer?: Json | null
+          invoice_number?: string | null
           organization_id?: string
           payment_provider?: string | null
           provider_reference?: string | null
