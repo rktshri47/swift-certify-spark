@@ -44,7 +44,8 @@ function StaffPage() {
     event.preventDefault();
     setBusy(true);
     setMessage("");
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     try {
       await assignStaffRole({ data: {
         email: String(form.get("email")),
@@ -52,7 +53,7 @@ function StaffPage() {
         role,
         organizationId: role === "platform_admin" ? null : organizationId || null,
       } });
-      event.currentTarget.reset();
+      formElement.reset();
       await queryClient.invalidateQueries({ queryKey: ["staff-management"] });
       setMessage("Staff access assigned.");
     } catch (error) {

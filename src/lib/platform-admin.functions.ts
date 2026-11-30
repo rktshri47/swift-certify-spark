@@ -160,3 +160,44 @@ export const getPlatformDirectory = createServerFn({ method: "GET" }).middleware
     }),
   };
 });
+
+/** SuperAdmin Revenue: every real payment to the platform plus our commission on organizer fee collections. */
+export const getRevenueReport = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const s = await requirePlatformAdmin(context);
+  const db = s.supabaseAdmin as any;
+  const { kindOf, monthlyRevenue, growthPercent, GST_RATE } = await import("./revenue");
+  const [tx, orgs, st, fees, paid] = await Promise.all([
+    db.from("wallet_transactions").select("id,organization_id,amount_minor,credits,description,provider_reference,invoice_number,created_at,payment_provider").eq("transaction_type", "recharge").eq("payment_provider", "razorpay").order("created_at", { ascending: false }).limit(5000),
+    db.from("organizations").select("id,name,tier,wallet_balance_credits"),
+    db.from("platform_settings").select("default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle(),
+    db.from("event_payout_settings").select("event_id,platform_fee_percent"),
+    db.from("participants").select("event_id,amount_paid_inr,payment_received_at,created_at").eq("payment_status", "paid").eq("payment_mode", "online").limit(50000),
+  ]);
+  const gatewayFeePercent = Number(st.data?.default_gateway_fee_percent ?? 2.36);
+  const defaultCommission = Number(st.data?.default_platform_fee_percent ?? 0);
+  const feeOf = new Map<string, number>((fees.data ?? []).filter((f: any) => f.platform_fee_percent != null).map((f: any) => [f.event_id, Number(f.platform_fee_percent)]));
+  const orgName = new Map<string, string>((orgs.data ?? []).map((o: any) => [o.id, o.name]));
+  type LedgerRow = { id: string; at: string; org: string; organizationId: string; kind: "plan" | "recharge"; description: string; paymentId: string | null; invoiceNumber: string | null; amountInr: number; gst: number };
+  const ledger: LedgerRow[] = (tx.data ?? []).map((t: any): LedgerRow => {
+    const amountInr = Number(t.amount_minor ?? 0) / 100;
+    return { id: t.id as string, at: t.created_at as string, org: orgName.get(t.organization_id) ?? "—", organizationId: t.organization_id as string, kind: kindOf(t.description), description: (t.description ?? "").replace(/\s*\(payment [^)]+\)/, "") as string,
+      paymentId: (t.description?.match(/payment (pay_[A-Za-z0-9]+)/)?.[1] ?? null) as string | null, invoiceNumber: t.invoice_number as string | null, amountInr, gst: Math.round((amountInr - amountInr / (1 + GST_RATE)) * 100) / 100 };
+  });
+  let feesCollected = 0;
+  const commissions = (paid.data ?? []).map((p: any) => {
+    const amt = Number(p.amount_paid_inr ?? 0); feesCollected += amt;
+    return { kind: "commission" as const, amountInr: Math.round(amt * (feeOf.get(p.event_id) ?? defaultCommission)) / 100, at: (p.payment_received_at ?? p.created_at) as string };
+  }).filter((c: { amountInr: number }) => c.amountInr > 0);
+  const months = monthlyRevenue([...ledger.map((l: any) => ({ kind: l.kind, amountInr: l.amountInr, at: l.at })), ...commissions], gatewayFeePercent, new Date(), 12);
+  const total = months.reduce((a, m) => ({ gross: a.gross + m.gross, net: a.net + m.net, gst: a.gst + m.gst, fee: a.fee + m.gatewayFee }), { gross: 0, net: 0, gst: 0, fee: 0 });
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const payers = new Set(ledger.map((l: any) => l.organizationId));
+  const cur = months[0], prev = months[1];
+  return {
+    months, ledger: ledger.slice(0, 500), gatewayFeePercent, defaultCommission, feesCollected: r2(feesCollected),
+    totals: { gross: r2(total.gross), net: r2(total.net), gst: r2(total.gst), gatewayFee: r2(total.fee) },
+    thisMonth: { gross: cur?.gross ?? 0, net: cur?.net ?? 0, growth: (prev?.net ?? 0) >= 100 ? growthPercent(cur?.net ?? 0, prev?.net ?? 0) : null },
+    payingOrgs: payers.size, orgCount: (orgs.data ?? []).length,
+    creditsOutstanding: (orgs.data ?? []).reduce((a: number, o: any) => a + Number(o.wallet_balance_credits ?? 0), 0),
+  };
+});
