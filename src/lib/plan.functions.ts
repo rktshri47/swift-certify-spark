@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -52,11 +53,13 @@ export const confirmLivePlanPayment = createServerFn({ method: "POST" })
     if (dup.data) return { ok: true };
     const label = plan.data === "pay_per_event" ? "Pay per event" : "Institution Pro";
     const ins = await supabaseAdmin.from("wallet_transactions").insert({ organization_id: orgId, credits: 0, amount_minor: Math.round(v.amountInr * 100),
-      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Plan upgrade: ${label} (payment ${data.paymentId})` });
+      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Plan upgrade: ${label} (payment ${data.paymentId})`  }).select("id").single();
     if (ins.error) return { ok: true };
     const error = await applyPlan(supabaseAdmin, orgId, plan.data);
     if (error) throw new Error("Payment received but plan could not be activated. Please contact support.");
     await supabaseAdmin.from("audit_logs").insert({ action: "plan_upgrade", performed_by: context.userId, organization_id: orgId, metadata: { plan: plan.data, orderId: data.orderId, paymentId: data.paymentId, amountInr: v.amountInr } } as any);
+    const { emailInvoice } = await import("./invoice.server");
+    await emailInvoice(supabaseAdmin, ins.data.id, new URL(getRequest().url).origin);
     return { ok: true };
   });
 

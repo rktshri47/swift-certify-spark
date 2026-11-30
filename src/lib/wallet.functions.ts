@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+type HistoryRow = { id: string; organization_id: string; credits: number; amount_minor: number | null; transaction_type: string; payment_provider: string | null; provider_reference: string | null; description: string | null; created_at: string; invoice_number: string | null };
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
 
 export async function scopeFor(context: { supabase: any; userId: string }) {
@@ -25,9 +27,9 @@ export const getWallet = createServerFn({ method: "GET" })
     const [{ data: orgs }, { data: settings }] = await Promise.all([q,
       s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single()]);
     const ids = (orgs ?? []).map((o) => o.id);
-    const { data: history } = ids.length ? await s.supabaseAdmin.from("wallet_transactions")
-      .select("id,organization_id,credits,amount_minor,transaction_type,payment_provider,provider_reference,description,created_at")
-      .in("organization_id", ids).order("created_at", { ascending: false }).limit(50) : { data: [] };
+    const { data: history } = ids.length ? await (s.supabaseAdmin as any).from("wallet_transactions")
+      .select("id,organization_id,credits,amount_minor,transaction_type,payment_provider,provider_reference,description,created_at,invoice_number")
+      .in("organization_id", ids).order("created_at", { ascending: false }).limit(50) as { data: HistoryRow[] | null } : { data: [] as HistoryRow[] };
     const now = new Date(Date.now() + 5.5 * 3600 * 1000);
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 5.5 * 3600 * 1000).toISOString();
     const { data: used } = ids.length ? await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").in("events.organization_id", ids).gte("certificate_issued_at", monthStart) : { data: [] };
@@ -70,10 +72,12 @@ export const confirmLiveRecharge = createServerFn({ method: "POST" })
     const { data: org } = await s.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", orgId).single();
     if (!org) throw new Error("Organization not found.");
     const ins = await s.supabaseAdmin.from("wallet_transactions").insert({ organization_id: orgId, credits, amount_minor: Math.round(v.amountInr * 100),
-      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Recharge: ${credits} credits (payment ${data.paymentId})` });
+      currency: "INR", transaction_type: "recharge", payment_provider: "razorpay", provider_reference: data.orderId, description: `Recharge: ${credits} credits (payment ${data.paymentId})` }).select("id").single();
     if (ins.error) return { ok: true, credits };
     await s.supabaseAdmin.from("organizations").update({ wallet_balance_credits: org.wallet_balance_credits + credits }).eq("id", orgId);
     await s.supabaseAdmin.from("audit_logs").insert({ action: "wallet_recharge", performed_by: context.userId, organization_id: orgId, metadata: { orderId: data.orderId, paymentId: data.paymentId, credits, amountInr: v.amountInr } } as any);
+    const { emailInvoice } = await import("./invoice.server");
+    await emailInvoice(s.supabaseAdmin, ins.data.id, new URL(getRequest().url).origin);
     return { ok: true, credits };
   });
 

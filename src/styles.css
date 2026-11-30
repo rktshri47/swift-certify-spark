@@ -155,3 +155,11 @@
   .font-display { font-family: "Newsreader", "Noto Sans Devanagari", serif; }
   .bg-hero-scrim { background: linear-gradient(90deg, oklch(0.16 0.03 160 / .95), oklch(0.16 0.03 160 / .5) 62%, transparent), linear-gradient(0deg, oklch(0.16 0.03 160 / .82), transparent 60%); }
 }
+
+/* Tax invoice: print only the invoice sheet on A4 */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.print-invoice * { visibility: hidden; }
+  body.print-invoice #invoice-sheet, body.print-invoice #invoice-sheet * { visibility: visible; }
+  body.print-invoice #invoice-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

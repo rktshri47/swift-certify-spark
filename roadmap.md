@@ -41,3 +41,4 @@
 - [x] Pro: team invitations (email + WhatsApp link) for coordinators and volunteers
 
 - [x] Razorpay live keys save karna
+- [x] GST tax invoices for plan & wallet payments (Wallet history link, A4 print/PDF, email receipt, buyer GSTIN until month end)

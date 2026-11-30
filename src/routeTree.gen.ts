@@ -45,6 +45,7 @@ import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug
 import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
 import { Route as EventsSlugSouvenirRouteImport } from './routes/events/$slug_.souvenir'
 import { Route as AuthenticatedAdminHubEventIdRouteImport } from './routes/_authenticated/admin/hub.$eventId'
+import { Route as AuthenticatedAdminInvoiceTransactionIdRouteImport } from './routes/_authenticated/admin/invoice/$transactionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -234,6 +235,12 @@ const AuthenticatedAdminHubEventIdRoute =
     path: '/hub/$eventId',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminInvoiceTransactionIdRoute =
+  AuthenticatedAdminInvoiceTransactionIdRouteImport.update({
+    id: '/invoice/$transactionId',
+    path: '/invoice/$transactionId',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -271,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
+  '/admin/invoice/$transactionId': typeof AuthenticatedAdminInvoiceTransactionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -307,6 +315,7 @@ export interface FileRoutesByTo {
   '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
+  '/admin/invoice/$transactionId': typeof AuthenticatedAdminInvoiceTransactionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -346,6 +355,7 @@ export interface FileRoutesById {
   '/events/$slug_/souvenir': typeof EventsSlugSouvenirRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
+  '/_authenticated/admin/invoice/$transactionId': typeof AuthenticatedAdminInvoiceTransactionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -385,6 +395,7 @@ export interface FileRouteTypes {
     | '/events/$slug/souvenir'
     | '/admin/'
     | '/admin/hub/$eventId'
+    | '/admin/invoice/$transactionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -421,6 +432,7 @@ export interface FileRouteTypes {
     | '/events/$slug/souvenir'
     | '/admin'
     | '/admin/hub/$eventId'
+    | '/admin/invoice/$transactionId'
   id:
     | '__root__'
     | '/'
@@ -459,6 +471,7 @@ export interface FileRouteTypes {
     | '/events/$slug_/souvenir'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/hub/$eventId'
+    | '/_authenticated/admin/invoice/$transactionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -740,6 +753,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminHubEventIdRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/invoice/$transactionId': {
+      id: '/_authenticated/admin/invoice/$transactionId'
+      path: '/invoice/$transactionId'
+      fullPath: '/admin/invoice/$transactionId'
+      preLoaderRoute: typeof AuthenticatedAdminInvoiceTransactionIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
   }
 }
 
@@ -756,6 +776,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminWalletRoute: typeof AuthenticatedAdminWalletRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminHubEventIdRoute: typeof AuthenticatedAdminHubEventIdRoute
+  AuthenticatedAdminInvoiceTransactionIdRoute: typeof AuthenticatedAdminInvoiceTransactionIdRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
@@ -772,6 +793,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminWalletRoute: AuthenticatedAdminWalletRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
     AuthenticatedAdminHubEventIdRoute: AuthenticatedAdminHubEventIdRoute,
+    AuthenticatedAdminInvoiceTransactionIdRoute:
+      AuthenticatedAdminInvoiceTransactionIdRoute,
   }
 
 const AuthenticatedAdminRouteRouteWithChildren =
