@@ -169,7 +169,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
         if (org.data?.primary_email && Date.now() - last > 6 * 3600 * 1000) {
           const { sendEmail, escapeHtml } = await import("./mail.server");
           await sendEmail(org.data.primary_email, "CerGeMA: please recharge your wallet",
-            `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Wallet empty</h1><p>${escapeHtml(org.data.name)} has used its free certificates for this month and has no credits left. Attendees cannot open new certificates until you recharge in the CerGeMA Wallet.</p></div>`);
+            `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Wallet empty</h1><p>${escapeHtml(org.data.name)} has used all its included certificates and has no credits left. Attendees cannot open new certificates until you recharge in the CerGeMA Wallet.</p></div>`);
           await supabaseAdmin.from("organizations").update({ low_balance_notified_at: new Date().toISOString() }).eq("id", orgId);
         }
         return { ok: false, message: "Certificate temporarily unavailable. The organizer has been notified." };

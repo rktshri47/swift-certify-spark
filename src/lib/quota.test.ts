@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveQuota, issuableNow, istMonthStart, quotaState } from "./quota";
+import { countsPerEvent, effectiveQuota, issuableNow, istMonthStart, quotaState } from "./quota";
 
 const d = { free_community: 100, pay_per_event: 1000, institutional_pro: 15000, enterprise: 15000 };
 
@@ -30,4 +30,9 @@ describe("certificate credit cost from SuperAdmin", () => {
   it("cost 2: 8 free left + 100 credits = 58 certificates", () => expect(issuableNow(10, 2, 100, 2)).toBe(58));
   it("cost 0 never blocks", () => expect(quotaState(10, 10, 0, 0)).toBe("using_credits"));
   it("cost 3 with 2 credits is blocked", () => expect(quotaState(10, 10, 2, 3)).toBe("blocked"));
+});
+
+describe("allowance period by plan", () => {
+  it("pay per event counts the whole event, with no monthly refill", () => expect(countsPerEvent("pay_per_event")).toBe(true));
+  it.each(["free_community", "institutional_pro", "enterprise"])("%s refills every month", (t) => expect(countsPerEvent(t)).toBe(false));
 });

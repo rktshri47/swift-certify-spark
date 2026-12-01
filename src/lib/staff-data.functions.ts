@@ -15,9 +15,10 @@ type StaffContext = {
 
 type StaffRoleRow = Database["public"]["Tables"]["user_roles"]["Row"];
 
-/** Monthly free-certificate status of one organization, from SuperAdmin plan settings + any special limit. */
-async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string) {
-  const { effectiveQuota, istMonthStart, quotaState } = await import("./quota");
+/** Certificate allowance status of one organization, from SuperAdmin plan settings + any special limit. Pay-per-event counts the given event for its whole life; other plans count this month. */
+async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string, eventId?: string) {
+  const { effectiveQuota, quotaState } = await import("./quota");
+  const { certificatesUsed } = await import("./quota.server");
   const [{ data: o }, { data: s }] = await Promise.all([
     db.from("organizations").select("tier,custom_certificate_quota,wallet_balance_credits").eq("id", orgId).maybeSingle(),
     db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
@@ -27,9 +28,7 @@ async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string) {
     free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0,
     institutional_pro: s?.default_institutional_pro_quota ?? 0, enterprise: s?.default_enterprise_quota ?? 0,
   });
-  const { count } = await db.from("participants").select("id,events!inner(organization_id)", { count: "exact", head: true })
-    .eq("events.organization_id", orgId).gte("certificate_issued_at", istMonthStart().toISOString());
-  const used = count ?? 0; const walletCredits = o?.wallet_balance_credits ?? 0;
+  const used = await certificatesUsed(db, orgId, tier, eventId); const walletCredits = o?.wallet_balance_credits ?? 0;
   const certCost = Math.max(0, Number(s?.credits_per_certificate ?? 1));
   return { tier, quota, used, walletCredits, certCost, state: quotaState(quota, used, walletCredits, certCost) };
 }
@@ -1090,7 +1089,7 @@ export const getEventReport = createServerFn({ method: "GET" })
     return {
       event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
-      quota: await orgQuotaStatus(scope.supabaseAdmin, event.organization_id),
+      quota: await orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id),
       rows, collectors,
     };
   });
