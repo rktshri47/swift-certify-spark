@@ -5,6 +5,11 @@ export function effectiveQuota(tier: keyof TierDefaults, customQuota: number | n
   return customQuota ?? defaults[tier] ?? 0;
 }
 
+/** Pay-per-event plans get a fixed allowance for the whole event; it never refills monthly. Other plans count per month. */
+export function countsPerEvent(tier: string) {
+  return tier === "pay_per_event";
+}
+
 export type QuotaState = "ok" | "near" | "using_credits" | "blocked";
 
 /** Near = 80% of the monthly free certificates used. Past the limit, credits are used; with no credits, new certificates stop. */

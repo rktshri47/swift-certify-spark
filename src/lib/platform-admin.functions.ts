@@ -47,6 +47,8 @@ export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middlewar
   const { data: st } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   const counts = new Map<string, number>();
   for (const u of used ?? []) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
+  const { countsPerEvent } = await import("./quota"); const { certificatesUsed } = await import("./quota.server");
+  await Promise.all((orgs ?? []).filter((o) => countsPerEvent(o.tier)).map(async (o) => { counts.set(o.id, await certificatesUsed(s.supabaseAdmin, o.id, o.tier)); }));
   const defaults = { free_community: st?.default_free_tier_monthly_quota ?? 0, pay_per_event: st?.default_pay_per_event_quota ?? 0,
     institutional_pro: st?.default_institutional_pro_quota ?? 0, enterprise: st?.default_enterprise_quota ?? 0 };
   return { defaults, rate: Number(st?.credit_to_inr_rate ?? 1), orgs: (orgs ?? []).map((o) => ({ ...o, usedThisMonth: counts.get(o.id) ?? 0 })) };

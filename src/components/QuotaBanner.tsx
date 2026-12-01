@@ -7,7 +7,7 @@ import { freeLeft, type QuotaState } from "@/lib/quota";
 
 type Q = { tier: string; quota: number; used: number; walletCredits: number; certCost?: number; state: QuotaState };
 
-/** Shows monthly free-certificate use and an upgrade prompt when the limit set in SuperAdmin settings is near or reached. */
+/** Shows certificate allowance use (whole event for pay-per-event, monthly otherwise) and an upgrade prompt when the limit set in SuperAdmin settings is near or reached. */
 export function QuotaBanner({ org, q, canManage }: { org: { id: string; name: string }; q: Q; canManage: boolean }) {
   const [open, setOpen] = useState(false);
   const pct = q.quota > 0 ? Math.min(100, Math.round((q.used / q.quota) * 100)) : 100;

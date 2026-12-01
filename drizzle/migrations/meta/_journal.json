@@ -183,6 +183,13 @@
       "when": 1795803403186,
       "tag": "0025_participant_pending_order",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796137056265,
+      "tag": "0026_pay_per_event_lifetime_quota",
+      "breakpoints": true
     }
   ]
 }
