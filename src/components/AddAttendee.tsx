@@ -40,7 +40,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
     } catch { setMsg("Could not add. Please try again."); } finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setMsg(""); }}>
-    <DialogTrigger asChild><Button variant="outline" size="sm"><UserPlus />Add attendee</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="outline" size="sm"><UserPlus />Add</Button></DialogTrigger>
     <DialogContent className="max-w-md">
       <DialogHeader><DialogTitle>Add a missed attendee</DialogTitle></DialogHeader>
       <form onSubmit={(e) => void submit(e)} className="grid gap-3">

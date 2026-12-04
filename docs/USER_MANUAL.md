@@ -102,10 +102,10 @@ Buttons next to each person change with their status:
 | Emailed, not downloaded | WhatsApp link and "Email sent" indicator |
 | Downloaded | Only badges; resend options in the three-dots menu |
 
-For many people at once, use Email certificate link to all — it only reaches eligible people who have not been emailed yet.
+For many people at once, use Email certificates — it only reaches eligible people who have not been emailed yet.
 
 ## 5.6 Attendance for online and hybrid events
-Use Mark all attended for a whole group, or check in people one by one. Every bulk action is recorded in the activity log.
+Use Actions → Mark all attended for a whole group, or check in people one by one. Every bulk action is recorded in the activity log.
 
 # 6. Fees and Accounts
 ## 6.1 Fee settings

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, LoaderCircle, Mic, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Copy, LoaderCircle, Mic, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,9 @@ import { addAbstractToRoster, getEventPapers, savePaperSettings, updateAbstract 
 import { countWords } from "@/lib/abstract-rules";
 import { toast } from "sonner";
 import { SouvenirStudio } from "@/components/SouvenirStudio";
+import { AddPaper, ImportPapers } from "@/components/PaperIntake";
+import { PaperInviteItems } from "@/components/PaperInvite";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 type Data = Awaited<ReturnType<typeof getEventPapers>>;
 type Abs = Data["abstracts"][number];
@@ -37,16 +40,25 @@ export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOp
   const accepted = list.filter((a) => a.status.startsWith("accepted"));
   const shown = list.filter((a) => (filter === "all" || (filter === "new" ? a.status === "submitted" : filter === "accepted" ? a.status.startsWith("accepted") : filter === a.badge.badge))
     && (!search || `${a.title} ${a.authorName} ${a.submissionNo}`.toLowerCase().includes(search.toLowerCase())));
+  const intake = { eventId, tracks: d.settings.tracks, wordLimit: d.settings.wordLimit, allowAi: d.settings.allowAiUpload, cost: d.autofillCredits, onDone: () => { refresh(); void qc.invalidateQueries({ queryKey: ["paper-invite", eventId] }); } };
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}/abstract` : "";
 
   return <div className="space-y-4">
     {!d.settings.enabled ? <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
         <span className="flex-1">Paper submission is off for this event. Turn it on in Settings.</span>
         {onOpenSettings && <Button size="sm" onClick={onOpenSettings}><Pencil />Open Settings</Button>}</div>
-      : <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
-        <span className="font-medium">Submission link:</span><code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1 text-xs">{link}</code>
-        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy</Button>
-        {onOpenSettings && <Button size="sm" variant="ghost" onClick={onOpenSettings}><Pencil />Rules</Button>}</div>}
+      : <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <AddPaper {...intake} /><ImportPapers {...intake} />
+          <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline">Invite<ChevronDown /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60"><PaperInviteItems eventId={eventId} showClosed /></DropdownMenuContent></DropdownMenu>
+          {onOpenSettings && <Button size="sm" variant="ghost" className="ml-auto" onClick={onOpenSettings}><Pencil />Rules</Button>}
+        </div>
+        <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+          <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title="Link where authors send their papers">{link}</code>
+          <Button size="sm" variant="ghost" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy link</Button>
+        </div>
+      </div>}
 
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       <Stat label="Received" value={list.length} /><Stat label="Accepted" value={accepted.length} />
@@ -58,7 +70,7 @@ export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOp
         <button key={k} onClick={() => setFilter(k!)} className={`rounded-full border px-3 py-1 text-xs ${filter === k ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</button>)}
     </div>
 
-    {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No abstracts yet. Share the submission link with authors."}</p>
+    {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No papers yet. Add the ones you already have, or share the link with authors."}</p>
       : <ul className="space-y-3">{shown.map((a) => <AbstractCard key={a.id} a={a} eventId={eventId} isPaid={d.event.isPaid} wordLimit={d.settings.wordLimit} onChange={refresh} />)}</ul>}
 
     <section className="space-y-3 border-t pt-5">

@@ -43,3 +43,4 @@
 - [x] Razorpay live keys save karna
 - [x] GST tax invoices for plan & wallet payments (Wallet history link, A4 print/PDF, email receipt, buyer GSTIN until month end)
 - [x] SuperAdmin "Revenue" page: net earnings, month-by-month (plans, credits, commission, GST, charges), payments list with invoices
+- [x] Papers: organizer Add (type or fill from file), Import from Google Form sheet, Invite menu (copy notice / email registered people without a paper); People toolbar tidied into Add · Import · Actions. Not exercised live: saving a paper and sending invite emails.

@@ -9,23 +9,11 @@ import { NAME_LANGUAGES, langInfo } from "@/lib/languages";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { importParticipants, transliterateNames } from "@/lib/staff-data.functions";
+import { parseCsv } from "@/lib/csv";
 import { parsePaymentStatus, type ImportPaymentStatus } from "@/lib/roster-fee";
 
 type UserType = "student" | "professional" | "delegate" | "volunteer";
 type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; problems: string[]; fixes: string[] };
-
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = []; let row: string[] = []; let cell = ""; let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
-    else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; }
-    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
-    else cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((x) => x.trim()));
-}
 
 const aliases: Record<string, string[]> = {
   name: ["name", "full name", "name english", "participant name", "name_english"],
@@ -121,7 +109,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
-    <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import attendees</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
       <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
       <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type, Fee Category, Payment Status — Paid / Pending / Exempt (optional). Paid entries are counted in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
