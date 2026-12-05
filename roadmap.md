@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Compact account profile, avatar photo actions and single-line section shortcuts; signed-in 320/411/768/1280px layouts, photo menu/file chooser and section links verified without changing account data. All 170 existing tests pass.
+
 - [x] Restore new-event settings Back to all four choices, retaining the unsaved draft; signed-in manual/copy returns, retained form/AI/link inputs, unchanged saved settings and 320/411/768/1280px widths verified. 16 planning/intake tests passed; no event saved or paid AI/import run.
 
 - [x] Remove duplicate Account navigation in event creation/hub and redundant settings import controls; retain header navigation and entry-step Back. Signed-in manual/copy/settings navigation and 320/411/768/1280px saved settings checked; 16 planning/intake tests passed. No event saved or paid AI/import repeated.

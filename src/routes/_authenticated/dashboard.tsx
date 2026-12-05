@@ -58,20 +58,23 @@ function Dashboard() {
   const ownsWorkspace = data?.roles.some((r) => r.role === "org_admin" || r.role === "platform_admin") ?? false;
   const [startWs, setStartWs] = useState(false);
 
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="mx-auto max-w-4xl px-4 py-8 md:py-12">
-    <section className="rounded-md border bg-card p-5 sm:p-7">
-      <p className="text-sm font-semibold uppercase text-primary">My CerGeMA</p>
-      <h1 className="mt-1 break-all font-display text-2xl font-semibold sm:text-3xl">{data?.email ?? "Your account"}</h1>
-      <div className="mt-4"><AccountPhoto /></div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {isStaff ? [...new Set(data!.roles.map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><ShieldCheck className="size-3.5" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
-          : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
+  return <div className="min-h-screen pb-24"><PublicHeader /><main className="mx-auto max-w-4xl px-4 py-5 md:py-8">
+    <section aria-label="Account profile" className="border-b pb-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+        <AccountPhoto />
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold">My account</h1>
+          <p className="mt-0.5 break-all text-sm text-muted-foreground">{data?.email ?? "Your account"}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {isStaff ? [...new Set((data?.roles ?? []).map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"><ShieldCheck className="size-3.5 shrink-0" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
+              : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
+          </div>
+        </div>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-        {[{ l: "Upcoming", v: upcoming.length }, { l: "Attended", v: regs.filter((r) => r.checkedIn).length }, { l: "Certificates", v: regs.filter((r) => r.issued).length }].map((s) => <div key={s.l} className="rounded-md border p-3"><p className="text-2xl font-semibold">{s.v}</p><p className="text-xs text-muted-foreground">{s.l}</p></div>)}
+      <div className="mt-4 grid grid-cols-3 divide-x text-center">
+        {[{ l: "Upcoming", v: upcoming.length }, { l: "Attended", v: regs.filter((r) => r.checkedIn).length }, { l: "Certificates", v: regs.filter((r) => r.issued).length }].map((s) => <div key={s.l} className="flex min-w-0 items-center justify-center gap-1.5 px-1"><span className="text-sm font-semibold tabular-nums">{s.v}</span><span className="text-xs text-muted-foreground">{s.l}</span></div>)}
       </div>
-      {isPlatformAdmin && <div className="mt-5 flex flex-wrap gap-2"><Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button></div>}
-      {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
+      {isPlatformAdmin && <div className="mt-3"><Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />SuperAdmin</Link></Button></div>}
     </section>
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
@@ -167,12 +170,12 @@ function Section({ id, tone, title, hint, empty, items, render }: { id: string; 
 
 function JumpChips({ hosted, upcoming, certs }: { hosted: boolean; upcoming: number; certs: number }) {
   const chips: { id: string; tone: Tone; label: string }[] = [
-    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: "Events I host" }] : []),
-    { id: "upcoming", tone: "upcoming", label: `Upcoming (${upcoming})` },
-    { id: "certificates", tone: "certs", label: `Certificates (${certs})` },
+    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: "My events" }] : []),
+    { id: "upcoming", tone: "upcoming", label: `Upcoming ${upcoming}` },
+    { id: "certificates", tone: "certs", label: `Certificates ${certs}` },
   ];
-  return <nav aria-label="Jump to section" className="mt-6 flex flex-wrap gap-2">{chips.map((c) => { const t = TONE[c.tone];
-    return <a key={c.id} href={`#${c.id}`} className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-medium ${t.wrap}`}><t.Icon className="size-4" />{c.label}</a>; })}</nav>;
+  return <nav aria-label="Jump to section" className={`mt-4 grid gap-1 border-b pb-3 ${hosted ? "grid-cols-3" : "grid-cols-2"}`}>{chips.map((c) => {
+    return <Button key={c.id} asChild variant="ghost" size="sm" className="min-w-0 px-1 text-xs sm:text-sm"><a href={`#${c.id}`}>{c.label}</a></Button>; })}</nav>;
 }
 
 function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void }) {
