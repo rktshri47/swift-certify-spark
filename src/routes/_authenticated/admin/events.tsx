@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EventEditor } from "@/components/EventEditor";
+import { PaperSettingsSection } from "@/components/PapersPanel";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
   head: () => ({ meta: [{ title: "Manage events — CerGeMA" }, { name: "description", content: "Create and edit CerGeMA event pages." }, { property: "og:title", content: "Manage events — CerGeMA" }, { property: "og:description", content: "Create and edit CerGeMA event pages." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -9,5 +10,5 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
 
 function EventsAdmin() {
   const { eventId } = Route.useSearch();
-  return <EventEditor eventId={eventId} />;
+  return <EventEditor eventId={eventId} extraSection={(id) => <PaperSettingsSection key={id} eventId={id} />} />;
 }

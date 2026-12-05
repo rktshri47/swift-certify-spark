@@ -46,4 +46,6 @@
 - [x] Papers: organizer Add (type or fill from file), Import from Google Form sheet, Invite menu (copy notice / email registered people without a paper); People toolbar tidied into Add · Import · Actions. Not exercised live: saving a paper and sending invite emails.
 - [x] Souvenir preview fits mobile widths with Fit/100% controls and isolated dialog scrolling; verified signed-in live preview at 320/390/768/1280px, close control, and a downloaded five-page A4 PDF.
 - [x] Event auto-fill from brochure or web link: also fills fees, committee, partners, paper themes/last date, description, awards; shows what was found and what needs a manual look. Checked against the Adamas and Patna pages outside the screen; a full on-screen read was not run to avoid spending wallet credits.
+- [x] Paper submission settings on the new-event form (filled from brochure/link, saved with the event) and on the Events screen; public event page shows the fee list and a Papers tab with "Submit paper". Checked on phone width; a new event was not actually saved.
+- [ ] Speaker photos and institute logo: upload per speaker, and pick them up from a web link — discussed, not built
 - [ ] AI event planner: draft a new event from a topic alone (no brochure) — discussed, not built

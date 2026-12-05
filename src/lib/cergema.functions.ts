@@ -58,7 +58,9 @@ export const getPublicEvent = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("events").select("*, organizations(name)").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (result.error || !result.data) return null;
-    return signCover(supabaseAdmin, mapEvent(result.data));
+    const { data: ps } = await supabaseAdmin.from("event_paper_settings").select("enabled,deadline,tracks,word_limit").eq("event_id", result.data.id).maybeSingle();
+    const papers = ps?.enabled ? { open: !ps.deadline || new Date(ps.deadline) > new Date(), deadline: ps.deadline ?? null, tracks: (Array.isArray(ps.tracks) ? ps.tracks : []).filter((t): t is string => typeof t === "string"), wordLimit: ps.word_limit ?? 300 } : null;
+    return signCover(supabaseAdmin, { ...mapEvent(result.data), papers });
   });
 
 export const verifyCertificate = createServerFn({ method: "GET" })

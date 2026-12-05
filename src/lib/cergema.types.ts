@@ -33,6 +33,8 @@ export type PublicEvent = {
   registrationOpen: boolean;
   completed: boolean;
   organizationName: string;
+  /** Call for papers, only when the organizer has turned it on. */
+  papers?: { open: boolean; deadline: string | null; tracks: string[]; wordLimit: number } | null;
   fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null; flatEarlyFee: number | null };
 };
 

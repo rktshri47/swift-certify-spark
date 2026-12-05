@@ -45,3 +45,15 @@ export function pendingFeeUpdates(rows: { id: string; payment_status: string; fe
   }
   return out;
 }
+
+/** Fee list shown on the public event page: today's amount per category, with the regular amount while early-bird runs. */
+export function publicFeeRows(fee: { isPaid: boolean; flatFee: number; tiers: FeeTier[]; earlyBirdUntil: string | null; flatEarlyFee?: number | null }, now?: Date): { name: string; amount: number; regular: number | null }[] {
+  if (!fee.isPaid) return [];
+  const row = (name: string, category: string | null, regular: number) => {
+    const f = feeFor({ ...fee, category, ...(now ? { now } : {}) });
+    return { name, amount: f.amount, regular: f.early ? regular : null };
+  };
+  const tiers = fee.tiers.filter((t) => t.name.trim());
+  if (tiers.length) return tiers.map((t) => row(t.name, t.name, t.fee));
+  return fee.flatFee > 0 ? [row("Registration", null, fee.flatFee)] : [];
+}
