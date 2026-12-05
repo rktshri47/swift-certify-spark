@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Remove duplicate account statistics; align hosted, upcoming and issued-certificate navigation counts and simplify section framing. Verified signed-in section links and 320/411/768/1280px layouts, including zero hosted events; all 173 tests pass. Certificate eligibility, fees and account records unchanged.
+
 - [x] Compact account profile, avatar photo actions and single-line section shortcuts; signed-in 320/411/768/1280px layouts, photo menu/file chooser and section links verified without changing account data. All 170 existing tests pass.
 
 - [x] Restore new-event settings Back to all four choices, retaining the unsaved draft; signed-in manual/copy returns, retained form/AI/link inputs, unchanged saved settings and 320/411/768/1280px widths verified. 16 planning/intake tests passed; no event saved or paid AI/import run.
