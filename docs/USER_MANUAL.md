@@ -58,7 +58,9 @@ Each certificate uses a fixed number of credits (set by the platform). Free cred
 
 Registration is controlled only by the Registration open switch, not by the event dates.
 
-**Auto-fill from a brochure or web link.** On a new event, drop the brochure (PDF or picture) or paste the event web page link and press **Read link**. The app fills in the title, dates, venue, description, rules, speakers, schedule, fee categories, committee, partners and paper themes with the last date. It fills only empty boxes, shows what it found, and lists anything it could not place (for example bank details or fees in foreign currency). Check everything, then save. Each read uses 5 credits.
+**Auto-fill from a brochure or web link.** On a new event, drop the brochure (PDF or picture) or paste the event web page link and press **Read link**. The app fills in the title, dates, venue, description, rules, speakers, schedule, fee categories, committee, partners and paper themes with the last date. It fills only empty boxes, shows what it found, and lists anything it could not place (for example bank details or fees in foreign currency). Check everything, then save. Each read uses 5 credits. From a web link it also brings the speakers' photos and logos it can match with confidence; a logo found for your institution is offered with a **Use logo** button. Photos are not taken from PDFs or posters.
+
+**Speaker photos.** In the Speakers section, tap the circle beside a name to add or change the photo. It appears on the public event page.
 
 ## 4.2 The Event Hub
 Every event has one hub with these sections:
