@@ -162,12 +162,12 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
-  return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
+  return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
     {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>
-      <Button asChild variant="ghost" size="sm"><Link to="/admin/my-events">My events</Link></Button>
+      <Button asChild variant="ghost" size="sm"><Link to="/dashboard"><ArrowLeft />My account</Link></Button>
     </div>}
     {form && !form.id && <div className="mt-5">
-      {startComplete && <Button type="button" variant="ghost" size="sm" disabled={planning} onClick={() => setStartComplete(false)}><ArrowLeft />Change method</Button>}
+      {startComplete && <Button type="button" variant="ghost" size="sm" disabled={planning} onClick={() => setStartComplete(false)}><ArrowLeft />Back</Button>}
       <details hidden={startComplete && !hasImport} open={!startComplete || undefined} className={startComplete ? "mt-3 border-b pb-3" : ""}>
         <summary hidden={!startComplete} className="cursor-pointer text-sm text-muted-foreground">Import details</summary>
         <EventStart key={form.organizationId} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
@@ -176,7 +176,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       }} />
       </details>
     </div>}
-    {form && (form.id || startComplete) && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
+    {form && (form.id || startComplete) && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={`${embedded ? "space-y-4" : "mt-6 space-y-4"} ${!form.id ? "event-settings-enter" : ""}`}>
       {form.id && <Fold title="Auto-fill from brochure or link (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
       <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
       <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || (form.title ? "Filled" : "Empty")}><div className="grid gap-4 sm:grid-cols-2">

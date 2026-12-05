@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] New-event sliding choice/input cards, backward draft preservation and direct saved-event settings with Account navigation; signed-in manual/copy flow, retained AI/link inputs, 320/411/768/1280px widths and reduced motion checked. Existing 16 planner/intake tests pass; paid AI reads and saving were not repeated.
+
 - [x] Status-aware roster email/WhatsApp actions, compact email indicator, and resend menu; verified live downloaded/notified/unpaid participants, resend confirmation, and desktop/mobile roster.
 
 - [x] Complete-frame certificate display and cached designer updates; verified signed-in event previews, sample PDF download, and mobile layout.

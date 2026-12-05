@@ -56,7 +56,7 @@ function Hub() {
   }
 
   return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <Link to="/admin/my-events" className="inline-flex items-center gap-1 text-sm text-muted-foreground md:hidden"><ArrowLeft className="size-4" />All events</Link>
+    <Button asChild variant="ghost" size="sm"><Link to="/dashboard"><ArrowLeft />My account</Link></Button>
     {q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading event…</p>
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
       <header className="mt-3 md:mt-0">

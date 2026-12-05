@@ -156,6 +156,20 @@
   .bg-hero-scrim { background: linear-gradient(90deg, oklch(0.16 0.03 160 / .95), oklch(0.16 0.03 160 / .5) 62%, transparent), linear-gradient(0deg, oklch(0.16 0.03 160 / .82), transparent 60%); }
 }
 
+/* Only new-event onboarding slides; inactive panes retain their local draft. */
+.event-start-slides { position: relative; overflow: hidden; }
+.event-start-pane { width: 100%; transition: transform 240ms ease, opacity 240ms ease, visibility 240ms; }
+.event-start-pane[data-active="false"] { position: absolute; top: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.event-start-choices[data-active="false"] { transform: translateX(-100%); }
+.event-start-inputs[data-active="false"] { transform: translateX(100%); }
+.event-start-pane[data-active="true"] { position: relative; opacity: 1; visibility: visible; transform: translateX(0); }
+.event-settings-enter { animation: event-settings-in 240ms ease; }
+@keyframes event-settings-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .event-start-pane { transition: none; }
+  .event-settings-enter { animation: none; }
+}
+
 /* Tax invoice: print only the invoice sheet on A4 */
 @media print {
   @page { size: A4; margin: 12mm; }
