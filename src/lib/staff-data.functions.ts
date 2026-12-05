@@ -647,7 +647,7 @@ export const generateEventPlan = createServerFn({ method: "POST" })
     const { planningPrompt, normalizePlan } = await import("./event-planning");
     const { streamResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
     try {
-      const stream = await streamResponse({ model: "openai/gpt-6-astra", store: false, reasoning: { effort: "low" }, input: planningPrompt(data, languages), text: { format: { type: "json_object" } } });
+      const stream = await streamResponse({ model: "openai/gpt-6-astra", reasoning: { effort: "low" }, input: planningPrompt(data, languages), text: { format: { type: "json_object" } } });
       let out = ""; let completed = false;
       for await (const ev of stream) {
         if (ev.type === "response.output_text.delta") out += ev.delta;

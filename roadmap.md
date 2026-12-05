@@ -48,6 +48,6 @@
 - [x] Event auto-fill from brochure or web link: also fills fees, committee, partners, paper themes/last date, description, awards; shows what was found and what needs a manual look. Checked against the Adamas and Patna pages outside the screen; a full on-screen read was not run to avoid spending wallet credits.
 - [x] Paper submission settings on the new-event form (filled from brochure/link, saved with the event) and on the Events screen; public event page shows the fee list and a Papers tab with "Submit paper". Checked on phone width; a new event was not actually saved.
 - [x] Speaker photos and logos: photo per speaker in the event form (shown on the public page); a web link read also brings matched speaker photos, partner logos and the institute logo ("Use logo"). Checked with a temporary test organization on phone width (Adamas link: 10 of 10 photos, saved and shown publicly). Not from PDFs/posters: photos there are added by hand.
-- [ ] New-event radio choices: brochure/link, AI plan, copy past event, manual; remove event switcher from creation.
-- [ ] AI planner fills editable fields directly; keep field-level AI tools and explicit Save.
-- [ ] Copy past event structure and paper settings, clearing dates, identity and operational records; verify mobile and signed-in flows.
+- [x] New-event radio choices: brochure/link, AI plan, copy past event, manual; creation opens a new draft without the old event switcher.
+- [x] AI planner fills editable fields directly; existing input and field-level AI tools remain, saving is explicit. Verified a real AI draft, Hindi/English descriptions, edited rules, paper settings and save/read-back in a temporary test organization.
+- [x] Copy past event structure and paper settings without copying attendee/payment records; dates, early-bird offers and publication state reset. Verified at 411/768/1280px with no horizontal overflow; temporary test data removed. 38 focused tests passed.
