@@ -21,6 +21,7 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
   const [mode, setMode] = useState<Mode | null>(null); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [source, setSource] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const inputStep = mode !== null && mode !== "manual";
+  useEffect(() => { if (!completed) { setMode(null); setMessage(""); } }, [completed]);
   useEffect(() => { if (!completed) heading.current?.focus({ preventScroll: true }); }, [mode, completed]);
   const [brief, setBrief] = useState<Omit<PlannerBrief, "organizationId">>({ topic: "", kind: "conference", format: "in_person", days: 1, city: "", audience: "", startDate: "", feeNotes: "", acceptPapers: false });
   const generate = useServerFn(generateEventPlan);
