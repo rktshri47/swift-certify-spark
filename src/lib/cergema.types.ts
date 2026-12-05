@@ -2,7 +2,7 @@ export type CommitteeGroup = { group: string; names: string };
 import type { CertificateTemplate } from "./certificate-template";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
-export type Speaker = { name: string; role: string };
+export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null };
 export type ScheduleItem = { time: string; title: string };
 
 export type EventContent = {

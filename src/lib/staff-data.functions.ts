@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FALLBACK_LANGUAGES, LANGUAGE_CODES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
 import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
+import type { PageImage } from "./event-intake";
 
 type StaffContext = {
   supabase: SupabaseClient<Database>;
@@ -468,9 +469,10 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
     const platformLanguages = resolveLanguages(null, (ps.data as any)?.default_languages);
-    const { signRefs } = await import("./template-assets.server");
+    const { signRefs, signRefsBatch } = await import("./template-assets.server");
     const partnerRefs = evs.data.flatMap((e) => (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => (typeof p?.logoUrl === "string" ? p.logoUrl : null)));
-    const coverUrls = await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs]);
+    const speakerRefs = evs.data.flatMap((e) => { const sp = (e.event_page_content as { speakers?: unknown } | null)?.speakers; return (Array.isArray(sp) ? sp : []).map((x: any) => (typeof x?.photo === "string" ? x.photo : null)); });
+    const coverUrls = { ...(await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs])), ...(await signRefsBatch(scope.supabaseAdmin, speakerRefs)) };
     return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
@@ -508,7 +510,7 @@ const eventSchema = z.object({
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
-  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160) })).max(50),
+  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160), photo: z.string().regex(/^asset:speakers\/[\w\-./]+$/).max(300).nullable().default(null) })).max(50),
   schedule: z.array(z.object({ time: z.string().trim().min(1).max(40), title: z.string().trim().min(1).max(200) })).max(80),
   videoTeaserUrl: z.string().trim().url().max(500).nullable(),
   partners: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(80), logoUrl: z.string().regex(/^asset:partners\/[\w\-./]+$/).max(300).nullable() })).max(8).default([]),
@@ -549,7 +551,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers, show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
+      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
@@ -806,9 +808,33 @@ export const transliterateNames = createServerFn({ method: "POST" })
   });
 
 const flyerCost = 5;
+/** Copies one picture chosen from a public page into private storage. Only a real PNG / JPG / WebP under 2 MB is kept; every redirect hop is re-checked. */
+async function copyPageImage(admin: SupabaseClient<Database>, url: string, folder: "speakers" | "partners" | "logos", orgId: string): Promise<string | null> {
+  const { checkPageUrl, imageKind } = await import("./event-intake");
+  const store = async (bytes: Uint8Array) => {
+    const type = imageKind(bytes);
+    if (!type || bytes.length > 2 * 1024 * 1024 || bytes.length < 1500) return null;
+    const path = `${folder}/${orgId}/${crypto.randomUUID()}.${type === "image/jpeg" ? "jpg" : type.split("/")[1]}`;
+    const up = await admin.storage.from("certificate-assets").upload(path, bytes, { contentType: type });
+    return up.error ? null : `asset:${path}`;
+  };
+  let next = url;
+  try {
+    if (url.startsWith("data:")) return await store(new Uint8Array(Buffer.from(url.slice(url.indexOf(",") + 1), "base64")));
+    for (let hop = 0; hop < 3; hop++) {
+      const checked = checkPageUrl(next);
+      if (!checked.ok) return null;
+      const res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; CerGeMA event reader)", Accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" } });
+      if (res.status >= 300 && res.status < 400) { const loc = res.headers.get("location"); if (!loc) return null; next = new URL(loc, checked.url).toString(); continue; }
+      if (!res.ok || Number(res.headers.get("content-length") ?? 0) > 2 * 1024 * 1024) return null;
+      return await store(new Uint8Array(await res.arrayBuffer()));
+    }
+  } catch { /* unreachable picture: simply skipped */ }
+  return null;
+}
 /** Fetches a public page (or a PDF brochure link) for the event reader; every redirect hop is re-checked. */
-async function fetchEventPage(input: string): Promise<{ ok: true; kind: "text"; text: string; url: string } | { ok: true; kind: "pdf"; base64: string; url: string } | { ok: false; message: string }> {
-  const { checkPageUrl, htmlToText } = await import("./event-intake");
+async function fetchEventPage(input: string): Promise<{ ok: true; kind: "text"; text: string; url: string; images: PageImage[] } | { ok: true; kind: "pdf"; base64: string; url: string } | { ok: false; message: string }> {
+  const { checkPageUrl, htmlToText, pageImages } = await import("./event-intake");
   const fail = { ok: false as const, message: "That page could not be opened. Please check the link, or upload the brochure instead." };
   let next = input;
   for (let hop = 0; hop < 4; hop++) {
@@ -831,9 +857,10 @@ async function fetchEventPage(input: string): Promise<{ ok: true; kind: "text"; 
     }
     if (!type.includes("html") && !type.startsWith("text/")) return { ok: false, message: "That link is not a web page or PDF. Please upload the brochure instead." };
     if (bytes.length > 6 * 1024 * 1024) return { ok: false, message: "That page is too large to read. Please upload the brochure instead." };
-    const text = htmlToText(new TextDecoder().decode(bytes));
+    const html = new TextDecoder().decode(bytes);
+    const text = htmlToText(html);
     if (text.length < 200) return { ok: false, message: "That page shows too little text to read. Please upload the brochure instead." };
-    return { ok: true, kind: "text", text, url: checked.url };
+    return { ok: true, kind: "text", text, url: checked.url, images: pageImages(html, checked.url) };
   }
   return fail;
 }
@@ -854,7 +881,8 @@ export const extractEventFromFlyer = createServerFn({ method: "POST" })
     if (!org || org.wallet_balance_credits < flyerCost) return { ok: false as const, message: `This uses ${flyerCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "The flyer reader is not set up yet." };
-    const { INTAKE_PROMPT, normalizeIntake } = await import("./event-intake");
+    const { INTAKE_PROMPT, normalizeIntake, imagePrompt, intakeImagePicks } = await import("./event-intake");
+    let images: PageImage[] = [];
     const prompt = `${INTAKE_PROMPT}\nToday is ${new Date().toISOString().slice(0, 10)}; when a date has no year, use its next occurrence.`;
     const pdfPart = (name: string, b64: string) => ({ type: "input_file", filename: name, file_data: `data:application/pdf;base64,${b64}` });
     let content: unknown[];
@@ -864,7 +892,8 @@ export const extractEventFromFlyer = createServerFn({ method: "POST" })
     } else {
       const page = await fetchEventPage(data.source.url);
       if (!page.ok) return { ok: false as const, message: page.message };
-      content = page.kind === "pdf" ? [{ type: "input_text", text: prompt }, pdfPart("brochure.pdf", page.base64)] : [{ type: "input_text", text: `${prompt}\n\nWEB PAGE (${page.url}):\n${page.text}` }];
+      content = page.kind === "pdf" ? [{ type: "input_text", text: prompt }, pdfPart("brochure.pdf", page.base64)] : [{ type: "input_text", text: `${prompt}\n\nWEB PAGE (${page.url}):\n${page.text}${page.images.length ? imagePrompt(page.images) : ""}` }];
+      if (page.kind === "text") images = page.images;
     }
     const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
@@ -889,11 +918,30 @@ export const extractEventFromFlyer = createServerFn({ method: "POST" })
       }
     }
     try {
-      const result = normalizeIntake(JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] ?? ""));
+      const parsed: unknown = JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] ?? "");
+      const result = normalizeIntake(parsed);
       if (!result.title && !result.startDate) return { ok: false as const, message: "No event details were found there. Please try the brochure or another link." };
       const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -flyerCost, _reason: "AI flyer reader" });
       if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
-      return { ok: true as const, cost: flyerCost, balance: balance as number, event: result };
+      // Pictures the AI matched on the page are copied into our own storage; a picture that cannot be fetched is just left out.
+      let logoRef: string | null = null; let pictures: Record<string, string> = {};
+      if (images.length) {
+        const picks = intakeImagePicks(parsed, images.length); const admin = scope.supabaseAdmin; const org = data.organizationId;
+        const grab = (i: number | undefined, folder: "speakers" | "partners" | "logos") => { const im = i === undefined ? undefined : images[i]; return im ? copyPageImage(admin, im.url, folder, org) : Promise.resolve(null); };
+        const withPhoto = result.speakers.filter((sp) => sp.name in picks.speakers).slice(0, 12);
+        const withLogo = result.partners.filter((pt) => pt.name in picks.partners).slice(0, 4);
+        const [photos, logos, mainLogo] = await Promise.all([
+          Promise.all(withPhoto.map((sp) => grab(picks.speakers[sp.name], "speakers"))),
+          Promise.all(withLogo.map((pt) => grab(picks.partners[pt.name], "partners"))),
+          grab(picks.logo ?? undefined, "logos"),
+        ]);
+        withPhoto.forEach((sp, i) => { sp.photo = photos[i] ?? null; });
+        withLogo.forEach((pt, i) => { pt.logoUrl = logos[i] ?? null; });
+        logoRef = mainLogo;
+        const { signRefsBatch } = await import("./template-assets.server");
+        pictures = await signRefsBatch(admin, [...photos, ...logos, mainLogo]);
+      }
+      return { ok: true as const, cost: flyerCost, balance: balance as number, event: result, pictures, logoRef };
     } catch { return { ok: false as const, message: "This could not be understood. Please try a clearer file or another link." }; }
   });
 
@@ -953,18 +1001,31 @@ export const generateEventCover = createServerFn({ method: "POST" })
     return { ok: true as const, cost: coverCost, balance: balance as number, ...stored };
   });
 
-/** Upload a sponsor / co-host logo for an event (stored privately, signed when shown). */
+/** Make a logo picked up from the organizer's own web page the organization's main logo. Only pictures saved for that organization are accepted. */
+export const applyIntakeLogo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ organizationId: z.string().uuid(), ref: z.string().regex(/^asset:logos\/[\w\-./]+$/).max(300) }).parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId) || !data.ref.startsWith(`asset:logos/${data.organizationId}/`)) return { ok: false as const, message: "You cannot change this organization's logo." };
+    const { error } = await scope.supabaseAdmin.from("organizations").update({ logo_url: data.ref }).eq("id", data.organizationId);
+    if (error) return { ok: false as const, message: "The logo could not be saved." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ action: "organization_logo_updated", organization_id: data.organizationId, performed_by: context.userId, metadata: { source: "event page" } });
+    return { ok: true as const };
+  });
+
+/** Upload a sponsor / co-host logo or a speaker photo for an event (stored privately, signed when shown). */
 export const uploadPartnerLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ organizationId: z.string().uuid(), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(2_800_000) }).parse(input))
+  .inputValidator((input) => z.object({ organizationId: z.string().uuid(), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(2_800_000), kind: z.enum(["partner", "speaker"]).default("partner") }).parse(input))
   .handler(async ({ context, data }) => {
     const scope = await getScope(context);
     if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization." };
     const bytes = Buffer.from(data.base64, "base64");
-    if (bytes.length > 2 * 1024 * 1024) return { ok: false as const, message: "Logos must be under 2 MB." };
-    const path = `partners/${data.organizationId}/${crypto.randomUUID()}.${data.contentType.split("/")[1]}`;
+    if (bytes.length > 2 * 1024 * 1024) return { ok: false as const, message: "Pictures must be under 2 MB." };
+    const path = `${data.kind}s/${data.organizationId}/${crypto.randomUUID()}.${data.contentType.split("/")[1]}`;
     const up = await scope.supabaseAdmin.storage.from("certificate-assets").upload(path, bytes, { contentType: data.contentType });
-    if (up.error) return { ok: false as const, message: "The logo could not be uploaded." };
+    if (up.error) return { ok: false as const, message: "The picture could not be uploaded." };
     const signed = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
   });

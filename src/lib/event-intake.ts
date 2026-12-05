@@ -3,10 +3,10 @@
 export type IntakeEvent = {
   title: string; eventType: "in_person" | "virtual" | "hybrid" | null; startDate: string; endDate: string; venueName: string;
   description: string; rules: string; highlights: string;
-  speakers: { name: string; role: string }[]; schedule: { time: string; title: string }[];
+  speakers: { name: string; role: string; photo: string | null }[]; schedule: { time: string; title: string }[];
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string;
   committee: { group: string; names: string }[];
-  partners: { name: string; role: string }[];
+  partners: { name: string; role: string; logoUrl: string | null }[];
   papers: { tracks: string[]; deadline: string; wordLimit: number | null } | null;
   hasAwards: boolean;
   /** Things seen in the source that the form has no place for; the organizer is told to check them. */
@@ -70,11 +70,11 @@ export function normalizeIntake(raw: unknown): IntakeEvent {
     startDate: start, endDate: end && start && end < start ? "" : end,
     venueName: str(p["venueName"], 200),
     description: str(p["description"], 1500), rules: str(p["rules"], 4000), highlights: str(p["highlights"], 1500),
-    speakers: list(p["speakers"], 50).map((s) => ({ name: str(rec(s)["name"], 120), role: str(rec(s)["role"], 160) })).filter((s) => s.name),
+    speakers: list(p["speakers"], 50).map((s) => ({ name: str(rec(s)["name"], 120), role: str(rec(s)["role"], 160), photo: null })).filter((s) => s.name),
     schedule: list(p["schedule"], 80).map((s) => ({ time: str(rec(s)["time"], 40), title: str(rec(s)["title"], 200) })).filter((s) => s.time && s.title),
     feeTiers, earlyBirdUntil: feeTiers.some((t) => t.earlyFee !== null) ? day(fees["earlyBirdUntil"]) : "",
     committee,
-    partners: list(p["partners"], 8).map((s) => ({ name: str(rec(s)["name"], 120), role: str(rec(s)["role"], 80) })).filter((s) => s.name),
+    partners: list(p["partners"], 8).map((s) => ({ name: str(rec(s)["name"], 120), role: str(rec(s)["role"], 80), logoUrl: null })).filter((s) => s.name),
     papers: pr && (tracks.length || deadline || limit) ? { tracks, deadline, wordLimit: limit } : null,
     hasAwards: p["hasAwards"] === true,
     notes: list(p["notes"], 6).map((n) => str(n, 200)).filter(Boolean),
@@ -89,6 +89,8 @@ export function intakeSummary(e: IntakeEvent): string[] {
   return [
     e.title && "Title", e.startDate && "Dates", e.venueName && "Venue", e.description && "Description", e.rules && "Rules",
     e.speakers.length && count(e.speakers.length, "speaker", "speakers"),
+    e.speakers.some((x) => x.photo) && count(e.speakers.filter((x) => x.photo).length, "speaker photo", "speaker photos"),
+    e.partners.some((x) => x.logoUrl) && count(e.partners.filter((x) => x.logoUrl).length, "partner logo", "partner logos"),
     e.schedule.length && count(e.schedule.length, "schedule item", "schedule items"),
     e.feeTiers.length && count(e.feeTiers.length, "fee category", "fee categories"),
     names && count(names, "committee name", "committee names"),
@@ -135,4 +137,82 @@ export function htmlToText(html: string, max = 120_000): string {
   const data = squash(scripts.map((s) => s.replace(/data:[\w/+.-]+;base64,[A-Za-z0-9+/=]+/g, "").replace(/[A-Za-z0-9+/=_-]{200,}/g, "")).filter((s) => /[A-Za-z]{3,} [A-Za-z]{3,}/.test(s)).join("\n"));
   const room = max - text.length - 20;
   return data && room > 500 ? `${text}\n\nPAGE DATA:\n${data.slice(0, room)}` : text;
+}
+
+/** A picture found on the page, with the words around it so the AI can tell whose it is. */
+export type PageImage = { url: string; hint: string };
+
+const attr = (tag: string, name: string) => { const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i")); return (m?.[1] ?? m?.[2] ?? m?.[3] ?? "").trim(); };
+const plain = (h: string) => squash(h.replace(/<[^>]*>?/g, " ").replace(/&[a-z#0-9]+;/gi, " ")).replace(/\n/g, " ").replace(/"/g, "'");
+
+/** Pictures on a page that could be a speaker photo or a logo: linked pictures, plus pictures embedded in the page itself (also when a script keeps them under a name). Icons and private addresses are left out. */
+export function pageImages(html: string, baseUrl: string, max = 60): PageImage[] {
+  const embedded: string[] = [];
+  const stashed = html.replace(/data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+/g, (m) => { embedded.push(m); return `data:#${embedded.length - 1}`; });
+  const inline = (token: string) => { const d = embedded[Number(token.slice(6))]; return d && d.length > 2000 && d.length < 2_800_000 ? d : null; };
+  const clean = stashed.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|svg|noscript|template)\b[\s\S]*?<\/\1>/gi, " ");
+  const out: PageImage[] = []; const seen = new Set<string>(); let inlineCount = 0;
+  for (const m of clean.matchAll(/<img\b[^>]*>/gi)) {
+    if (out.length >= max) break;
+    const tag = m[0];
+    const srcs = [attr(tag, "data-src"), attr(tag, "data-lazy-src"), attr(tag, "data-original"), attr(tag, "src")].filter((u) => u && !/[${}]/.test(u));
+    const raw = srcs.find((u) => !u.startsWith("data:")) ?? srcs.find((u) => /^data:#\d+$/.test(u));
+    if (!raw || seen.has(raw)) continue;
+    if ([attr(tag, "width"), attr(tag, "height")].some((v) => /^\d+$/.test(v) && Number(v) < 40)) continue;
+    let url: string; let file = "";
+    if (raw.startsWith("data:")) {
+      const d = inline(raw); if (!d || inlineCount >= 30) continue;
+      inlineCount++; seen.add(raw); url = d;
+    } else {
+      let abs: string;
+      try { abs = new URL(raw, baseUrl).toString(); } catch { continue; }
+      const checked = checkPageUrl(abs);
+      if (!checked.ok || /\.(svg|gif|ico)(\?|$)/i.test(checked.url) || seen.has(checked.url)) continue;
+      seen.add(checked.url); url = checked.url;
+      try { file = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? ""); } catch { /* keep empty */ }
+    }
+    const at = m.index ?? 0;
+    const before = plain(clean.slice(Math.max(0, at - 250), at)).slice(-70);
+    const after = plain(clean.slice(at + tag.length, at + tag.length + 400)).slice(0, 110);
+    const alt = plain(`${attr(tag, "alt")} ${attr(tag, "title")} ${attr(tag, "class")}`).slice(0, 100);
+    out.push({ url, hint: `alt="${alt}" file="${file.replace(/"/g, "").slice(0, 60)}" before="${before}" after="${after}"` });
+  }
+  // Single-file pages often keep photos in a script as  name: "data:image/…"  and draw them later.
+  for (const m of stashed.matchAll(/["']?([\w$][\w$ .-]{1,40})["']?\s*[:=]\s*["'`](data:#\d+)["'`]/g)) {
+    if (out.length >= max || inlineCount >= 30) break;
+    const token = m[2] ?? ""; const d = inline(token);
+    if (!d || seen.has(token)) continue;
+    inlineCount++; seen.add(token);
+    out.push({ url: d, hint: `name in page data="${(m[1] ?? "").trim()}"` });
+  }
+  return out;
+}
+
+/** Extra instruction added only when the page has pictures. */
+export const imagePrompt = (images: PageImage[]) => `\n\nIMAGES ON THE PAGE (numbered; "before"/"after" is the text beside each picture):\n${images.map((im, i) => `[${i + 1}] ${im.hint}`).join("\n")}\nAlso add "image": number|null to every speaker (the picture that clearly shows that person) and every partner (that organisation's logo), and a top-level "logoImage": number|null for the main organising institution's own logo. Decide only from the alt text, file name or the text beside the picture. Use null whenever it is not clear; never give the same number to two people.`;
+
+const pick = (v: unknown, count: number) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= count ? v - 1 : null);
+
+/** Which page picture the AI matched to each speaker / partner / the organizer. A picture claimed by two names is treated as a guess and dropped. */
+export function intakeImagePicks(raw: unknown, count: number): { speakers: Record<string, number>; partners: Record<string, number>; logo: number | null } {
+  const p = rec(raw); const used = new Map<number, number>();
+  const collect = (items: unknown, maxName: number) => {
+    const map: Record<string, number> = {};
+    for (const it of list(items, 50)) { const r = rec(it); const name = str(r["name"], maxName); const i = pick(r["image"], count); if (name && i !== null && !(name in map)) { map[name] = i; used.set(i, (used.get(i) ?? 0) + 1); } }
+    return map;
+  };
+  const speakers = collect(p["speakers"], 120); const partners = collect(p["partners"], 120);
+  const logo = pick(p["logoImage"], count);
+  if (logo !== null) used.set(logo, (used.get(logo) ?? 0) + 1);
+  const solo = (map: Record<string, number>) => Object.fromEntries(Object.entries(map).filter(([, i]) => used.get(i) === 1));
+  return { speakers: solo(speakers), partners: solo(partners), logo: logo !== null && used.get(logo) === 1 ? logo : null };
+}
+
+/** Tells a real PNG / JPG / WebP from its first bytes; anything else is refused. */
+export function imageKind(b: Uint8Array): "image/png" | "image/jpeg" | "image/webp" | null {
+  if (b.length < 12) return null;
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return null;
 }

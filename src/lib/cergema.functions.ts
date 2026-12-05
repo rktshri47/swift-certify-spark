@@ -60,7 +60,14 @@ export const getPublicEvent = createServerFn({ method: "GET" })
     if (result.error || !result.data) return null;
     const { data: ps } = await supabaseAdmin.from("event_paper_settings").select("enabled,deadline,tracks,word_limit").eq("event_id", result.data.id).maybeSingle();
     const papers = ps?.enabled ? { open: !ps.deadline || new Date(ps.deadline) > new Date(), deadline: ps.deadline ?? null, tracks: (Array.isArray(ps.tracks) ? ps.tracks : []).filter((t): t is string => typeof t === "string"), wordLimit: ps.word_limit ?? 300 } : null;
-    return signCover(supabaseAdmin, { ...mapEvent(result.data), papers });
+    const event = mapEvent(result.data);
+    const speakers = Array.isArray(event.content.speakers) ? event.content.speakers : [];
+    if (speakers.some((sp) => sp?.photo)) {
+      const { signRefsBatch } = await import("./template-assets.server");
+      const urls = await signRefsBatch(supabaseAdmin, speakers.map((sp) => sp.photo), 60 * 60 * 24 * 7);
+      event.content = { ...event.content, speakers: speakers.map((sp) => ({ ...sp, photoUrl: sp.photo ? urls[sp.photo] ?? null : null })) };
+    }
+    return signCover(supabaseAdmin, { ...event, papers });
   });
 
 export const verifyCertificate = createServerFn({ method: "GET" })

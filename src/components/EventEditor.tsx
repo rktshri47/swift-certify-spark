@@ -26,7 +26,7 @@ import { useActiveOrgId } from "@/hooks/use-active-org";
 import { normalizeCommittee } from "@/lib/committee";
 import type { CommitteeGroup } from "@/lib/cergema.types";
 
-type Speaker = { name: string; role: string }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
+type Speaker = { name: string; role: string; photo?: string | null }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
 type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string; earlyBirdOn: boolean; earlyFeeInr: number | null; committee: CommitteeGroup[] };
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false, earlyFeeInr: null, committee: [] });
@@ -81,7 +81,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       if (!form.id && papers.enabled && !papers.deadline) { setMsg("Please choose the last date for abstracts (paper submission)."); return; }
       for (const fn of [...extraSave.current]) { const err = await fn(); if (err) { setMsg(err); return; } }
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
-      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), committee: form.committee.filter((g) => g.group.trim() || g.names.trim()), earlyFeeInr: form.earlyBirdOn && form.feeTiers.length === 0 ? form.earlyFeeInr : null, earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
+      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()).map((s) => ({ name: s.name, role: s.role, photo: s.photo ?? null })), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), committee: form.committee.filter((g) => g.group.trim() || g.names.trim()), earlyFeeInr: form.earlyBirdOn && form.feeTiers.length === 0 ? form.earlyFeeInr : null, earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
       if (r.ok) { const isNew = !form.id;
         if (isNew && papers.enabled) { try { await savePapers({ data: { eventId: r.id, enabled: true, deadline: new Date(`${papers.deadline}T23:59:59+05:30`).toISOString(), tracks: papers.tracks.split("\n").map((t) => t.trim().slice(0, 120)).filter(Boolean).slice(0, 30), wordLimit: Math.min(1000, Math.max(100, papers.wordLimit)), allowAiUpload: false } }); } catch { toast.error("The event is saved, but paper settings were not. Please set them again in Settings."); } }
         if (isNew) setPapers(noPapers);
@@ -111,7 +111,8 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
     return lines.join("\n");
   }
 
-  function applyFlyer(x: FlyerEvent) {
+  function applyFlyer(x: FlyerEvent, pictures: Record<string, string> = {}) {
+    if (Object.keys(pictures).length) setCoverPreview((m) => ({ ...m, ...pictures }));
     if (x.highlights) setFlyerNotes(x.highlights);
     if (x.papers) { const xp = x.papers; setPaperIntake(xp); setPapers((p) => ({ enabled: true, deadline: p.deadline || xp.deadline, tracks: p.tracks.trim() ? p.tracks : xp.tracks.join("\n"), wordLimit: p.enabled ? p.wordLimit : xp.wordLimit ?? p.wordLimit })); }
     setTimeout(() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true)), 50);
@@ -132,7 +133,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
         speakers: f.speakers.some((s) => s.name.trim()) ? f.speakers : x.speakers,
         schedule: f.schedule.some((s) => s.title.trim()) ? f.schedule : x.schedule,
         committee: f.committee.some((g) => g.names.trim()) ? f.committee : x.committee.length ? x.committee : f.committee,
-        partners: f.partners.some((p) => p.name.trim()) ? f.partners : x.partners.length ? x.partners.map((p) => ({ ...p, logoUrl: null })) : f.partners,
+        partners: f.partners.some((p) => p.name.trim()) ? f.partners : x.partners.length ? x.partners : f.partners,
         allowPapers: f.allowPapers || !!x.papers, hasAwards: f.hasAwards || x.hasAwards,
         ...(fillFees ? { isPaid: true, feeInr: one ? one.fee : f.feeInr, feeTiers: one ? [] : x.feeTiers, earlyBirdOn: early, earlyBirdUntil: early ? x.earlyBirdUntil : "", earlyFeeInr: one && early ? one.earlyFee : null } : {}),
       };
@@ -178,7 +179,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           <Button type="button" size="icon" variant="ghost" aria-label="Remove group" onClick={() => set("committee", form.committee.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
         {form.committee.length < 15 && <Button type="button" size="sm" variant="outline" onClick={() => set("committee", [...form.committee, { group: "", names: "" }])}><Plus />Add group</Button>}
       </div></Fold>
-      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
+      <SpeakersEditor organizationId={form.organizationId} items={form.speakers} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("speakers", v)} />
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
       {afterPartners}
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
@@ -281,6 +282,36 @@ function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | unde
     {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
       {!useDefault && <LangPickers value={pick} onChange={setPick} />}
       <div className="flex gap-2"><Button type="button" size="sm" disabled={busy || (!useDefault && !pick.length)} onClick={() => void save()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save languages</Button><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div></div>}</div>;
+}
+
+function SpeakersEditor({ organizationId, items, urls, onUrl, onChange }: { organizationId: string; items: Speaker[]; urls: Record<string, string>; onUrl: (ref: string, url: string) => void; onChange: (v: Speaker[]) => void }) {
+  const upload = useServerFn(uploadPartnerLogo); const [busy, setBusy] = useState<number | null>(null); const [msg, setMsg] = useState("");
+  const update = (i: number, p: Partial<Speaker>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const n = items.filter((x) => x.name.trim() || x.role.trim()).length;
+  async function onFile(i: number, f: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) return setMsg("Use a PNG, JPG or WebP photo.");
+    if (f.size > 2 * 1024 * 1024) return setMsg("Photos must be under 2 MB.");
+    setBusy(i); setMsg("");
+    try {
+      const base64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
+      const r = await upload({ data: { organizationId, kind: "speaker", contentType: f.type as "image/png", base64 } });
+      if (!r.ok) return setMsg(r.message);
+      onUrl(r.ref, r.url); update(i, { photo: r.ref });
+    } catch { setMsg("The photo could not be uploaded."); } finally { setBusy(null); }
+  }
+  return <Fold title="Speakers" badge={n ? `${n} speakers` : "None"}>
+    <div className="flex items-center"><p className="mr-auto text-xs text-muted-foreground">Tap the circle to add a photo.</p>
+      <Button type="button" variant="outline" size="sm" disabled={items.length >= 50} onClick={() => onChange([...items, { name: "", role: "", photo: null }])}><Plus />Add</Button></div>
+    <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet — this section stays hidden on the event page.</p>}
+      {items.map((sp, i) => { const url = sp.photo ? urls[sp.photo] : undefined; return <div key={i} className="flex items-center gap-2">
+        <label className="grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border border-dashed bg-background" title="Add photo">
+          {busy === i ? <LoaderCircle className="size-4 animate-spin" /> : url ? <img src={url} alt={`${sp.name} photo`} className="size-full object-cover" /> : <ImagePlus className="size-4 text-muted-foreground" />}
+          <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Photo of ${sp.name || "speaker"}`} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(i, f); e.target.value = ""; }} /></label>
+        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><Input placeholder="Name" value={sp.name} onChange={(e) => update(i, { name: e.target.value })} /><Input placeholder="Role" value={sp.role} onChange={(e) => update(i, { role: e.target.value })} /></div>
+        <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 /></Button>
+      </div>; })}</div>
+    {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
+  </Fold>;
 }
 
 const PARTNER_ROLES = ["Co-host", "Sponsor", "Knowledge partner", "Supported by"];
