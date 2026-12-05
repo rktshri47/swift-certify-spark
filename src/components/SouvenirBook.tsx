@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Download, LoaderCircle } from "lucide-react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Download, LoaderCircle, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export type SouvenirSnapshot = {
@@ -16,6 +16,10 @@ const W = 794, H = 1123, PAD_X = 72, PAD_TOP = 64, PAD_BOTTOM = 64, HEAD = 28, F
 const BODY_H = H - PAD_TOP - PAD_BOTTOM - HEAD - FOOT;
 const TOC_LINES = 30, INDEX_LINES = 40, MAX_PER_PAGE = 3;
 
+// Screen-only zoom for the A4 pages; the PDF is always captured at full size.
+const ScaleContext = createContext(1);
+export const fitScale = (width: number) => (width > 0 ? Math.min(1, width / W) : 1);
+
 type Block = { kind: "track"; name: string } | { kind: "abs"; a: SouvenirSnapshot["abstracts"][number] };
 
 function blocksOf(s: SouvenirSnapshot): Block[] {
@@ -30,6 +34,15 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
   const measureRef = useRef<HTMLDivElement>(null);
   const [heights, setHeights] = useState<number[] | null>(null);
   const [busy, setBusy] = useState(""); const bookRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null); const [stageW, setStageW] = useState(0); const [fit, setFit] = useState(true);
+
+  useLayoutEffect(() => {
+    const el = stageRef.current; if (!el) return;
+    const read = () => setStageW(el.clientWidth);
+    read(); const ro = new ResizeObserver(read); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const scale = fit ? fitScale(stageW) : 1;
 
   useLayoutEffect(() => {
     const el = measureRef.current; if (!el) return;
@@ -82,9 +95,10 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
   const u = (r: string | null | undefined) => (r ? urls[r] : undefined);
   let pageNo = 0; const next = () => (pageNo += 1);
 
-  return <div>
-    <div className="mb-4 flex flex-wrap items-center gap-3">
-      <Button onClick={() => void downloadPdf()} disabled={!!busy || !layout}>{busy ? <LoaderCircle className="animate-spin" /> : <Download />}{busy || "Download print-ready PDF (A4)"}</Button>
+  return <div ref={stageRef} className="w-full min-w-0">
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <Button onClick={() => void downloadPdf()} disabled={!!busy || !layout}>{busy ? <LoaderCircle className="animate-spin" /> : <Download />}{busy || "Download PDF"}</Button>
+      <Button variant="outline" onClick={() => setFit((f) => !f)} aria-label={fit ? "Show actual size" : "Fit to screen"}>{fit ? <Maximize2 /> : <Minimize2 />}{fit ? "100%" : "Fit"}</Button>
       {layout && <span className="text-sm text-muted-foreground">{layout.indexStart + Math.max(1, Math.ceil(layout.index.length / INDEX_LINES)) - 1} pages · {s.abstracts.length} abstracts</span>}
     </div>
 
@@ -94,7 +108,8 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
     </div>
 
     {!layout ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Arranging pages…</p> :
-    <div ref={bookRef} className="space-y-6 overflow-x-auto pb-6">
+    <ScaleContext.Provider value={scale}>
+    <div ref={bookRef} className="space-y-4 overflow-x-auto pb-6 sm:space-y-6">
       {/* Cover */}
       <Page n={next()} cover>
         {u(cfg.coverRef) ? <img src={u(cfg.coverRef)} alt="Cover" crossOrigin="anonymous" className="absolute inset-0 size-full object-cover" /> :
@@ -141,7 +156,8 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
         {t === 0 && <h2 className="mb-6 text-center font-display text-3xl font-semibold text-primary">Author Index</h2>}
         <ul className="columns-2 gap-8 text-[13px]">{layout.index.slice(t * INDEX_LINES, (t + 1) * INDEX_LINES).map((x) => <li key={x.name} className="flex justify-between gap-2 break-inside-avoid py-0.5"><span>{x.name}</span><span className="tabular-nums">{x.pages.join(", ")}</span></li>)}</ul>
       </Page>)}
-    </div>}
+    </div>
+    </ScaleContext.Provider>}
   </div>;
 }
 
@@ -163,11 +179,14 @@ function AbstractBlock({ a, url }: { a: SouvenirSnapshot["abstracts"][number]; u
 }
 
 function Page({ n, children, head, title, cover, full }: { n: number; children: React.ReactNode; head?: string; title?: string; cover?: boolean; full?: boolean }) {
-  return <div data-souvenir-page className="relative mx-auto shrink-0 overflow-hidden bg-paper text-ink shadow-lg" style={{ width: W, height: H }}>
+  const scale = useContext(ScaleContext);
+  return <div className="mx-auto shrink-0 overflow-hidden shadow-lg" style={{ width: W * scale, height: H * scale }}>
+  <div data-souvenir-page className="relative overflow-hidden bg-paper text-ink" style={{ width: W, height: H, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: "top left" }}>
     {cover ? <div className="absolute inset-0 p-10">{children}</div> : <>
       {!full && <div className="absolute flex justify-between border-b text-[10px] uppercase tracking-wider text-ink-muted" style={{ left: PAD_X, right: PAD_X, top: PAD_TOP - 24, height: HEAD }}><span className="truncate">{head}</span><span className="truncate">{title}</span></div>}
       <div className="absolute overflow-hidden" style={full ? { inset: 24 } : { left: PAD_X, right: PAD_X, top: PAD_TOP + HEAD - 10, height: BODY_H }}>{children}</div>
       <div className="absolute text-center text-[11px] text-ink-muted" style={{ left: 0, right: 0, bottom: PAD_BOTTOM - 36 }}>{n}</div>
     </>}
+  </div>
   </div>;
 }

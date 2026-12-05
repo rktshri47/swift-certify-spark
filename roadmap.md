@@ -44,3 +44,4 @@
 - [x] GST tax invoices for plan & wallet payments (Wallet history link, A4 print/PDF, email receipt, buyer GSTIN until month end)
 - [x] SuperAdmin "Revenue" page: net earnings, month-by-month (plans, credits, commission, GST, charges), payments list with invoices
 - [x] Papers: organizer Add (type or fill from file), Import from Google Form sheet, Invite menu (copy notice / email registered people without a paper); People toolbar tidied into Add · Import · Actions. Not exercised live: saving a paper and sending invite emails.
+- [x] Souvenir preview fits mobile widths with Fit/100% controls and isolated dialog scrolling; verified signed-in live preview at 320/390/768/1280px, close control, and a downloaded five-page A4 PDF.
