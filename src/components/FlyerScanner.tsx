@@ -14,7 +14,7 @@ function toBase64(file: File) {
   return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
 }
 
-export function FlyerScanner({ organizationId, onExtract }: { organizationId: string; onExtract: (e: FlyerEvent, pictures: Record<string, string>) => void }) {
+export function FlyerScanner({ organizationId, onExtract, onComplete, onBusy, resultOnly = false }: { organizationId: string; onExtract: (e: FlyerEvent, pictures: Record<string, string>) => void; onComplete?: () => void; onBusy?: (busy: boolean) => void; resultOnly?: boolean }) {
   const scan = useServerFn(extractEventFromFlyer);
   const [busy, setBusy] = useState<"file" | "url" | null>(null); const [msg, setMsg] = useState(""); const [drag, setDrag] = useState(false); const [url, setUrl] = useState("");
   const [found, setFound] = useState<{ chips: string[]; notes: string[] } | null>(null);
@@ -25,7 +25,7 @@ export function FlyerScanner({ organizationId, onExtract }: { organizationId: st
     catch { setLogo({ ...logo, state: "new" }); setMsg("The logo could not be saved."); }
   }
   async function run(source: Source, label: string) {
-    setBusy(source.kind); setMsg(""); setFound(null); setLogo(null);
+    setBusy(source.kind); onBusy?.(true); setMsg(""); setFound(null); setLogo(null);
     try {
       const r = await scan({ data: { organizationId, source } });
       if (!r.ok) return setMsg(r.message);
@@ -34,7 +34,8 @@ export function FlyerScanner({ organizationId, onExtract }: { organizationId: st
       if (r.logoRef && logoUrl) setLogo({ ref: r.logoRef, url: logoUrl, state: "new" });
       setFound({ chips: intakeSummary(r.event), notes: r.event.notes });
       setMsg(`Filled in from ${label}. Please check everything before saving. ${r.cost} credits used, wallet balance: ${r.balance}.`);
-    } catch { setMsg("This could not be read. Please try again."); } finally { setBusy(null); }
+      onComplete?.();
+    } catch { setMsg("This could not be read. Please try again."); } finally { setBusy(null); onBusy?.(false); }
   }
   async function handle(file: File) {
     const type = types.find((t) => t === file.type);
@@ -44,6 +45,7 @@ export function FlyerScanner({ organizationId, onExtract }: { organizationId: st
   }
   const readLink = () => { if (url.trim() && !busy) void run({ kind: "url", url: url.trim() }, "the web page"); };
   return <section className="space-y-2">
+    <div hidden={resultOnly} className="space-y-2">
     <label
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f && !busy) void handle(f); }}
@@ -56,6 +58,7 @@ export function FlyerScanner({ organizationId, onExtract }: { organizationId: st
       <div className="relative min-w-0 flex-1"><Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input type="url" inputMode="url" aria-label="Event web page link" placeholder="https://college.edu/seminar-2027" className="h-11 bg-card pl-9" value={url} disabled={!!busy} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); readLink(); } }} /></div>
       <Button type="button" variant="outline" className="h-11 shrink-0" disabled={!!busy || !url.trim()} onClick={readLink}>{busy === "url" ? <LoaderCircle className="animate-spin" /> : null}{busy === "url" ? "Reading…" : "Read link"}</Button>
+    </div>
     </div>
     {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
     {found && (found.chips.length > 0 || found.notes.length > 0) && <div className="rounded-md border bg-card p-3 text-sm">

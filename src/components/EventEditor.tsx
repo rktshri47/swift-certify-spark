@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Award, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,6 +50,10 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const copyPapers = useServerFn(getPaperSettingsForCopy);
   const [planning, setPlanning] = useState(false);
+  const [startComplete, setStartComplete] = useState(false); const [hasImport, setHasImport] = useState(false);
+  const pageRef = useRef<HTMLElement>(null);
+  const continueToSettings = (imported = false) => { setHasImport(imported); setStartComplete(true); };
+  useEffect(() => { pageRef.current?.scrollIntoView({ block: "start" }); }, [startComplete]);
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [paperIntake, setPaperIntake] = useState<PaperIntake | null>(null); const [papers, setPapers] = useState(noPapers); const savePapers = useServerFn(savePaperSettings); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null); const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
   useEffect(() => {
@@ -72,7 +76,6 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       const draft = freshCopy(loaded);
       draft.slug = `${slugify(draft.title).slice(0, 70)}-${crypto.randomUUID().slice(0, 6)}`;
       setForm(draft); setPapers(copiedPapers ?? noPapers); setPaperIntake(null); setFlyerNotes("");
-      setTimeout(() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true)), 50);
     } else setForm(loaded);
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
@@ -128,7 +131,6 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
     if (Object.keys(pictures).length) setCoverPreview((m) => ({ ...m, ...pictures }));
     if (x.highlights) setFlyerNotes(x.highlights);
     if (x.papers) { const xp = x.papers; setPaperIntake(xp); setPapers((p) => ({ enabled: true, deadline: p.deadline || xp.deadline, tracks: p.tracks.trim() ? p.tracks : xp.tracks.join("\n"), wordLimit: p.enabled ? p.wordLimit : xp.wordLimit ?? p.wordLimit })); }
-    setTimeout(() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true)), 50);
     // Only empty fields are filled; anything the organizer already typed stays.
     setForm((f) => {
       if (!f) return f;
@@ -160,17 +162,24 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
-  return <main className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
-    {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">{form?.id ? "Event settings" : "Create event"}</h1>
+  return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
+    {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>
       <Button asChild variant="ghost" size="sm"><Link to="/admin/my-events">My events</Link></Button>
     </div>}
-    {form && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
-      {!form.id ? <EventStart key={form.organizationId} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
+    {form && !form.id && <div className="mt-5">
+      {startComplete && <Button type="button" variant="ghost" size="sm" disabled={planning} onClick={() => setStartComplete(false)}><ArrowLeft />Change method</Button>}
+      <details hidden={startComplete && !hasImport} open={!startComplete || undefined} className={startComplete ? "mt-3 border-b pb-3" : ""}>
+        <summary hidden={!startComplete} className="cursor-pointer text-sm text-muted-foreground">Import details</summary>
+        <EventStart key={form.organizationId} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
         applyFlyer(event);
         setForm((f) => f && { ...f, descriptions: { ...descriptions, ...Object.fromEntries(Object.entries(f.descriptions).filter(([, v]) => v.trim())) } });
-      }} /> : <Fold title="Auto-fill from brochure or link (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
+      }} />
+      </details>
+    </div>}
+    {form && (form.id || startComplete) && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
+      {form.id && <Fold title="Auto-fill from brochure or link (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
       <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
-      <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || undefined} defaultOpen={!form.id}><div className="grid gap-4 sm:grid-cols-2">
+      <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || (form.title ? "Filled" : "Empty")}><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
         <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>
         <Field label="Organization"><Select value={form.organizationId} onValueChange={(v) => set("organizationId", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.organizations.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select></Field>
