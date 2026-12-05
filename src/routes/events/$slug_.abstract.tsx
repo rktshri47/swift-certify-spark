@@ -6,13 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PublicHeader } from "@/components/PublicHeader";
-import { extractAbstractFromFile, getAbstractStatus, getMyAuthorContact, getMyEventAbstracts, getPaperCall, submitAbstract, updateMyAbstract } from "@/lib/abstract.functions";
+import { getAbstractStatus, getAuthorPrefill, getMyAuthorContact, getMyEventAbstracts, getPaperCall, submitAbstract, updateMyAbstract } from "@/lib/abstract.functions";
 import { normalizeText } from "@/lib/legacy-hindi";
-import { isConfident, parseAbstractText } from "@/lib/abstract-parse";
+import { fileToBase64, readAbstractFile } from "@/lib/abstract-file";
 import { countWords } from "@/lib/abstract-rules";
 import { useSessionEmail } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/events/$slug_/abstract")({
+  validateSearch: (s: Record<string, unknown>): { rid?: string } => (typeof s["rid"] === "string" ? { rid: s["rid"].slice(0, 40) } : {}),
   loader: ({ params }) => getPaperCall({ data: { slug: params.slug } }),
   head: ({ loaderData }) => {
     const t = loaderData ? `Submit abstract · ${loaderData.event.title}` : "Submit abstract | CerGeMA";
@@ -25,14 +26,11 @@ export const Route = createFileRoute("/events/$slug_/abstract")({
 type Co = { name: string; affiliation: string; email: string };
 const STATUS: Record<string, string> = { submitted: "Under review", accepted_oral: "Accepted — oral presentation", accepted_poster: "Accepted — poster", revision_needed: "Small correction needed — please contact the organizer", rejected: "Not selected this time" };
 
-function fileToBase64(f: File): Promise<string> {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
-}
-
 type Mine = Awaited<ReturnType<typeof getMyEventAbstracts>>;
 
 function AbstractPage() {
   const call = Route.useLoaderData();
+  const { rid } = Route.useSearch();
   const email = useSessionEmail();
   const [mine, setMine] = useState<Mine | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -62,7 +60,7 @@ function AbstractPage() {
         : <StatusCard key={a.submissionNo} a={a} onEdit={() => setEditing(a.submissionNo)} />)}
       {has && <p className="text-xs text-muted-foreground">Only one abstract is allowed per person. You can edit it until the last date, while it is under review.</p>}
       {!has && (open
-        ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} defaultEmail={email ?? ""} onDone={reload} />
+        ? <SubmitForm eventId={event.id} tracks={settings.tracks} wordLimit={settings.wordLimit} allowAi={settings.allowAiUpload} loggedIn={!!email} defaultEmail={email ?? ""} prefillId={rid} onDone={reload} />
         : <p className="rounded-md border bg-card p-4 text-sm">Abstract submission is closed for this event.</p>)}
       {!email && <div className="pt-2 text-sm">
         <button type="button" className="text-muted-foreground underline underline-offset-2" onClick={() => setShowLookup((v) => !v)}>Already sent one? Check its status</button>
@@ -106,7 +104,7 @@ function StatusCheck() {
   </form>;
 }
 
-function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmail, onDone, existing, onCancel }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean; defaultEmail?: string; onDone?: () => void; existing?: Mine[number]; onCancel?: () => void }) {
+function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmail, prefillId, onDone, existing, onCancel }: { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; loggedIn: boolean; defaultEmail?: string; prefillId?: string | undefined; onDone?: () => void; existing?: Mine[number]; onCancel?: () => void }) {
   const ex = existing?.fields;
   const [choice, setChoice] = useState<"manual" | "ai" | null>(existing ? "manual" : null);
   const [f, setF] = useState(ex ? { title: ex.title, track: ex.track || (tracks[0] ?? ""), presentationType: existing!.presentationType, abstractText: ex.abstractText, keywords: ex.keywords.join(", "), authorName: ex.authorName, authorEmail: ex.authorEmail, authorMobile: ex.authorMobile, authorAffiliation: ex.authorAffiliation, figureCaption: ex.figureCaption }
@@ -119,6 +117,13 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
       if (c) setF((p) => ({ ...p, authorName: p.authorName || c.name, authorMobile: p.authorMobile || c.mobile, authorAffiliation: p.authorAffiliation || c.organization }));
     }).catch(() => {});
   }, [loggedIn, existing, eventId]);
+  // Opened from an invite email: the registered name and institution are filled in.
+  useEffect(() => {
+    if (loggedIn || existing || !prefillId) return;
+    getAuthorPrefill({ data: { eventId, registrationId: prefillId } }).then((c) => {
+      if (c) setF((p) => ({ ...p, authorName: p.authorName || c.name, authorAffiliation: p.authorAffiliation || c.organization }));
+    }).catch(() => {});
+  }, [loggedIn, existing, prefillId, eventId]);
   const [fontNote, setFontNote] = useState(false);
   // Old Hindi fonts (Kruti Dev etc.) pasted or typed: fixed for free when the box loses focus.
   const fixFont = (k: keyof typeof f) => () => { const n = normalizeText(String(f[k])); if (n.converted) { setF((p) => ({ ...p, [k]: n.text })); setFontNote(true); } };
@@ -132,31 +137,9 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   async function autoFill(file: File) {
     setAiBusy(true); setAiMsg("");
     try {
-      if (file.size > 6_000_000) { setAiMsg("This file is too large (max 6 MB)."); return; }
-      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-      let payload: { eventId: string; pdfBase64?: string; text?: string } = { eventId };
-      let fields: ReturnType<typeof parseAbstractText> | null = null; let note = "Filled from your file. Please check everything below before sending.";
-      if (isPdf) {
-        if (!allowAi) { setAiMsg("Please upload a Word (.docx) file for this event, or type your details."); return; }
-        payload.pdfBase64 = await fileToBase64(file);
-      } else {
-        // Font-aware reader: only old-Hindi-font text is changed; English, numbers and equations stay exactly as typed.
-        const buf = await file.arrayBuffer();
-        const n = (await import("@/lib/docx-text").then((m) => m.readDocx(buf))) ?? normalizeText((await (await import("mammoth")).extractRawText({ arrayBuffer: buf })).value);
-        if (n.converted) note = "Your old Hindi font was changed to standard Hindi. " + note;
-        const local = parseAbstractText(n.text);
-        // AI first (keeps the original language, never translates); free reader only as backup.
-        if (!allowAi) fields = local; else { payload.text = n.text; (payload as any)._local = local; }
-      }
-      if (!fields) {
-        const local = (payload as any)._local as ReturnType<typeof parseAbstractText> | undefined;
-        delete (payload as any)._local;
-        const r = await extractAbstractFromFile({ data: payload }).catch(() => ({ ok: false as const, message: "AI is busy right now." }));
-        if (r.ok) fields = r.fields;
-        else if (local && isConfident(local)) fields = local;
-        else { setAiMsg(r.message); return; }
-      }
-      const r = { fields };
+      const got = await readAbstractFile(file, eventId, allowAi);
+      if (!got.ok) { setAiMsg(got.message); return; }
+      const r = { fields: got.fields }; const note = got.note;
       const [main, ...rest] = r.fields.authors;
       setF((p) => ({ ...p, title: r.fields.title || p.title, abstractText: r.fields.abstract || p.abstractText, keywords: r.fields.keywords.join(", ") || p.keywords,
         authorName: p.authorName || main?.name || "", authorAffiliation: p.authorAffiliation || main?.affiliation || "", authorEmail: p.authorEmail || main?.email || "", figureCaption: r.fields.figureCaption || p.figureCaption }));

@@ -106,8 +106,8 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
       <div className="flex gap-2"><Button className="flex-1" disabled={!!busy} onClick={async () => { setBusy("compile"); try { const r = await compileSouvenir({ data: { eventId, expectedCost: p.cost } }); if (r.ok) { toast.success(`Souvenir ready with ${r.count} abstracts${r.charged ? ` · ${r.charged} credits used` : ""}`); setConfirm(false); await refresh(); } else toast.error(r.message); } catch { toast.error("Could not compile"); } setBusy(""); }}>{busy === "compile" && <LoaderCircle className="animate-spin" />}Confirm & compile</Button><Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button></div>
     </DialogContent></Dialog>
 
-    <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}><DialogContent className="max-h-[90vh] max-w-[900px] overflow-auto bg-muted"><DialogHeader><DialogTitle>Book preview</DialogTitle><DialogDescription>This is how the souvenir will look. Nothing is charged for preview.</DialogDescription></DialogHeader>
-      {preview && <SouvenirBook snapshot={preview.snapshot} urls={preview.urls} fileName={`${d.slug}-souvenir-draft.pdf`} />}</DialogContent></Dialog>
+    <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}><DialogContent className="flex h-[90dvh] max-w-[900px] flex-col gap-3 overflow-hidden bg-muted p-3 sm:p-6"><DialogHeader className="shrink-0 pr-8 text-left"><DialogTitle>Book preview</DialogTitle><DialogDescription>This is how the souvenir will look. Nothing is charged for preview.</DialogDescription></DialogHeader>
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">{preview && <SouvenirBook snapshot={preview.snapshot} urls={preview.urls} fileName={`${d.slug}-souvenir-draft.pdf`} />}</div></DialogContent></Dialog>
   </div>;
 }
 

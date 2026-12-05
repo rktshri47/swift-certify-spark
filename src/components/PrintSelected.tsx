@@ -30,5 +30,5 @@ export function PrintSelected({ eventId, ids, onDone }: { eventId: string; ids: 
       onDone(`Print file ready with ${r.certificates.length} certificates.${r.skipped ? ` ${r.skipped} could not be prepared.` : ""}`);
     } catch { onDone("Could not prepare the print file. Please try again."); } finally { setBusy(false); }
   }
-  return <Button size="sm" variant="secondary" disabled={busy || !ids.length} onClick={() => void go()}>{busy ? <LoaderCircle className="animate-spin" /> : <Printer />}Print selected{ids.length ? ` (${ids.length})` : ""}</Button>;
+  return <Button size="sm" variant="secondary" title="Tick people in the list to print their certificates" disabled={busy || !ids.length} onClick={() => void go()}>{busy ? <LoaderCircle className="animate-spin" /> : <Printer />}Print{ids.length ? ` (${ids.length})` : ""}</Button>;
 }
