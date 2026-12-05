@@ -58,6 +58,8 @@ Each certificate uses a fixed number of credits (set by the platform). Free cred
 
 Registration is controlled only by the Registration open switch, not by the event dates.
 
+**Auto-fill from a brochure or web link.** On a new event, drop the brochure (PDF or picture) or paste the event web page link and press **Read link**. The app fills in the title, dates, venue, description, rules, speakers, schedule, fee categories, committee, partners and paper themes with the last date. It fills only empty boxes, shows what it found, and lists anything it could not place (for example bank details or fees in foreign currency). Check everything, then save. Each read uses 5 credits.
+
 ## 4.2 The Event Hub
 Every event has one hub with these sections:
 - Overview — key numbers, quota and credit status.

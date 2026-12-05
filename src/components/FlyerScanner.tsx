@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { FileScan, LoaderCircle } from "lucide-react";
+import { FileScan, Link2, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { extractEventFromFlyer } from "@/lib/staff-data.functions";
+import { intakeSummary, type IntakeEvent } from "@/lib/event-intake";
 
-export type FlyerEvent = {
-  title: string; eventType: "in_person" | "virtual" | "hybrid" | null; startDate: string; endDate: string; venueName: string;
-  speakers: { name: string; role: string }[]; schedule: { time: string; title: string }[]; rules: string; highlights: string;
-};
+export type FlyerEvent = IntakeEvent;
 const types = ["application/pdf", "image/png", "image/jpeg", "image/webp"] as const;
+type Source = { kind: "file"; fileName: string; contentType: (typeof types)[number]; base64: string } | { kind: "url"; url: string };
 
 function toBase64(file: File) {
   return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
@@ -15,28 +16,43 @@ function toBase64(file: File) {
 
 export function FlyerScanner({ organizationId, onExtract }: { organizationId: string; onExtract: (e: FlyerEvent) => void }) {
   const scan = useServerFn(extractEventFromFlyer);
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState<"file" | "url" | null>(null); const [msg, setMsg] = useState(""); const [drag, setDrag] = useState(false); const [url, setUrl] = useState("");
+  const [found, setFound] = useState<{ chips: string[]; notes: string[] } | null>(null);
+  async function run(source: Source, label: string) {
+    setBusy(source.kind); setMsg(""); setFound(null);
+    try {
+      const r = await scan({ data: { organizationId, source } });
+      if (!r.ok) return setMsg(r.message);
+      onExtract(r.event);
+      setFound({ chips: intakeSummary(r.event), notes: r.event.notes });
+      setMsg(`Filled in from ${label}. Please check everything before saving. ${r.cost} credits used, wallet balance: ${r.balance}.`);
+    } catch { setMsg("This could not be read. Please try again."); } finally { setBusy(null); }
+  }
   async function handle(file: File) {
     const type = types.find((t) => t === file.type);
     if (!type) return setMsg("Use a PDF or a picture (PNG, JPG, WebP). For Word files, save as PDF first.");
     if (file.size > 5 * 1024 * 1024) return setMsg("The file must be under 5 MB.");
-    setBusy(true); setMsg("");
-    try {
-      const r = await scan({ data: { organizationId, fileName: file.name, contentType: type, base64: await toBase64(file) } });
-      if (!r.ok) return setMsg(r.message);
-      onExtract(r.event);
-      setMsg(`Details filled in from "${file.name}". Please check them. ${r.cost} credits used, wallet balance: ${r.balance}.`);
-    } catch { setMsg("The flyer could not be read. Please try again."); } finally { setBusy(false); }
+    await run({ kind: "file", fileName: file.name, contentType: type, base64: await toBase64(file) }, `"${file.name}"`);
   }
-  return <section>
+  const readLink = () => { if (url.trim() && !busy) void run({ kind: "url", url: url.trim() }, "the web page"); };
+  return <section className="space-y-2">
     <label
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f && !busy) void handle(f); }}
       className={`flex cursor-pointer items-center gap-3 rounded-md border border-dashed p-4 text-sm transition-colors ${drag ? "border-primary bg-primary/5" : "bg-card"}`}>
-      {busy ? <LoaderCircle className="size-6 shrink-0 animate-spin text-primary" /> : <FileScan className="size-6 shrink-0 text-primary" />}
-      <span><strong>{busy ? "Reading your flyer…" : "Have a flyer or brochure?"}</strong><br /><span className="text-muted-foreground">Drop a PDF or poster picture here, or click to choose. AI fills in the event details (5 credits).</span></span>
-      <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void handle(f); e.target.value = ""; }} />
+      {busy === "file" ? <LoaderCircle className="size-6 shrink-0 animate-spin text-primary" /> : <FileScan className="size-6 shrink-0 text-primary" />}
+      <span><strong>{busy === "file" ? "Reading your brochure…" : "Have a brochure or event web page?"}</strong><br /><span className="text-muted-foreground">Drop a PDF or poster picture here, or paste the link below. AI fills in dates, fees, committee, paper themes and more (5 credits).</span></span>
+      <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void handle(f); e.target.value = ""; }} />
     </label>
-    {msg && <p className="mt-2 text-sm text-muted-foreground" role="status">{msg}</p>}
+    <div className="flex gap-2">
+      <div className="relative min-w-0 flex-1"><Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input type="url" inputMode="url" aria-label="Event web page link" placeholder="https://college.edu/seminar-2027" className="h-11 bg-card pl-9" value={url} disabled={!!busy} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); readLink(); } }} /></div>
+      <Button type="button" variant="outline" className="h-11 shrink-0" disabled={!!busy || !url.trim()} onClick={readLink}>{busy === "url" ? <LoaderCircle className="animate-spin" /> : null}{busy === "url" ? "Reading…" : "Read link"}</Button>
+    </div>
+    {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
+    {found && (found.chips.length > 0 || found.notes.length > 0) && <div className="rounded-md border bg-card p-3 text-sm">
+      {found.chips.length > 0 && <><p className="font-medium">Found and filled in</p><ul className="mt-2 flex flex-wrap gap-1.5">{found.chips.map((c) => <li key={c} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{c}</li>)}</ul></>}
+      {found.notes.length > 0 && <><p className={`font-medium ${found.chips.length ? "mt-3" : ""}`}>Not filled in — please add where needed</p><ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{found.notes.map((n) => <li key={n}>{n}</li>)}</ul></>}
+    </div>}
   </section>;
 }

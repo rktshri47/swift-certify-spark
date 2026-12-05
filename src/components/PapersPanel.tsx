@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Copy, LoaderCircle, Mic, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Fold, useRegisterExtraSave } from "@/components/EventEditor";
+import { Fold, usePaperIntake, useRegisterExtraSave } from "@/components/EventEditor";
 import { addAbstractToRoster, getEventPapers, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
 import { countWords } from "@/lib/abstract-rules";
 import { toast } from "sonner";
@@ -88,6 +88,15 @@ function Stat({ label, value }: { label: string; value: number }) {
 function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data["settings"]; cost: number; onSaved: () => void }) {
   const [enabled, setEnabled] = useState<boolean>(Boolean(s.enabled)); const [deadline, setDeadline] = useState(s.deadline?.slice(0, 10) ?? "");
   const [tracks, setTracks] = useState(s.tracks.join("\n")); const [limit, setLimit] = useState(s.wordLimit); const [ai, setAi] = useState(s.allowAiUpload);
+  const intake = usePaperIntake();
+  useEffect(() => {
+    // A brochure/web page read fills only what is still empty here.
+    if (!intake) return;
+    if (intake.deadline) setDeadline((d) => d || intake.deadline);
+    if (intake.tracks.length) setTracks((t) => (t.trim() ? t : intake.tracks.join("\n")));
+    if (!s.enabled && intake.wordLimit) setLimit(intake.wordLimit);
+    if (!s.enabled && (intake.deadline || deadline)) setEnabled(true);
+  }, [intake]);
   const tracksArr = tracks.split("\n").map((t) => t.trim()).filter(Boolean);
   const dirty = enabled !== Boolean(s.enabled) || deadline !== (s.deadline?.slice(0, 10) ?? "") || limit !== s.wordLimit || ai !== s.allowAiUpload || tracksArr.join("\n") !== s.tracks.join("\n");
   useRegisterExtraSave(async () => {

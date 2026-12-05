@@ -806,13 +806,46 @@ export const transliterateNames = createServerFn({ method: "POST" })
   });
 
 const flyerCost = 5;
+/** Fetches a public page (or a PDF brochure link) for the event reader; every redirect hop is re-checked. */
+async function fetchEventPage(input: string): Promise<{ ok: true; kind: "text"; text: string; url: string } | { ok: true; kind: "pdf"; base64: string; url: string } | { ok: false; message: string }> {
+  const { checkPageUrl, htmlToText } = await import("./event-intake");
+  const fail = { ok: false as const, message: "That page could not be opened. Please check the link, or upload the brochure instead." };
+  let next = input;
+  for (let hop = 0; hop < 4; hop++) {
+    const checked = checkPageUrl(next);
+    if (!checked.ok) return hop === 0 ? checked : fail;
+    let res: Response;
+    try { res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; CerGeMA event reader)", Accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5" } }); } catch { return fail; }
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location"); if (!loc) return fail;
+      try { next = new URL(loc, checked.url).toString(); } catch { return fail; }
+      continue;
+    }
+    if (!res.ok) return fail;
+    const type = (res.headers.get("content-type") ?? "").toLowerCase();
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (type.includes("pdf")) {
+      if (bytes.length > 5 * 1024 * 1024) return { ok: false, message: "That PDF is over 5 MB. Please upload a smaller brochure." };
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return { ok: true, kind: "pdf", base64: btoa(bin), url: checked.url };
+    }
+    if (!type.includes("html") && !type.startsWith("text/")) return { ok: false, message: "That link is not a web page or PDF. Please upload the brochure instead." };
+    if (bytes.length > 6 * 1024 * 1024) return { ok: false, message: "That page is too large to read. Please upload the brochure instead." };
+    const text = htmlToText(new TextDecoder().decode(bytes));
+    if (text.length < 200) return { ok: false, message: "That page shows too little text to read. Please upload the brochure instead." };
+    return { ok: true, kind: "text", text, url: checked.url };
+  }
+  return fail;
+}
+
 export const extractEventFromFlyer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
     organizationId: z.string().uuid(),
-    fileName: z.string().max(200),
-    contentType: z.enum(["application/pdf", "image/png", "image/jpeg", "image/webp"]),
-    base64: z.string().min(10).max(8_000_000),
+    source: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("file"), fileName: z.string().max(200), contentType: z.enum(["application/pdf", "image/png", "image/jpeg", "image/webp"]), base64: z.string().min(10).max(8_000_000) }),
+      z.object({ kind: z.literal("url"), url: z.string().trim().min(4).max(500) }),
+    ]),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
@@ -821,21 +854,26 @@ export const extractEventFromFlyer = createServerFn({ method: "POST" })
     if (!org || org.wallet_balance_credits < flyerCost) return { ok: false as const, message: `This uses ${flyerCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, message: "The flyer reader is not set up yet." };
-    const dataUrl = `data:${data.contentType};base64,${data.base64}`;
-    const filePart = data.contentType === "application/pdf"
-      ? { type: "input_file", filename: data.fileName || "flyer.pdf", file_data: dataUrl }
-      : { type: "input_image", image_url: dataUrl };
-    const prompt = `Read this event flyer/brochure and extract event details. Return ONLY a JSON object with these keys (use "" or [] when not stated; never invent):
-{"title": string, "eventType": "in_person"|"virtual"|"hybrid", "startDate": "YYYY-MM-DDTHH:mm" local time or "", "endDate": "YYYY-MM-DDTHH:mm" or "", "venueName": string, "speakers": [{"name": string, "role": string}], "schedule": [{"time": string, "title": string}], "rules": string (eligibility/rules as short numbered lines), "highlights": string (key topics, audience, theme, contact info in 2-5 short lines)}
-If only a date is given, use 10:00 for start and 17:00 for end on that date.`;
+    const { INTAKE_PROMPT, normalizeIntake } = await import("./event-intake");
+    const prompt = `${INTAKE_PROMPT}\nToday is ${new Date().toISOString().slice(0, 10)}; when a date has no year, use its next occurrence.`;
+    const pdfPart = (name: string, b64: string) => ({ type: "input_file", filename: name, file_data: `data:application/pdf;base64,${b64}` });
+    let content: unknown[];
+    if (data.source.kind === "file") {
+      const s = data.source;
+      content = [{ type: "input_text", text: prompt }, s.contentType === "application/pdf" ? pdfPart(s.fileName || "flyer.pdf", s.base64) : { type: "input_image", image_url: `data:${s.contentType};base64,${s.base64}` }];
+    } else {
+      const page = await fetchEventPage(data.source.url);
+      if (!page.ok) return { ok: false as const, message: page.message };
+      content = page.kind === "pdf" ? [{ type: "input_text", text: prompt }, pdfPart("brochure.pdf", page.base64)] : [{ type: "input_text", text: `${prompt}\n\nWEB PAGE (${page.url}):\n${page.text}` }];
+    }
     const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
-      body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, input: [{ role: "user", content: [{ type: "input_text", text: prompt }, filePart] }] }),
+      body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, input: [{ role: "user", content }] }),
     });
     if (!res.ok || !res.body) {
       console.error("Flyer read failed", res.status, await res.text().catch(() => ""));
-      const message = res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The flyer could not be read. Please try another file.";
+      const message = res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "This could not be read. Please try another file or link.";
       return { ok: false as const, message };
     }
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
@@ -850,24 +888,13 @@ If only a date is given, use 10:00 for start and 17:00 for end on that date.`;
         try { const ev = JSON.parse(payload) as { type?: string; delta?: string }; if (ev.type === "response.output_text.delta" && ev.delta) out += ev.delta; } catch { /* partial */ }
       }
     }
-    const str = (v: unknown, max = 4000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-    const dt = (v: unknown) => { const s = str(v, 20); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) ? s : ""; };
     try {
-      const p = JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] ?? "") as Record<string, unknown>;
-      const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object").slice(0, 30) : []);
-      const result = {
-        title: str(p["title"], 200),
-        eventType: (["in_person", "virtual", "hybrid"] as const).find((t) => t === p["eventType"]) ?? null,
-        startDate: dt(p["startDate"]), endDate: dt(p["endDate"]),
-        venueName: str(p["venueName"], 200),
-        speakers: arr(p["speakers"]).map((s) => ({ name: str(s["name"], 120), role: str(s["role"], 120) })).filter((s) => s.name),
-        schedule: arr(p["schedule"]).map((s) => ({ time: str(s["time"], 40), title: str(s["title"], 200) })).filter((s) => s.title),
-        rules: str(p["rules"]), highlights: str(p["highlights"], 1500),
-      };
+      const result = normalizeIntake(JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] ?? ""));
+      if (!result.title && !result.startDate) return { ok: false as const, message: "No event details were found there. Please try the brochure or another link." };
       const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -flyerCost, _reason: "AI flyer reader" });
       if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
       return { ok: true as const, cost: flyerCost, balance: balance as number, event: result };
-    } catch { return { ok: false as const, message: "The flyer could not be understood. Please try a clearer file." }; }
+    } catch { return { ok: false as const, message: "This could not be understood. Please try a clearer file or another link." }; }
   });
 
 // ---------- Event cover images ----------
