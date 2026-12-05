@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Remove duplicate Account navigation in event creation/hub and redundant settings import controls; retain header navigation and entry-step Back. Signed-in manual/copy/settings navigation and 320/411/768/1280px saved settings checked; 16 planning/intake tests passed. No event saved or paid AI/import repeated.
+
 - [x] New-event sliding choice/input cards, backward draft preservation and direct saved-event settings with Account navigation; signed-in manual/copy flow, retained AI/link inputs, 320/411/768/1280px widths and reduced motion checked. Existing 16 planner/intake tests pass; paid AI reads and saving were not repeated.
 
 - [x] Status-aware roster email/WhatsApp actions, compact email indicator, and resend menu; verified live downloaded/notified/unpaid participants, resend confirmation, and desktop/mobile roster.
