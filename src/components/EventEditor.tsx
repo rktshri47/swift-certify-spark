@@ -18,8 +18,10 @@ import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
 import { CoverImageStudio } from "@/components/CoverImageStudio";
 import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
+import { EventStart } from "@/components/EventStart";
+import { freshCopy } from "@/lib/event-planning";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
-import { savePaperSettings } from "@/lib/abstract.functions";
+import { getPaperSettingsForCopy, savePaperSettings } from "@/lib/abstract.functions";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { toast } from "sonner";
 import { useActiveOrgId } from "@/hooks/use-active-org";
@@ -46,6 +48,8 @@ export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(Ex
 export function EventEditor({ eventId, embedded = false, extraSection, afterPartners }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode | ((eventId: string) => React.ReactNode); afterPartners?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
+  const copyPapers = useServerFn(getPaperSettingsForCopy);
+  const [planning, setPlanning] = useState(false);
   const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [paperIntake, setPaperIntake] = useState<PaperIntake | null>(null); const [papers, setPapers] = useState(noPapers); const savePapers = useServerFn(savePaperSettings); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null); const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
   useEffect(() => {
@@ -53,14 +57,23 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
     const wanted = hubSearch.eventId;
     if (wanted === "new") { const org = data.organizations.find((o) => o.id === activeOrg) ?? data.organizations[0]; if (org) setForm(blank(org.id)); return; }
     if (wanted) { const e = data.events.find((x) => x.id === wanted); if (e) pick(e.id); else if (!refetched) { setRefetched(true); void qc.invalidateQueries({ queryKey: ["event-editor"] }); } return; }
-    const e = data.events.find((x) => x.organization_id === activeOrg) ?? data.events[0];
-    e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id));
+    const org = data.organizations.find((o) => o.id === activeOrg) ?? data.organizations[0];
+    if (org) setForm(blank(org.id));
   }, [data, activeOrg]);
 
-  function pick(id: string) {
-    const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
+  async function pick(id: string, copy = false) {
+    const e = data?.events.find((x) => x.id === id); if (!e) return;
+    if (copy && e.organization_id !== form?.organizationId) throw new Error("Choose an event from this organization.");
+    const copiedPapers = copy ? await copyPapers({ data: { eventId: id } }) : null;
+    setMsg("");
     const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string; allow_papers?: boolean; has_awards?: boolean; committee?: unknown[]; early_fee_inr?: number | null };
-    setForm({ allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until), earlyFeeInr: c.early_fee_inr ?? null, committee: normalizeCommittee(c.committee) });
+    const loaded: Form = { allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until), earlyFeeInr: c.early_fee_inr ?? null, committee: normalizeCommittee(c.committee) };
+    if (copy) {
+      const draft = freshCopy(loaded);
+      draft.slug = `${slugify(draft.title).slice(0, 70)}-${crypto.randomUUID().slice(0, 6)}`;
+      setForm(draft); setPapers(copiedPapers ?? noPapers); setPaperIntake(null); setFlyerNotes("");
+      setTimeout(() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true)), 50);
+    } else setForm(loaded);
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
 
@@ -148,11 +161,14 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
   return <main className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
-    {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">Events</h1>
-      <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
+    {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">{form?.id ? "Event settings" : "Create event"}</h1>
+      <Button asChild variant="ghost" size="sm"><Link to="/admin/my-events">My events</Link></Button>
     </div>}
     {form && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
-      {!form.id ? <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /> : <Fold title="Auto-fill from brochure or link (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
+      {!form.id ? <EventStart key={form.organizationId} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
+        applyFlyer(event);
+        setForm((f) => f && { ...f, descriptions: { ...descriptions, ...Object.fromEntries(Object.entries(f.descriptions).filter(([, v]) => v.trim())) } });
+      }} /> : <Fold title="Auto-fill from brochure or link (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
       <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
       <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || undefined} defaultOpen={!form.id}><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
@@ -242,7 +258,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
         <div className="flex items-center gap-2">
           {form.id && form.isPublished && <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
           {form.id && !embedded && <Button asChild variant="outline" size="sm"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Certificate</Link></Button>}
-          <Button type="submit" disabled={busy} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+          <Button type="submit" disabled={busy || planning} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
         </div>
         {msg && <p className={`mt-1 px-1 text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
       </div>

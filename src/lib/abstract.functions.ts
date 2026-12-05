@@ -31,6 +31,17 @@ export async function creditPrice(db: any, col: "abstract_autofill_credits" | "s
 }
 
 type Settings = { enabled: boolean; deadline: string | null; tracks: string[]; wordLimit: number; allowAiUpload: boolean };
+
+/** Only the call configuration, never abstracts, locked books or billing history. */
+export const getPaperSettingsForCopy = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const { data: settings, error } = await supabaseAdmin.from("event_paper_settings").select("enabled,tracks,word_limit").eq("event_id", data.eventId).maybeSingle();
+    if (error) throw new Error("Paper settings could not be copied.");
+    return { enabled: !!settings?.enabled, deadline: "", tracks: Array.isArray(settings?.tracks) ? settings.tracks.map(String).join("\n") : "", wordLimit: settings?.word_limit ?? 300 };
+  });
 function mapSettings(r: any): Settings {
   return { enabled: !!r?.enabled, deadline: r?.deadline ?? null, tracks: Array.isArray(r?.tracks) ? r.tracks.map(String) : [], wordLimit: r?.word_limit ?? 300, allowAiUpload: r?.allow_ai_upload ?? true };
 }

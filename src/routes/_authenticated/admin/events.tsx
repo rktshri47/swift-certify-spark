@@ -10,5 +10,5 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
 
 function EventsAdmin() {
   const { eventId } = Route.useSearch();
-  return <EventEditor eventId={eventId} extraSection={(id) => <PaperSettingsSection key={id} eventId={id} />} />;
+  return <EventEditor key={eventId ?? "new"} eventId={eventId} extraSection={(id) => <PaperSettingsSection key={id} eventId={id} />} />;
 }

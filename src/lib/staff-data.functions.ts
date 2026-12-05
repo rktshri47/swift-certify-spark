@@ -633,6 +633,39 @@ const copySchema = z.object({
 });
 const aiCost = { description: 5, rules: 3, invite: 3, citation: 3 } as const;
 
+export const generateEventPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(async (input) => (await import("./event-planning")).plannerBrief.parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "Only event organizers can plan events." };
+    const cost = aiCost.description;
+    const { data: org } = await scope.supabaseAdmin.from("organizations").select("name,preferred_languages,wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
+    if (!org || org.wallet_balance_credits < cost) return { ok: false as const, message: `This uses ${cost} credits. Please recharge the wallet.` };
+    const { data: ps } = await scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle();
+    const languages = resolveLanguages(org.preferred_languages, ps?.default_languages);
+    const { planningPrompt, normalizePlan } = await import("./event-planning");
+    const { streamResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    try {
+      const stream = await streamResponse({ model: "openai/gpt-6-astra", store: false, reasoning: { effort: "low" }, input: planningPrompt(data, languages), text: { format: { type: "json_object" } } });
+      let out = ""; let completed = false;
+      for await (const ev of stream) {
+        if (ev.type === "response.output_text.delta") out += ev.delta;
+        if (ev.type === "response.completed") completed = true;
+      }
+      if (!completed) return { ok: false as const, message: "The plan was incomplete. Your existing fields have not changed." };
+      const plan = normalizePlan(JSON.parse(out), data, languages);
+      if (!plan.event.title || !Object.keys(plan.descriptions).length) return { ok: false as const, message: "The plan was incomplete. Please try again." };
+      const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: "AI event planner" });
+      if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
+      return { ok: true as const, ...plan, cost, balance };
+    } catch (error) {
+      if (error instanceof GatewayError) console.error("Event planner failed", error.code, error.ids);
+      else console.error("Event planner response could not be read");
+      return { ok: false as const, message: "The plan could not be completed. Your fields have not changed; please try later." };
+    }
+  });
+
 export const generateEventCopy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => copySchema.parse(input))
