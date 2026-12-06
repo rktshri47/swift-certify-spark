@@ -42,6 +42,8 @@ export const layoutSchema = z.object({
   nameMode: z.enum(["english_only", "bilingual", "local_only"]).default("bilingual"),
   /** Language the name is auto-written in for this event's certificate. */
   nameLanguage: z.string().min(2).max(5).default("hi"),
+  /** Which name comes first when both are printed. Absent on older designs = English first, so they never change. */
+  nameOrder: z.enum(["english_first", "local_first"]).optional(),
   /** Language of the certificate's ready-made text: "en", "hi", or "hi+en" (bilingual). */
   certLanguage: z.string().max(12).default("en"),
   /** Change the sentence automatically for presenters, winners, guests etc. */
@@ -59,12 +61,29 @@ export const layoutSchema = z.object({
   include: z.object({ event: z.boolean(), date: z.boolean(), venue: z.boolean(), organization: z.boolean(), partners: z.boolean() }).optional(),
 });
 export type NameMode = "english_only" | "bilingual" | "local_only";
-export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined): string {
+export type NameOrder = "english_first" | "local_first";
+export function certificateName(mode: NameMode | undefined, english: string, local: string | null | undefined, order?: NameOrder): string {
   const l = local?.trim();
   if (mode === "english_only" || !l) return english;
   if (mode === "local_only") return l;
-  return `${english} · ${l}`;
+  return order === "local_first" ? `${l} · ${english}` : `${english} · ${l}`;
 }
+
+/** How the name prints for a chosen certificate language: "en", "hi", "hi+en" or "en+hi". The first language comes first. */
+export function nameSettingsFor(certLanguage: string | undefined): { nameMode: NameMode; nameOrder: NameOrder; nameLanguage?: string } {
+  const parts = (certLanguage || "en").split("+");
+  const local = parts.find((c) => c !== "en");
+  if (!local) return { nameMode: "english_only", nameOrder: "english_first" };
+  if (parts.length === 1) return { nameMode: "local_only", nameOrder: "local_first", nameLanguage: local };
+  return { nameMode: "bilingual", nameOrder: parts[0] === "en" ? "english_first" : "local_first", nameLanguage: local };
+}
+
+const SAMPLE_LOCAL_NAMES: Record<string, string> = {
+  hi: "आरव शर्मा", mr: "आरव शर्मा", sa: "आरव शर्मा", ne: "आरव शर्मा", bn: "আরভ শর্মা", as: "আৰৱ শৰ্মা", gu: "આરવ શર્મા", ta: "ஆரவ் சர்மா",
+  te: "ఆరవ్ శర్మ", kn: "ಆರವ್ ಶರ್ಮಾ", ml: "ആരവ് ശർമ്മ", pa: "ਆਰਵ ਸ਼ਰਮਾ", or: "ଆରଭ ଶର୍ମା", ur: "آرو شرما", ar: "آراف شارما",
+};
+/** The sample person's name in the certificate's own language, so the preview never shows the wrong script. */
+export const sampleLocalName = (language: string | undefined) => SAMPLE_LOCAL_NAMES[language ?? "hi"] ?? null;
 
 export type TemplateLayout = z.infer<typeof layoutSchema>;
 export type CertificateTemplate = { orientation: "landscape" | "portrait"; backgroundUrl: string | null; layout: TemplateLayout };
@@ -109,6 +128,18 @@ export const presetFromRef = (ref: string | null | undefined) =>
 
 /** What the organizer's printer puts on the sheet. Downloads never pass this, so they are always complete. */
 export type PrintOptions = { background: boolean; signatures: boolean };
+
+/** The ready design a new certificate opens with, guessed from the event's name; the organizer can pick another. */
+export function suggestPreset(eventTitle: string): string {
+  const t = eventTitle.toLowerCase();
+  const has = (...words: string[]) => words.some((w) => t.includes(w));
+  if (has("webinar", "online", "virtual")) return "global-silver";
+  if (has("convocation", "award", "felicitation", "samman", "सम्मान", "दीक्षांत")) return "royal-gold";
+  if (has("cultural", "festival", "utsav", "mahotsav", "sanskrit", "heritage", "kavi", "उत्सव", "महोत्सव", "सांस्कृतिक")) return "vedic-heritage";
+  if (has("sport", "tournament", "championship", "olympiad", "marathon", "hackathon", "league")) return "modern-minimal";
+  if (has("summit", "workshop", "training", "conclave", "bootcamp", "expo")) return "corporate-navy";
+  return "university-crest";
+}
 
 /** Background off = pre-printed paper: only the name, QR and ID are added (plus signature pictures if kept on). */
 export function printParts(print?: PrintOptions) {

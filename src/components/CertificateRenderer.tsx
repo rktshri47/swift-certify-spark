@@ -87,7 +87,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.textAlign = "center";
   const n = layout.name;
   const nStack = FONT_CHOICES[n.font ?? "serif"].stack;
-  const nameText = certificateName(layout.nameMode, participant.nameEnglish, participant.nameLocal);
+  const nameText = certificateName(layout.nameMode, participant.nameEnglish, participant.nameLocal, layout.nameOrder);
   fitFont(ctx, nameText, "700", n.size * k, nStack, W * 0.78);
   ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
   const s = layout.secondary;

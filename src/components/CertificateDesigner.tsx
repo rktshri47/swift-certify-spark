@@ -2,7 +2,7 @@ import { QuotaNote } from "@/components/QuotaNote";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, Check, ChevronLeft, ChevronRight, Copy, ImagePlus, LoaderCircle, Lock, LockOpen, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
+import { AlignCenter, ChevronLeft, ChevronRight, Copy, ImagePlus, LoaderCircle, Lock, LockOpen, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
 import { CertificateDragLayer, type DragItem } from "@/components/CertificateDragLayer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import { getStaffEvents, getStaffRoster } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
-import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { defaultLayout, FONT_CHOICES, nameSettingsFor, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -32,7 +32,8 @@ function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: Fo
 }
 
 type Target = string; // "name" | "secondary" | "qr" | `sig${n}` | `logo${n}`
-const STEPS = ["Content & logos", "Design, edit & save"] as const;
+// 1 = the certificate itself (opens first), 0 = its text, logos and signatures.
+const VIEWS = [[1, "Certificate"], [0, "Text & logos"]] as const;
 
 function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
@@ -97,7 +98,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
     setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; }) }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
-    setStep(t.id ? 1 : 0); setEditing(false);
+    setStep(1); setEditing(false);
   }, [tplQuery.data]);
 
   const event = events.find((e) => e.id === eventId);
@@ -220,7 +221,13 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   useEffect(() => {
     const t = tplQuery.data;
-    if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) { setAutoFilled(eventId); fillFromEvent(true); }
+    if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) {
+      // A new design opens as a finished certificate: event text, logos, signatures, a fitting look and the name in the certificate's language.
+      setAutoFilled(eventId); fillFromEvent(true);
+      if (!t.backgroundUrl) applyPreset(suggestPreset(event.title));
+      setLayout((l) => ({ ...l, ...nameSettingsFor(l.certLanguage) }));
+      setMsg("Your certificate is ready from the event details. Pick another look or change anything, then save.");
+    }
   });
 
   const sigKey = (s: { name: string }) => s.name.trim().toLowerCase();
@@ -252,12 +259,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const first = v.split("+")[0] ?? "en";
     setLayout((l) => {
       const t = eventInfo ? buildCertificateText(eventInfo, l.include ?? DEFAULT_INCLUDE, v) : null;
-      const nameMode: TemplateLayout["nameMode"] = v === "en" ? "english_only" : v.includes("+") ? "bilingual" : "local_only";
-      return { ...l, certLanguage: v, nameMode, nameLanguage: first !== "en" ? first : l.nameLanguage,
+      const names = nameSettingsFor(v);
+      return { ...l, certLanguage: v, ...names, nameLanguage: names.nameLanguage ?? l.nameLanguage,
         ...(t ? { heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } } : {}),
         headingStyle: first !== "en" && l.headingStyle ? { ...l.headingStyle, font: "rozha" } : l.headingStyle };
     });
-    setMsg("Title, text and date switched to the chosen language. You can still edit them.");
+    setMsg("Title, text, date and the name switched to the chosen language. You can still edit them.");
   }
 
   function fillFromEvent(silent = false) {
@@ -273,7 +280,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
-    setMsg(silent ? "We filled this in from your event details. Untick anything you don't want, then continue." : "Filled text, signatures and logos from the event. Check them, then continue.");
+    setMsg(silent ? "We filled this in from your event details." : "Filled text, signatures and logos from the event.");
   }
 
   // Approximate on-page boxes (fractions of the page) for the drag handles.
@@ -308,24 +315,24 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   const roster = rosterQuery.data ?? [];
   const realPick = roster.find((r) => r.id === previewAs);
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : sampleLocalName(layout.nameLanguage), eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
+  const nameLanguageName = langInfo(layout.nameLanguage ?? "hi").name;
+  const missingLocal = layout.nameMode === "english_only" ? 0 : roster.filter((r) => !r.localName?.trim()).length;
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
-    {embedded ? <p className="text-sm text-muted-foreground">Design this event's certificate in two steps, then save.</p> : <div className="flex flex-wrap items-end gap-3">
+    {embedded ? <p className="text-sm text-muted-foreground">Your certificate is made from the event details. Change anything you like, then save.</p> : <div className="flex flex-wrap items-end gap-3">
       <div className="mr-auto"><h1 className="font-display text-3xl">Certificate design</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Each event has its own design. Follow the two steps, then save.</p></div>
-      {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={(v) => { setEventId(v); setStep(0); }} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
+        <p className="mt-1 text-sm text-muted-foreground">Each event has its own certificate, made from its details. Change anything you like, then save.</p></div>
+      {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
     </div>}
     {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
     {eventId && tplQuery.isLoading && <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>}
     {eventId && tplQuery.data && <>
-      <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Steps">
-        {STEPS.map((label, i) => <li key={label}><button type="button" disabled={locked} onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined}
-          className={`flex w-full items-center gap-2 rounded-md border p-2 text-left text-sm transition md:p-3 ${step === i ? "border-primary bg-primary/10 font-semibold" : "hover:border-primary/50"}`}>
-          <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${step > i ? "bg-primary text-primary-foreground" : step === i ? "border-2 border-primary" : "border"}`}>{step > i ? <Check className="size-4" /> : i + 1}</span>
-          <span className="hidden sm:inline">{label}</span></button></li>)}
-      </ol>
+      {!locked && <div className="mt-6 grid grid-cols-2 gap-2" role="tablist" aria-label="Certificate sections">
+        {VIEWS.map(([i, label]) => <button key={label} type="button" role="tab" aria-selected={step === i} onClick={() => setStep(i)}
+          className={`rounded-md border p-2 text-center text-sm transition md:p-3 ${step === i ? "border-primary bg-primary/10 font-semibold" : "hover:border-primary/50"}`}>{label}</button>)}
+      </div>}
       <div className={step === 0 ? "mx-auto mt-4 max-w-3xl" : "mt-4 grid gap-6 lg:grid-cols-[1fr_380px]"}>
         {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
           <div className="relative">
@@ -341,9 +348,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             </Select>
             <SampleDownload template={previewTemplate} participant={sample} />
           </div>
+          {missingLocal > 0 && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">{missingLocal} {missingLocal === 1 ? "person has" : "people have"} no {nameLanguageName} name yet, so {missingLocal === 1 ? "that name" : "those names"} will print in English. Add {missingLocal === 1 ? "it" : "them"} in the People list.</p>}
           {eventId && <QuotaNote eventId={eventId} />}
-          <p className="text-xs text-muted-foreground">The sample is free: it does not use any certificate from your limit. Longest names are listed first so you can check they fit.</p>
-<p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
+          <p className="text-xs text-muted-foreground">The sample is free. Tap anything on the certificate to resize or recolour it, or drag to move it.</p>
         </section>}
 
         {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
@@ -358,7 +365,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
         </aside> : <aside className="space-y-5 rounded-md border bg-card p-5">
           {step === 1 && !editing && <>
-            <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
+            <div><h2 className="font-semibold">Choose the look</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
             {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
               <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
                 <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
@@ -386,7 +393,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           </>}
 
           {step === 0 && <>
-            <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
+            <div><h2 className="font-semibold">Text, logos and signatures</h2><p className="text-xs text-muted-foreground">Already filled from your event. Change only what you need.</p></div>
             {event && <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
               <p className="text-sm font-semibold">From your event settings — tick what to print</p>
               <p className="text-xs text-muted-foreground">One common certificate for everyone. Nothing to type.</p>
@@ -462,23 +469,22 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 const set = (p: Partial<typeof cur>) => setLayout((l) => ({ ...l, [k2]: { ...cur, ...p } }));
                 return <><Label>Size: {Math.round(cur.scale * 100)}%</Label><Slider min={0.4} max={1.6} step={0.05} value={[cur.scale]} onValueChange={(v) => set({ scale: v[0] ?? 1 })} />
                   <FontPick value={cur.font ?? (target === "heading" ? layout.name.font ?? "serif" : "serif")} onChange={(f) => set({ font: f })} label={target === "heading" ? "Title font" : "Subtitle font"} />
-                  <p className="text-xs text-muted-foreground">Change the wording in step 1.</p></>; })()}
+                  <p className="text-xs text-muted-foreground">Change the wording under Text & logos.</p></>; })()}
               {target === "secondary" && <><Label>Size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />Change this sentence automatically for presenters, winners, guests and other roles</label>
-                <p className="text-xs text-muted-foreground">Change the wording in step 1.</p><Button size="sm" variant="ghost" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: "" } })); }}><Trash2 />Remove this line</Button></>}
+                <p className="text-xs text-muted-foreground">Change the wording under Text & logos.</p><Button size="sm" variant="ghost" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: "" } })); }}><Trash2 />Remove this line</Button></>}
               {target === "qr" && <><Label>Size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /><p className="text-xs text-muted-foreground">Scanning it opens the certificate's verification page.</p></>}
               {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = (layout.logos ?? [])[i]; return g ? <><Label>Size</Label><Slider min={0.03} max={0.4} step={0.005} value={[g.size]} onValueChange={(v) => setLogo(i, { size: v[0] ?? 0.1 })} />
                 <Button size="sm" variant="ghost" onClick={() => { setTarget("name"); toggleLogo(g.imageUrl, "", false); }}><Trash2 />Remove logo</Button></> : null; })()}
-              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Drag to move. Edit the name, title or signature picture in step 1.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
+              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Drag to move. Choose who signs under Text & logos.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
             </div>
             <div className="space-y-2"><Label htmlFor="tpl-title">Design name</Label><Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           </>}
 
           <div className="flex gap-2 border-t pt-4">
-            {step > 0 && <Button variant="outline" onClick={() => setStep(step - 1)}><ChevronLeft />Back</Button>}
-            {step < 1 ? <Button className="ml-auto" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}<ChevronRight /></Button>
+            {step < 1 ? <Button className="ml-auto" onClick={() => setStep(1)}>See certificate<ChevronRight /></Button>
               : <Button className="ml-auto" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>}
           </div>
           {step === 1 && id && <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void setLock(true)}><Lock />Lock as final design</Button>}
