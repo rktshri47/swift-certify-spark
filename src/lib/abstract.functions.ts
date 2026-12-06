@@ -253,16 +253,19 @@ export const getEventPapers = createServerFn({ method: "GET" })
     const [{ data: s }, { data: rows }, { data: people }] = await Promise.all([
       db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
       db.from("event_abstracts").select("*").eq("event_id", data.eventId).order("created_at", { ascending: false }),
-      db.from("participants").select("id,email,certificate_id,payment_status").eq("event_id", data.eventId).limit(20000),
+      db.from("participants").select("id,email,certificate_id,payment_status,name_english").eq("event_id", data.eventId).limit(20000),
     ]);
     const settings = mapSettings(s);
     // Is the author registered? Linked person first, else the same email in the People list.
-    const { registeredAuthor } = await import("./abstract-import");
+    const { registeredAuthor, coAuthorFinder } = await import("./abstract-import");
+    // Is a co-author registered too? Same email = yes; same name alone = a suggestion the organizer confirms.
+    const inPeople = coAuthorFinder(people ?? []);
     const list = await Promise.all((rows ?? []).map(async (r: any) => {
       const fig = r.figure_path ? (await db.storage.from(BUCKET).createSignedUrl(r.figure_path, 3600)).data?.signedUrl ?? null : null;
       const a = { id: r.id as string, submissionNo: r.submission_no as string, title: r.title as string, track: r.track as string | null, presentationType: r.presentation_type as string,
         abstractText: r.abstract_text as string, keywords: (r.keywords ?? []) as string[], authorName: r.author_name as string, authorEmail: r.author_email as string, authorMobile: r.author_mobile as string,
-        authorAffiliation: r.author_affiliation as string | null, coAuthors: (r.co_authors ?? []) as { name: string; affiliation: string; email: string }[], figureUrl: fig, hasFigure: !!r.figure_path,
+        authorAffiliation: r.author_affiliation as string | null, figureUrl: fig, hasFigure: !!r.figure_path,
+        coAuthors: ((r.co_authors ?? []) as { name: string; affiliation?: string; email?: string }[]).map((c) => { const m = inPeople(c); return { name: c.name, affiliation: c.affiliation ?? "", email: c.email ?? "", registrationId: m?.registrationId ?? null, sure: !!m?.sure }; }),
         figureCaption: r.figure_caption as string | null, intakeMode: r.intake_mode as string, status: r.status as string, inSouvenir: r.in_souvenir as boolean, organizerNote: r.organizer_note as string | null,
         participantId: r.participant_id as string | null, sourceLink: (r.source_link ?? null) as string | null, ...registeredAuthor({ participantId: r.participant_id, email: r.author_email }, people ?? []), createdAt: r.created_at as string };
       return { ...a, badge: abstractBadge({ ...a, wordLimit: settings.wordLimit }) };
@@ -292,7 +295,7 @@ export const updateAbstract = createServerFn({ method: "POST" })
     eventId: z.string().uuid(), id: z.string().uuid(),
     status: z.enum(["submitted", "accepted_oral", "accepted_poster", "revision_needed", "rejected"]).optional(),
     inSouvenir: z.boolean().optional(), note: z.string().trim().max(1000).optional(),
-    edit: z.object({ title: z.string().trim().min(5).max(300), abstractText: z.string().trim().min(30).max(6000), authorAffiliation: z.string().trim().max(200), figureCaption: z.string().trim().max(300), keywords: z.array(z.string().trim().min(1).max(60)).max(8), coAuthors: z.array(coAuthor).max(10) }).optional(),
+    edit: z.object({ authorName: z.string().trim().min(2).max(120).optional(), title: z.string().trim().min(5).max(300), abstractText: z.string().trim().min(30).max(6000), authorAffiliation: z.string().trim().max(200), figureCaption: z.string().trim().max(300), keywords: z.array(z.string().trim().min(1).max(60)).max(8), coAuthors: z.array(coAuthor).max(10) }).optional(),
     notify: z.boolean().default(true),
   }).parse(i))
   .handler(async ({ data, context }) => {
@@ -303,9 +306,12 @@ export const updateAbstract = createServerFn({ method: "POST" })
     if (data.status) { patch.status = data.status; patch.decided_at = new Date().toISOString(); patch.decided_by = context.userId; if (data.status.startsWith("accepted")) patch.presentation_type = data.status === "accepted_oral" ? "oral" : "poster"; }
     if (data.inSouvenir !== undefined) patch.in_souvenir = data.inSouvenir;
     if (data.note !== undefined) patch.organizer_note = data.note || null;
-    if (data.edit) Object.assign(patch, { title: data.edit.title, abstract_text: data.edit.abstractText, author_affiliation: data.edit.authorAffiliation || null, figure_caption: data.edit.figureCaption || null, keywords: data.edit.keywords, co_authors: data.edit.coAuthors });
+    if (data.edit) Object.assign(patch, { title: data.edit.title, abstract_text: data.edit.abstractText, author_affiliation: data.edit.authorAffiliation || null, figure_caption: data.edit.figureCaption || null, keywords: data.edit.keywords, co_authors: data.edit.coAuthors, ...(data.edit.authorName ? { author_name: data.edit.authorName } : {}) });
     const { error } = await db.from("event_abstracts").update(patch as any).eq("id", data.id);
     if (error) throw new Error("Could not save.");
+    // Registered co-authors follow the paper: linked when it is edited or accepted, released when it is not selected.
+    if (data.edit || data.status) await (await import("./paper-link.server")).linkCoAuthors(db, data.eventId,
+      { title: data.edit?.title ?? a.title, coAuthors: (data.status ?? a.status) === "rejected" ? [] : data.edit?.coAuthors ?? a.co_authors }, { title: a.title, coAuthors: a.co_authors });
     if (a.participant_id && (data.edit?.title)) await db.from("participants").update({ role_detail: data.edit.title }).eq("id", a.participant_id);
     let emailed = false;
     if (data.status && data.notify && STATUS_TEXT[data.status]) {
@@ -372,10 +378,10 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
     const skippedNames = skipped.map((x) => x.name); const reasons = skipped.map((x) => x.reason);
     const year = new Date().getUTCFullYear(); const base = have?.length ?? 0;
     // Papers that were waiting for their abstract are completed in place and keep their number.
-    let filled = 0;
+    let filled = 0; const linked: { title: string; coAuthors: unknown }[] = [];
     for (const { id, row: r } of fill) {
       const { error } = await db.from("event_abstracts").update({ title: r.title, abstract_text: r.abstractText, keywords: r.keywords, co_authors: r.coAuthors, ...(r.track ? { track: r.track } : {}), ...(r.authorAffiliation ? { author_affiliation: r.authorAffiliation } : {}), ...(r.link ? { source_link: r.link } : {}), intake_mode: r.fromFile ? "ai_file" : "text", updated_at: new Date().toISOString() }).eq("id", id);
-      if (error) { console.error("addPapersByStaff fill", error); skippedNames.push(r.authorName); reasons.push(`${r.authorName}: could not be saved.`); } else filled++;
+      if (error) { console.error("addPapersByStaff fill", error); skippedNames.push(r.authorName); reasons.push(`${r.authorName}: could not be saved.`); } else { filled++; linked.push({ title: r.title, coAuthors: r.coAuthors }); }
     }
     const records = fresh.map((r, i) => {
       const b = new Uint8Array(2); crypto.getRandomValues(b);
@@ -397,6 +403,10 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
         if (one.error) { console.error("addPapersByStaff", one.error); skippedNames.push(rec.author_name); reasons.push(`${rec.author_name}: ${one.error.code === "23505" ? "this paper is already here." : "could not be saved."}`); } else added.push(rec);
       }
     }
+    // Co-authors who are registered get this paper on their own certificate.
+    linked.push(...added.map((r) => ({ title: r.title, coAuthors: r.co_authors as unknown })));
+    const withCo = linked.filter((x) => Array.isArray(x.coAuthors) && x.coAuthors.length > 0);
+    if (withCo.length) { const { linkCoAuthors } = await import("./paper-link.server"); for (const x of withCo) await linkCoAuthors(db, data.eventId, x); }
     if (data.notify && added.length <= 25) {
       const { sendEmail, escapeHtml } = await import("./mail.server");
       for (const a of added) {
@@ -405,6 +415,28 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
     }
     if (added.length || filled) await db.from("audit_logs").insert({ action: "abstracts_added_by_staff", event_id: data.eventId, organization_id: event.organization_id, performed_by: context.userId, metadata: { added: added.length, filled, skipped: skippedNames.length } });
     return { ok: true as const, added: added.length, filled, skipped: skippedNames.length, skippedNames: skippedNames.slice(0, 10), reasons: reasons.slice(0, 10), numbers: added.map((a) => a.submission_no) };
+  });
+
+/** The organizer confirms that a co-author and a person in the People list with the same name are one person. */
+export const linkCoAuthor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), id: z.string().uuid(), index: z.number().int().min(0).max(9) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const [{ data: a }, { data: people }] = await Promise.all([
+      db.from("event_abstracts").select("title,status,co_authors").eq("id", data.id).eq("event_id", data.eventId).maybeSingle(),
+      db.from("participants").select("email,certificate_id,name_english").eq("event_id", data.eventId).limit(20000),
+    ]);
+    const saved: unknown = a?.co_authors;
+    const list = (Array.isArray(saved) ? saved : []) as { name: string; affiliation?: string; email?: string }[];
+    const c = list[data.index];
+    const hit = c ? (await import("./abstract-import")).coAuthorFinder(people ?? [])(c) : null;
+    if (!a || !c || !hit) return { ok: false as const, message: "This person could not be matched. Add their email with Edit." };
+    const next = list.map((x, j) => (j === data.index ? { name: x.name, affiliation: x.affiliation ?? "", email: hit.email } : x));
+    const { error } = await db.from("event_abstracts").update({ co_authors: next, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (error) return { ok: false as const, message: "Could not save. Please try again." };
+    if (a.status !== "rejected") await (await import("./paper-link.server")).linkCoAuthors(db, data.eventId, { title: a.title, coAuthors: next });
+    return { ok: true as const };
   });
 
 async function inviteTargets(db: Awaited<ReturnType<typeof admin>>, eventId: string) {

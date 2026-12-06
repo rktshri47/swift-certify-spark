@@ -52,5 +52,7 @@ export type CertificateVerification = { poweredBy?: boolean;
   checkinTimestamp: string | null;
   role: string;
   roleDetail: string | null;
+  /** Other authors of a joint paper, named on a presenter's or co-author's certificate. */
+  roleWith?: string[];
   template: CertificateTemplate | null;
 };

@@ -102,7 +102,7 @@ export function sortPapers<T extends Incoming>(rows: T[], existing: Existing[]):
   return { fresh, fill, skipped };
 }
 
-export type SheetPaper = { title: string; titleAwaited: boolean; track: string; presentationType: "oral" | "poster"; abstractText: string; link: string };
+export type SheetPaper = { title: string; titleAwaited: boolean; track: string; presentationType: "oral" | "poster"; abstractText: string; link: string; coAuthors: string[] };
 
 type PKey = "kind" | "title" | "link" | "track" | "presenting" | "abstract";
 // Order matters: "Mode of presentation" is the kind, "Title of the paper" a title, "Upload abstract" a link, "Are you presenting?" the yes/no.
@@ -117,10 +117,12 @@ const PAPER_HEADERS: [PKey, RegExp][] = [
 
 /** Finds the paper columns of a registration sheet. Returns null when the sheet says nothing about papers. */
 export function sheetPaperReader(header: string[]): ((row: string[], name: string) => SheetPaper | null) | null {
-  const cols: Partial<Record<PKey, number>> = {};
+  const cols: Partial<Record<PKey, number>> = {}; let co: number | undefined;
   header.forEach((raw, i) => {
     const h = raw.trim().toLowerCase();
-    if (!h || /co\s*-?\s*author|सह\s*-?\s*लेखक/.test(h)) return;
+    if (!h) return;
+    // "Co-author name(s)" is kept for the paper; a co-author's email or college column is not a name.
+    if (/co\s*-?\s*author|सह\s*-?\s*लेखक/.test(h)) { if (co === undefined && !/e-?mail|mobile|phone|institut|college|universit|affiliation|designation/.test(h)) co = i; return; }
     const hit = PAPER_HEADERS.find(([, re]) => re.test(h))?.[0];
     if (hit && cols[hit] === undefined) cols[hit] = i;
   });
@@ -135,7 +137,8 @@ export function sheetPaperReader(header: string[]): ((row: string[], name: strin
     const real = title.length >= 5 && !/^(n|no|nil|none|na|n\/a|नहीं)$/i.test(title);
     if (!real && !yes && !link && !abstractText) return null;
     return { title: real ? title : `Title awaited – ${name}`.slice(0, 300), titleAwaited: !real, track: get("track").slice(0, 120),
-      presentationType: /poster/i.test(`${get("kind")} ${answer}`) ? "poster" : "oral", abstractText, link: link || firstLink(text) };
+      presentationType: /poster/i.test(`${get("kind")} ${answer}`) ? "poster" : "oral", abstractText, link: link || firstLink(text),
+      coAuthors: co === undefined ? [] : splitNames(row[co] ?? "").slice(0, 10) };
   };
 }
 
@@ -160,4 +163,62 @@ export function registeredAuthor(a: { participantId: string | null; email: strin
   const email = a.email.toLowerCase();
   const p = people.find((x) => x.id === a.participantId) ?? people.find((x) => (x.email ?? "").toLowerCase() === email);
   return { registrationId: p?.certificate_id ?? null, paymentStatus: p?.payment_status ?? null };
+}
+
+export type CoAuthor = { name: string; affiliation: string; email: string };
+
+const TITLES = new Set(["dr", "prof", "professor", "mr", "mrs", "ms", "miss", "shri", "smt", "sri", "km", "kumari", "er", "डॉ", "डा", "प्रो", "श्री", "श्रीमती", "सुश्री"]);
+/** A name without titles, dots and spaces, so "Dr. R.K. Sharma" and "R K Sharma" count as one person. */
+export function nameKey(raw: string): string {
+  const parts = raw.toLowerCase().split(/[\s.]+/).map((x) => x.replace(/[^\p{L}\p{M}]/gu, "")).filter(Boolean);
+  while (parts.length > 1 && TITLES.has(parts[0] ?? "")) parts.shift();
+  return parts.join("");
+}
+
+const NOT_A_NAME = /@|\d|universit|college|institut|school|department|\bdept\b|centre|center|\biit\b|\bnit\b|scholar|student|lecturer|principal|\b(assistant|associate|asst|assoc)\b|विश्वविद्यालय|महाविद्यालय|कॉलेज|विभाग|संस्थान|शोधार्थी|शोध\s*छात्र/i;
+/** The people named in one line or cell ("A, B and C"). Colleges, posts and "none" are left out. */
+export function splitNames(raw: string): string[] {
+  return raw.replace(/\([^)]*\)/g, " ").replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰*†‡]/g, " ").replace(/\s+(and|एवं|तथा|और|व)\s+/gi, ",").split(/[,;&/\n|]/)
+    .map((x) => x.replace(/\s+/g, " ").replace(/^[\s.)(-]+|[\s.(-]+$/g, ""))
+    .filter((x) => x.length >= 2 && x.length <= 120 && !NOT_A_NAME.test(x) && !/^(no|nil|none|na|नहीं|नही|self|single|sole|only me)$/i.test(x));
+}
+
+/** Fits a file's authors to a paper already listed under one person: that person stays the main author and the others
+ * become co-authors in the file's order. `missing` = the file does not name that person at all, so nobody is dropped. */
+export function fileAuthors(main: { name: string; email: string }, authors: CoAuthor[]): { coAuthors: CoAuthor[]; self: CoAuthor | null; missing: boolean; first: string } {
+  const key = nameKey(main.name); const email = main.email.trim().toLowerCase();
+  const near = (k: string) => k.length >= 5 && key.length >= 5 && (k.includes(key) || key.includes(k));
+  let i = authors.findIndex((a) => nameKey(a.name) === key);
+  if (i < 0) i = authors.findIndex((a) => near(nameKey(a.name)));
+  if (i < 0 && email) i = authors.findIndex((a) => a.email.trim().toLowerCase() === email);
+  return { coAuthors: authors.filter((_, j) => j !== i).slice(0, 10), self: authors[i] ?? null, missing: authors.length > 0 && i < 0, first: i > 0 ? authors[0]?.name ?? "" : "" };
+}
+
+type NamedPerson = { name_english: string | null; email: string | null; certificate_id: string };
+/** Is a co-author in the People list? The same email is certain. The same name, held by only one person, is only a
+ * suggestion the organizer must confirm, because two people can share a name. */
+export function coAuthorFinder(people: NamedPerson[]): (c: { name: string; email?: string }) => { registrationId: string; email: string; sure: boolean } | null {
+  const byEmail = new Map<string, NamedPerson>(); const byName = new Map<string, NamedPerson[]>();
+  for (const p of people) {
+    const e = (p.email ?? "").toLowerCase(); if (e && !byEmail.has(e)) byEmail.set(e, p);
+    const k = nameKey(p.name_english ?? ""); if (k.length >= 4) byName.set(k, [...(byName.get(k) ?? []), p]);
+  }
+  return (c) => {
+    const email = (c.email ?? "").trim().toLowerCase();
+    const hit = email ? byEmail.get(email) : undefined;
+    if (hit) return { registrationId: hit.certificate_id, email, sure: true };
+    const same = email ? [] : byName.get(nameKey(c.name)) ?? [];
+    const one = same.length === 1 ? same[0] : undefined;
+    return one?.email ? { registrationId: one.certificate_id, email: one.email.toLowerCase(), sure: false } : null;
+  };
+}
+
+/** Everyone on a paper except the certificate's own holder, in the paper's order: the names after "co-authored with". */
+export function paperPartners(self: { name: string; email: string }, paper: { authorName: string; authorEmail: string; coAuthors: { name: string }[] }): string[] {
+  const key = nameKey(self.name);
+  const all = [paper.authorName, ...paper.coAuthors.map((c) => c.name)].map((n) => (n ?? "").trim()).filter(Boolean);
+  let rest = all.filter((n) => nameKey(n) !== key);
+  // The holder's name is spelled differently on the paper, but it is their own submission: they are the first name.
+  if (rest.length === all.length && self.email && paper.authorEmail.toLowerCase() === self.email.toLowerCase()) rest = all.slice(1);
+  return rest;
 }

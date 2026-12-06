@@ -6,7 +6,9 @@ export type PhraseSet = {
   heldOn: (date: string) => string;
   at: (venue: string) => string;
   dateRange: (a: string, b: string) => string;
-  role: (role: string | null | undefined, d: string | undefined, event: string) => string | null;
+  /** `w` = the other authors of the paper, already joined ("A and B"). */
+  role: (role: string | null | undefined, d: string | undefined, event: string, w?: string) => string | null;
+  and: string; others: string;
 };
 
 const en: PhraseSet = {
@@ -16,9 +18,11 @@ const en: PhraseSet = {
   heldOn: (d) => `held on ${d}`,
   at: (v) => `at ${v}`,
   dateRange: (a, b) => `${a} to ${b}`,
-  role: (role, d, event) => {
+  and: "and", others: "others",
+  role: (role, d, event, w) => {
     switch (role) {
-      case "presenter": return d ? `for presenting the paper titled "${d}" in ${event}` : `for presenting a paper in ${event}`;
+      case "presenter": return d ? (w ? `for presenting the paper titled "${d}", co-authored with ${w}, in ${event}` : `for presenting the paper titled "${d}" in ${event}`) : `for presenting a paper in ${event}`;
+      case "co_author": return d ? `for co-authoring the paper titled "${d}"${w ? ` with ${w}` : ""}, presented in ${event}` : `for co-authoring a paper presented in ${event}`;
       case "winner": return d ? `for securing ${d} in ${event}` : `for winning a prize in ${event}`;
       case "speaker": return d ? `in grateful recognition of the talk on "${d}" at ${event}` : `in grateful recognition of speaking at ${event}`;
       case "chief_guest": return `in grateful recognition of gracing ${event} as ${d || "Chief Guest"}`;
@@ -38,9 +42,11 @@ const hi: PhraseSet = {
   heldOn: (d) => `दिनांक ${d}`,
   at: (v) => `स्थान: ${v}`,
   dateRange: (a, b) => `${a} से ${b} तक`,
-  role: (role, d, event) => {
+  and: "एवं", others: "अन्य",
+  role: (role, d, event, w) => {
     switch (role) {
-      case "presenter": return d ? `को ${event} में "${d}" शीर्षक शोध-पत्र प्रस्तुत करने हेतु` : `को ${event} में शोध-पत्र प्रस्तुत करने हेतु`;
+      case "presenter": return d ? (w ? `को ${event} में ${w} के साथ सह-लिखित "${d}" शीर्षक शोध-पत्र प्रस्तुत करने हेतु` : `को ${event} में "${d}" शीर्षक शोध-पत्र प्रस्तुत करने हेतु`) : `को ${event} में शोध-पत्र प्रस्तुत करने हेतु`;
+      case "co_author": return d ? `को ${event} में प्रस्तुत "${d}" शीर्षक शोध-पत्र के ${w ? `${w} के साथ ` : ""}सह-लेखन हेतु` : `को ${event} में प्रस्तुत शोध-पत्र के सह-लेखन हेतु`;
       case "winner": return d ? `को ${event} में ${d} प्राप्त करने हेतु` : `को ${event} में पुरस्कार प्राप्त करने हेतु`;
       case "speaker": return d ? `को ${event} में "${d}" विषय पर व्याख्यान हेतु सादर आभार सहित` : `को ${event} में वक्ता के रूप में व्याख्यान हेतु सादर आभार सहित`;
       case "chief_guest": return `को ${event} में ${d || "मुख्य अतिथि"} के रूप में गरिमामयी उपस्थिति हेतु सादर आभार सहित`;

@@ -157,6 +157,13 @@ Open Participants, find the person, press Edit and correct the spelling. The cer
 ## 9.1 Abstracts
 Turn on Call for papers in the Papers section. Participants submit abstracts from their dashboard; staff review and mark them approved or rejected.
 
+## 9.1a Papers with more than one author
+- A joint paper is sent only once, by one author, with the co-authors listed on it. Each author who attends registers separately.
+- When you attach an author's Word file to a paper, every author named in the file is read. Check the Main author and Co-authors boxes, add or remove names, then Save.
+- If the file does not name the person the paper is listed under, a warning is shown so a wrong file is not saved under their name.
+- The presenter's certificate names the co-authors. A co-author who is registered (same email) gets a co-author certificate; co-authors who did not register appear in the souvenir only.
+- For a prize such as Best Paper, open the person in Participants, choose the role "Winner / prize" and type the award.
+
 ## 9.2 Old Hindi fonts
 Files typed in older Hindi fonts are converted to standard Hindi text automatically, free of cost. Smart AI reading is used only when needed and when the event allows it.
 

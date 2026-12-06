@@ -8,13 +8,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { addPapersByStaff } from "@/lib/abstract.functions";
 import { readAbstractFile } from "@/lib/abstract-file";
-import { lintPapers, normalizeMobile, type PaperRow } from "@/lib/abstract-import";
+import { fileAuthors, lintPapers, normalizeMobile, type PaperRow } from "@/lib/abstract-import";
+import { CoAuthorFields, type Co } from "@/components/CoAuthorFields";
 import { countWords } from "@/lib/abstract-rules";
 import { parseCsv } from "@/lib/csv";
 import { normalizeText } from "@/lib/legacy-hindi";
 
 type Common = { eventId: string; tracks: string[]; wordLimit: number; allowAi: boolean; cost: number; onDone: () => void };
-type Co = { name: string; affiliation: string; email: string };
 const select = "h-9 w-full rounded-md border bg-background px-3 text-sm";
 
 /** One paper the organizer received by email or on paper: typed in, or filled from the author's Word/PDF file. */
@@ -33,10 +33,13 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
     try {
       const got = await readAbstractFile(file, eventId, allowAi, true);
       if (!got.ok) { setMsg(got.message); return; }
-      const [main, ...rest] = got.fields.authors;
+      // An author already typed here stays the main author; the others named in the file become co-authors.
+      const typed = f.authorName.trim(); const fit = typed ? fileAuthors({ name: typed, email: f.authorEmail }, got.fields.authors) : null;
+      const main = fit ? fit.self : got.fields.authors[0];
       setF((p) => ({ ...p, title: got.fields.title || p.title, abstractText: got.fields.abstract || p.abstractText, keywords: got.fields.keywords.join(", ") || p.keywords,
         authorName: p.authorName || main?.name || "", authorAffiliation: p.authorAffiliation || main?.affiliation || "", authorEmail: p.authorEmail || main?.email || "" }));
-      setCo(rest.slice(0, 10)); setFromFile(true); setMsg("Filled from the file. Please check every box before saving.");
+      setCo(fit ? fit.coAuthors : got.fields.authors.slice(1, 11)); setFromFile(true);
+      setMsg(fit?.missing ? `This file does not name ${typed}. Please check it is the right paper.` : "Filled from the file. Please check every box, and the co-authors, before saving.");
     } catch { setMsg("We could not read this file. Please type the details."); } finally { setReading(false); }
   }
 
@@ -51,7 +54,7 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
     if (text.length > 0 && text.length < 30) return setMsg("The abstract is too short. Paste the full text, or leave it empty to add it later.");
     setBusy(true);
     try {
-      const r = await addPapersByStaff({ data: { eventId, notify, rows: [{ ...f, authorEmail, authorMobile, keywords: f.keywords.split(/[,;]/).map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.filter((c) => c.name.trim()), fromFile }] } });
+      const r = await addPapersByStaff({ data: { eventId, notify, rows: [{ ...f, authorEmail, authorMobile, keywords: f.keywords.split(/[,;]/).map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.map((c) => ({ name: c.name.trim(), affiliation: c.affiliation.trim(), email: c.email.trim().toLowerCase() })).filter((c) => c.name), fromFile }] } });
       if (r.added || r.filled) { toast.success(r.added ? `Paper added · ${r.numbers[0]}` : "Abstract added to this author's waiting paper"); setF(blank); setCo([]); setFromFile(false); setOpen(false); onDone(); }
       else setMsg(r.reasons[0] ?? "Could not add this paper.");
     } catch { setMsg("Could not add. Please check the details and try again."); } finally { setBusy(false); }
@@ -80,7 +83,7 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
         <div><div className="flex justify-between"><Label>Abstract <span className="font-normal text-muted-foreground">(can be added later)</span></Label><span className={`text-xs ${words > wordLimit ? "text-destructive" : "text-muted-foreground"}`}>{words} / {wordLimit} words</span></div>
           <Textarea rows={7} value={f.abstractText} onChange={set("abstractText")} onBlur={fixFont("abstractText")} /></div>
         <div><Label>Keywords</Label><Input placeholder="Separate with commas" value={f.keywords} onChange={set("keywords")} /></div>
-        {co.length > 0 && <p className="text-xs text-muted-foreground">Co-authors from the file: {co.map((c) => c.name).join(", ")}. You can correct them later with Edit.</p>}
+        <CoAuthorFields value={co} onChange={setCo} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />Email the submission number to the author</label>
         {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
         <Button type="submit" disabled={busy || reading}>{busy && <LoaderCircle className="animate-spin" />}Add paper</Button>

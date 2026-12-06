@@ -7,8 +7,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Fold, usePaperIntake, useRegisterExtraSave } from "@/components/EventEditor";
-import { addAbstractToRoster, getEventPapers, requestPaperFile, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
+import { addAbstractToRoster, getEventPapers, linkCoAuthor, requestPaperFile, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
 import { readAbstractFile } from "@/lib/abstract-file";
+import { fileAuthors } from "@/lib/abstract-import";
+import { CoAuthorFields, type Co } from "@/components/CoAuthorFields";
 import { countWords } from "@/lib/abstract-rules";
 import { toast } from "sonner";
 import { SouvenirStudio } from "@/components/SouvenirStudio";
@@ -138,7 +140,11 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
       const got = await readAbstractFile(file, eventId, allowAi, true);
       if (!got.ok) { toast.error(got.message); return; }
       const title = a.title.startsWith("Title awaited") ? got.fields.title : a.title;
-      setDraft({ title, abstractText: got.fields.abstract, keywords: got.fields.keywords.join(", "), authorAffiliation: a.authorAffiliation || got.fields.authors[0]?.affiliation || "", coAuthors: a.coAuthors.length ? a.coAuthors : got.fields.authors.slice(1, 11) });
+      // The person this paper is listed under stays the main author; everyone else named in the file becomes a co-author.
+      const fit = fileAuthors({ name: a.authorName, email: a.authorEmail }, got.fields.authors);
+      setDraft({ title, abstractText: got.fields.abstract, keywords: got.fields.keywords.join(", "), authorAffiliation: a.authorAffiliation || fit.self?.affiliation || "", coAuthors: a.coAuthors.length ? a.coAuthors : fit.coAuthors,
+        warn: fit.missing ? `This file does not name ${a.authorName}. Please check it is the right paper before saving.` : "",
+        hint: fit.first ? `The file names ${fit.first} first. Change the main author if the book should print that name first.` : "" });
       setOpen(true); setEdit(true); toast.success("Read from the file. Please check and press Save.");
     } catch { toast.error("We could not read this file. Use Edit to type the abstract."); } finally { setBusy(null); }
   }
@@ -154,7 +160,7 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
       <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${b.dot}`} title={b.label} />
       <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)}>
         <p className="font-semibold leading-snug">{a.title}</p>
-        <p className="text-xs text-muted-foreground">{a.submissionNo} · {a.authorName}{a.authorAffiliation ? `, ${a.authorAffiliation}` : ""}{a.track ? ` · ${a.track}` : ""} · {a.presentationType === "poster" ? "Poster" : "Oral"}{a.intakeMode === "ai_file" ? " · from file" : ""}</p>
+        <p className="text-xs text-muted-foreground">{a.submissionNo} · {a.authorName}{a.coAuthors.length ? ` +${a.coAuthors.length}` : ""}{a.authorAffiliation ? `, ${a.authorAffiliation}` : ""}{a.track ? ` · ${a.track}` : ""} · {a.presentationType === "poster" ? "Poster" : "Oral"}{a.intakeMode === "ai_file" ? " · from file" : ""}</p>
         <p className="mt-1 flex flex-wrap gap-1 text-[11px]"><span className="rounded bg-muted px-1.5">{STATUS[a.status] ?? a.status}</span><span className="rounded bg-muted px-1.5">{b.label}</span>
           {!a.inSouvenir && <span className="rounded bg-muted px-1.5">Not in souvenir</span>}
           {a.registrationId ? <span className="rounded bg-primary/10 px-1.5 text-primary">Registered · {a.registrationId}{isPaid && a.paymentStatus === "pending" ? " · fee pending" : ""}</span>
@@ -166,7 +172,9 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
       {awaited ? <p className="text-muted-foreground">{a.sourceLink ? "The author gave a link to the file. Open it, save it, then attach it here so its text goes into the souvenir." : "The abstract has not arrived yet. Attach the author's Word file, or ask the author to send it."}</p>
         : <p className="whitespace-pre-line leading-6">{a.abstractText}</p>}
       {a.keywords.length > 0 && <p className="text-xs"><b>Keywords:</b> {a.keywords.join(", ")}</p>}
-      {a.coAuthors.length > 0 && <p className="text-xs"><b>Co-authors:</b> {a.coAuthors.map((c) => `${c.name}${c.affiliation ? ` (${c.affiliation})` : ""}`).join("; ")}</p>}
+      {a.coAuthors.length > 0 && <p className="text-xs"><b>Co-authors:</b> {a.coAuthors.map((c, i) => <span key={i}>{i > 0 && "; "}{c.name}{c.affiliation ? ` (${c.affiliation})` : ""}{c.sure && <span className="text-primary"> · Registered</span>}</span>)}</p>}
+      {a.coAuthors.map((c, i) => c.registrationId && !c.sure && <p key={i} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{c.name} is also in People ({c.registrationId}).
+        <Button size="sm" variant="outline" className="h-7" disabled={!!busy} onClick={() => void act("link", async () => { const r = await linkCoAuthor({ data: { eventId, id: a.id, index: i } }); if (!r.ok) throw new Error(r.message); }, "Linked — their certificate will mention this paper")}>Same person</Button></p>)}
       {a.figureUrl && <figure className="max-w-sm"><img src={a.figureUrl} alt={a.figureCaption ?? "Figure"} className="rounded border" /><figcaption className="mt-1 text-xs text-muted-foreground">{a.figureCaption || "No caption"}</figcaption></figure>}
       <p className="text-xs text-muted-foreground">{a.authorEmail} · {a.authorMobile}</p>
       {awaited ? <div className="flex flex-wrap gap-2">
@@ -195,18 +203,23 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
   </li>;
 }
 
-type Draft = { title: string; abstractText: string; authorAffiliation: string; keywords: string; coAuthors: Abs["coAuthors"] };
+type Draft = { title: string; abstractText: string; authorAffiliation: string; keywords: string; coAuthors: Co[]; warn: string; hint: string };
 
 function EditForm({ a, draft, eventId, wordLimit, onDone }: { a: Abs; draft?: Partial<Draft> | null; eventId: string; wordLimit: number; onDone: () => void }) {
-  const [f, setF] = useState({ title: draft?.title || a.title, abstractText: draft?.abstractText || a.abstractText, authorAffiliation: draft?.authorAffiliation || (a.authorAffiliation ?? ""), figureCaption: a.figureCaption ?? "", keywords: draft?.keywords || a.keywords.join(", ") });
-  const [co, setCo] = useState(draft?.coAuthors ?? a.coAuthors); const [busy, setBusy] = useState(false); const w = countWords(f.abstractText);
+  const [f, setF] = useState({ authorName: a.authorName, title: draft?.title || a.title, abstractText: draft?.abstractText || a.abstractText, authorAffiliation: draft?.authorAffiliation || (a.authorAffiliation ?? ""), figureCaption: a.figureCaption ?? "", keywords: draft?.keywords || a.keywords.join(", ") });
+  const [co, setCo] = useState<Co[]>(() => (draft?.coAuthors ?? a.coAuthors).map((c) => ({ name: c.name, affiliation: c.affiliation ?? "", email: c.email ?? "" }))); const [busy, setBusy] = useState(false); const w = countWords(f.abstractText);
   return <div className="mt-3 space-y-2 border-t pt-3">
+    {draft?.warn && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{draft.warn}</p>}
+    {draft?.hint && <p className="text-xs text-muted-foreground">{draft.hint}</p>}
     <div><Label>Title</Label><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
-    <div><Label>Author's institution</Label><Input value={f.authorAffiliation} onChange={(e) => setF({ ...f, authorAffiliation: e.target.value })} /></div>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <div><Label>Main author</Label><Input maxLength={120} value={f.authorName} onChange={(e) => setF({ ...f, authorName: e.target.value })} /></div>
+      <div><Label>Author's institution</Label><Input value={f.authorAffiliation} onChange={(e) => setF({ ...f, authorAffiliation: e.target.value })} /></div>
+    </div>
     <div><div className="flex justify-between"><Label>Abstract</Label><span className={`text-xs ${w > wordLimit ? "text-destructive" : "text-muted-foreground"}`}>{w} / {wordLimit}</span></div><Textarea rows={8} value={f.abstractText} onChange={(e) => setF({ ...f, abstractText: e.target.value })} /></div>
     <div><Label>Keywords</Label><Input value={f.keywords} onChange={(e) => setF({ ...f, keywords: e.target.value })} /></div>
-    {co.map((c, i) => <div key={i} className="grid grid-cols-2 gap-2"><Input value={c.name} onChange={(e) => setCo(co.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /><Input placeholder="Institution" value={c.affiliation} onChange={(e) => setCo(co.map((x, j) => j === i ? { ...x, affiliation: e.target.value } : x))} /></div>)}
+    <CoAuthorFields value={co} onChange={setCo} />
     {a.hasFigure && <div><Label>Picture caption</Label><Input value={f.figureCaption} onChange={(e) => setF({ ...f, figureCaption: e.target.value })} /></div>}
-    <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={async () => { setBusy(true); try { await updateAbstract({ data: { eventId, id: a.id, notify: false, edit: { ...f, keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.map((c) => ({ name: c.name, affiliation: c.affiliation ?? "", email: c.email ?? "" })).filter((c) => c.name.trim()) } } }); toast.success("Saved"); onDone(); } catch { toast.error(f.abstractText.trim().length < 30 ? "Please add the abstract text before saving." : "Could not save"); } setBusy(false); }}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
+    <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={async () => { setBusy(true); try { await updateAbstract({ data: { eventId, id: a.id, notify: false, edit: { ...f, keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.map((c) => ({ name: c.name.trim(), affiliation: c.affiliation.trim(), email: c.email.trim().toLowerCase() })).filter((c) => c.name) } } }); toast.success("Saved"); onDone(); } catch { toast.error(f.abstractText.trim().length < 30 ? "Please add the abstract text before saving." : f.authorName.trim().length < 2 ? "Please enter the main author's name." : "Could not save"); } setBusy(false); }}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
   </div>;
 }

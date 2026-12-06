@@ -733,7 +733,8 @@ const importRow = z.object({
   fee: z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) }).optional(),
   // Paper details found in the same sheet row: the person is added as a presenter and the paper appears under Papers.
   paper: z.object({ title: z.string().trim().min(5).max(300), titleAwaited: z.boolean().default(false), track: z.string().trim().max(120).default(""), presentationType: z.enum(["oral", "poster"]).default("oral"),
-    abstractText: z.string().trim().max(6000).default(""), link: z.string().trim().max(500).regex(/^(https?:\/\/\S+)?$/).default("") }).optional(),
+    abstractText: z.string().trim().max(6000).default(""), link: z.string().trim().max(500).regex(/^(https?:\/\/\S+)?$/).default(""),
+    coAuthors: z.array(z.string().trim().min(2).max(120)).max(10).default([]) }).optional(),
 });
 const feeInput = z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) });
 
@@ -766,7 +767,7 @@ export const importParticipants = createServerFn({ method: "POST" })
     const seen = new Set<string>();
     const skippedNames: string[] = []; const toCheckIn: string[] = [];
     // A typed-in presenter with a paper title counts as a paper too.
-    const paperOf = (r: (typeof data.rows)[number]) => r.paper ?? (r.role === "presenter" && (r.roleDetail ?? "").length >= 5 ? { title: r.roleDetail!, titleAwaited: false, track: "", presentationType: "oral" as const, abstractText: "", link: "" } : null);
+    const paperOf = (r: (typeof data.rows)[number]) => r.paper ?? (r.role === "presenter" && (r.roleDetail ?? "").length >= 5 ? { title: r.roleDetail!, titleAwaited: false, track: "", presentationType: "oral" as const, abstractText: "", link: "", coAuthors: [] as string[] } : null);
     const papers: import("./paper-link.server").PersonPaper[] = [];
     const fresh = data.rows.filter((r) => {
       const match = byMobile.get(r.mobile) ?? byEmail.get(r.email);
