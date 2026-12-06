@@ -174,10 +174,14 @@ All actions are inside the three-dot menu on the card: accept (oral or poster), 
 Files typed in older Hindi fonts are converted to standard Hindi text automatically, free of cost. Smart AI reading is used only when needed and when the event allows it.
 
 ## 9.3 Souvenir book
-1. Review all abstracts.
-2. Press Final Lock to freeze the content.
-3. Generate the A4 souvenir book and print or save as PDF.
-Recompiling later charges only for newly added abstracts.
+The book is set up in four parts that open one at a time; each heading shows what is already done.
+
+1. **Cover** — the institution, logo, event name, dates and venue come from the event. Choose *Simple*, *AI design* (pick a style, optionally add a wish; AI paints the picture and your title, logo and dates are printed over it exactly as typed; each picture uses credits shown on the screen) or *Own picture* (a picture or PDF of your finished cover).
+2. **Messages** — *Add message* suggests people already named in the event (patrons, convener, speakers). Type the message, or a few points and tap *AI draft*; *AI Polish* tidies a full text. *Print to sign* downloads the page with room for a signature; when the signed copy comes back, attach it with *Signed letter* (picture or PDF). The book then prints the signed letter instead of the typed text. A letter received ready-made can be attached straight away.
+3. **Organising team** — filled from event settings; edit freely here without changing the event.
+4. **Extra pages** — full-page advertisements, notices or photos (picture or PDF), placed before the contents or at the end, and a **back cover**: none, designed (logo, your contact lines and the partners from event settings) or your own picture.
+
+Use **Preview book** any time (free). **Final Lock & Compile** publishes the book online; charges apply once per abstract.
 
 # 10. Volunteer Desk
 1. Volunteers sign in and open the Scan page.

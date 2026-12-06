@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; coverCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
 type Tab = "plans" | "credits" | "languages";
 
 const int = (v: string, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -101,6 +101,7 @@ function SettingsPage() {
               <Field label="Welcome credits" suffix="credits" max={1000} hint="First workspace only. 0 to stop." value={s.welcomeCredits} onChange={(n) => set({ welcomeCredits: n })} />
               <Field label="Auto-fill from Word/PDF" suffix="per file" max={1000} value={s.autofillCredits} onChange={(n) => set({ autofillCredits: n })} />
               <Field label="Souvenir book" suffix="per abstract" max={1000} hint="Charged once per abstract." value={s.souvenirCredits} onChange={(n) => set({ souvenirCredits: n })} />
+              <Field label="AI souvenir cover" suffix="per picture" max={1000} hint="0 = free." value={s.coverCredits} onChange={(n) => set({ coverCredits: n })} />
             </div>
           </Section>
           <Section icon={IndianRupee} title="Online fee charges" desc="Deducted from online registration fees before payout to organizers. Applies to every event unless changed for one event.">

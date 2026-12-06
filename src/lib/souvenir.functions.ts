@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { abstractBadge, souvenirPlan } from "./abstract-rules";
 import { creditPrice, requirePaperManager } from "./abstract.functions";
+import { COVER_STYLES, suggestDignitaries } from "./souvenir-rules";
 
 const BUCKET = "certificate-assets";
 
@@ -16,6 +17,9 @@ const configSchema = z.object({
   title: z.string().trim().max(200).default(""), subtitle: z.string().trim().max(300).default(""),
   isbn: z.string().trim().max(60).default(""), volume: z.string().trim().max(80).default(""),
   coverRef: z.string().max(400).nullable().default(null), onlyPaidAuthors: z.boolean().default(false),
+  coverMode: z.enum(["designed", "art", "own"]).optional(), coverArtRef: z.string().max(400).nullable().default(null),
+  backCover: z.object({ mode: z.enum(["none", "designed", "own"]).default("none"), imageRef: z.string().max(400).nullable().default(null), text: z.string().max(1200).default("") }).default({ mode: "none", imageRef: null, text: "" }),
+  inserts: z.array(z.object({ id: z.string().min(1).max(40), label: z.string().trim().max(120).default(""), imageRef: z.string().max(400).nullable().default(null), place: z.enum(["front", "end"]).default("end") })).max(10).default([]),
   messages: z.array(messageSchema).max(15).default([]),
   committee: z.array(z.object({ group: z.string().trim().max(80), names: z.string().max(3000) })).max(15).default([]),
 });
@@ -26,9 +30,12 @@ function readConfig(v: unknown): SouvenirConfig {
 }
 
 async function sign(db: any, ref: string | null | undefined, secs = 3600) {
+  if (ref && /^https?:\/\//.test(ref)) return ref;
   if (!ref?.startsWith("asset:")) return null;
   return (await db.storage.from(BUCKET).createSignedUrl(ref.slice(6), secs)).data?.signedUrl ?? null;
 }
+
+const configRefs = (c: SouvenirConfig | undefined) => [c?.coverRef, c?.coverArtRef, c?.backCover?.imageRef, ...(c?.inserts ?? []).map((i) => i.imageRef), ...(c?.messages ?? []).flatMap((m) => [m.photoRef, m.imageRef])];
 
 async function loadState(db: any, eventId: string) {
   const [{ data: s }, { data: rows }] = await Promise.all([
@@ -48,15 +55,22 @@ export const getSouvenir = createServerFn({ method: "GET" })
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const { s, items } = await loadState(db, data.eventId);
     const config = readConfig(s?.souvenir);
-    const { data: ev } = await db.from("events").select("event_page_content").eq("id", data.eventId).maybeSingle();
-    const eventCommittee = normalizeCommittee((ev?.event_page_content as { committee?: unknown } | null)?.committee);
+    const { data: ev } = await db.from("events").select("event_page_content,start_date,end_date,venue_name,sponsors,organizations(name,logo_url)").eq("id", data.eventId).maybeSingle();
+    const content = (ev?.event_page_content ?? {}) as { committee?: unknown; speakers?: unknown };
+    const eventCommittee = normalizeCommittee(content.committee);
+    const speakers = (Array.isArray(content.speakers) ? content.speakers : []) as { name?: string; role?: string; photo?: string | null }[];
+    const people = suggestDignitaries(eventCommittee, speakers, []);
+    const org = ev?.organizations as { name?: string; logo_url?: string | null } | null;
+    const eventInfo = { title: event.title as string, startDate: (ev?.start_date ?? "") as string, endDate: (ev?.end_date ?? null) as string | null, venue: (ev?.venue_name ?? null) as string | null, organizationName: org?.name ?? "", logoRef: org?.logo_url ?? null };
     if (!config.committee.length && eventCommittee.length) config.committee = eventCommittee.slice(0, 15);
     const rate = await creditPrice(db, "souvenir_credits_per_abstract", 5);
     const plan = souvenirPlan(items, s?.souvenir_paid_ids ?? [], config.onlyPaidAuthors, rate);
-    const { data: org } = await db.from("organizations").select("wallet_balance_credits").eq("id", event.organization_id).maybeSingle();
+    const { data: wallet } = await db.from("organizations").select("wallet_balance_credits").eq("id", event.organization_id).maybeSingle();
     const previews: Record<string, string> = {};
-    for (const ref of [config.coverRef, ...config.messages.flatMap((m) => [m.photoRef, m.imageRef])]) { if (ref) { const u = await sign(db, ref); if (u) previews[ref] = u; } }
-    return { slug: event.slug, eventTitle: event.title, config, eventCommittee, previews, rate, plan, balance: Number(org?.wallet_balance_credits ?? 0),
+    const refs = [...new Set([...configRefs(config), eventInfo.logoRef, ...people.map((d) => d.photoRef)].filter(Boolean) as string[])];
+    await Promise.all(refs.map(async (ref) => { const u = await sign(db, ref); if (u) previews[ref] = u; }));
+    const partnerCount = (Array.isArray(ev?.sponsors) ? ev.sponsors : []).length;
+    return { slug: event.slug, eventTitle: event.title, event: eventInfo, people, partnerCount, coverCost: await creditPrice(db, "souvenir_cover_credits", 10), config, eventCommittee, previews, rate, plan, balance: Number(wallet?.wallet_balance_credits ?? 0),
       locked: !!s?.souvenir_locked_at, lockedAt: s?.souvenir_locked_at ?? null, published: !!s?.souvenir_published, enabled: !!s?.enabled };
   });
 
@@ -102,12 +116,80 @@ export const polishMessage = createServerFn({ method: "POST" })
     return text ? { ok: true as const, text } : { ok: false as const, message: "AI Polish could not finish. Please try again." };
   });
 
+/* A first draft of a dignitary's message from what the event already says; the organizer edits it and gets it signed. */
+export const draftMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), name: z.string().trim().max(120).default(""), designation: z.string().trim().max(160).default(""), notes: z.string().trim().max(1000).default("") }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const { data: ev } = await db.from("events").select("start_date,end_date,venue_name,event_type,description_bilingual,organizations(name)").eq("id", data.eventId).maybeSingle();
+    const desc = ev?.description_bilingual as Record<string, unknown> | null;
+    const about = String(desc?.["en"] ?? Object.values(desc ?? {}).find((v) => typeof v === "string") ?? "").slice(0, 1500);
+    const hindi = /[\u0900-\u097F]/.test(`${data.name} ${data.designation} ${data.notes}`);
+    const { dateRange } = await import("./souvenir-rules");
+    const prompt = `Write the message that ${data.name || "a dignitary"}${data.designation ? `, ${data.designation},` : ""} would contribute to the printed souvenir of an event. Write in ${hindi ? "Hindi (Devanagari script)" : "English"}, in the first person, formal, warm and dignified; 150-200 words in 2-3 paragraphs. Use only the facts below. Never invent numbers, names, awards, history or achievements. No heading, no salutation line, no signature, no placeholders.\n\nEvent: ${event.title}\nOrganised by: ${(ev?.organizations as any)?.name ?? ""}\nDates: ${dateRange(ev?.start_date, ev?.end_date)}\nVenue: ${ev?.venue_name ?? ""}\nKind of event: ${ev?.event_type ?? ""}\nAbout the event: ${about}\n${data.notes ? `Points the writer wants to make: ${data.notes}\n` : ""}`;
+    const { streamResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    try {
+      const stream = await streamResponse({ model: "openai/gpt-6-astra", reasoning: { effort: "low" }, input: prompt });
+      let out = ""; let completed = false;
+      for await (const e of stream) { if (e.type === "response.output_text.delta") out += e.delta; if (e.type === "response.completed") completed = true; }
+      const text = out.trim().slice(0, 6000);
+      return completed && text ? { ok: true as const, text } : { ok: false as const, message: "The draft was incomplete. Please try again." };
+    } catch (error) {
+      if (error instanceof GatewayError) console.error("draftMessage failed", error.code, error.ids); else console.error("draftMessage failed");
+      return { ok: false as const, message: "The draft could not be written. Please try again." };
+    }
+  });
+
+/* AI paints only the cover picture; the title, logo and dates are always set in type by the book, so no wording can come out wrong. */
+export const designSouvenirCover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), style: z.enum(COVER_STYLES.map((s) => s.id) as [string, ...string[]]), hint: z.string().trim().max(200).default(""), expectedCost: z.number().int().min(0) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const [{ data: s }, { data: ev }, { data: wallet }, cost] = await Promise.all([
+      db.from("event_paper_settings").select("souvenir_locked_at").eq("event_id", data.eventId).maybeSingle(),
+      db.from("events").select("event_type,description_bilingual,organizations(name)").eq("id", data.eventId).maybeSingle(),
+      db.from("organizations").select("wallet_balance_credits").eq("id", event.organization_id).maybeSingle(),
+      creditPrice(db, "souvenir_cover_credits", 10),
+    ]);
+    if (s?.souvenir_locked_at) return { ok: false as const, message: "The souvenir is locked. Unlock it to make changes." };
+    if (cost !== data.expectedCost) return { ok: false as const, message: `The price is now ${cost} credits. Please try again.` };
+    if (Number(wallet?.wallet_balance_credits ?? 0) < cost) return { ok: false as const, message: `This uses ${cost} credits. Please recharge the wallet.` };
+    const desc = ev?.description_bilingual as Record<string, unknown> | null;
+    const about = String(desc?.["en"] ?? Object.values(desc ?? {}).find((v) => typeof v === "string") ?? "").slice(0, 600);
+    const style = COVER_STYLES.find((x) => x.id === data.style) ?? COVER_STYLES[0];
+    const prompt = `Full-bleed portrait background artwork for the printed cover of a souvenir book. Event: "${event.title}" (${ev?.event_type ?? "event"}) by ${(ev?.organizations as any)?.name ?? "an institution"}. ${about ? `About: ${about}. ` : ""}Style: ${style.brief}. ${data.hint ? `The organizer asks for: ${data.hint}. ` : ""}Absolutely no text, letters, numbers, logos, emblems, seals, signatures or watermarks anywhere. No recognisable people or faces. Put the richest detail along the edges and the lower third and keep the upper and middle area calmer, because a title panel is printed there. Dignified, print quality.`;
+    const { generateImage, GatewayError } = await import("@lovable.dev/ai-gateway");
+    let bytes: Buffer | null = null;
+    try {
+      const res = await generateImage({ model: "openai/gpt-image-2.5-sunburst", prompt, size: "1024x1456", quality: "medium", output_format: "jpeg" });
+      const img = res.data?.[0];
+      if (img?.b64_json) bytes = Buffer.from(img.b64_json, "base64");
+      else if (img?.url) bytes = Buffer.from(await (await fetch(img.url)).arrayBuffer());
+    } catch (error) {
+      if (error instanceof GatewayError) console.error("designSouvenirCover failed", error.code, error.ids); else console.error("designSouvenirCover failed");
+    }
+    if (!bytes?.length) return { ok: false as const, message: "The cover could not be designed. Nothing was charged; please try again." };
+    const path = `papers/${data.eventId}/souvenir-cover-${crypto.randomUUID()}.jpg`;
+    const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg" });
+    if (up.error) return { ok: false as const, message: "The cover could not be saved. Nothing was charged; please try again." };
+    let balance = Number(wallet?.wallet_balance_credits ?? 0);
+    if (cost > 0) {
+      const { data: left, error } = await db.rpc("adjust_wallet", { _org: event.organization_id, _credits: -cost, _reason: "Souvenir: AI cover design" });
+      if (error) { await db.storage.from(BUCKET).remove([path]); return { ok: false as const, message: `This uses ${cost} credits. Please recharge the wallet.` }; }
+      if (typeof left === "number") balance = left; else balance -= cost;
+    }
+    return { ok: true as const, ref: `asset:${path}`, url: (await sign(db, `asset:${path}`)) ?? "", cost, balance };
+  });
+
 async function buildSnapshot(db: any, eventId: string, fallbackTitle: string, config: SouvenirConfig, includedIds: string[], items: any[]) {
     const byId = new Map(items.map((i: any) => [i.id, i.row]));
-    const { data: ev } = await db.from("events").select("title,start_date,venue_name,organizations(name,logo_url)").eq("id", eventId).single();
+    const { data: ev } = await db.from("events").select("title,start_date,end_date,venue_name,sponsors,organizations(name,logo_url)").eq("id", eventId).single();
     const snapshot = {
       compiledAt: new Date().toISOString(), config,
-      event: { title: ev?.title ?? fallbackTitle, startDate: ev?.start_date, venue: ev?.venue_name, organizationName: (ev?.organizations as any)?.name ?? "", logoRef: (ev?.organizations as any)?.logo_url ?? null },
+      event: { title: ev?.title ?? fallbackTitle, startDate: ev?.start_date, endDate: ev?.end_date ?? null, venue: ev?.venue_name, organizationName: (ev?.organizations as any)?.name ?? "", logoRef: (ev?.organizations as any)?.logo_url ?? null,
+        partners: ((Array.isArray(ev?.sponsors) ? ev.sponsors : []) as any[]).filter((p) => typeof p?.name === "string" && p.name.trim()).slice(0, 8).map((p) => ({ name: String(p.name), role: typeof p.role === "string" ? p.role : "", logoRef: typeof p.logoUrl === "string" ? p.logoUrl : null })) },
       abstracts: includedIds.map((id) => { const r: any = byId.get(id); return {
         id, submissionNo: r.submission_no, title: r.title, track: r.track ?? "", type: r.presentation_type,
         authors: [{ name: r.author_name, affiliation: r.author_affiliation ?? "" }, ...((r.co_authors ?? []) as any[]).map((c) => ({ name: c.name, affiliation: c.affiliation ?? "" }))],
@@ -118,8 +200,8 @@ async function buildSnapshot(db: any, eventId: string, fallbackTitle: string, co
 
 async function signSnapshot(db: any, snap: any) {
   const urls: Record<string, string> = {};
-  const refs = [snap.event?.logoRef, snap.config?.coverRef, ...(snap.config?.messages ?? []).flatMap((m: any) => [m.photoRef, m.imageRef]), ...(snap.abstracts ?? []).map((a: any) => a.figureRef)];
-  for (const r of refs) { if (r && !urls[r]) { const u = await sign(db, r, 6 * 3600); if (u) urls[r] = u; else if (/^https?:/.test(r)) urls[r] = r; } }
+  const refs = [...new Set([snap.event?.logoRef, ...(snap.event?.partners ?? []).map((p: any) => p.logoRef), ...configRefs(snap.config), ...(snap.abstracts ?? []).map((a: any) => a.figureRef)].filter(Boolean) as string[])];
+  await Promise.all(refs.map(async (r) => { const u = await sign(db, r, 6 * 3600); if (u) urls[r] = u; }));
   return urls;
 }
 

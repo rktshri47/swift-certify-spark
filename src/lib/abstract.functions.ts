@@ -25,7 +25,7 @@ export async function requirePaperManager(supabase: any, userId: string, eventId
   return { supabaseAdmin, event: event! };
 }
 
-export async function creditPrice(db: any, col: "abstract_autofill_credits" | "souvenir_credits_per_abstract", fallback: number): Promise<number> {
+export async function creditPrice(db: any, col: "abstract_autofill_credits" | "souvenir_credits_per_abstract" | "souvenir_cover_credits", fallback: number): Promise<number> {
   const { data } = await db.from("platform_settings").select(col).eq("id", "global_config").maybeSingle();
   const v = Number(data?.[col]); return Number.isFinite(v) && v >= 0 ? v : fallback;
 }

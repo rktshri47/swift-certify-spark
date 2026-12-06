@@ -1001,6 +1001,7 @@ export type Database = {
           id: string
           price_institutional_pro_inr: number
           price_pay_per_event_inr: number
+          souvenir_cover_credits: number
           souvenir_credits_per_abstract: number
           updated_at: string
         }
@@ -1022,6 +1023,7 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_cover_credits?: number
           souvenir_credits_per_abstract?: number
           updated_at?: string
         }
@@ -1042,6 +1044,7 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_cover_credits?: number
           souvenir_credits_per_abstract?: number
           updated_at?: string
         }
