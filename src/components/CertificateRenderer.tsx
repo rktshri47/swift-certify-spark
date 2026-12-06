@@ -183,6 +183,6 @@ export function CertificateRenderer({ participant, template, preview, onPick, sa
     </div>
     {error && <div role="alert" className="flex flex-wrap items-center gap-2"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => setRetry(value => value + 1)}>Try again</Button></div>}
     {sampleDownload && <Button variant="outline" onClick={() => void pdf()} disabled={rendering || !hasFrame || Boolean(error)}><Download />Download sample PDF (free test)</Button>}
-    {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering || !hasFrame || Boolean(error)}><Download />Download PDF (print, 300 DPI)</Button><Button variant="outline" onClick={png} disabled={rendering || !hasFrame || Boolean(error)}><ImageDown />Save PNG</Button></div>}
+    {!preview && <div className="flex flex-wrap gap-2"><Button onClick={() => void pdf()} disabled={rendering || !hasFrame || Boolean(error)}><Download />Download PDF</Button><Button variant="outline" onClick={png} disabled={rendering || !hasFrame || Boolean(error)}><ImageDown />Save PNG</Button></div>}
   </div>;
 }
