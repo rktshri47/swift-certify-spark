@@ -106,3 +106,12 @@ export const PRESET_THEMES: PresetTheme[] = [
 export const PRESET_PREFIX = "preset:";
 export const presetFromRef = (ref: string | null | undefined) =>
   ref && ref.startsWith(PRESET_PREFIX) ? PRESET_THEMES.find((p) => p.id === ref.slice(PRESET_PREFIX.length)) ?? null : null;
+
+/** What the organizer's printer puts on the sheet. Downloads never pass this, so they are always complete. */
+export type PrintOptions = { background: boolean; signatures: boolean };
+
+/** Background off = pre-printed paper: only the name, QR and ID are added (plus signature pictures if kept on). */
+export function printParts(print?: PrintOptions) {
+  const background = print?.background ?? true;
+  return { background, wording: background, signatureImages: print?.signatures ?? true };
+}
