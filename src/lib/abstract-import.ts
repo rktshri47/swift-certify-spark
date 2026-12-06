@@ -153,11 +153,11 @@ export function paperInviteList(people: Person[], paperEmails: string[]): { name
   return out;
 }
 
-type RosterPerson = { id: string; email: string | null; mobile_number: string | null; certificate_id: string; payment_status: string | null };
+type RosterPerson = { id: string; email: string | null; certificate_id: string; payment_status: string | null };
 
-/** Whether a paper's author is in the People list: the linked person first, else the same email, else the same mobile. */
-export function registeredAuthor(a: { participantId: string | null; email: string; mobile: string }, people: RosterPerson[]): { registrationId: string | null; paymentStatus: string | null } {
+/** Whether a paper's author is in the People list: the linked person first, else the same email. A shared mobile (a guide's number) is not proof. */
+export function registeredAuthor(a: { participantId: string | null; email: string }, people: RosterPerson[]): { registrationId: string | null; paymentStatus: string | null } {
   const email = a.email.toLowerCase();
-  const p = people.find((x) => x.id === a.participantId) ?? people.find((x) => (x.email ?? "").toLowerCase() === email) ?? people.find((x) => !!a.mobile && x.mobile_number === a.mobile);
+  const p = people.find((x) => x.id === a.participantId) ?? people.find((x) => (x.email ?? "").toLowerCase() === email);
   return { registrationId: p?.certificate_id ?? null, paymentStatus: p?.payment_status ?? null };
 }

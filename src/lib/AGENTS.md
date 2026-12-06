@@ -1,0 +1,1 @@
+- A paper that comes with a person (People sheet row, presenter with a title) is made only by createPapersForPeople (src/lib/paper-link.server.ts); empty abstract = awaited, completed in place, so nothing is entered twice.

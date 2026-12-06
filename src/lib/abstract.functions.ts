@@ -253,10 +253,10 @@ export const getEventPapers = createServerFn({ method: "GET" })
     const [{ data: s }, { data: rows }, { data: people }] = await Promise.all([
       db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
       db.from("event_abstracts").select("*").eq("event_id", data.eventId).order("created_at", { ascending: false }),
-      db.from("participants").select("id,email,mobile_number,certificate_id,payment_status").eq("event_id", data.eventId).limit(20000),
+      db.from("participants").select("id,email,certificate_id,payment_status").eq("event_id", data.eventId).limit(20000),
     ]);
     const settings = mapSettings(s);
-    // Is the author registered? Linked person first, else the same email or mobile in the People list.
+    // Is the author registered? Linked person first, else the same email in the People list.
     const { registeredAuthor } = await import("./abstract-import");
     const list = await Promise.all((rows ?? []).map(async (r: any) => {
       const fig = r.figure_path ? (await db.storage.from(BUCKET).createSignedUrl(r.figure_path, 3600)).data?.signedUrl ?? null : null;
@@ -264,7 +264,7 @@ export const getEventPapers = createServerFn({ method: "GET" })
         abstractText: r.abstract_text as string, keywords: (r.keywords ?? []) as string[], authorName: r.author_name as string, authorEmail: r.author_email as string, authorMobile: r.author_mobile as string,
         authorAffiliation: r.author_affiliation as string | null, coAuthors: (r.co_authors ?? []) as { name: string; affiliation: string; email: string }[], figureUrl: fig, hasFigure: !!r.figure_path,
         figureCaption: r.figure_caption as string | null, intakeMode: r.intake_mode as string, status: r.status as string, inSouvenir: r.in_souvenir as boolean, organizerNote: r.organizer_note as string | null,
-        participantId: r.participant_id as string | null, sourceLink: (r.source_link ?? null) as string | null, ...registeredAuthor({ participantId: r.participant_id, email: r.author_email, mobile: r.author_mobile }, people ?? []), createdAt: r.created_at as string };
+        participantId: r.participant_id as string | null, sourceLink: (r.source_link ?? null) as string | null, ...registeredAuthor({ participantId: r.participant_id, email: r.author_email }, people ?? []), createdAt: r.created_at as string };
       return { ...a, badge: abstractBadge({ ...a, wordLimit: settings.wordLimit }) };
     }));
     return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid }, settings, callOpen: callOpen(settings), abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };

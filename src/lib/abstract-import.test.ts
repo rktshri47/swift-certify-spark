@@ -75,11 +75,11 @@ describe("paper details inside a registration sheet", () => {
 });
 
 describe("is the author registered", () => {
-  const people = [{ id: "1", email: "A@x.com", mobile_number: "+919000000001", certificate_id: "CGM-1", payment_status: "paid" }, { id: "2", email: "b@x.com", mobile_number: "+919000000002", certificate_id: "CGM-2", payment_status: "pending" }];
-  it("matches by email, then by mobile, else reports not registered", () => {
-    expect(registeredAuthor({ participantId: null, email: "a@x.com", mobile: "+910000000000" }, people)).toEqual({ registrationId: "CGM-1", paymentStatus: "paid" });
-    expect(registeredAuthor({ participantId: null, email: "other@x.com", mobile: "+919000000002" }, people)).toEqual({ registrationId: "CGM-2", paymentStatus: "pending" });
-    expect(registeredAuthor({ participantId: null, email: "none@x.com", mobile: "+911111111111" }, people)).toEqual({ registrationId: null, paymentStatus: null });
+  const people = [{ id: "1", email: "A@x.com", certificate_id: "CGM-1", payment_status: "paid" }, { id: "2", email: "b@x.com", certificate_id: "CGM-2", payment_status: "pending" }];
+  it("matches the linked person or the same email, else reports not registered", () => {
+    expect(registeredAuthor({ participantId: null, email: "a@x.com" }, people)).toEqual({ registrationId: "CGM-1", paymentStatus: "paid" });
+    expect(registeredAuthor({ participantId: "2", email: "other@x.com" }, people)).toEqual({ registrationId: "CGM-2", paymentStatus: "pending" });
+    expect(registeredAuthor({ participantId: null, email: "none@x.com" }, people)).toEqual({ registrationId: null, paymentStatus: null });
   });
 });
 

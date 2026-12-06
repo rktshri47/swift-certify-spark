@@ -13,7 +13,7 @@ export function useHubSections(eventId: string) {
   const q = useQuery({ queryKey: ["event-report", eventId], queryFn: () => getEventReport({ data: { eventId } }), refetchInterval: 30000 });
   const papersQ = useQuery({ queryKey: ["event-papers", eventId], queryFn: () => getEventPapers({ data: { eventId } }) });
   const d = q.data; const s = d ? summarize(d.rows) : null;
-  const showPapers = Boolean(papersQ.data?.settings.enabled);
+  const showPapers = Boolean(papersQ.data?.settings.enabled || papersQ.data?.abstracts.length);
   const showAccounts = Boolean(d && s && (d.event.isPaid || s.collected > 0 || s.pendingCount > 0));
   const tabs = [
     { id: "overview" as const, label: "Overview", icon: LayoutDashboard },
