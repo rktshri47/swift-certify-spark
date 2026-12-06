@@ -1,4 +1,4 @@
-import { MessageCircle, Send } from "lucide-react";
+import { Mail, MessageCircle, Send } from "lucide-react";
 import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { rosterActions, type RosterActionPerson } from "@/lib/roster-actions";
 
@@ -12,17 +12,25 @@ export function RosterCommunication({ person, completed, busy, certificateUrl, p
   onEmail: () => void;
 }) {
   const actions = rosterActions(person, completed);
+  const digits = person.mobile.replace(/\D/g, "").replace(/^0+/, "");
+  const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
   return <>
+    {(person.mobile || person.email) && <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>Contact</DropdownMenuLabel>
+      {person.mobile && <DropdownMenuItem asChild><a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp chat</a></DropdownMenuItem>}
+      {person.email && <DropdownMenuItem asChild><a href={`mailto:${encodeURIComponent(person.email)}`}><Mail />Email person</a></DropdownMenuItem>}
+    </>}
     {actions.payLink && person.mobile && <>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Payment</DropdownMenuLabel>
       <DropdownMenuItem asChild><a href={paymentUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />Send pay link</a></DropdownMenuItem>
     </>}
-    {actions.certificateLink && (person.email || person.mobile) && <>
+    {((actions.certificateLink && person.email) || (actions.whatsappCertificateLink && person.mobile)) && <>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Certificate</DropdownMenuLabel>
-      {person.email && <DropdownMenuItem disabled={busy} onSelect={onEmail}><Send />{busy ? "Sending…" : person.readyNotified ? "Resend email" : "Email link"}</DropdownMenuItem>}
-      {person.mobile && <DropdownMenuItem asChild><a href={certificateUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp link</a></DropdownMenuItem>}
+      {actions.certificateLink && person.email && <DropdownMenuItem disabled={busy} onSelect={onEmail}><Send />{busy ? "Sending…" : person.readyNotified ? "Resend email" : "Email link"}</DropdownMenuItem>}
+      {actions.whatsappCertificateLink && person.mobile && <DropdownMenuItem asChild><a href={certificateUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp link</a></DropdownMenuItem>}
     </>}
   </>;
 }
