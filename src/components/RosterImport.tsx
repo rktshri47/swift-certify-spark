@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FileUp, Languages, LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -11,9 +11,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { importParticipants, transliterateNames } from "@/lib/staff-data.functions";
 import { parseCsv } from "@/lib/csv";
 import { parsePaymentStatus, type ImportPaymentStatus } from "@/lib/roster-fee";
+import { sheetPaperReader, type SheetPaper } from "@/lib/abstract-import";
 
 type UserType = "student" | "professional" | "delegate" | "volunteer";
-type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; problems: string[]; fixes: string[] };
+type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; paper: SheetPaper | null; problems: string[]; fixes: string[] };
 
 const aliases: Record<string, string[]> = {
   name: ["name", "full name", "name english", "participant name", "name_english"],
@@ -32,6 +33,8 @@ function lint(cells: string[][]): Row[] {
   const col = (k: string) => header.findIndex((h) => aliases[k]!.includes(h));
   const idx = Object.fromEntries(Object.keys(aliases).map((k) => [k, col(k)])) as Record<keyof typeof aliases, number>;
   const seenM = new Set<string>(); const seenE = new Map<string, number>();
+  // Paper columns of a Google Form sheet (title, presenting yes/no, theme, file link) are read from the same row.
+  const readPaper = sheetPaperReader(cells[0] ?? []);
   return cells.slice(1).map((r, i) => {
     const get = (k: string) => (idx[k]! >= 0 ? (r[idx[k]!] ?? "").trim() : "");
     const problems: string[] = []; const fixes: string[] = [];
@@ -54,12 +57,12 @@ function lint(cells: string[][]): Row[] {
     const rawPay = get("payment"); const payment = parsePaymentStatus(rawPay);
     if (rawPay && !payment) problems.push("payment status not understood (use Paid, Pending or Exempt)");
     const feeCategory = get("feeCategory") || null;
-    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, feeCategory, payment, problems, fixes };
+    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, feeCategory, payment, paper: readPaper && name.length >= 2 ? readPaper(r, name) : null, problems, fixes };
   });
 }
 
 export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () => void }) {
-  const run = useServerFn(importParticipants);
+  const run = useServerFn(importParticipants); const qc = useQueryClient();
   const [open, setOpen] = useState(false); const [rows, setRows] = useState<Row[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [attended, setAttended] = useState(false);
   const tpl = useQuery({ queryKey: ["template", eventId], queryFn: () => getEventTemplate({ data: { eventId } }), enabled: open });
   const mode = tpl.data?.layout.nameMode ?? "bilingual";
@@ -83,7 +86,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     return list.map((r) => (map.has(r.line) ? { ...r, nameLocal: map.get(r.line)!, fixes: [...r.fixes, "name auto-written"] } : r));
   }
   const setLocal = (line: number, v: string) => setRows((rs) => rs.map((r) => (r.line === line ? { ...r, nameLocal: v || null } : r)));
-  const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length);
+  const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length); const papers = good.filter((r) => r.paper).length;
   async function onFile(f: File) {
     setMsg("");
     if (!/\.csv$/i.test(f.name)) return setMsg("Please choose a CSV file. In Excel use File → Save As → CSV.");
@@ -95,17 +98,18 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType, feeCategory, payment }) => ({ name, nameLocal, mobile, email, organization, designation, userType, ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
+      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType, feeCategory, payment, paper }) => ({ name, nameLocal, mobile, email, organization, designation, userType, ...(paper ? { paper } : {}), ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
       if (r.ok) {
         const parts = [`Added ${r.added} new attendees.`];
         if (r.skipped) parts.push(`${r.skipped} were already registered (same mobile or email) and were kept as they are${r.skippedNames.length ? `: ${r.skippedNames.slice(0, 10).join(", ")}${r.skipped > 10 ? "…" : ""}` : ""}.`);
         if (r.markedExisting) parts.push(`${r.markedExisting} of them were marked attended.`);
+        if (r.papers) { parts.push(`${r.papers} paper${r.papers === 1 ? " is" : "s are"} now listed under Papers.`); void qc.invalidateQueries({ queryKey: ["event-papers", eventId] }); }
         setMsg(parts.join(" ")); setRows([]); onDone();
       } else setMsg(r.message);
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function template() {
-    const csv = "Name,Mobile,Email,Organization,Designation,Type,Fee Category,Payment Status\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student,Student,Paid\nPriya Verma,9876543211,priya@example.com,City College,Professor,professional,Faculty,Pending\nRahul Singh,9876543212,rahul@example.com,City College,Guest,delegate,,Exempt\n";
+    const csv = "Name,Mobile,Email,Organization,Designation,Type,Fee Category,Payment Status,Paper Title,Paper File Link\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student,Student,Paid,,\nPriya Verma,9876543211,priya@example.com,City College,Professor,professional,Faculty,Pending,Indian Knowledge Tradition and Artificial Intelligence,\nRahul Singh,9876543212,rahul@example.com,City College,Guest,delegate,,Exempt,,\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
@@ -113,6 +117,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
       <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
       <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type, Fee Category, Payment Status — Paid / Pending / Exempt (optional). Paid entries are counted in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
+      <p className="text-sm text-muted-foreground">Does your Google Form sheet also ask about papers? Keep those columns (Paper title, Presenting yes/no, Theme, file link) — presenters are listed under Papers too, so you need not enter them again.</p>
       <div className="flex flex-wrap gap-2">
         <div className="w-full space-y-2 rounded-md bg-muted/50 p-3 text-sm">
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={autoWrite} onChange={(e) => setAutoWrite(e.target.checked)} /><span>Write names in another language automatically <span className="block text-xs text-muted-foreground">Your file needs names in English only. {mode === "english_only" ? "This event's certificate currently prints English names only." : "Choose the language used on this event's certificate."}</span></span></label>
@@ -123,11 +128,11 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
         <Button type="button" variant="ghost" size="sm" onClick={template}>Download sample file</Button>
       </div>
       {rows.length > 0 && <>
-        <p className="text-sm"><strong className="text-primary">{good.length} ready</strong>{bad.length > 0 && <> · <strong className="text-destructive">{bad.length} need fixing</strong> (will be left out)</>}</p>
+        <p className="text-sm"><strong className="text-primary">{good.length} ready</strong>{bad.length > 0 && <> · <strong className="text-destructive">{bad.length} need fixing</strong> (will be left out)</>}{papers > 0 && <> · {papers} with a paper</>}</p>
         <div className="max-h-80 overflow-auto rounded-md border text-xs">
           {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
             <span className="text-muted-foreground">#{r.line}</span>
-            <span className="min-w-0"><span className="block truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>{(r.feeCategory || r.payment) && <span className="mt-1 flex flex-wrap gap-1">{r.feeCategory && <span className="rounded bg-muted px-1.5 py-0.5">{r.feeCategory}</span>}{r.payment && <span className={`rounded px-1.5 py-0.5 ${r.payment === "paid" ? "bg-primary/15 text-primary" : r.payment === "exempt" ? "bg-secondary text-secondary-foreground" : "bg-destructive/10 text-destructive"}`}>{r.payment === "paid" ? "Paid" : r.payment === "exempt" ? "Exempt" : "Pending"}</span>}</span>}{!r.problems.length && autoWrite && <Input className="mt-1 h-7 text-xs" lang={lang} placeholder={`Name in ${langInfo(lang).name}`} value={r.nameLocal ?? ""} onChange={(e) => setLocal(r.line, e.target.value)} />}</span>
+            <span className="min-w-0"><span className="block truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>{r.paper && !r.problems.length && <span className="mt-1 block truncate text-primary">Paper: {r.paper.titleAwaited ? "title awaited" : r.paper.title}{r.paper.link ? " · file link" : ""}</span>}{(r.feeCategory || r.payment) && <span className="mt-1 flex flex-wrap gap-1">{r.feeCategory && <span className="rounded bg-muted px-1.5 py-0.5">{r.feeCategory}</span>}{r.payment && <span className={`rounded px-1.5 py-0.5 ${r.payment === "paid" ? "bg-primary/15 text-primary" : r.payment === "exempt" ? "bg-secondary text-secondary-foreground" : "bg-destructive/10 text-destructive"}`}>{r.payment === "paid" ? "Paid" : r.payment === "exempt" ? "Exempt" : "Pending"}</span>}</span>}{!r.problems.length && autoWrite && <Input className="mt-1 h-7 text-xs" lang={lang} placeholder={`Name in ${langInfo(lang).name}`} value={r.nameLocal ?? ""} onChange={(e) => setLocal(r.line, e.target.value)} />}</span>
             <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : r.fixes.join(", ") || "OK"}</span>
           </div>)}
         </div>

@@ -31,7 +31,7 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
   async function fill(file: File) {
     setReading(true); setMsg("");
     try {
-      const got = await readAbstractFile(file, eventId, allowAi);
+      const got = await readAbstractFile(file, eventId, allowAi, true);
       if (!got.ok) { setMsg(got.message); return; }
       const [main, ...rest] = got.fields.authors;
       setF((p) => ({ ...p, title: got.fields.title || p.title, abstractText: got.fields.abstract || p.abstractText, keywords: got.fields.keywords.join(", ") || p.keywords,
@@ -47,12 +47,13 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
     if (f.authorName.trim().length < 2) return setMsg("Please enter the author's name.");
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(authorEmail)) return setMsg("Please enter a valid email.");
     if (!authorMobile) return setMsg("Please enter a valid mobile number.");
-    if (f.abstractText.trim().length < 30) return setMsg("Please paste the abstract text.");
+    const text = f.abstractText.trim();
+    if (text.length > 0 && text.length < 30) return setMsg("The abstract is too short. Paste the full text, or leave it empty to add it later.");
     setBusy(true);
     try {
       const r = await addPapersByStaff({ data: { eventId, notify, rows: [{ ...f, authorEmail, authorMobile, keywords: f.keywords.split(/[,;]/).map((k) => k.trim()).filter(Boolean).slice(0, 8), coAuthors: co.filter((c) => c.name.trim()), fromFile }] } });
-      if (r.added) { toast.success(`Paper added · ${r.numbers[0]}`); setF(blank); setCo([]); setFromFile(false); setOpen(false); onDone(); }
-      else setMsg("This author (same email or mobile) or this title already has a paper for this event.");
+      if (r.added || r.filled) { toast.success(r.added ? `Paper added · ${r.numbers[0]}` : "Abstract added to this author's waiting paper"); setF(blank); setCo([]); setFromFile(false); setOpen(false); onDone(); }
+      else setMsg(r.reasons[0] ?? "Could not add this paper.");
     } catch { setMsg("Could not add. Please check the details and try again."); } finally { setBusy(false); }
   }
 
@@ -60,12 +61,12 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
     <DialogTrigger asChild><Button size="sm"><Plus />Add</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] max-w-2xl overflow-auto">
       <DialogHeader><DialogTitle>Add a paper</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">For abstracts you received by email. The author gets a submission number, just like papers sent online.</p>
+      <p className="text-sm text-muted-foreground">For a paper you received by email or at the desk. Choose the author's Word file and the boxes fill themselves.</p>
       <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
         {reading ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}Fill from the author's file
         <input type="file" accept=".docx,.pdf,application/pdf" className="hidden" disabled={reading} onChange={(e) => { const x = e.target.files?.[0]; if (x) void fill(x); e.target.value = ""; }} />
       </label>
-      <p className="-mt-2 text-xs text-muted-foreground">Word{allowAi ? " or PDF" : ""} file.{allowAi && cost > 0 ? ` Reading a file may use ${cost} credits.` : ""}</p>
+      <p className="-mt-2 text-xs text-muted-foreground">Word files are read free.{allowAi ? ` A PDF${cost > 0 ? `, or a Word file we cannot read clearly, may use ${cost} credits` : " also works"}.` : ""}</p>
       <form className="space-y-3" onSubmit={(e) => void save(e)}>
         <div><Label>Paper title</Label><Input value={f.title} onChange={set("title")} onBlur={fixFont("title")} /></div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -76,7 +77,7 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
           {tracks.length > 0 && <div><Label>Theme</Label><select className={select} value={f.track} onChange={set("track")}>{tracks.map((t) => <option key={t}>{t}</option>)}</select></div>}
           <div><Label>Presentation</Label><select className={select} value={f.presentationType} onChange={set("presentationType")}><option value="oral">Oral</option><option value="poster">Poster</option></select></div>
         </div>
-        <div><div className="flex justify-between"><Label>Abstract</Label><span className={`text-xs ${words > wordLimit ? "text-destructive" : "text-muted-foreground"}`}>{words} / {wordLimit} words</span></div>
+        <div><div className="flex justify-between"><Label>Abstract <span className="font-normal text-muted-foreground">(can be added later)</span></Label><span className={`text-xs ${words > wordLimit ? "text-destructive" : "text-muted-foreground"}`}>{words} / {wordLimit} words</span></div>
           <Textarea rows={7} value={f.abstractText} onChange={set("abstractText")} onBlur={fixFont("abstractText")} /></div>
         <div><Label>Keywords</Label><Input placeholder="Separate with commas" value={f.keywords} onChange={set("keywords")} /></div>
         {co.length > 0 && <p className="text-xs text-muted-foreground">Co-authors from the file: {co.map((c) => c.name).join(", ")}. You can correct them later with Edit.</p>}
@@ -89,8 +90,8 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
 }
 
 /** Many papers at once from a Google Form sheet or any spreadsheet saved as CSV. */
-export function ImportPapers({ eventId, tracks, wordLimit, onDone }: Common) {
-  const [open, setOpen] = useState(false); const [rows, setRows] = useState<PaperRow[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+export function ImportPapers({ eventId, tracks, wordLimit, onDone, open, setOpen }: Common & { open: boolean; setOpen: (o: boolean) => void }) {
+  const [rows, setRows] = useState<PaperRow[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length);
   const long = good.filter((r) => countWords(r.abstractText) > wordLimit).length;
 
@@ -104,26 +105,27 @@ export function ImportPapers({ eventId, tracks, wordLimit, onDone }: Common) {
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      let added = 0, skipped = 0; const names: string[] = [];
+      let added = 0, filled = 0, skipped = 0; const names: string[] = [];
       for (let i = 0; i < good.length; i += 300) {
         const r = await addPapersByStaff({ data: { eventId, notify: false, rows: good.slice(i, i + 300).map(({ line: _l, problems: _p, ...row }) => row) } });
-        added += r.added; skipped += r.skipped; names.push(...r.skippedNames);
+        added += r.added; filled += r.filled; skipped += r.skipped; names.push(...r.skippedNames);
       }
       const parts = [`Added ${added} paper${added === 1 ? "" : "s"}.`];
-      if (skipped) parts.push(`${skipped} already had a paper and were kept as they are${names.length ? `: ${names.slice(0, 10).join(", ")}${skipped > 10 ? "…" : ""}` : ""}.`);
+      if (filled) parts.push(`${filled} waiting paper${filled === 1 ? "" : "s"} got the abstract.`);
+      if (skipped) parts.push(`${skipped} were already here and were kept as they are${names.length ? `: ${names.slice(0, 10).join(", ")}${skipped > 10 ? "…" : ""}` : ""}.`);
       setMsg(parts.join(" ")); setRows([]); onDone();
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function sample() {
-    const csv = "Title,Author Name,Email,Mobile,Institution,Theme,Presentation,Abstract,Keywords\n\"Indian Knowledge Tradition and Artificial Intelligence\",Asha Rao,asha@example.com,9876543210,City College,,Oral,\"Paste the full abstract text here. It can run over several lines inside the quotes.\",\"AI, Education\"\n";
+    const csv = "Title,Author Name,Email,Mobile,Institution,Theme,Presentation,Abstract,File Link,Keywords\n\"Indian Knowledge Tradition and Artificial Intelligence\",Asha Rao,asha@example.com,9876543210,City College,,Oral,\"Paste the full abstract text here. It can run over several lines inside the quotes.\",,\"AI, Education\"\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-papers-sample.csv"; a.click();
   }
 
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
-    <DialogTrigger asChild><Button size="sm" variant="outline"><FileUp />Import</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
-      <DialogHeader><DialogTitle>Import papers from a spreadsheet</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">Works with your Google Form sheet as it is. Needed columns: Title, Author name, Email, Mobile, Abstract. Institution, Theme, Presentation and Keywords are optional. No emails are sent.</p>
+      <DialogHeader><DialogTitle>Import a sheet of papers</DialogTitle></DialogHeader>
+      <p className="text-sm text-muted-foreground">Only for a separate sheet of abstracts (for example a Google Form used just for papers). If paper titles are in your registration sheet, import that sheet under People — the papers are listed here by themselves. Files received by email: use Add.</p>
+      <p className="text-xs text-muted-foreground">Needed columns: Title, Author name, Email, Mobile. Abstract, File link, Institution, Theme, Presentation and Keywords are optional. No emails are sent.</p>
       <div className="flex flex-wrap gap-2">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm"><FileUp className="size-4" />Choose CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) void onFile(x); e.target.value = ""; }} /></label>
         <Button type="button" variant="ghost" size="sm" onClick={sample}>Sample</Button>
@@ -134,7 +136,7 @@ export function ImportPapers({ eventId, tracks, wordLimit, onDone }: Common) {
           {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
             <span className="text-muted-foreground">#{r.line}</span>
             <span className="min-w-0"><span className="block truncate font-medium">{r.title || "—"}</span><span className="block truncate text-muted-foreground">{r.authorName || "—"} · {r.authorEmail || "—"}</span></span>
-            <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : "OK"}</span>
+            <span className={r.problems.length ? "text-destructive" : "text-muted-foreground"}>{r.problems.length ? r.problems.join(", ") : r.abstractText ? "OK" : r.link ? "file link" : "abstract awaited"}</span>
           </div>)}
         </div>
         <Button disabled={busy || !good.length} onClick={() => void submit()}>{busy && <LoaderCircle className="animate-spin" />}Add {good.length} paper{good.length === 1 ? "" : "s"}</Button>

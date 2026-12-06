@@ -121,7 +121,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   useEffect(() => {
     if (loggedIn || existing || !prefillId) return;
     getAuthorPrefill({ data: { eventId, registrationId: prefillId } }).then((c) => {
-      if (c) setF((p) => ({ ...p, authorName: p.authorName || c.name, authorAffiliation: p.authorAffiliation || c.organization }));
+      if (c) setF((p) => ({ ...p, authorName: p.authorName || c.name, authorAffiliation: p.authorAffiliation || c.organization, title: p.title || c.title }));
     }).catch(() => {});
   }, [loggedIn, existing, prefillId, eventId]);
   const [fontNote, setFontNote] = useState(false);

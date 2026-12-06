@@ -1,0 +1,2 @@
+ALTER TABLE public.event_abstracts ADD COLUMN IF NOT EXISTS source_link text;
+COMMENT ON COLUMN public.event_abstracts.source_link IS 'Web link to the author''s file (e.g. Google Drive link from a registration sheet).';

@@ -180,6 +180,7 @@ export type Database = {
           participant_id: string | null
           presentation_type: string
           source_file_path: string | null
+          source_link: string | null
           status: string
           submission_no: string
           title: string
@@ -208,6 +209,7 @@ export type Database = {
           participant_id?: string | null
           presentation_type?: string
           source_file_path?: string | null
+          source_link?: string | null
           status?: string
           submission_no: string
           title: string
@@ -235,6 +237,7 @@ export type Database = {
           participant_id?: string | null
           presentation_type?: string
           source_file_path?: string | null
+          source_link?: string | null
           status?: string
           submission_no?: string
           title?: string

@@ -731,6 +731,9 @@ const importRow = z.object({
   roleDetail: z.string().trim().max(200).nullable().optional(),
   certificateEnabled: z.boolean().optional(),
   fee: z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) }).optional(),
+  // Paper details found in the same sheet row: the person is added as a presenter and the paper appears under Papers.
+  paper: z.object({ title: z.string().trim().min(5).max(300), titleAwaited: z.boolean().default(false), track: z.string().trim().max(120).default(""), presentationType: z.enum(["oral", "poster"]).default("oral"),
+    abstractText: z.string().trim().max(6000).default(""), link: z.string().trim().max(500).regex(/^(https?:\/\/\S+)?$/).default("") }).optional(),
 });
 const feeInput = z.object({ category: z.string().trim().max(60).nullable(), status: z.enum(["pending", "paid", "exempt"]) });
 
@@ -757,13 +760,19 @@ export const importParticipants = createServerFn({ method: "POST" })
     const event = await requireEventAccess(scope, data.eventId);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can import attendees." };
     const fees = data.rows.some((r) => r.fee) ? await loadEventFees(scope, data.eventId) : null;
-    const { data: existing } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status").eq("event_id", data.eventId).limit(20000);
+    const { data: existing } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status,name_english,organization_or_school").eq("event_id", data.eventId).limit(20000);
     const byMobile = new Map((existing ?? []).map((p) => [p.mobile_number, p]));
     const byEmail = new Map((existing ?? []).map((p) => [p.email.toLowerCase(), p]));
     const seen = new Set<string>();
     const skippedNames: string[] = []; const toCheckIn: string[] = [];
+    // A typed-in presenter with a paper title counts as a paper too.
+    const paperOf = (r: (typeof data.rows)[number]) => r.paper ?? (r.role === "presenter" && (r.roleDetail ?? "").length >= 5 ? { title: r.roleDetail!, titleAwaited: false, track: "", presentationType: "oral" as const, abstractText: "", link: "" } : null);
+    const papers: import("./paper-link.server").PersonPaper[] = [];
     const fresh = data.rows.filter((r) => {
       const match = byMobile.get(r.mobile) ?? byEmail.get(r.email);
+      // Already in the list: the person is kept as they are, but a paper in this row is still added for them.
+      const paper = match ? paperOf(r) : null;
+      if (match && paper) papers.push({ participantId: match.id, name: match.name_english, email: match.email, mobile: match.mobile_number, affiliation: match.organization_or_school, ...paper, setRole: true });
       if (match || seen.has(r.mobile)) { skippedNames.push(r.name); if (match && !match.checkin_status) toCheckIn.push(match.id); return false; }
       seen.add(r.mobile); return true;
     });
@@ -777,22 +786,28 @@ export const importParticipants = createServerFn({ method: "POST" })
         const pf = paymentFieldsFor(r.fee.status, feeFor({ ...fees, category: r.fee.category }).amount);
         pay = { ...pf, fee_category: r.fee.category || null, ...(pf.payment_status === "paid" ? { payment_mode: "offline", payment_collected_by: context.userId, payment_received_at: now } : {}) };
       }
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.role ?? "participant", role_detail: r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.paper ? "presenter" : r.role ?? "participant", role_detail: r.paper ? (r.paper.titleAwaited ? null : r.paper.title.slice(0, 200)) : r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
-      const { error, count } = await scope.supabaseAdmin.from("participants").insert(records.slice(i, i + 500), { count: "exact" });
+      const { error, data: saved } = await scope.supabaseAdmin.from("participants").insert(records.slice(i, i + 500)).select("id,mobile_number");
       if (error) { console.error("import failed", error); return { ok: false as const, message: `Saved ${added} attendees, then the import stopped. Please try the rest again.` }; }
-      added += count ?? 0;
+      added += saved?.length ?? 0;
+      const ids = new Map((saved ?? []).map((p) => [p.mobile_number, p.id]));
+      for (const r of fresh.slice(i, i + 500)) {
+        const paper = paperOf(r); const id = ids.get(r.mobile);
+        if (paper && id) papers.push({ participantId: id, name: r.name, email: r.email, mobile: r.mobile, affiliation: r.organization, ...paper });
+      }
     }
+    const paperCount = papers.length ? await (await import("./paper-link.server")).createPapersForPeople(scope.supabaseAdmin, data.eventId, papers) : 0;
     let markedExisting = 0;
     if (data.markAttended && toCheckIn.length) {
       const { count } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId }, { count: "exact" }).in("id", toCheckIn);
       markedExisting = count ?? 0;
     }
     const skipped = data.rows.length - fresh.length;
-    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting } });
-    return { ok: true as const, added, skipped, markedExisting, skippedNames: skippedNames.slice(0, 50) };
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting, papers: paperCount } });
+    return { ok: true as const, added, skipped, markedExisting, papers: paperCount, skippedNames: skippedNames.slice(0, 50) };
   });
 
 export const updateParticipantByStaff = createServerFn({ method: "POST" })
@@ -828,6 +843,10 @@ export const updateParticipantByStaff = createServerFn({ method: "POST" })
     }
     const { error } = await scope.supabaseAdmin.from("participants").update(update).eq("id", p.id);
     if (error) { console.error("participant edit failed", error); return { ok: false as const, message: "Could not save the changes. Please try again." }; }
+    // Marked as a presenter with a paper title: the paper is listed under Papers (once), waiting for the author's file.
+    if (data.role === "presenter" && (data.roleDetail ?? "").length >= 5) {
+      await (await import("./paper-link.server")).createPapersForPeople(scope.supabaseAdmin, p.event_id, [{ participantId: p.id, name: data.name, email: data.email, mobile: data.mobile, affiliation: data.organization, title: data.roleDetail! }]);
+    }
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "participant_edited_by_staff", performed_by: context.userId, metadata: { participantId: p.id, from: { en: p.name_english, local: p.name_devanagari, mobile: p.mobile_number, email: p.email }, to: { en: data.name, local: data.nameLocal, mobile: data.mobile, email: data.email }, reissued } });
     return { ok: true as const, reissued };
   });

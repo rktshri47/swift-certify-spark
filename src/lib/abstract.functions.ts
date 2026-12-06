@@ -92,8 +92,10 @@ export const submitAbstract = createServerFn({ method: "POST" })
     const mobile = data.authorMobile.replace(/\s/g, "");
     const normMobile = mobile.startsWith("+") ? mobile : `+91${mobile.slice(-10)}`;
     // One person, one abstract per event (matched by email or mobile).
-    const { data: dup } = await db.from("event_abstracts").select("id").eq("event_id", data.eventId).or(`author_email.eq.${data.authorEmail},author_mobile.eq.${normMobile}`).limit(1);
-    if (dup?.length) return { ok: false as const, message: "You have already sent an abstract for this event. Only one is allowed per person. Sign in to edit it before the last date." };
+    const { data: dup } = await db.from("event_abstracts").select("id,submission_no,abstract_text,status").eq("event_id", data.eventId).or(`author_email.eq.${data.authorEmail},author_mobile.eq.${normMobile}`).limit(5);
+    // A paper the organizer listed from the registration sheet (title only) is completed by the author, not refused.
+    const waiting = (dup ?? []).find((d) => !d.abstract_text.trim() && EDITABLE.includes(d.status));
+    if (dup?.length && !waiting) return { ok: false as const, message: "You have already sent an abstract for this event. Only one is allowed per person. Sign in to edit it before the last date." };
     let figurePath: string | null = null;
     if (data.figureBase64 && data.figureType) {
       figurePath = `papers/${data.eventId}/fig-${crypto.randomUUID()}.${data.figureType.split("/")[1]}`;
@@ -103,8 +105,11 @@ export const submitAbstract = createServerFn({ method: "POST" })
     const year = new Date().getUTCFullYear();
     const { count } = await db.from("event_abstracts").select("id", { count: "exact", head: true }).eq("event_id", data.eventId);
     const b = new Uint8Array(2); crypto.getRandomValues(b);
-    const submissionNo = `ABS-${year}-${String((count ?? 0) + 1).padStart(3, "0")}${Array.from(b, (x) => (x % 36).toString(36)).join("").toUpperCase()}`;
-    const { error } = await db.from("event_abstracts").insert({
+    const submissionNo = waiting?.submission_no ?? `ABS-${year}-${String((count ?? 0) + 1).padStart(3, "0")}${Array.from(b, (x) => (x % 36).toString(36)).join("").toUpperCase()}`;
+    const { error } = waiting ? await db.from("event_abstracts").update({
+      title: data.title, track: data.track || null, presentation_type: data.presentationType, abstract_text: data.abstractText, keywords: data.keywords,
+      ...(data.authorAffiliation ? { author_affiliation: data.authorAffiliation } : {}), co_authors: data.coAuthors, ...(figurePath ? { figure_path: figurePath } : {}), figure_caption: data.figureCaption || null, intake_mode: data.intakeMode, updated_at: new Date().toISOString(),
+    }).eq("id", waiting.id) : await db.from("event_abstracts").insert({
       event_id: data.eventId, submission_no: submissionNo, title: data.title, track: data.track || null, presentation_type: data.presentationType,
       abstract_text: data.abstractText, keywords: data.keywords, author_name: data.authorName, author_email: data.authorEmail, author_mobile: normMobile,
       author_affiliation: data.authorAffiliation || null, co_authors: data.coAuthors, figure_path: figurePath, figure_caption: data.figureCaption || null, intake_mode: data.intakeMode,
@@ -245,21 +250,24 @@ export const getEventPapers = createServerFn({ method: "GET" })
   .inputValidator((i) => z.object({ eventId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
-    const [{ data: s }, { data: rows }] = await Promise.all([
+    const [{ data: s }, { data: rows }, { data: people }] = await Promise.all([
       db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
-      db.from("event_abstracts").select("*, participants(payment_status,certificate_id)").eq("event_id", data.eventId).order("created_at", { ascending: false }),
+      db.from("event_abstracts").select("*").eq("event_id", data.eventId).order("created_at", { ascending: false }),
+      db.from("participants").select("id,email,mobile_number,certificate_id,payment_status").eq("event_id", data.eventId).limit(20000),
     ]);
     const settings = mapSettings(s);
+    // Is the author registered? Linked person first, else the same email or mobile in the People list.
+    const { registeredAuthor } = await import("./abstract-import");
     const list = await Promise.all((rows ?? []).map(async (r: any) => {
       const fig = r.figure_path ? (await db.storage.from(BUCKET).createSignedUrl(r.figure_path, 3600)).data?.signedUrl ?? null : null;
       const a = { id: r.id as string, submissionNo: r.submission_no as string, title: r.title as string, track: r.track as string | null, presentationType: r.presentation_type as string,
         abstractText: r.abstract_text as string, keywords: (r.keywords ?? []) as string[], authorName: r.author_name as string, authorEmail: r.author_email as string, authorMobile: r.author_mobile as string,
         authorAffiliation: r.author_affiliation as string | null, coAuthors: (r.co_authors ?? []) as { name: string; affiliation: string; email: string }[], figureUrl: fig, hasFigure: !!r.figure_path,
         figureCaption: r.figure_caption as string | null, intakeMode: r.intake_mode as string, status: r.status as string, inSouvenir: r.in_souvenir as boolean, organizerNote: r.organizer_note as string | null,
-        participantId: r.participant_id as string | null, registrationId: r.participants?.certificate_id ?? null, paymentStatus: r.participants?.payment_status ?? null, createdAt: r.created_at as string };
+        participantId: r.participant_id as string | null, sourceLink: (r.source_link ?? null) as string | null, ...registeredAuthor({ participantId: r.participant_id, email: r.author_email, mobile: r.author_mobile }, people ?? []), createdAt: r.created_at as string };
       return { ...a, badge: abstractBadge({ ...a, wordLimit: settings.wordLimit }) };
     }));
-    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid }, settings, abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
+    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid }, settings, callOpen: callOpen(settings), abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
   });
 
 export const savePaperSettings = createServerFn({ method: "POST" })
@@ -344,10 +352,12 @@ export const addAbstractToRoster = createServerFn({ method: "POST" })
 
 const staffPaper = z.object({
   title: z.string().trim().min(5).max(300), track: z.string().trim().max(120).default(""), presentationType: z.enum(["oral", "poster"]).default("oral"),
-  abstractText: z.string().trim().min(30).max(6000), keywords: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
+  // Empty abstract = the paper is listed and waits for the author's file.
+  abstractText: z.string().trim().max(6000).default("").refine((v) => v.length === 0 || v.length >= 30), keywords: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
   authorName: z.string().trim().min(2).max(120), authorEmail: z.string().trim().email().max(160).transform((v) => v.toLowerCase()),
   authorMobile: z.string().trim().regex(/^\+[1-9]\d{7,14}$/), authorAffiliation: z.string().trim().max(200).default(""),
   coAuthors: z.array(coAuthor).max(10).default([]), fromFile: z.boolean().default(false),
+  link: z.string().trim().max(500).regex(/^(https?:\/\/\S+)?$/).default(""),
 });
 
 /** The organizer adds papers on the authors' behalf (one typed in, or many from a spreadsheet). The last date does not apply to the organizer. */
@@ -356,17 +366,24 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ eventId: z.string().uuid(), notify: z.boolean().default(false), rows: z.array(staffPaper).min(1).max(300) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
-    const { data: have } = await db.from("event_abstracts").select("author_email,author_mobile,title").eq("event_id", data.eventId).limit(5000);
-    const { freshPapers } = await import("./abstract-import");
-    const { fresh, skippedNames } = freshPapers(data.rows, have ?? []);
+    const { data: have } = await db.from("event_abstracts").select("id,submission_no,author_email,title,abstract_text").eq("event_id", data.eventId).limit(5000);
+    const { sortPapers } = await import("./abstract-import");
+    const { fresh, fill, skipped } = sortPapers(data.rows, have ?? []);
+    const skippedNames = skipped.map((x) => x.name); const reasons = skipped.map((x) => x.reason);
     const year = new Date().getUTCFullYear(); const base = have?.length ?? 0;
+    // Papers that were waiting for their abstract are completed in place and keep their number.
+    let filled = 0;
+    for (const { id, row: r } of fill) {
+      const { error } = await db.from("event_abstracts").update({ title: r.title, abstract_text: r.abstractText, keywords: r.keywords, co_authors: r.coAuthors, ...(r.track ? { track: r.track } : {}), ...(r.authorAffiliation ? { author_affiliation: r.authorAffiliation } : {}), ...(r.link ? { source_link: r.link } : {}), intake_mode: r.fromFile ? "ai_file" : "text", updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) { console.error("addPapersByStaff fill", error); skippedNames.push(r.authorName); reasons.push(`${r.authorName}: could not be saved.`); } else filled++;
+    }
     const records = fresh.map((r, i) => {
       const b = new Uint8Array(2); crypto.getRandomValues(b);
       return {
         event_id: data.eventId, submission_no: `ABS-${year}-${String(base + i + 1).padStart(3, "0")}${Array.from(b, (x) => (x % 36).toString(36)).join("").toUpperCase()}`,
         title: r.title, track: r.track || null, presentation_type: r.presentationType, abstract_text: r.abstractText, keywords: r.keywords,
         author_name: r.authorName, author_email: r.authorEmail, author_mobile: r.authorMobile, author_affiliation: r.authorAffiliation || null,
-        co_authors: r.coAuthors, intake_mode: r.fromFile ? "ai_file" : "text",
+        co_authors: r.coAuthors, intake_mode: r.fromFile ? "ai_file" : "text", source_link: r.link || null,
       };
     });
     const added: typeof records = [];
@@ -377,7 +394,7 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
       // One bad row must not lose the rest: retry this group one by one.
       for (const rec of chunk) {
         const one = await db.from("event_abstracts").insert(rec);
-        if (one.error) { console.error("addPapersByStaff", one.error); skippedNames.push(rec.author_name); } else added.push(rec);
+        if (one.error) { console.error("addPapersByStaff", one.error); skippedNames.push(rec.author_name); reasons.push(`${rec.author_name}: ${one.error.code === "23505" ? "this paper is already here." : "could not be saved."}`); } else added.push(rec);
       }
     }
     if (data.notify && added.length <= 25) {
@@ -386,15 +403,15 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
         await sendEmail(a.author_email, `Abstract received: ${a.submission_no}`, `<p>Dear ${escapeHtml(a.author_name)},</p><p>Your abstract <b>“${escapeHtml(a.title)}”</b> has been recorded for <b>${escapeHtml(event.title)}</b>.</p><p>Your submission number is <b>${a.submission_no}</b>. Keep it safe to check your status.</p>`).catch(() => false);
       }
     }
-    if (added.length) await db.from("audit_logs").insert({ action: "abstracts_added_by_staff", event_id: data.eventId, organization_id: event.organization_id, performed_by: context.userId, metadata: { added: added.length, skipped: skippedNames.length } });
-    return { ok: true as const, added: added.length, skipped: skippedNames.length, skippedNames: skippedNames.slice(0, 10), numbers: added.map((a) => a.submission_no) };
+    if (added.length || filled) await db.from("audit_logs").insert({ action: "abstracts_added_by_staff", event_id: data.eventId, organization_id: event.organization_id, performed_by: context.userId, metadata: { added: added.length, filled, skipped: skippedNames.length } });
+    return { ok: true as const, added: added.length, filled, skipped: skippedNames.length, skippedNames: skippedNames.slice(0, 10), reasons: reasons.slice(0, 10), numbers: added.map((a) => a.submission_no) };
   });
 
 async function inviteTargets(db: Awaited<ReturnType<typeof admin>>, eventId: string) {
   const [{ data: s }, { data: people }, { data: papers }] = await Promise.all([
     db.from("event_paper_settings").select("*").eq("event_id", eventId).maybeSingle(),
     db.from("participants").select("name_english,email,certificate_id").eq("event_id", eventId).limit(5000),
-    db.from("event_abstracts").select("author_email").eq("event_id", eventId).limit(5000),
+    db.from("event_abstracts").select("author_email").eq("event_id", eventId).neq("abstract_text", "").limit(5000),
   ]);
   const settings = mapSettings(s);
   const { paperInviteList } = await import("./abstract-import");
@@ -434,11 +451,39 @@ export const sendPaperInvites = createServerFn({ method: "POST" })
     return { ok: failed === 0, message: `Paper invite emailed to ${sent} ${sent === 1 ? "person" : "people"}${failed ? `; ${failed} could not be sent` : ""}.` };
   });
 
+/** Asks one listed author (title known, abstract not yet received) to send their abstract through the paper link. */
+export const requestPaperFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const [{ data: a }, { data: s }] = await Promise.all([
+      db.from("event_abstracts").select("title,author_name,author_email,participant_id,participants(certificate_id)").eq("id", data.id).eq("event_id", data.eventId).maybeSingle(),
+      db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
+    ]);
+    if (!a) return { ok: false as const, message: "Paper not found." };
+    const settings = mapSettings(s);
+    if (!callOpen(settings)) return { ok: false as const, message: "Online paper submission is off or its last date has passed. Open it in Rules, or attach the file yourself." };
+    if (a.author_email.endsWith("@spot.cergema.local")) return { ok: false as const, message: "This author has no email address." };
+    const rid = (a.participants as { certificate_id?: string } | null)?.certificate_id;
+    const link = `${new URL(getRequest().url).origin}/events/${event.slug}/abstract${rid ? `?rid=${encodeURIComponent(rid)}` : ""}`;
+    const last = settings.deadline ? new Date(settings.deadline).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }) : "";
+    const { sendEmail, escapeHtml } = await import("./mail.server");
+    const known = a.title.startsWith("Title awaited") ? "" : ` for your paper <b>“${escapeHtml(a.title)}”</b>`;
+    const ok = await sendEmail(a.author_email, `${event.title}: please send your abstract`,
+      `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Hello ${escapeHtml(a.author_name)},</h1><p>We have your registration for <b>${escapeHtml(event.title)}</b>, but not yet the abstract${known}. Please send it${last ? ` by <b>${last}</b>` : ""}.</p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Send my abstract</a></p><p style="color:#555;font-size:13px">No sign-in needed. Use the same email address (${escapeHtml(a.author_email)}). You can type the abstract or upload a Word file.</p></div>`).catch(() => false);
+    return ok ? { ok: true as const, message: `Request emailed to ${a.author_name}.` } : { ok: false as const, message: "The email could not be sent. Please try again." };
+  });
+
 /** From an invite link: the registered person's name and institution, so they need not type them again. */
 export const getAuthorPrefill = createServerFn({ method: "GET" })
   .inputValidator((i) => z.object({ eventId: z.string().uuid(), registrationId: z.string().trim().min(6).max(40) }).parse(i))
   .handler(async ({ data }) => {
     const db = await admin();
-    const { data: p } = await db.from("participants").select("name_english,organization_or_school").eq("event_id", data.eventId).eq("certificate_id", data.registrationId.toUpperCase()).maybeSingle();
-    return p ? { name: p.name_english ?? "", organization: p.organization_or_school ?? "" } : null;
+    const { data: p } = await db.from("participants").select("id,name_english,organization_or_school").eq("event_id", data.eventId).eq("certificate_id", data.registrationId.toUpperCase()).maybeSingle();
+    if (!p) return null;
+    // A paper already listed for this person (title from the registration sheet) is offered as the starting title.
+    const { data: paper } = await db.from("event_abstracts").select("title,abstract_text").eq("event_id", data.eventId).eq("participant_id", p.id).limit(1).maybeSingle();
+    const title = paper && !paper.abstract_text.trim() && !paper.title.startsWith("Title awaited") ? paper.title : "";
+    return { name: p.name_english ?? "", organization: p.organization_or_school ?? "", title };
   });
