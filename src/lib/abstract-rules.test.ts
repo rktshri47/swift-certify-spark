@@ -20,3 +20,16 @@ describe("souvenir compile", () => {
   it("excluded and unaccepted abstracts are not charged", () => expect(souvenirPlan([it2("a", { inSouvenir: false }), it2("b", { status: "submitted" }), it2("c")], [], false, 5).cost).toBe(5));
   it("fee-pending authors are left out when organizer chooses paid-only", () => expect(souvenirPlan([it2("a", { paymentStatus: "pending" }), it2("b")], [], true, 5).includedIds).toEqual(["b"]));
 });
+
+import { paperStage } from "./abstract-rules";
+const st = (o: Partial<Parameters<typeof paperStage>[0]> = {}) => paperStage({ status: "accepted_oral", inSouvenir: true, abstractText: "some text", badge: "ready", feePending: false, ...o }).stage;
+describe("paper card colour", () => {
+  it("green only when accepted, in the book, complete and fee settled", () => expect(st()).toBe("ready"));
+  it("a complete paper not yet decided is under review, not green", () => expect(st({ status: "submitted" })).toBe("review"));
+  it("title without abstract is awaited", () => expect(st({ status: "submitted", abstractText: " " })).toBe("awaited"));
+  it("accepted but left out of the book is excluded", () => expect(st({ inSouvenir: false })).toBe("excluded"));
+  it("not selected has its own colour even without text", () => expect(st({ status: "rejected", abstractText: "" })).toBe("rejected"));
+  it("correction asked, gaps or pending fee need attention", () => {
+    expect(st({ status: "revision_needed" })).toBe("attention"); expect(st({ badge: "attention" })).toBe("attention"); expect(st({ feePending: true })).toBe("attention");
+  });
+});

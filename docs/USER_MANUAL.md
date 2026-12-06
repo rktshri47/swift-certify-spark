@@ -164,6 +164,12 @@ Turn on Call for papers in the Papers section. Participants submit abstracts fro
 - The presenter's certificate names the co-authors. A co-author who is registered (same email) gets a co-author certificate; co-authors who did not register appear in the souvenir only.
 - For a prize such as Best Paper, open the person in Participants, choose the role "Winner / prize" and type the award.
 
+## 9.1b Paper colours and the three-dot menu
+
+Each paper shows one colour: **green** ready for the souvenir (accepted, included, complete, fee settled), **blue** under review, **amber** abstract awaited, **orange** needs attention, **grey** left out of the souvenir, **red** not selected. Tap a colour chip above the list to see only those papers.
+
+All actions are inside the three-dot menu on the card: accept (oral or poster), ask correction, not selected, edit, leave out of or include in the souvenir, add to participants, and **Delete paper**. Delete asks for confirmation; the person stays in People, and a book already published changes only when you compile it again.
+
 ## 9.2 Old Hindi fonts
 Files typed in older Hindi fonts are converted to standard Hindi text automatically, free of cost. Smart AI reading is used only when needed and when the event allows it.
 

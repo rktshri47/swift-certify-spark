@@ -326,6 +326,22 @@ export const updateAbstract = createServerFn({ method: "POST" })
     return { ok: true as const, emailed };
   });
 
+/* Removes a paper entered by mistake. The person stays in People; a book already published keeps its frozen copy. */
+export const deleteAbstract = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const { data: a } = await db.from("event_abstracts").select("id,title,submission_no,author_email,co_authors").eq("id", data.id).eq("event_id", data.eventId).maybeSingle();
+    if (!a) throw new Error("Paper not found.");
+    const { error } = await db.from("event_abstracts").delete().eq("id", data.id).eq("event_id", data.eventId);
+    if (error) throw new Error("Could not delete this paper.");
+    // Registered co-authors linked through this paper go back to plain participants.
+    await (await import("./paper-link.server")).linkCoAuthors(db, data.eventId, { title: a.title, coAuthors: [] }, { title: a.title, coAuthors: a.co_authors });
+    await db.from("audit_logs").insert({ action: "abstract_deleted", event_id: data.eventId, organization_id: event.organization_id, performed_by: context.userId, metadata: { id: a.id, submissionNo: a.submission_no, title: a.title, authorEmail: a.author_email } as any });
+    return { ok: true as const };
+  });
+
 /* Adds an accepted author to the event roster as a presenter; the paper title becomes the certificate citation. */
 export const addAbstractToRoster = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

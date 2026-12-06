@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, ExternalLink, FileUp, LoaderCircle, Mail, Mic, Paperclip, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Copy, MoreVertical, Trash2, Undo2, ExternalLink, FileUp, LoaderCircle, Mail, Mic, Paperclip, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Fold, usePaperIntake, useRegisterExtraSave } from "@/components/EventEditor";
-import { addAbstractToRoster, getEventPapers, linkCoAuthor, requestPaperFile, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
+import { addAbstractToRoster, deleteAbstract, getEventPapers, linkCoAuthor, requestPaperFile, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
 import { readAbstractFile } from "@/lib/abstract-file";
 import { fileAuthors } from "@/lib/abstract-import";
 import { CoAuthorFields, type Co } from "@/components/CoAuthorFields";
-import { countWords } from "@/lib/abstract-rules";
+import { countWords, paperStage, STAGE_LABEL, type Stage } from "@/lib/abstract-rules";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { SouvenirStudio } from "@/components/SouvenirStudio";
 import { AddPaper, ImportPapers } from "@/components/PaperIntake";
@@ -21,8 +22,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 type Data = Awaited<ReturnType<typeof getEventPapers>>;
 type Abs = Data["abstracts"][number];
 
-const BADGE = { ready: { dot: "bg-primary", label: "Ready for souvenir" }, attention: { dot: "bg-accent", label: "Needs attention" }, action: { dot: "bg-destructive", label: "Action required" } } as const;
-const STATUS: Record<string, string> = { submitted: "New", accepted_oral: "Accepted · Oral", accepted_poster: "Accepted · Poster", revision_needed: "Correction asked", rejected: "Not selected" };
+// One colour per paper: green is reserved for papers with nothing left to do.
+const TONE: Record<Stage, { dot: string; chip: string }> = {
+  ready: { dot: "bg-primary", chip: "bg-primary/10 text-primary" }, review: { dot: "bg-info", chip: "bg-info/10 text-info" },
+  awaited: { dot: "bg-accent", chip: "bg-accent/20 text-accent-foreground" }, attention: { dot: "bg-warning", chip: "bg-warning/15 text-warning" },
+  excluded: { dot: "bg-muted-foreground/40", chip: "bg-muted text-muted-foreground" }, rejected: { dot: "bg-destructive", chip: "bg-destructive/10 text-destructive" },
+};
+const STAGES: Stage[] = ["ready", "review", "awaited", "attention", "excluded", "rejected"];
+const stageOf = (a: Abs, isPaid: boolean) => paperStage({ status: a.status, inSouvenir: a.inSouvenir, abstractText: a.abstractText, badge: a.badge.badge, feePending: isPaid && a.paymentStatus === "pending" });
 
 export function PaperSettingsSection({ eventId }: { eventId: string }) {
   const key = ["event-papers", eventId];
@@ -41,8 +48,9 @@ export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOp
   if (q.isError || !q.data) return <p className="text-sm text-destructive">Papers could not be loaded.</p>;
   const d = q.data; const list = d.abstracts;
   const accepted = list.filter((a) => a.status.startsWith("accepted"));
-  const shown = list.filter((a) => (filter === "all" || (filter === "awaited" ? !a.abstractText.trim() : filter === "new" ? a.status === "submitted" : filter === "accepted" ? a.status.startsWith("accepted") : filter === a.badge.badge))
-    && (!search || `${a.title} ${a.authorName} ${a.submissionNo}`.toLowerCase().includes(search.toLowerCase())));
+  const staged = list.map((a) => ({ a, stage: stageOf(a, d.event.isPaid).stage }));
+  const shown = staged.filter(({ a, stage }) => (filter === "all" || filter === stage)
+    && (!search || `${a.title} ${a.authorName} ${a.submissionNo}`.toLowerCase().includes(search.toLowerCase()))).map((x) => x.a);
   const intake = { eventId, tracks: d.settings.tracks, wordLimit: d.settings.wordLimit, allowAi: d.settings.enabled && d.settings.allowAiUpload, cost: d.autofillCredits, onDone: () => { refresh(); void qc.invalidateQueries({ queryKey: ["paper-invite", eventId] }); } };
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}/abstract` : "";
 
@@ -72,8 +80,9 @@ export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOp
     </div>
     <div className="flex flex-wrap gap-2">
       <Input className="h-9 max-w-xs" placeholder="Search title, author, number" value={search} onChange={(e) => setSearch(e.target.value)} />
-      {[["all", "All"], ["awaited", "Awaited"], ["new", "New"], ["accepted", "Accepted"], ["ready", "Ready"], ["attention", "Attention"]].map(([k, l]) =>
-        <button key={k} onClick={() => setFilter(k!)} className={`rounded-full border px-3 py-1 text-xs ${filter === k ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</button>)}
+      <button onClick={() => setFilter("all")} className={`rounded-full border px-3 py-1 text-xs ${filter === "all" ? "bg-primary text-primary-foreground" : "bg-card"}`}>All</button>
+      {STAGES.map((k) => { const n = staged.filter((x) => x.stage === k).length; return n === 0 && filter !== k ? null :
+        <button key={k} onClick={() => setFilter(k)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${filter === k ? "border-foreground bg-muted font-semibold" : "bg-card"}`}><span className={`size-2 rounded-full ${TONE[k].dot}`} />{STAGE_LABEL[k]} {n}</button>; })}
     </div>
 
     {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No papers yet. Papers from your People sheet appear here by themselves; use Add for a file you received by email."}</p>
@@ -130,9 +139,11 @@ function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data[
 
 function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChange }: { a: Abs; eventId: string; isPaid: boolean; wordLimit: number; allowAi: boolean; callOpen: boolean; onChange: () => void }) {
   const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false); const [busy, setBusy] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Partial<Draft> | null>(null);
+  const [draft, setDraft] = useState<Partial<Draft> | null>(null); const [confirm, setConfirm] = useState(false); const fileRef = useRef<HTMLInputElement>(null);
   const awaited = !a.abstractText.trim();
-  const b = awaited ? { dot: "bg-accent", label: a.sourceLink ? "File link received" : "Abstract awaited" } : BADGE[a.badge.badge];
+  const { stage, reason } = stageOf(a, isPaid); const tone = TONE[stage];
+  const label = stage === "awaited" && a.sourceLink ? "File link received" : stage === "ready" || stage === "excluded" ? `${STAGE_LABEL[stage]} · ${a.presentationType === "poster" ? "Poster" : "Oral"}` : STAGE_LABEL[stage];
+  const notes = stage === "attention" ? [reason, ...(awaited ? [] : a.badge.issues)].filter(Boolean) : [];
   // The author's Word/PDF is read here; the boxes open filled so the organizer checks and saves.
   async function attach(file: File) {
     setBusy("attach");
@@ -155,19 +166,48 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
   }
   async function act(label: string, fn: () => Promise<unknown>, ok: string) { setBusy(label); try { await fn(); toast.success(ok); onChange(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } setBusy(null); }
   const setStatus = (status: "accepted_oral" | "accepted_poster" | "revision_needed" | "rejected" | "submitted", ok: string) => act(status, () => updateAbstract({ data: { eventId, id: a.id, status, notify: status !== "submitted" } }), ok);
+  const startEdit = () => { setOpen(true); setEdit(true); };
   return <li className="rounded-md border bg-card p-3">
     <div className="flex items-start gap-2">
-      <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${b.dot}`} title={b.label} />
+      <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${tone.dot}`} title={label} />
       <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)}>
         <p className="font-semibold leading-snug">{a.title}</p>
-        <p className="text-xs text-muted-foreground">{a.submissionNo} · {a.authorName}{a.coAuthors.length ? ` +${a.coAuthors.length}` : ""}{a.authorAffiliation ? `, ${a.authorAffiliation}` : ""}{a.track ? ` · ${a.track}` : ""} · {a.presentationType === "poster" ? "Poster" : "Oral"}{a.intakeMode === "ai_file" ? " · from file" : ""}</p>
-        <p className="mt-1 flex flex-wrap gap-1 text-[11px]"><span className="rounded bg-muted px-1.5">{STATUS[a.status] ?? a.status}</span><span className="rounded bg-muted px-1.5">{b.label}</span>
-          {!a.inSouvenir && <span className="rounded bg-muted px-1.5">Not in souvenir</span>}
-          {a.registrationId ? <span className="rounded bg-primary/10 px-1.5 text-primary">Registered · {a.registrationId}{isPaid && a.paymentStatus === "pending" ? " · fee pending" : ""}</span>
-            : <span className="rounded bg-destructive/10 px-1.5 text-destructive">Not registered</span>}</p>
-        {!awaited && a.badge.issues.length > 0 && <p className="mt-1 text-xs text-muted-foreground">{a.badge.issues.join(" · ")}</p>}
+        <p className="text-xs text-muted-foreground">{a.submissionNo} · {a.authorName}{a.coAuthors.length ? ` +${a.coAuthors.length}` : ""}{a.registrationId ? ` · ${a.registrationId}` : " · Not registered"}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]"><span className={`rounded px-1.5 py-0.5 font-medium ${tone.chip}`}>{label}</span>
+          {notes.length > 0 && <span className="text-muted-foreground">{notes.join(" · ")}</span>}</p>
       </button>
+      <input ref={fileRef} type="file" accept=".docx,.pdf,application/pdf" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) void attach(x); e.target.value = ""; }} />
+      <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="-mr-1 -mt-1 size-8 shrink-0" aria-label={`Actions for ${a.submissionNo}`} disabled={!!busy}>{busy ? <LoaderCircle className="animate-spin" /> : <MoreVertical />}</Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {awaited ? <>
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}><Paperclip />Attach file</DropdownMenuItem>
+            {a.sourceLink && <DropdownMenuItem asChild><a href={a.sourceLink} target="_blank" rel="noopener noreferrer"><ExternalLink />Open file</a></DropdownMenuItem>}
+            {callOpen && <DropdownMenuItem onSelect={() => void ask()}><Mail />Ask author by email</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={startEdit}><Pencil />Type it myself</DropdownMenuItem>
+          </> : <>
+            <DropdownMenuItem onSelect={() => void setStatus("accepted_oral", "Accepted for oral — author emailed")}><Mic />Accept · Oral</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void setStatus("accepted_poster", "Accepted for poster — author emailed")}><Presentation />Accept · Poster</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void setStatus("revision_needed", "Author asked to correct")}><RotateCcw />Ask correction</DropdownMenuItem>
+          </>}
+          {a.status === "rejected" ? <DropdownMenuItem onSelect={() => void setStatus("submitted", "Moved back for review")}><Undo2 />Review again</DropdownMenuItem>
+            : <DropdownMenuItem onSelect={() => void setStatus("rejected", "Marked not selected")}><X />Not selected</DropdownMenuItem>}
+          {!awaited && <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={startEdit}><Pencil />Edit</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void act("souv", () => updateAbstract({ data: { eventId, id: a.id, inSouvenir: !a.inSouvenir, notify: false } }), a.inSouvenir ? "Left out of souvenir" : "Included in souvenir")}>{a.inSouvenir ? <EyeOff /> : <Eye />}{a.inSouvenir ? "Leave out of souvenir" : "Include in souvenir"}</DropdownMenuItem>
+            {a.status.startsWith("accepted") && !a.participantId && <DropdownMenuItem onSelect={() => void act("roster", async () => { const r = await addAbstractToRoster({ data: { eventId, id: a.id } }); if (!r.ok) throw new Error(r.message); }, "Added to participants as presenter — paper title will appear on the certificate")}><UserPlus />Add to participants</DropdownMenuItem>}
+            {a.sourceLink && <DropdownMenuItem asChild><a href={a.sourceLink} target="_blank" rel="noopener noreferrer"><ExternalLink />Open file</a></DropdownMenuItem>}
+          </>}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirm(true)}><Trash2 />Delete paper</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu>
     </div>
+    <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent>
+      <AlertDialogHeader><AlertDialogTitle>Delete this paper?</AlertDialogTitle>
+        <AlertDialogDescription>“{a.title}” ({a.submissionNo}) will be removed from Papers and from the next souvenir. {a.authorName} stays in People. A book you have already published does not change until you compile it again. This cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter><AlertDialogCancel>Keep</AlertDialogCancel>
+        <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void act("delete", () => deleteAbstract({ data: { eventId, id: a.id } }), "Paper deleted")}>Delete</AlertDialogAction></AlertDialogFooter>
+    </AlertDialogContent></AlertDialog>
     {open && (edit ? <EditForm a={a} draft={draft} eventId={eventId} wordLimit={wordLimit} onDone={() => { setEdit(false); setDraft(null); onChange(); }} /> : <div className="mt-3 space-y-3 border-t pt-3 text-sm">
       {awaited ? <p className="text-muted-foreground">{a.sourceLink ? "The author gave a link to the file. Open it, save it, then attach it here so its text goes into the souvenir." : "The abstract has not arrived yet. Attach the author's Word file, or ask the author to send it."}</p>
         : <p className="whitespace-pre-line leading-6">{a.abstractText}</p>}
@@ -176,29 +216,10 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
       {a.coAuthors.map((c, i) => c.registrationId && !c.sure && <p key={i} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{c.name} is also in People ({c.registrationId}).
         <Button size="sm" variant="outline" className="h-7" disabled={!!busy} onClick={() => void act("link", async () => { const r = await linkCoAuthor({ data: { eventId, id: a.id, index: i } }); if (!r.ok) throw new Error(r.message); }, "Linked — their certificate will mention this paper")}>Same person</Button></p>)}
       {a.figureUrl && <figure className="max-w-sm"><img src={a.figureUrl} alt={a.figureCaption ?? "Figure"} className="rounded border" /><figcaption className="mt-1 text-xs text-muted-foreground">{a.figureCaption || "No caption"}</figcaption></figure>}
-      <p className="text-xs text-muted-foreground">{a.authorEmail} · {a.authorMobile}</p>
-      {awaited ? <div className="flex flex-wrap gap-2">
-        <Button size="sm" asChild disabled={!!busy}><label className="cursor-pointer">{busy === "attach" ? <LoaderCircle className="animate-spin" /> : <Paperclip />}Attach file
-          <input type="file" accept=".docx,.pdf,application/pdf" className="hidden" disabled={!!busy} onChange={(e) => { const x = e.target.files?.[0]; if (x) void attach(x); e.target.value = ""; }} /></label></Button>
-        {a.sourceLink && <Button size="sm" variant="outline" asChild><a href={a.sourceLink} target="_blank" rel="noopener noreferrer"><ExternalLink />Open file</a></Button>}
-        <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline">More<ChevronDown /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            {callOpen && <DropdownMenuItem disabled={!!busy} onSelect={() => void ask()}><Mail />Ask author by email</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => setEdit(true)}><Pencil />Type it myself</DropdownMenuItem>
-            <DropdownMenuItem disabled={!!busy} onSelect={() => void setStatus("rejected", "Marked not selected")}><X />Not selected</DropdownMenuItem>
-          </DropdownMenuContent></DropdownMenu>
-        {a.participantId && <span className="inline-flex items-center gap-1 text-xs text-primary"><Check className="size-3" />Certificate will mention this paper</span>}
-      </div> : <div className="flex flex-wrap gap-2">
-        {a.sourceLink && <Button size="sm" variant="outline" asChild><a href={a.sourceLink} target="_blank" rel="noopener noreferrer"><ExternalLink />Open file</a></Button>}
-        <Button size="sm" disabled={!!busy} onClick={() => setStatus("accepted_oral", "Accepted for oral — author emailed")}><Mic />Accept · Oral</Button>
-        <Button size="sm" disabled={!!busy} onClick={() => setStatus("accepted_poster", "Accepted for poster — author emailed")}><Presentation />Accept · Poster</Button>
-        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setStatus("revision_needed", "Author asked to correct")}><RotateCcw />Ask correction</Button>
-        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setStatus("rejected", "Marked not selected")}><X />Not selected</Button>
-        <Button size="sm" variant="ghost" onClick={() => setEdit(true)}><Pencil />Edit</Button>
-        <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => act("souv", () => updateAbstract({ data: { eventId, id: a.id, inSouvenir: !a.inSouvenir, notify: false } }), a.inSouvenir ? "Removed from souvenir" : "Included in souvenir")}>{a.inSouvenir ? <EyeOff /> : <Eye />}{a.inSouvenir ? "Exclude from souvenir" : "Include in souvenir"}</Button>
-        {a.status.startsWith("accepted") && !a.participantId && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act("roster", async () => { const r = await addAbstractToRoster({ data: { eventId, id: a.id } }); if (!r.ok) throw new Error(r.message); }, "Added to participants as presenter — paper title will appear on the certificate")}><UserPlus />Add to participants</Button>}
-        {a.participantId && <span className="inline-flex items-center gap-1 text-xs text-primary"><Check className="size-3" />Certificate will mention this paper</span>}
-      </div>}
+      <p className="text-xs text-muted-foreground">{[a.authorAffiliation, a.track, a.presentationType === "poster" ? "Poster" : "Oral", a.intakeMode === "ai_file" ? "from file" : ""].filter(Boolean).join(" · ")}</p>
+      <p className="text-xs text-muted-foreground">{a.authorEmail} · {a.authorMobile}{isPaid && a.registrationId && a.paymentStatus === "pending" ? " · fee pending" : ""}</p>
+      {awaited && a.status !== "rejected" && <Button size="sm" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === "attach" ? <LoaderCircle className="animate-spin" /> : <Paperclip />}Attach file</Button>}
+      {a.participantId && <p className="inline-flex items-center gap-1 text-xs text-primary"><Check className="size-3" />Certificate will mention this paper</p>}
     </div>)}
   </li>;
 }
