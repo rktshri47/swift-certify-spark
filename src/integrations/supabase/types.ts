@@ -180,6 +180,7 @@ export type Database = {
           participant_id: string | null
           presentation_type: string
           source_file_path: string | null
+          source_link: string | null
           status: string
           submission_no: string
           title: string
@@ -208,6 +209,7 @@ export type Database = {
           participant_id?: string | null
           presentation_type?: string
           source_file_path?: string | null
+          source_link?: string | null
           status?: string
           submission_no: string
           title: string
@@ -235,6 +237,7 @@ export type Database = {
           participant_id?: string | null
           presentation_type?: string
           source_file_path?: string | null
+          source_link?: string | null
           status?: string
           submission_no?: string
           title?: string
@@ -998,6 +1001,7 @@ export type Database = {
           id: string
           price_institutional_pro_inr: number
           price_pay_per_event_inr: number
+          souvenir_cover_credits: number
           souvenir_credits_per_abstract: number
           updated_at: string
         }
@@ -1019,6 +1023,7 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_cover_credits?: number
           souvenir_credits_per_abstract?: number
           updated_at?: string
         }
@@ -1039,6 +1044,7 @@ export type Database = {
           id?: string
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
+          souvenir_cover_credits?: number
           souvenir_credits_per_abstract?: number
           updated_at?: string
         }

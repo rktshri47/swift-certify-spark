@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeFor } from "./event-fees";
+import { feeFor, publicFeeRows } from "./event-fees";
 
 const tiers = [{ name: "Student", fee: 500, earlyFee: 300 }, { name: "Faculty", fee: 1000, earlyFee: 800 }];
 const until = "2026-10-15T23:59:59+05:30";
@@ -54,5 +54,23 @@ describe("single-fee early bird", () => {
   });
   it("charges the regular fee after the last date", () => {
     expect(feeFor({ flatFee: 500, tiers: [], earlyBirdUntil: until, flatEarlyFee: 400, now: new Date("2026-10-16T10:00:00+05:30") }).amount).toBe(500);
+  });
+});
+
+describe("public fee list", () => {
+  const tiers = [{ name: "Students", fee: 500, earlyFee: 200 }, { name: "Faculty", fee: 1000, earlyFee: null }];
+  it("shows nothing for a free event", () => {
+    expect(publicFeeRows({ isPaid: false, flatFee: 500, tiers, earlyBirdUntil: null })).toEqual([]);
+  });
+  it("lists every category with its regular fee", () => {
+    expect(publicFeeRows({ isPaid: true, flatFee: 0, tiers, earlyBirdUntil: null })).toEqual([{ name: "Students", amount: 500, regular: null }, { name: "Faculty", amount: 1000, regular: null }]);
+  });
+  it("shows the early fee only until the early-bird date", () => {
+    const fee = { isPaid: true, flatFee: 0, tiers, earlyBirdUntil: "2026-12-15T18:29:59.000Z" };
+    expect(publicFeeRows(fee, new Date("2026-12-10T00:00:00Z"))[0]).toEqual({ name: "Students", amount: 200, regular: 500 });
+    expect(publicFeeRows(fee, new Date("2026-12-16T00:00:00Z"))[0]).toEqual({ name: "Students", amount: 500, regular: null });
+  });
+  it("shows one row for a single fee", () => {
+    expect(publicFeeRows({ isPaid: true, flatFee: 300, tiers: [], earlyBirdUntil: null })).toEqual([{ name: "Registration", amount: 300, regular: null }]);
   });
 });

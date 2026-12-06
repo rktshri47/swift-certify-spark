@@ -25,6 +25,21 @@ export function abstractBadge(a: Input): { badge: Badge; issues: string[] } {
   return { badge: issues.length ? "attention" : "ready", issues };
 }
 
+export type Stage = "ready" | "review" | "awaited" | "attention" | "excluded" | "rejected";
+export const STAGE_LABEL: Record<Stage, string> = { ready: "Ready for souvenir", review: "Under review", awaited: "Abstract awaited", attention: "Needs attention", excluded: "Left out of souvenir", rejected: "Not selected" };
+
+/** The one colour a paper card shows. Green only when nothing is left to do: accepted, in the book, text complete and fee settled. */
+export function paperStage(a: { status: string; inSouvenir: boolean; abstractText: string; badge: Badge; feePending: boolean }): { stage: Stage; reason: string } {
+  if (a.status === "rejected") return { stage: "rejected", reason: "" };
+  if (!a.abstractText.trim()) return { stage: "awaited", reason: "" };
+  if (a.status === "revision_needed") return { stage: "attention", reason: "Correction asked from the author" };
+  if (!a.status.startsWith("accepted")) return { stage: "review", reason: "" };
+  if (!a.inSouvenir) return { stage: "excluded", reason: "" };
+  if (a.badge !== "ready") return { stage: "attention", reason: "" };
+  if (a.feePending) return { stage: "attention", reason: "Fee pending" };
+  return { stage: "ready", reason: "" };
+}
+
 type PlanItem = { id: string; status: string; inSouvenir: boolean; badge: Badge; paymentStatus: string | null };
 
 /** Which abstracts go into the souvenir, whether it can be compiled, and how many are new (only new ones are charged). */

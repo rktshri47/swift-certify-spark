@@ -58,6 +58,10 @@ Each certificate uses a fixed number of credits (set by the platform). Free cred
 
 Registration is controlled only by the Registration open switch, not by the event dates.
 
+**Auto-fill from a brochure or web link.** On a new event, drop the brochure (PDF or picture) or paste the event web page link and press **Read link**. The app fills in the title, dates, venue, description, rules, speakers, schedule, fee categories, committee, partners and paper themes with the last date. It fills only empty boxes, shows what it found, and lists anything it could not place (for example bank details or fees in foreign currency). Check everything, then save. Each read uses 5 credits. From a web link it also brings the speakers' photos and logos it can match with confidence; a logo found for your institution is offered with a **Use logo** button. Photos are not taken from PDFs or posters.
+
+**Speaker photos.** In the Speakers section, tap the circle beside a name to add or change the photo. It appears on the public event page.
+
 ## 4.2 The Event Hub
 Every event has one hub with these sections:
 - Overview — key numbers, quota and credit status.
@@ -153,14 +157,31 @@ Open Participants, find the person, press Edit and correct the spelling. The cer
 ## 9.1 Abstracts
 Turn on Call for papers in the Papers section. Participants submit abstracts from their dashboard; staff review and mark them approved or rejected.
 
+## 9.1a Papers with more than one author
+- A joint paper is sent only once, by one author, with the co-authors listed on it. Each author who attends registers separately.
+- When you attach an author's Word file to a paper, every author named in the file is read. Check the Main author and Co-authors boxes, add or remove names, then Save.
+- If the file does not name the person the paper is listed under, a warning is shown so a wrong file is not saved under their name.
+- The presenter's certificate names the co-authors. A co-author who is registered (same email) gets a co-author certificate; co-authors who did not register appear in the souvenir only.
+- For a prize such as Best Paper, open the person in Participants, choose the role "Winner / prize" and type the award.
+
+## 9.1b Paper colours and the three-dot menu
+
+Each paper shows one colour: **green** ready for the souvenir (accepted, included, complete, fee settled), **blue** under review, **amber** abstract awaited, **orange** needs attention, **grey** left out of the souvenir, **red** not selected. Tap a colour chip above the list to see only those papers.
+
+All actions are inside the three-dot menu on the card: accept (oral or poster), ask correction, not selected, edit, leave out of or include in the souvenir, add to participants, and **Delete paper**. Delete asks for confirmation; the person stays in People, and a book already published changes only when you compile it again.
+
 ## 9.2 Old Hindi fonts
 Files typed in older Hindi fonts are converted to standard Hindi text automatically, free of cost. Smart AI reading is used only when needed and when the event allows it.
 
 ## 9.3 Souvenir book
-1. Review all abstracts.
-2. Press Final Lock to freeze the content.
-3. Generate the A4 souvenir book and print or save as PDF.
-Recompiling later charges only for newly added abstracts.
+The book is set up in four parts that open one at a time; each heading shows what is already done.
+
+1. **Cover** — the institution, logo, event name, dates and venue come from the event. Choose *Simple*, *AI design* (pick a style, optionally add a wish; AI paints the picture and your title, logo and dates are printed over it exactly as typed; each picture uses credits shown on the screen) or *Own picture* (a picture or PDF of your finished cover).
+2. **Messages** — *Add message* suggests people already named in the event (patrons, convener, speakers). Type the message, or a few points and tap *AI draft*; *AI Polish* tidies a full text. *Print to sign* downloads the page with room for a signature; when the signed copy comes back, attach it with *Signed letter* (picture or PDF). The book then prints the signed letter instead of the typed text. A letter received ready-made can be attached straight away.
+3. **Organising team** — filled from event settings; edit freely here without changing the event.
+4. **Extra pages** — full-page advertisements, notices or photos (picture or PDF), placed before the contents or at the end, and a **back cover**: none, designed (logo, your contact lines and the partners from event settings) or your own picture.
+
+Use **Preview book** any time (free). **Final Lock & Compile** publishes the book online; charges apply once per abstract.
 
 # 10. Volunteer Desk
 1. Volunteers sign in and open the Scan page.

@@ -1,13 +1,18 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Download, LoaderCircle, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { coverKind, dateRange, endInserts, frontInserts, frontPageCount, hasBackCover, messageFace, type CoverKind } from "@/lib/souvenir-rules";
 
 export type SouvenirSnapshot = {
   compiledAt: string;
   config: { title: string; subtitle: string; isbn: string; volume: string; coverRef: string | null;
+    coverMode?: CoverKind | undefined; coverArtRef?: string | null | undefined;
+    backCover?: { mode: "none" | "designed" | "own"; imageRef: string | null; text: string } | undefined;
+    inserts?: { id: string; label: string; imageRef: string | null; place: "front" | "end" }[] | undefined;
     messages: { id: string; kind: "text" | "letterhead"; name: string; designation: string; text: string; photoRef: string | null; imageRef: string | null }[];
     committee: { group: string; names: string }[] };
-  event: { title: string; startDate: string; venue: string | null; organizationName: string; logoRef: string | null };
+  event: { title: string; startDate: string; endDate?: string | null | undefined; venue: string | null; organizationName: string; logoRef: string | null;
+    partners?: { name: string; role: string; logoRef: string | null }[] | undefined };
   abstracts: { id: string; submissionNo: string; title: string; track: string; type: string; authors: { name: string; affiliation: string }[]; abstract: string; keywords: string[]; figureRef: string | null; figureCaption: string }[];
 };
 
@@ -61,7 +66,7 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
       cur.push(b); used += h; if (b.kind === "abs") count += 1;
     });
     if (cur.length) pages.push(cur);
-    const front = 1 + snapshot.config.messages.length + (snapshot.config.committee.some((c) => c.names.trim()) ? 1 : 0);
+    const front = frontPageCount(snapshot.config);
     const tocEntries = blocks.length;
     const tocPages = Math.max(1, Math.ceil(tocEntries / TOC_LINES));
     const bodyStart = front + tocPages + 1;
@@ -77,16 +82,7 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
     const root = bookRef.current; if (!root) return;
     setBusy("Preparing…");
     try {
-      const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
-      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-      const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-souvenir-page]"));
-      for (const [i, n] of nodes.entries()) {
-        setBusy(`Page ${i + 1} of ${nodes.length}…`);
-        const img = await toJpeg(n, { pixelRatio: 3.125, quality: 0.92, cacheBust: true, width: W, height: H, style: { margin: "0", transform: "none", boxShadow: "none" } });
-        if (i > 0) pdf.addPage();
-        pdf.addImage(img, "JPEG", 0, 0, 210, 297);
-      }
-      pdf.save(fileName);
+      await pagesToPdf(root, fileName, (i, n) => setBusy(`Page ${i} of ${n}…`));
     } catch (e) { console.error(e); alert("The PDF could not be made. Please try again."); }
     finally { setBusy(""); }
   }
@@ -94,12 +90,13 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
   const s = snapshot; const cfg = s.config; const title = cfg.title || "Souvenir & Book of Abstracts";
   const u = (r: string | null | undefined) => (r ? urls[r] : undefined);
   let pageNo = 0; const next = () => (pageNo += 1);
+  const fronts = frontInserts(cfg.inserts); const ends = endInserts(cfg.inserts); const back = hasBackCover(cfg);
 
   return <div ref={stageRef} className="w-full min-w-0">
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Button onClick={() => void downloadPdf()} disabled={!!busy || !layout}>{busy ? <LoaderCircle className="animate-spin" /> : <Download />}{busy || "Download PDF"}</Button>
       <Button variant="outline" onClick={() => setFit((f) => !f)} aria-label={fit ? "Show actual size" : "Fit to screen"}>{fit ? <Maximize2 /> : <Minimize2 />}{fit ? "100%" : "Fit"}</Button>
-      {layout && <span className="text-sm text-muted-foreground">{layout.indexStart + Math.max(1, Math.ceil(layout.index.length / INDEX_LINES)) - 1} pages · {s.abstracts.length} abstracts</span>}
+      {layout && <span className="text-sm text-muted-foreground">{layout.indexStart + Math.max(1, Math.ceil(layout.index.length / INDEX_LINES)) - 1 + ends.length + (back ? 1 : 0)} pages · {s.abstracts.length} abstracts</span>}
     </div>
 
     {/* Hidden measuring column: same width and type sizes as the real page body. */}
@@ -111,35 +108,19 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
     <ScaleContext.Provider value={scale}>
     <div ref={bookRef} className="space-y-4 overflow-x-auto pb-6 sm:space-y-6">
       {/* Cover */}
-      <Page n={next()} cover>
-        {u(cfg.coverRef) ? <img src={u(cfg.coverRef)} alt="Cover" crossOrigin="anonymous" className="absolute inset-0 size-full object-cover" /> :
-        <div className="flex h-full flex-col items-center justify-center border-4 border-double border-primary p-10 text-center">
-          {u(s.event.logoRef) && <img src={u(s.event.logoRef)} alt="" crossOrigin="anonymous" className="mb-6 h-24 object-contain" />}
-          <p className="text-lg font-semibold uppercase tracking-widest text-primary">{s.event.organizationName}</p>
-          <p className="mt-16 font-display text-5xl font-semibold leading-tight">{title}</p>
-          <p className="mt-8 font-display text-3xl">{s.event.title}</p>
-          {cfg.subtitle && <p className="mt-4 text-lg text-ink-muted">{cfg.subtitle}</p>}
-          <p className="mt-16 text-lg">{new Date(s.event.startDate).toLocaleDateString("en-IN", { dateStyle: "long" })}{s.event.venue ? ` · ${s.event.venue}` : ""}</p>
-          <div className="mt-auto text-sm text-ink-muted">{cfg.volume && <p>{cfg.volume}</p>}{cfg.isbn && <p>ISBN/ISSN: {cfg.isbn}</p>}</div>
-        </div>}
-      </Page>
+      <Page n={next()} cover><CoverFace config={cfg} event={s.event} urls={urls} /></Page>
 
-      {cfg.messages.map((m) => <Page key={m.id} n={next()} head={s.event.title} title={title} full={m.kind === "letterhead"}>
-        {m.kind === "letterhead" ? (u(m.imageRef) ? <img src={u(m.imageRef)} alt={m.name} crossOrigin="anonymous" className="size-full object-contain" /> : <p>Letter missing</p>) :
-        <div className="flex h-full flex-col">
-          <h2 className="text-center font-display text-3xl font-semibold text-primary">Message</h2>
-          <div className="mt-6 flex items-center gap-5">{u(m.photoRef) && <img src={u(m.photoRef)} alt="" crossOrigin="anonymous" className="size-28 rounded-full object-cover" />}
-            <div><p className="text-xl font-semibold">{m.name}</p><p className="text-ink-muted">{m.designation}</p></div></div>
-          <p className="mt-8 whitespace-pre-line text-justify text-[15px] leading-7">{m.text}</p>
-          <div className="mt-auto text-right"><p className="font-semibold">{m.name}</p><p className="text-sm text-ink-muted">{m.designation}</p></div>
-        </div>}
-      </Page>)}
+      {cfg.messages.map((m) => { const face = messageFace(m); return <Page key={m.id} n={next()} head={s.event.title} title={title} full={face !== "text"}>
+        {face === "letter" ? <img src={u(m.imageRef)} alt={m.name} crossOrigin="anonymous" className="size-full object-contain" /> : face === "missing" ? <p>Letter missing</p> : <MessageBody m={m} photo={u(m.photoRef)} />}
+      </Page>; })}
 
       {cfg.committee.some((c) => c.names.trim()) && <Page n={next()} head={s.event.title} title={title}>
         <h2 className="text-center font-display text-3xl font-semibold text-primary">Organising Committee</h2>
         <div className="mt-8 space-y-6">{cfg.committee.filter((c) => c.names.trim()).map((c, i) => <div key={i} className="text-center"><p className="text-sm font-semibold uppercase tracking-wider text-primary">{c.group}</p>
           <p className="mt-2 whitespace-pre-line text-[15px] leading-7">{c.names}</p></div>)}</div>
       </Page>}
+
+      {fronts.map((x) => <Page key={x.id} n={next()} full><img src={u(x.imageRef)} alt={x.label} crossOrigin="anonymous" className="size-full object-contain" /></Page>)}
 
       {Array.from({ length: layout.tocPages }, (_, t) => <Page key={`toc${t}`} n={next()} head={s.event.title} title={title}>
         {t === 0 && <h2 className="mb-6 text-center font-display text-3xl font-semibold text-primary">Contents</h2>}
@@ -156,9 +137,96 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
         {t === 0 && <h2 className="mb-6 text-center font-display text-3xl font-semibold text-primary">Author Index</h2>}
         <ul className="columns-2 gap-8 text-[13px]">{layout.index.slice(t * INDEX_LINES, (t + 1) * INDEX_LINES).map((x) => <li key={x.name} className="flex justify-between gap-2 break-inside-avoid py-0.5"><span>{x.name}</span><span className="tabular-nums">{x.pages.join(", ")}</span></li>)}</ul>
       </Page>)}
+
+      {ends.map((x) => <Page key={x.id} n={next()} full><img src={u(x.imageRef)} alt={x.label} crossOrigin="anonymous" className="size-full object-contain" /></Page>)}
+      {back && <Page n={0} cover><BackFace config={cfg} event={s.event} urls={urls} /></Page>}
     </div>
     </ScaleContext.Provider>}
   </div>;
+}
+
+type Cfg = SouvenirSnapshot["config"]; type Ev = SouvenirSnapshot["event"];
+const whenWhere = (e: Ev) => [dateRange(e.startDate, e.endDate), e.venue].filter(Boolean).join(" · ");
+
+/** Every A4 page under `root` becomes one page of a print-size PDF. */
+export async function pagesToPdf(root: HTMLElement, fileName: string, onPage?: (i: number, n: number) => void) {
+  const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-souvenir-page]"));
+  for (const [i, n] of nodes.entries()) {
+    onPage?.(i + 1, nodes.length);
+    const img = await toJpeg(n, { pixelRatio: 3.125, quality: 0.92, cacheBust: true, width: W, height: H, style: { margin: "0", transform: "none", boxShadow: "none" } });
+    if (i > 0) pdf.addPage();
+    pdf.addImage(img, "JPEG", 0, 0, 210, 297);
+  }
+  pdf.save(fileName);
+}
+
+/** The front cover: the organizer's own picture, an AI picture with the title set in type over it, or the simple designed cover. */
+export function CoverFace({ config: cfg, event, urls }: { config: Cfg; event: Ev; urls: Record<string, string> }) {
+  const u = (r: string | null | undefined) => (r ? urls[r] : undefined);
+  const kind = coverKind(cfg); const title = cfg.title || "Souvenir & Book of Abstracts"; const logo = u(event.logoRef);
+  if (kind === "own" && u(cfg.coverRef)) return <img src={u(cfg.coverRef)} alt="Cover" crossOrigin="anonymous" className="absolute inset-0 size-full object-cover" />;
+  if (kind === "art" && u(cfg.coverArtRef)) return <>
+    <img src={u(cfg.coverArtRef)} alt="" crossOrigin="anonymous" className="absolute inset-0 size-full object-cover" />
+    <div className="absolute inset-0 flex flex-col items-center p-12 text-center">
+      <div className="flex max-w-full items-center gap-4 rounded-md bg-paper/90 px-6 py-3 shadow-sm">{logo && <img src={logo} alt="" crossOrigin="anonymous" className="h-16 shrink-0 object-contain" />}
+        <p className="text-base font-semibold uppercase tracking-widest text-primary">{event.organizationName}</p></div>
+      <div className="mt-24 w-full max-w-[580px] rounded-md bg-paper/90 px-10 py-12 shadow-md">
+        <p className="font-display text-5xl font-semibold leading-tight">{title}</p>
+        <div className="mx-auto my-7 h-0.5 w-24 bg-primary" />
+        <p className="font-display text-3xl leading-snug">{event.title}</p>
+        {cfg.subtitle && <p className="mt-4 text-lg text-ink-muted">{cfg.subtitle}</p>}
+        <p className="mt-8 text-lg">{whenWhere(event)}</p>
+      </div>
+      {(cfg.volume || cfg.isbn) && <div className="mt-auto rounded bg-paper/90 px-4 py-1.5 text-sm text-ink-muted">{[cfg.volume, cfg.isbn && `ISBN/ISSN: ${cfg.isbn}`].filter(Boolean).join(" · ")}</div>}
+    </div></>;
+  return <div className="flex h-full flex-col items-center justify-center border-4 border-double border-primary p-10 text-center">
+    {logo && <img src={logo} alt="" crossOrigin="anonymous" className="mb-6 h-24 object-contain" />}
+    <p className="text-lg font-semibold uppercase tracking-widest text-primary">{event.organizationName}</p>
+    <p className="mt-16 font-display text-5xl font-semibold leading-tight">{title}</p>
+    <p className="mt-8 font-display text-3xl">{event.title}</p>
+    {cfg.subtitle && <p className="mt-4 text-lg text-ink-muted">{cfg.subtitle}</p>}
+    <p className="mt-16 text-lg">{whenWhere(event)}</p>
+    <div className="mt-auto text-sm text-ink-muted">{cfg.volume && <p>{cfg.volume}</p>}{cfg.isbn && <p>ISBN/ISSN: {cfg.isbn}</p>}</div>
+  </div>;
+}
+
+/** The back cover: the organizer's own picture (an advertisement, say) or contact lines with the partners named in event settings. */
+function BackFace({ config: cfg, event, urls }: { config: Cfg; event: Ev; urls: Record<string, string> }) {
+  const u = (r: string | null | undefined) => (r ? urls[r] : undefined); const b = cfg.backCover;
+  if (b?.mode === "own") return <img src={u(b.imageRef)} alt="Back cover" crossOrigin="anonymous" className="absolute inset-0 size-full object-cover" />;
+  const partners = event.partners ?? [];
+  return <div className="flex h-full flex-col items-center border-4 border-double border-primary p-10 text-center">
+    <div className="mt-10">{u(event.logoRef) && <img src={u(event.logoRef)} alt="" crossOrigin="anonymous" className="mx-auto mb-5 h-20 object-contain" />}
+      <p className="text-lg font-semibold uppercase tracking-widest text-primary">{event.organizationName}</p>
+      {b?.text.trim() && <p className="mt-5 whitespace-pre-line text-[15px] leading-7 text-ink-muted">{b.text}</p>}</div>
+    {partners.length > 0 && <div className="mt-16 w-full"><p className="text-sm font-semibold uppercase tracking-wider text-primary">With the support of</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-x-10 gap-y-8">{partners.map((p, i) => <div key={i} className="w-40">{u(p.logoRef) && <img src={u(p.logoRef)} alt="" crossOrigin="anonymous" className="mx-auto mb-2 h-16 object-contain" />}
+        <p className="text-sm font-medium">{p.name}</p>{p.role && <p className="text-xs text-ink-muted">{p.role}</p>}</div>)}</div></div>}
+    <div className="mt-auto text-sm text-ink-muted"><p className="font-medium text-ink">{event.title}</p><p>{whenWhere(event)}</p>{cfg.isbn && <p>ISBN/ISSN: {cfg.isbn}</p>}</div>
+  </div>;
+}
+
+type Message = Cfg["messages"][number];
+function MessageBody({ m, photo, toSign }: { m: Message; photo: string | undefined; toSign?: boolean }) {
+  return <div className="flex h-full flex-col">
+    <h2 className="text-center font-display text-3xl font-semibold text-primary">Message</h2>
+    <div className="mt-6 flex items-center gap-5">{photo && <img src={photo} alt="" crossOrigin="anonymous" className="size-28 rounded-full object-cover" />}
+      <div><p className="text-xl font-semibold">{m.name}</p><p className="text-ink-muted">{m.designation}</p></div></div>
+    <p className="mt-8 whitespace-pre-line text-justify text-[15px] leading-7">{m.text}</p>
+    <div className="mt-auto text-right">{toSign && <div className="mb-2 ml-auto h-24 w-60 border-b border-ink-muted" />}<p className="font-semibold">{m.name}</p><p className="text-sm text-ink-muted">{m.designation}</p></div>
+  </div>;
+}
+
+/** One actual-size message page with room to sign, for printing and sending to the writer. */
+export function MessageSignSheet({ m, photo, eventTitle, title }: { m: Message; photo: string | undefined; eventTitle: string; title: string }) {
+  return <ScaleContext.Provider value={1}><Page n={0} head={eventTitle} title={title}><MessageBody m={m} photo={photo} toSign /></Page></ScaleContext.Provider>;
+}
+
+/** A small live picture of the front cover for the editing screen. */
+export function CoverPreview({ config, event, urls, width }: { config: Cfg; event: Ev; urls: Record<string, string>; width: number }) {
+  return <ScaleContext.Provider value={width / W}><Page n={0} cover><CoverFace config={config} event={event} urls={urls} /></Page></ScaleContext.Provider>;
 }
 
 function TrackHead({ name }: { name: string }) {
@@ -178,14 +246,14 @@ function AbstractBlock({ a, url }: { a: SouvenirSnapshot["abstracts"][number]; u
   </article>;
 }
 
-function Page({ n, children, head, title, cover, full }: { n: number; children: React.ReactNode; head?: string; title?: string; cover?: boolean; full?: boolean }) {
+function Page({ n, children, head, title, cover, full }: { n: number; children: React.ReactNode; head?: string | undefined; title?: string | undefined; cover?: boolean; full?: boolean }) {
   const scale = useContext(ScaleContext);
   return <div className="mx-auto shrink-0 overflow-hidden shadow-lg" style={{ width: W * scale, height: H * scale }}>
   <div data-souvenir-page className="relative overflow-hidden bg-paper text-ink" style={{ width: W, height: H, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: "top left" }}>
     {cover ? <div className="absolute inset-0 p-10">{children}</div> : <>
       {!full && <div className="absolute flex justify-between border-b text-[10px] uppercase tracking-wider text-ink-muted" style={{ left: PAD_X, right: PAD_X, top: PAD_TOP - 24, height: HEAD }}><span className="truncate">{head}</span><span className="truncate">{title}</span></div>}
       <div className="absolute overflow-hidden" style={full ? { inset: 24 } : { left: PAD_X, right: PAD_X, top: PAD_TOP + HEAD - 10, height: BODY_H }}>{children}</div>
-      <div className="absolute text-center text-[11px] text-ink-muted" style={{ left: 0, right: 0, bottom: PAD_BOTTOM - 36 }}>{n}</div>
+      <div className="absolute text-center text-[11px] text-ink-muted" style={{ left: 0, right: 0, bottom: PAD_BOTTOM - 36 }}>{n || ""}</div>
     </>}
   </div>
   </div>;

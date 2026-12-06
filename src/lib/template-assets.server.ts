@@ -13,6 +13,16 @@ export async function signRefs(admin: any, refs: (string | null | undefined)[]) 
   return map;
 }
 
+/** Same as signRefs but in one request, for long lists such as speaker photos. */
+export async function signRefsBatch(admin: any, refs: (string | null | undefined)[], seconds = 3600) {
+  const map: Record<string, string> = {};
+  const paths = [...new Set(refs.filter((r): r is string => !!r && r.startsWith(ASSET_PREFIX)))].map((r) => r.slice(ASSET_PREFIX.length));
+  if (!paths.length) return map;
+  const { data } = await admin.storage.from("certificate-assets").createSignedUrls(paths, seconds);
+  for (const row of (data ?? []) as { path: string | null; signedUrl: string | null; error: string | null }[]) if (row.path && row.signedUrl && !row.error) map[`${ASSET_PREFIX}${row.path}`] = row.signedUrl;
+  return map;
+}
+
 export async function resolveTemplate(admin: any, t: CertificateTemplate): Promise<CertificateTemplate> {
   const logos = t.layout.logos ?? [];
   const map = await signRefs(admin, [t.backgroundUrl, ...t.layout.signatures.map((s) => s.imageUrl), ...logos.map((l) => l.imageUrl)]);

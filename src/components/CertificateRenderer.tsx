@@ -12,7 +12,7 @@ import { loadCertificateImage as loadImage } from "@/lib/certificate-image-cache
 
 function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; poweredBy?: boolean; sample?: boolean };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean; sample?: boolean };
 
 function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, size: number, stack: string, maxW: number) {
   let s = size; ctx.font = `${weight} ${s}px ${stack}`;
@@ -90,7 +90,7 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = n.color; ctx.fillText(nameText, n.x * W, n.y * H);
   const s = layout.secondary;
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
-  const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
+  const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage, participant.roleWith)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
     ;
   wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
   for (const sig of layout.signatures) {

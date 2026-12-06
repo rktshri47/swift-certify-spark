@@ -21,3 +21,19 @@ describe("roleCitation in Hindi", () => {
     expect(roleCitation("participant", null, "{event}", "hi")).toBeNull();
   });
 });
+
+describe("a joint paper on the certificate", () => {
+  it("the presenter's certificate names the co-authors", () => {
+    expect(roleCitation("presenter", "AI in Health", "Expo", "en", ["Dr. R.K. Sharma", "Meena Rao"]))
+      .toBe('for presenting the paper titled "AI in Health", co-authored with Dr. R.K. Sharma and Meena Rao, in Expo');
+  });
+  it("a registered co-author gets a co-author certificate", () => {
+    expect(roleCitation("co_author", "AI in Health", "Expo", "en", ["Aishika Manu"])).toBe('for co-authoring the paper titled "AI in Health" with Aishika Manu, presented in Expo');
+  });
+  it("more than three names are shortened so the line fits", () => {
+    expect(roleCitation("presenter", "AI in Health", "Expo", "en", ["A One", "B Two", "C Three", "D Four"])).toContain("co-authored with A One, B Two, C Three and others,");
+  });
+  it("Hindi certificate names the co-authors too", () => {
+    expect(roleCitation("presenter", "Solar Cells", "{event}", "hi", ["डॉ. शर्मा"])).toBe('को {event} में डॉ. शर्मा के साथ सह-लिखित "Solar Cells" शीर्षक शोध-पत्र प्रस्तुत करने हेतु');
+  });
+});

@@ -13,7 +13,7 @@ const GENERIC = "If these details match a registration, a 4-digit code has been 
 export type IssuedCertificate = {
   certificateId: string; nameEnglish: string; nameLocal: string | null;
   eventTitle: string; organizationName: string; hash: string; issuedAt: string;
-  role?: string; roleDetail?: string | null; poweredBy?: boolean;
+  role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -150,7 +150,7 @@ const FEE_MSG = "Your registration fee is pending. Please pay the organizer to u
 
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,organizations!inner(name,tier))")
+      .select("id,certificate_id,name_english,name_devanagari,email,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,organizations!inner(name,tier))")
       .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
     if (p.data.payment_status === "pending") return { ok: false, message: FEE_MSG };
@@ -185,10 +185,12 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
       orientation: (tpl.data.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait",
       backgroundUrl: tpl.data.background_image_url, layout: parseLayout(tpl.data.canvas_schema),
     }) : null;
+    // A joint paper names its other authors on the certificate.
+    const roleWith = await (await import("./paper-link.server")).certificatePartners(supabaseAdmin, p.data);
     return { ok: true, certificate: {
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.issued_org_name ?? p.data.events.organizations.name, hash, issuedAt,
-      role: p.data.participant_role, roleDetail: p.data.role_detail, poweredBy: p.data.events.organizations.tier === "free_community",
+      role: p.data.participant_role, roleDetail: p.data.role_detail, roleWith, poweredBy: p.data.events.organizations.tier === "free_community",
     }, template };
 }
 

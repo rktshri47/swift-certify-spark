@@ -58,7 +58,16 @@ export const getPublicEvent = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("events").select("*, organizations(name)").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (result.error || !result.data) return null;
-    return signCover(supabaseAdmin, mapEvent(result.data));
+    const { data: ps } = await supabaseAdmin.from("event_paper_settings").select("enabled,deadline,tracks,word_limit").eq("event_id", result.data.id).maybeSingle();
+    const papers = ps?.enabled ? { open: !ps.deadline || new Date(ps.deadline) > new Date(), deadline: ps.deadline ?? null, tracks: (Array.isArray(ps.tracks) ? ps.tracks : []).filter((t): t is string => typeof t === "string"), wordLimit: ps.word_limit ?? 300 } : null;
+    const event = mapEvent(result.data);
+    const speakers = Array.isArray(event.content.speakers) ? event.content.speakers : [];
+    if (speakers.some((sp) => sp?.photo)) {
+      const { signRefsBatch } = await import("./template-assets.server");
+      const urls = await signRefsBatch(supabaseAdmin, speakers.map((sp) => sp.photo), 60 * 60 * 24 * 7);
+      event.content = { ...event.content, speakers: speakers.map((sp) => ({ ...sp, photoUrl: sp.photo ? urls[sp.photo] ?? null : null })) };
+    }
+    return signCover(supabaseAdmin, { ...event, papers });
   });
 
 export const verifyCertificate = createServerFn({ method: "GET" })
@@ -66,7 +75,7 @@ export const verifyCertificate = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<CertificateVerification | null> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("participants")
-      .select("certificate_id,event_id,name_english,name_devanagari,certificate_hash_sha256,certificate_issued_at,issued_org_name,checkin_status,checkin_timestamp,participant_role,role_detail,events!inner(title,start_date,end_date,is_published,organizations!inner(name,tier))")
+      .select("id,email,certificate_id,event_id,name_english,name_devanagari,certificate_hash_sha256,certificate_issued_at,issued_org_name,checkin_status,checkin_timestamp,participant_role,role_detail,events!inner(title,start_date,end_date,is_published,organizations!inner(name,tier))")
       .eq("certificate_id", data.certificateId.toUpperCase()).eq("events.is_published", true).not("certificate_issued_at", "is", null).maybeSingle();
     if (result.error || !result.data || !result.data.certificate_issued_at || !result.data.certificate_hash_sha256) return null;
     const event = result.data.events;
@@ -78,11 +87,12 @@ export const verifyCertificate = createServerFn({ method: "GET" })
       orientation: tpl.data.orientation === "portrait" ? "portrait" : "landscape",
       backgroundUrl: tpl.data.background_image_url, layout: parseLayout(tpl.data.canvas_schema),
     }) : null;
+    const roleWith = await (await import("./paper-link.server")).certificatePartners(supabaseAdmin, result.data);
     return { certificateId: result.data.certificate_id, participantName: result.data.name_english,
       participantNameLocal: result.data.name_devanagari, eventTitle: event.title, eventDate: event.start_date, eventEndDate: (event as any).end_date ?? null,
       organizationName: result.data.issued_org_name ?? event.organizations.name, certificateHash: result.data.certificate_hash_sha256, poweredBy: event.organizations.tier === "free_community",
       issuedAt: result.data.certificate_issued_at, checkinStatus: result.data.checkin_status, checkinTimestamp: result.data.checkin_timestamp,
-      role: result.data.participant_role, roleDetail: result.data.role_detail, template };
+      role: result.data.participant_role, roleDetail: result.data.role_detail, roleWith, template };
   });
 
 /** Public, read-only plan limits set by the SuperAdmin (numbers only, no other settings). */

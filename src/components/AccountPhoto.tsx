@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, LoaderCircle, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getMyPhoto, removeMyPhoto, setMyPhoto } from "@/lib/profile-photo.functions";
 import { shrinkPhoto } from "@/lib/photo-shrink";
 
@@ -32,19 +33,19 @@ export function AccountPhoto() {
     setBusy(true); try { await del(); await q.refetch(); setMsg("Photo removed."); } finally { setBusy(false); }
   }
 
-  return <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
-    <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted ring-2 ring-primary/40">
-      {busy || (q.isLoading && !cached) ? <LoaderCircle className="size-6 animate-spin text-muted-foreground" /> : url ? <img src={url} alt="Your photo" decoding="async" className="h-full w-full object-cover" onError={() => { try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ } setCached(null); }} /> : <UserRound className="size-10 text-muted-foreground" />}
-    </div>
-    <div className="text-center sm:text-left">
-      <p className="text-sm font-semibold">My photo</p>
-      <p className="text-xs text-muted-foreground">Used on your entry passes for events.</p>
-      <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}><Camera />{url ? "Change photo" : "Add photo"}</Button>
-        {url && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()}><Trash2 />Remove</Button>}
-      </div>
-      {msg && <p className="mt-1 text-xs text-muted-foreground">{msg}</p>}
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
-    </div>
+  return <div className="relative size-16 shrink-0 sm:size-18">
+    <Button type="button" variant="ghost" disabled={busy} aria-label={url ? "Change photo" : "Add photo"} title={url ? "Change photo" : "Add photo"} onClick={() => input.current?.click()} className="size-full overflow-hidden rounded-full bg-muted p-0 ring-1 ring-border">
+      {busy || (q.isLoading && !cached) ? <LoaderCircle className="size-5 animate-spin text-muted-foreground" /> : url ? <img src={url} alt="Your photo" decoding="async" className="size-full object-cover" onError={() => { try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ } setCached(null); }} /> : <UserRound className="size-7 text-muted-foreground" />}
+    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="icon" disabled={busy} aria-label="Photo options" title="Photo options" className="absolute -bottom-1 -right-1 size-8 rounded-full border border-background shadow-sm"><Camera className="size-4" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onSelect={() => input.current?.click()}><Camera />{url ? "Change photo" : "Add photo"}</DropdownMenuItem>
+        {url && <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void remove()}><Trash2 />Remove</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+    <p role="status" className="sr-only">{msg}</p>
+    {msg && !msg.startsWith("Photo saved") && msg !== "Photo removed." && <p role="alert" className="absolute top-full z-10 mt-2 w-56 rounded-md border bg-popover p-2 text-xs text-popover-foreground shadow-sm">{msg}</p>}
+    <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
   </div>;
 }

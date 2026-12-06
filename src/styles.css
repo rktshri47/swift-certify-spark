@@ -40,6 +40,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-info: var(--info);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -84,6 +86,8 @@
   --muted-foreground: oklch(0.51 0.025 160);
   --accent: oklch(0.75 0.16 70);
   --accent-foreground: oklch(0.22 0.025 160);
+  --info: oklch(0.55 0.15 250);
+  --warning: oklch(0.66 0.19 45);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.86 0.017 155);
@@ -119,6 +123,8 @@
   --muted-foreground: oklch(0.704 0.04 256.788);
   --accent: oklch(0.75 0.16 70);
   --accent-foreground: oklch(0.18 0.025 160);
+  --info: oklch(0.7 0.13 250);
+  --warning: oklch(0.74 0.17 50);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
@@ -154,6 +160,20 @@
 @layer utilities {
   .font-display { font-family: "Newsreader", "Noto Sans Devanagari", serif; }
   .bg-hero-scrim { background: linear-gradient(90deg, oklch(0.16 0.03 160 / .95), oklch(0.16 0.03 160 / .5) 62%, transparent), linear-gradient(0deg, oklch(0.16 0.03 160 / .82), transparent 60%); }
+}
+
+/* Only new-event onboarding slides; inactive panes retain their local draft. */
+.event-start-slides { position: relative; overflow: hidden; }
+.event-start-pane { width: 100%; transition: transform 240ms ease, opacity 240ms ease, visibility 240ms; }
+.event-start-pane[data-active="false"] { position: absolute; top: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.event-start-choices[data-active="false"] { transform: translateX(-100%); }
+.event-start-inputs[data-active="false"] { transform: translateX(100%); }
+.event-start-pane[data-active="true"] { position: relative; opacity: 1; visibility: visible; transform: translateX(0); }
+.event-settings-enter { animation: event-settings-in 240ms ease; }
+@keyframes event-settings-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .event-start-pane { transition: none; }
+  .event-settings-enter { animation: none; }
 }
 
 /* Tax invoice: print only the invoice sheet on A4 */

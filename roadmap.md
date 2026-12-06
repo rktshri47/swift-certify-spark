@@ -1,5 +1,15 @@
 # CerGeMA roadmap
 
+- [x] Remove duplicate account statistics; align hosted, upcoming and issued-certificate navigation counts and simplify section framing. Verified signed-in section links and 320/411/768/1280px layouts, including zero hosted events; all 173 tests pass. Certificate eligibility, fees and account records unchanged.
+
+- [x] Compact account profile, avatar photo actions and single-line section shortcuts; signed-in 320/411/768/1280px layouts, photo menu/file chooser and section links verified without changing account data. All 170 existing tests pass.
+
+- [x] Restore new-event settings Back to all four choices, retaining the unsaved draft; signed-in manual/copy returns, retained form/AI/link inputs, unchanged saved settings and 320/411/768/1280px widths verified. 16 planning/intake tests passed; no event saved or paid AI/import run.
+
+- [x] Remove duplicate Account navigation in event creation/hub and redundant settings import controls; retain header navigation and entry-step Back. Signed-in manual/copy/settings navigation and 320/411/768/1280px saved settings checked; 16 planning/intake tests passed. No event saved or paid AI/import repeated.
+
+- [x] New-event sliding choice/input cards, backward draft preservation and direct saved-event settings with Account navigation; signed-in manual/copy flow, retained AI/link inputs, 320/411/768/1280px widths and reduced motion checked. Existing 16 planner/intake tests pass; paid AI reads and saving were not repeated.
+
 - [x] Status-aware roster email/WhatsApp actions, compact email indicator, and resend menu; verified live downloaded/notified/unpaid participants, resend confirmation, and desktop/mobile roster.
 
 - [x] Complete-frame certificate display and cached designer updates; verified signed-in event previews, sample PDF download, and mobile layout.
@@ -45,3 +55,13 @@
 - [x] SuperAdmin "Revenue" page: net earnings, month-by-month (plans, credits, commission, GST, charges), payments list with invoices
 - [x] Papers: organizer Add (type or fill from file), Import from Google Form sheet, Invite menu (copy notice / email registered people without a paper); People toolbar tidied into Add · Import · Actions. Not exercised live: saving a paper and sending invite emails.
 - [x] Souvenir preview fits mobile widths with Fit/100% controls and isolated dialog scrolling; verified signed-in live preview at 320/390/768/1280px, close control, and a downloaded five-page A4 PDF.
+- [x] Event auto-fill from brochure or web link: also fills fees, committee, partners, paper themes/last date, description, awards; shows what was found and what needs a manual look. Checked against the Adamas and Patna pages outside the screen; a full on-screen read was not run to avoid spending wallet credits.
+- [x] Paper submission settings on the new-event form (filled from brochure/link, saved with the event) and on the Events screen; public event page shows the fee list and a Papers tab with "Submit paper". Checked on phone width; a new event was not actually saved.
+- [x] Speaker photos and logos: photo per speaker in the event form (shown on the public page); a web link read also brings matched speaker photos, partner logos and the institute logo ("Use logo"). Checked with a temporary test organization on phone width (Adamas link: 10 of 10 photos, saved and shown publicly). Not from PDFs/posters: photos there are added by hand.
+- [x] New-event radio choices: brochure/link, AI plan, copy past event, manual; creation opens a new draft without the old event switcher.
+- [x] Split new-event creation into choice/input cards and collapsed settings; signed-in manual/copy transitions, retained drafts, AI/import inputs, and 320/411/768/1280px layouts verified. Paid AI/import calls and event saving not repeated; existing server behavior is unchanged.
+- [x] AI planner fills editable fields directly; existing input and field-level AI tools remain, saving is explicit. Verified a real AI draft, Hindi/English descriptions, edited rules, paper settings and save/read-back in a temporary test organization.
+- [x] Copy past event structure and paper settings without copying attendee/payment records; dates, early-bird offers and publication state reset. Verified at 411/768/1280px with no horizontal overflow; temporary test data removed. 38 focused tests passed.
+- [x] One sheet for People and Papers: paper columns in the People sheet list presenters under Papers (title, theme, file link, "abstract awaited"); card actions Attach file / Open file / Ask author; Word files read free at the organizer desk; only the very same paper is refused, with its number; Registered / Not registered tag by email. Checked on a temporary event at phone width (import, attach, save, add). Not exercised: the "Ask author" email and an author completing an awaited paper through the public link.
+- [x] Paper cards: one colour per state (green only when fully ready), all actions inside the three-dot menu, Delete paper with confirmation. Checked at phone width on Dastak (colours, menu, confirmation, Keep); an actual delete was not performed on real papers.
+- [x] Souvenir: four collapsible parts (Cover, Messages, Organising team, Extra pages); cover Simple / AI design (credits from Platform settings) / Own picture with live mini cover; messages suggested from the event, AI draft, Print to sign, signed letter as picture or PDF; extra full pages and back cover. Checked at phone width on Dastak (sections, print-to-sign PDF, designed back cover in preview; trial entries removed). Not exercised: a real AI cover picture and AI draft (would spend credits / call AI), PDF upload, own-picture covers.

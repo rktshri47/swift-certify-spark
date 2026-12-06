@@ -2,7 +2,7 @@ export type CommitteeGroup = { group: string; names: string };
 import type { CertificateTemplate } from "./certificate-template";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
-export type Speaker = { name: string; role: string };
+export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null };
 export type ScheduleItem = { time: string; title: string };
 
 export type EventContent = {
@@ -33,6 +33,8 @@ export type PublicEvent = {
   registrationOpen: boolean;
   completed: boolean;
   organizationName: string;
+  /** Call for papers, only when the organizer has turned it on. */
+  papers?: { open: boolean; deadline: string | null; tracks: string[]; wordLimit: number } | null;
   fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null; flatEarlyFee: number | null };
 };
 
@@ -50,5 +52,7 @@ export type CertificateVerification = { poweredBy?: boolean;
   checkinTimestamp: string | null;
   role: string;
   roleDetail: string | null;
+  /** Other authors of a joint paper, named on a presenter's or co-author's certificate. */
+  roleWith?: string[];
   template: CertificateTemplate | null;
 };

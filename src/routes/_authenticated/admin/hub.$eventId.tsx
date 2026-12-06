@@ -1,10 +1,10 @@
 import { eventDateRange } from "@/lib/event-dates";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
-import { ArrowLeft, Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
+import { Award, BadgeCheck, CalendarDays, Code2, Copy, Download, ExternalLink, FileText, IndianRupee, LayoutDashboard, LoaderCircle, Lock, MapPin, QrCode, Settings, UsersRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UpgradeDialog } from "@/components/OrgDialogs";
 import { QuotaBanner } from "@/components/QuotaBanner";
@@ -56,10 +56,9 @@ function Hub() {
   }
 
   return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <Link to="/admin/my-events" className="inline-flex items-center gap-1 text-sm text-muted-foreground md:hidden"><ArrowLeft className="size-4" />All events</Link>
     {q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading event…</p>
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
-      <header className="mt-3 md:mt-0">
+      <header>
         <p className="text-sm font-semibold text-primary">{d.event.organizationName}</p>
         <h1 className="mt-1 font-display text-3xl font-semibold">{d.event.title}</h1>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">

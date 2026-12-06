@@ -1,0 +1,1 @@
+ALTER TABLE public.platform_settings ADD COLUMN IF NOT EXISTS souvenir_cover_credits integer NOT NULL DEFAULT 10 CHECK (souvenir_cover_credits >= 0 AND souvenir_cover_credits <= 1000);

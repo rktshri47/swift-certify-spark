@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Award, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,42 +17,66 @@ import { useStaffAccess } from "@/components/StaffAccessGate";
 import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
 import { CoverImageStudio } from "@/components/CoverImageStudio";
-import { FlyerScanner, type FlyerEvent } from "@/components/FlyerScanner";
+import type { FlyerEvent } from "@/components/FlyerScanner";
+import { EventStart } from "@/components/EventStart";
+import { freshCopy } from "@/lib/event-planning";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
+import { getPaperSettingsForCopy, savePaperSettings } from "@/lib/abstract.functions";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
+import { toast } from "sonner";
 import { useActiveOrgId } from "@/hooks/use-active-org";
 import { normalizeCommittee } from "@/lib/committee";
 import type { CommitteeGroup } from "@/lib/cergema.types";
 
-type Speaker = { name: string; role: string }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
+type Speaker = { name: string; role: string; photo?: string | null }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
 type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string; earlyBirdOn: boolean; earlyFeeInr: number | null; committee: CommitteeGroup[] };
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false, earlyFeeInr: null, committee: [] });
+/** Paper call typed (or read from a brochure) while the event is still new; saved right after the event is created. */
+const noPapers = { enabled: false, deadline: "", tracks: "", wordLimit: 300 };
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 /** Extra sections (e.g. paper settings) register a saver; "Save event" runs it. It returns an error message or null. */
 type ExtraSaver = () => Promise<string | null>;
 const ExtraSaveCtx = createContext<React.MutableRefObject<Set<ExtraSaver>> | null>(null);
+/** Paper themes / last date read from a brochure or web page; the paper settings card picks them up. */
+type PaperIntake = NonNullable<FlyerEvent["papers"]>;
+const PaperIntakeCtx = createContext<PaperIntake | null>(null);
+export const usePaperIntake = () => useContext(PaperIntakeCtx);
 export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(ExtraSaveCtx); useEffect(() => { if (!ref) return; ref.current.add(fn); return () => { ref.current.delete(fn); }; }); }
 
-export function EventEditor({ eventId, embedded = false, extraSection, afterPartners }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode; afterPartners?: React.ReactNode } = {}) {
+export function EventEditor({ eventId, embedded = false, extraSection, afterPartners }: { eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode | ((eventId: string) => React.ReactNode); afterPartners?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
-  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
+  const copyPapers = useServerFn(getPaperSettingsForCopy);
+  const [planning, setPlanning] = useState(false);
+  const [startComplete, setStartComplete] = useState(false);
+  const pageRef = useRef<HTMLElement>(null);
+  const continueToSettings = () => { setStartComplete(true); };
+  useEffect(() => { pageRef.current?.scrollIntoView({ block: "start" }); }, [startComplete]);
+  const [form, setForm] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [flyerNotes, setFlyerNotes] = useState(""); const [paperIntake, setPaperIntake] = useState<PaperIntake | null>(null); const [papers, setPapers] = useState(noPapers); const savePapers = useServerFn(savePaperSettings); const [coverPreview, setCoverPreview] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null); const [activeOrg] = useActiveOrgId(); const [refetched, setRefetched] = useState(false);
   useEffect(() => {
     if (!data || form) return;
     const wanted = hubSearch.eventId;
     if (wanted === "new") { const org = data.organizations.find((o) => o.id === activeOrg) ?? data.organizations[0]; if (org) setForm(blank(org.id)); return; }
     if (wanted) { const e = data.events.find((x) => x.id === wanted); if (e) pick(e.id); else if (!refetched) { setRefetched(true); void qc.invalidateQueries({ queryKey: ["event-editor"] }); } return; }
-    const e = data.events.find((x) => x.organization_id === activeOrg) ?? data.events[0];
-    e ? pick(e.id) : data.organizations[0] && setForm(blank(data.organizations[0].id));
+    const org = data.organizations.find((o) => o.id === activeOrg) ?? data.organizations[0];
+    if (org) setForm(blank(org.id));
   }, [data, activeOrg]);
 
-  function pick(id: string) {
-    const e = data?.events.find((x) => x.id === id); if (!e) return; setMsg("");
+  async function pick(id: string, copy = false) {
+    const e = data?.events.find((x) => x.id === id); if (!e) return;
+    if (copy && e.organization_id !== form?.organizationId) throw new Error("Choose an event from this organization.");
+    const copiedPapers = copy ? await copyPapers({ data: { eventId: id } }) : null;
+    setMsg("");
     const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string; allow_papers?: boolean; has_awards?: boolean; committee?: unknown[]; early_fee_inr?: number | null };
-    setForm({ allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until), earlyFeeInr: c.early_fee_inr ?? null, committee: normalizeCommittee(c.committee) });
+    const loaded: Form = { allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until), earlyFeeInr: c.early_fee_inr ?? null, committee: normalizeCommittee(c.committee) };
+    if (copy) {
+      const draft = freshCopy(loaded);
+      draft.slug = `${slugify(draft.title).slice(0, 70)}-${crypto.randomUUID().slice(0, 6)}`;
+      setForm(draft); setPapers(copiedPapers ?? noPapers); setPaperIntake(null); setFlyerNotes("");
+    } else setForm(loaded);
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => f && { ...f, [k]: v });
 
@@ -70,10 +94,14 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   async function submit(ev: React.FormEvent) {
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
+      if (!form.id && papers.enabled && !papers.deadline) { setMsg("Please choose the last date for abstracts (paper submission)."); return; }
       for (const fn of [...extraSave.current]) { const err = await fn(); if (err) { setMsg(err); return; } }
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
-      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), committee: form.committee.filter((g) => g.group.trim() || g.names.trim()), earlyFeeInr: form.earlyBirdOn && form.feeTiers.length === 0 ? form.earlyFeeInr : null, earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
-      if (r.ok) { const isNew = !form.id; setMsg(r.feesUpdated ? `Saved. ${r.feesUpdated} unpaid attendee${r.feesUpdated === 1 ? "" : "s"} will now pay the new fee.` : "Saved."); void qc.invalidateQueries({ queryKey: ["roster"] }); void qc.invalidateQueries({ queryKey: ["event-report"] }); set("id", r.id); void qc.invalidateQueries({ queryKey: ["org-overview"] }); void qc.invalidateQueries({ queryKey: ["staff-events"] }); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["event-editor"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
+      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()).map((s) => ({ name: s.name, role: s.role, photo: s.photo ?? null })), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), committee: form.committee.filter((g) => g.group.trim() || g.names.trim()), earlyFeeInr: form.earlyBirdOn && form.feeTiers.length === 0 ? form.earlyFeeInr : null, earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
+      if (r.ok) { const isNew = !form.id;
+        if (isNew && papers.enabled) { try { await savePapers({ data: { eventId: r.id, enabled: true, deadline: new Date(`${papers.deadline}T23:59:59+05:30`).toISOString(), tracks: papers.tracks.split("\n").map((t) => t.trim().slice(0, 120)).filter(Boolean).slice(0, 30), wordLimit: Math.min(1000, Math.max(100, papers.wordLimit)), allowAiUpload: false } }); } catch { toast.error("The event is saved, but paper settings were not. Please set them again in Settings."); } }
+        if (isNew) setPapers(noPapers);
+        setPaperIntake(null); setMsg(r.feesUpdated ? `Saved. ${r.feesUpdated} unpaid attendee${r.feesUpdated === 1 ? "" : "s"} will now pay the new fee.` : "Saved."); void qc.invalidateQueries({ queryKey: ["roster"] }); void qc.invalidateQueries({ queryKey: ["event-report"] }); set("id", r.id); void qc.invalidateQueries({ queryKey: ["org-overview"] }); void qc.invalidateQueries({ queryKey: ["staff-events"] }); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["event-editor"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
   }
 
@@ -99,24 +127,33 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
     return lines.join("\n");
   }
 
-  function applyFlyer(x: FlyerEvent) {
+  function applyFlyer(x: FlyerEvent, pictures: Record<string, string> = {}) {
+    if (Object.keys(pictures).length) setCoverPreview((m) => ({ ...m, ...pictures }));
     if (x.highlights) setFlyerNotes(x.highlights);
-    setTimeout(() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true)), 50);
+    if (x.papers) { const xp = x.papers; setPaperIntake(xp); setPapers((p) => ({ enabled: true, deadline: p.deadline || xp.deadline, tracks: p.tracks.trim() ? p.tracks : xp.tracks.join("\n"), wordLimit: p.enabled ? p.wordLimit : xp.wordLimit ?? p.wordLimit })); }
+    // Only empty fields are filled; anything the organizer already typed stays.
     setForm((f) => {
       if (!f) return f;
       const pickStr = (cur: string, v: string) => (cur.trim() ? cur : v);
       const title = pickStr(f.title, x.title);
+      const fillFees = !f.isPaid && f.feeTiers.length === 0 && x.feeTiers.length > 0;
+      const one = x.feeTiers.length === 1 ? x.feeTiers[0] : undefined;
+      const early = fillFees && !!x.earlyBirdUntil && x.feeTiers.some((t) => t.earlyFee !== null);
       return {
         ...f, title, slug: f.id || f.slug ? f.slug : slugify(title),
         eventType: x.eventType ?? f.eventType,
         startDate: pickStr(f.startDate, x.startDate), endDate: pickStr(f.endDate, x.endDate),
         venueName: pickStr(f.venueName, x.venueName), rules: pickStr(f.rules, x.rules),
+        descriptions: x.description && langs.includes("en") && !f.descriptions["en"]?.trim() ? { ...f.descriptions, en: x.description } : f.descriptions,
         speakers: f.speakers.some((s) => s.name.trim()) ? f.speakers : x.speakers,
         schedule: f.schedule.some((s) => s.title.trim()) ? f.schedule : x.schedule,
+        committee: f.committee.some((g) => g.names.trim()) ? f.committee : x.committee.length ? x.committee : f.committee,
+        partners: f.partners.some((p) => p.name.trim()) ? f.partners : x.partners.length ? x.partners : f.partners,
+        allowPapers: f.allowPapers || !!x.papers, hasAwards: f.hasAwards || x.hasAwards,
+        ...(fillFees ? { isPaid: true, feeInr: one ? one.fee : f.feeInr, feeTiers: one ? [] : x.feeTiers, earlyBirdOn: early, earlyBirdUntil: early ? x.earlyBirdUntil : "", earlyFeeInr: one && early ? one.earlyFee : null } : {}),
       };
     });
   }
-
 
   const currentOrg = data?.organizations.find((o) => o.id === form?.organizationId);
   const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi", "ar"];
@@ -125,14 +162,17 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
-  return <main className={embedded ? "" : "mx-auto max-w-5xl p-4 pb-24 md:p-8"}>
-    {!embedded && <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-semibold">Events</h1>
-      <Select value={form?.id ?? "new"} onValueChange={(v) => v === "new" ? setForm(blank(data.organizations[0]!.id)) : pick(v)}><SelectTrigger className="h-11 w-72 bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">+ New event</SelectItem>{data.events.map((e) => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select>
+  return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
+    {!embedded && <h1 className="font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>}
+    {form && !form.id && <div hidden={startComplete} className="mt-5">
+        <EventStart key={form.organizationId} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
+        applyFlyer(event);
+        setForm((f) => f && { ...f, descriptions: { ...descriptions, ...Object.fromEntries(Object.entries(f.descriptions).filter(([, v]) => v.trim())) } });
+      }} />
     </div>}
-    {form && <ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={embedded ? "space-y-4" : "mt-6 space-y-4"}>
-      {!form.id ? <FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /> : <Fold title="Auto-fill from flyer (AI)" badge="Optional"><FlyerScanner organizationId={form.organizationId} onExtract={applyFlyer} /></Fold>}
-      <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
-      <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || undefined} defaultOpen={!form.id}><div className="grid gap-4 sm:grid-cols-2">
+    {form && (form.id || startComplete) && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={submit} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={`${embedded ? "space-y-4" : "mt-6 space-y-4"} ${!form.id ? "event-settings-enter" : ""}`}>
+      <div className="flex flex-wrap items-center justify-end gap-1">{!form.id && <Button type="button" variant="ghost" size="sm" className="mr-auto" disabled={planning || busy} onClick={() => setStartComplete(false)}><ArrowLeft />Back</Button>}<Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
+      <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || (form.title ? "Filled" : "Empty")}><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>
         <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>
         <Field label="Organization"><Select value={form.organizationId} onValueChange={(v) => set("organizationId", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.organizations.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select></Field>
@@ -157,7 +197,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           <Button type="button" size="icon" variant="ghost" aria-label="Remove group" onClick={() => set("committee", form.committee.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
         {form.committee.length < 15 && <Button type="button" size="sm" variant="outline" onClick={() => set("committee", [...form.committee, { group: "", names: "" }])}><Plus />Add group</Button>}
       </div></Fold>
-      <ListEditor title="Speakers" items={form.speakers} keys={["name", "role"]} labels={["Name", "Role"]} unit="speakers" onChange={(v) => set("speakers", v as Speaker[])} />
+      <SpeakersEditor organizationId={form.organizationId} items={form.speakers} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("speakers", v)} />
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
       {afterPartners}
       <ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
@@ -184,7 +224,20 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
         </div>
       </Fold>
-      {extraSection}
+      {!form.id && <Fold title="Paper submission" badge={papers.enabled ? (papers.deadline ? `Till ${new Date(`${papers.deadline}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "On") : "Off"}>
+        <p className="text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event.</p>
+        <div className="mt-4 space-y-3">
+          <Toggle label="Accept abstracts for this event" checked={papers.enabled} onChange={(v) => setPapers((p) => ({ ...p, enabled: v }))} />
+          {papers.enabled && <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Last date *"><Input type="date" value={papers.deadline} onChange={(e) => setPapers((p) => ({ ...p, deadline: e.target.value }))} />{!papers.deadline && <span role="alert" className="block text-xs font-medium text-destructive">Please choose the last date for abstracts.</span>}</Field>
+              <Field label="Word limit"><Input type="number" min={100} max={1000} value={papers.wordLimit} onChange={(e) => setPapers((p) => ({ ...p, wordLimit: Number(e.target.value) || 300 }))} /></Field>
+            </div>
+            <Field label="Themes (one per line, optional)"><Textarea rows={4} value={papers.tracks} onChange={(e) => setPapers((p) => ({ ...p, tracks: e.target.value }))} placeholder={"Physics\nEnvironment\nInformation Technology"} /></Field>
+          </>}
+        </div>
+      </Fold>}
+      {form.id ? (typeof extraSection === "function" ? extraSection(form.id) : extraSection) : null}
       <Fold title="Event status & controls" badge={form.isCompleted ? "Completed" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
         <div className="grid gap-3 sm:grid-cols-2">
           <StatusToggle label="Visible to public" on={form.isPublished} onText="Anyone can see the event page" offText="Draft — only your team can see it" onChange={(v) => set("isPublished", v)} />
@@ -207,11 +260,11 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
         <div className="flex items-center gap-2">
           {form.id && form.isPublished && <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
           {form.id && !embedded && <Button asChild variant="outline" size="sm"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Certificate</Link></Button>}
-          <Button type="submit" disabled={busy} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
+          <Button type="submit" disabled={busy || planning} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
         </div>
         {msg && <p className={`mt-1 px-1 text-sm ${msg.startsWith("Saved") ? "text-primary" : "text-destructive"}`}>{msg}</p>}
       </div>
-    </form></ExtraSaveCtx.Provider>}
+    </form></ExtraSaveCtx.Provider></PaperIntakeCtx.Provider>}
   </main>;
 }
 
@@ -247,6 +300,36 @@ function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | unde
     {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
       {!useDefault && <LangPickers value={pick} onChange={setPick} />}
       <div className="flex gap-2"><Button type="button" size="sm" disabled={busy || (!useDefault && !pick.length)} onClick={() => void save()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save languages</Button><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div></div>}</div>;
+}
+
+function SpeakersEditor({ organizationId, items, urls, onUrl, onChange }: { organizationId: string; items: Speaker[]; urls: Record<string, string>; onUrl: (ref: string, url: string) => void; onChange: (v: Speaker[]) => void }) {
+  const upload = useServerFn(uploadPartnerLogo); const [busy, setBusy] = useState<number | null>(null); const [msg, setMsg] = useState("");
+  const update = (i: number, p: Partial<Speaker>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const n = items.filter((x) => x.name.trim() || x.role.trim()).length;
+  async function onFile(i: number, f: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) return setMsg("Use a PNG, JPG or WebP photo.");
+    if (f.size > 2 * 1024 * 1024) return setMsg("Photos must be under 2 MB.");
+    setBusy(i); setMsg("");
+    try {
+      const base64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = rej; r.readAsDataURL(f); });
+      const r = await upload({ data: { organizationId, kind: "speaker", contentType: f.type as "image/png", base64 } });
+      if (!r.ok) return setMsg(r.message);
+      onUrl(r.ref, r.url); update(i, { photo: r.ref });
+    } catch { setMsg("The photo could not be uploaded."); } finally { setBusy(null); }
+  }
+  return <Fold title="Speakers" badge={n ? `${n} speakers` : "None"}>
+    <div className="flex items-center"><p className="mr-auto text-xs text-muted-foreground">Tap the circle to add a photo.</p>
+      <Button type="button" variant="outline" size="sm" disabled={items.length >= 50} onClick={() => onChange([...items, { name: "", role: "", photo: null }])}><Plus />Add</Button></div>
+    <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet — this section stays hidden on the event page.</p>}
+      {items.map((sp, i) => { const url = sp.photo ? urls[sp.photo] : undefined; return <div key={i} className="flex items-center gap-2">
+        <label className="grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border border-dashed bg-background" title="Add photo">
+          {busy === i ? <LoaderCircle className="size-4 animate-spin" /> : url ? <img src={url} alt={`${sp.name} photo`} className="size-full object-cover" /> : <ImagePlus className="size-4 text-muted-foreground" />}
+          <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Photo of ${sp.name || "speaker"}`} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(i, f); e.target.value = ""; }} /></label>
+        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><Input placeholder="Name" value={sp.name} onChange={(e) => update(i, { name: e.target.value })} /><Input placeholder="Role" value={sp.role} onChange={(e) => update(i, { role: e.target.value })} /></div>
+        <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 /></Button>
+      </div>; })}</div>
+    {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
+  </Fold>;
 }
 
 const PARTNER_ROLES = ["Co-host", "Sponsor", "Knowledge partner", "Supported by"];

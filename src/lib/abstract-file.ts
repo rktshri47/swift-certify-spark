@@ -9,7 +9,8 @@ export function fileToBase64(f: File): Promise<string> {
 
 export type FileRead = { ok: true; fields: ParsedAbstract; note: string } | { ok: false; message: string };
 
-export async function readAbstractFile(file: File, eventId: string, allowAi: boolean): Promise<FileRead> {
+/** freeFirst (organizer's desk): a Word file the free reader understands is never sent to AI, so it costs nothing. */
+export async function readAbstractFile(file: File, eventId: string, allowAi: boolean, freeFirst = false): Promise<FileRead> {
   if (file.size > 6_000_000) return { ok: false, message: "This file is too large (max 6 MB)." };
   const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
   let note = "Filled from the file. Please check everything below before sending.";
@@ -24,12 +25,12 @@ export async function readAbstractFile(file: File, eventId: string, allowAi: boo
     const n = (await import("@/lib/docx-text").then((m) => m.readDocx(buf))) ?? normalizeText((await (await import("mammoth")).extractRawText({ arrayBuffer: buf })).value);
     if (n.converted) note = "The old Hindi font was changed to standard Hindi. " + note;
     local = parseAbstractText(n.text);
-    if (!allowAi) return { ok: true, fields: local, note };
+    if (!allowAi || (freeFirst && isConfident(local))) return { ok: true, fields: local, note };
     payload.text = n.text;
   }
   // AI first (keeps the original language, never translates); free reader only as backup.
   const r = await extractAbstractFromFile({ data: payload }).catch(() => ({ ok: false as const, message: "AI is busy right now." }));
   if (r.ok) return { ok: true, fields: r.fields, note };
-  if (local && isConfident(local)) return { ok: true, fields: local, note };
+  if (local && (isConfident(local) || freeFirst)) return { ok: true, fields: local, note };
   return { ok: false, message: r.message };
 }

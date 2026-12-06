@@ -18,6 +18,7 @@ import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDial
 import { PLATFORM_SCOPE, setActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { AccountPhoto } from "@/components/AccountPhoto";
+import { accountCounts } from "@/lib/account-counts";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -38,6 +39,8 @@ function Dashboard() {
   const fetchAccount = useServerFn(getMyAccount);
   const open = useServerFn(openMyCertificate);
   const q = useQuery({ queryKey: ["my-account"], queryFn: () => fetchAccount() });
+  const fetchWorkspaces = useServerFn(getMyHostedWorkspaces);
+  const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces(), enabled: (q.data?.roles.length ?? 0) > 0 });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
   const [cert, setCert] = useState<{ c: IssuedCertificate; t: CertificateTemplate | null } | null>(null);
@@ -53,29 +56,30 @@ function Dashboard() {
   const regs = data?.registrations ?? [];
   const upcoming = regs.filter((r) => !r.isCompleted);
   const past = regs.filter((r) => r.isCompleted);
+  const counts = accountCounts(regs, hostedQuery.data ?? []);
   const isStaff = (data?.roles.length ?? 0) > 0;
   const isPlatformAdmin = data?.roles.some((r) => r.role === "platform_admin") ?? false;
   const ownsWorkspace = data?.roles.some((r) => r.role === "org_admin" || r.role === "platform_admin") ?? false;
   const [startWs, setStartWs] = useState(false);
 
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="mx-auto max-w-4xl px-4 py-8 md:py-12">
-    <section className="rounded-md border bg-card p-5 sm:p-7">
-      <p className="text-sm font-semibold uppercase text-primary">My CerGeMA</p>
-      <h1 className="mt-1 break-all font-display text-2xl font-semibold sm:text-3xl">{data?.email ?? "Your account"}</h1>
-      <div className="mt-4"><AccountPhoto /></div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {isStaff ? [...new Set(data!.roles.map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><ShieldCheck className="size-3.5" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
-          : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
+  return <div className="min-h-screen pb-24"><PublicHeader /><main className="mx-auto max-w-4xl px-4 py-5 md:py-8">
+    <section aria-label="Account profile" className="border-b pb-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+        <AccountPhoto />
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold">My account</h1>
+          <p className="mt-0.5 break-all text-sm text-muted-foreground">{data?.email ?? "Your account"}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {isStaff ? [...new Set((data?.roles ?? []).map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"><ShieldCheck className="size-3.5 shrink-0" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
+              : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
+          </div>
+        </div>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-        {[{ l: "Upcoming", v: upcoming.length }, { l: "Attended", v: regs.filter((r) => r.checkedIn).length }, { l: "Certificates", v: regs.filter((r) => r.issued).length }].map((s) => <div key={s.l} className="rounded-md border p-3"><p className="text-2xl font-semibold">{s.v}</p><p className="text-xs text-muted-foreground">{s.l}</p></div>)}
-      </div>
-      {isPlatformAdmin && <div className="mt-5 flex flex-wrap gap-2"><Button asChild><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />Go to SuperAdmin console</Link></Button></div>}
-      {isPlatformAdmin && <p className="mt-3 text-xs text-muted-foreground">Platform totals, organizations, prices and wallets are in the SuperAdmin console.</p>}
+      {isPlatformAdmin && <div className="mt-3"><Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(PLATFORM_SCOPE)}><Building2 />SuperAdmin</Link></Button></div>}
     </section>
 
     {data && !ownsWorkspace && !cert && <HostCard onStart={() => setStartWs(true)} />}
-    {data && !cert && <JumpChips hosted={isStaff} upcoming={upcoming.length} certs={past.length} />}
+    {data && !cert && <JumpChips hosted={isStaff} hostedCount={hostedQuery.data ? counts.hosted : null} upcoming={counts.upcoming} certs={counts.certificates} />}
     {data && isStaff && !cert && <HostedEvents onNewOrg={ownsWorkspace ? () => setStartWs(true) : undefined} />}
 
     {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
@@ -87,7 +91,7 @@ function Dashboard() {
       <Link to="/verify/$certificateId" params={{ certificateId: cert.c.certificateId }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">Public verification page <ArrowRight className="size-4" /></Link>
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
-      <Section id="upcoming" tone="upcoming" title="My participation — upcoming" hint="Events you are attending — show your entry pass at the gate." empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
+      <Section id="upcoming" tone="upcoming" title="Upcoming" hint="" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         {r.paper ? <>
@@ -98,7 +102,7 @@ function Dashboard() {
         <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
         <CancelRegistration reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
-      <Section id="certificates" tone="certs" title="My certificates" hint="Certificates from events you attended — open, download or verify." empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
+      <Section id="certificates" tone="certs" title="My certificates" hint="" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
         ? <span className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"><Clock3 className="size-3" />Fee pending{r.feePending ? `: ₹${r.feePending}` : ""} — contact the organizer</span>
         : r.checkedIn
         ? <>{r.correctionUntil && <Button size="sm" variant="outline" onClick={() => setFix(r)}><Pencil />Fix name ({hoursLeft(r.correctionUntil)}h left)</Button>}
@@ -149,13 +153,13 @@ function SectionHead({ tone, title, hint, count }: { tone: Tone; title: string; 
   return <div className="flex items-center gap-3">
     <span className={`grid size-10 shrink-0 place-items-center rounded-md ${t.badge}`}><t.Icon className="size-5" /></span>
     <div className="min-w-0"><h2 className="font-display text-xl font-semibold">{title}{count != null && <span className="ml-2 text-base font-normal text-muted-foreground">({count})</span>}</h2>
-      <p className="text-xs text-muted-foreground">{hint}</p></div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
   </div>;
 }
 
-function Section({ id, tone, title, hint, empty, items, render }: { id: string; tone: Tone; title: string; hint: string; empty: string; items: MyRegistration[]; render: (r: MyRegistration) => React.ReactNode }) {
-  return <section id={id} className={`mt-8 scroll-mt-20 rounded-lg border-2 p-4 sm:p-5 ${TONE[tone].wrap}`}>
-    <SectionHead tone={tone} title={title} hint={hint} count={items.length} />
+function Section({ id, tone, title, hint, empty, items, count, render }: { id: string; tone: Tone; title: string; hint: string; empty: string; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode }) {
+  return <section id={id} className="mt-6 scroll-mt-20 border-t pt-4">
+    <SectionHead tone={tone} title={title} hint={hint} count={count ?? items.length} />
     {items.length === 0 ? <p className="mt-3 rounded-md border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
       <ul className="mt-4 divide-y rounded-md border bg-card">{items.map((r) => <li key={r.participantId} className="flex flex-wrap items-center gap-3 p-4">
         <div className="mr-auto min-w-0"><p className="font-semibold">{r.eventTitle}</p>
@@ -165,14 +169,14 @@ function Section({ id, tone, title, hint, empty, items, render }: { id: string; 
   </section>;
 }
 
-function JumpChips({ hosted, upcoming, certs }: { hosted: boolean; upcoming: number; certs: number }) {
+function JumpChips({ hosted, hostedCount, upcoming, certs }: { hosted: boolean; hostedCount: number | null; upcoming: number; certs: number }) {
   const chips: { id: string; tone: Tone; label: string }[] = [
-    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: "Events I host" }] : []),
+    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: `My events (${hostedCount ?? "…"})` }] : []),
     { id: "upcoming", tone: "upcoming", label: `Upcoming (${upcoming})` },
     { id: "certificates", tone: "certs", label: `Certificates (${certs})` },
   ];
-  return <nav aria-label="Jump to section" className="mt-6 flex flex-wrap gap-2">{chips.map((c) => { const t = TONE[c.tone];
-    return <a key={c.id} href={`#${c.id}`} className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-medium ${t.wrap}`}><t.Icon className="size-4" />{c.label}</a>; })}</nav>;
+  return <nav aria-label="Jump to section" className={`mt-4 grid gap-1 border-b pb-3 ${hosted ? "grid-cols-3" : "grid-cols-2"}`}>{chips.map((c) => {
+    return <Button key={c.id} asChild variant="ghost" size="sm" className="min-w-0 px-1 text-xs sm:text-sm"><a href={`#${c.id}`}>{c.label}</a></Button>; })}</nav>;
 }
 
 function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void }) {
@@ -196,8 +200,8 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
   const fetchWs = useServerFn(getMyHostedWorkspaces);
   const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
   const [upgrade, setUpgrade] = useState<{ id: string; name: string; tier: string } | null>(null);
-  if (!q.data?.length) return null;
-  return <section id="hosted" className={`mt-8 scroll-mt-20 rounded-lg border-2 p-4 sm:p-5 ${TONE.host.wrap}`}><div className="flex flex-wrap items-start gap-2"><div className="mr-auto"><SectionHead tone="host" title="Events I host" hint="Events run by your organization — open one to manage it." /></div>
+  if (!q.data?.length) return <section id="hosted" className="mt-6 scroll-mt-20 border-t pt-4"><SectionHead tone="host" title="My events" hint="" count={0} /><p className="mt-3 text-sm text-muted-foreground">{q.isLoading ? "Loading your events…" : q.isError ? "Your events could not be loaded." : "No hosted events yet."}</p></section>;
+  return <section id="hosted" className="mt-6 scroll-mt-20 border-t pt-4"><div className="flex flex-wrap items-start gap-2"><div className="mr-auto"><SectionHead tone="host" title="My events" hint="" count={accountCounts([], q.data).hosted} /></div>
       {onNewOrg && <Button size="sm" variant="outline" onClick={onNewOrg}><Plus />New organization</Button>}</div>
     {upgrade && <UpgradeDialog org={upgrade} onClose={() => setUpgrade(null)} />}
     {q.data.map((w) => <div key={w.id} className="mt-4 overflow-hidden rounded-md border-2 border-chart-3/40 bg-card">
