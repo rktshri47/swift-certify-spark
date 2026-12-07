@@ -36,3 +36,14 @@ describe("only saved signatures sign a certificate", () => {
     expect(r.signatures).toBe(own);
   });
 });
+
+import { layoutSchema, signatureScale } from "./certificate-template";
+
+describe("signature size", () => {
+  it("an older design without a size prints at normal size", () => { expect(signatureScale({})).toBe(1); });
+  it("stays between 60% and 150%", () => { expect(signatureScale({ scale: 0.2 })).toBe(0.6); expect(signatureScale({ scale: 3 })).toBe(1.5); expect(signatureScale({ scale: 1.2 })).toBe(1.2); });
+  it("the chosen size is kept when the design is saved", () => {
+    const sig = { name: "Amar Singh", title: "President", imageUrl: null, x: 0.5, y: 0.82, scale: 1.3 };
+    expect(layoutSchema.shape.signatures.parse([sig])[0]?.scale).toBe(1.3);
+  });
+});

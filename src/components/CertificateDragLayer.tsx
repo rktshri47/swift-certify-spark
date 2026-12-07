@@ -53,7 +53,7 @@ export function CertificateDragLayer({ items, selected, movable, onSelect, onMov
       const top = it.anchor === "baseline" ? y - it.h * 0.8 : y - it.h / 2;
       const on = selected === it.key;
       return <div key={it.key} role="button" aria-label={`${movable ? "Move" : "Edit"} ${it.label}`}
-        className={`absolute rounded-sm border-2 border-dashed transition-colors ${movable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${on ? "border-primary bg-primary/10" : "border-transparent hover:border-primary/60"}`}
+        className={`absolute rounded-sm border-2 transition-colors ${movable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${on ? "border-primary bg-primary/5 shadow-sm" : "border-dashed border-transparent hover:border-primary/60"}`}
         style={{ left: `${(x - it.w / 2) * 100}%`, top: `${top * 100}%`, width: `${it.w * 100}%`, height: `${it.h * 100}%` }}
         onClick={(e) => { e.stopPropagation(); onSelect(it.key); }}
         onPointerDown={(e) => { if (!movable) return; e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); const p = rel(e); press.current = { key: it.key, cx: e.clientX, cy: e.clientY, dx: p.x - it.x, dy: p.y - it.y }; }}
@@ -64,6 +64,7 @@ export function CertificateDragLayer({ items, selected, movable, onSelect, onMov
         }}
         onPointerUp={() => { if (live) onMove(it.key, live.x, live.y); press.current = null; setDrag(null); }}
         onPointerCancel={() => { press.current = null; setDrag(null); }}>
+        {on && ["-left-1 -top-1", "-right-1 -top-1", "-bottom-1 -left-1", "-bottom-1 -right-1"].map((c) => <span key={c} className={`pointer-events-none absolute size-2 rounded-full border border-primary bg-background ${c}`} />)}
         {(on || live) && <span className="absolute -top-6 left-0 flex items-center gap-1 whitespace-nowrap rounded-sm bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground">{movable && <Move className="size-3" />}{it.label}</span>}
       </div>;
     })}

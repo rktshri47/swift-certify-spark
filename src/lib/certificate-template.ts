@@ -22,7 +22,14 @@ export const signatureSchema = z.object({
   name: z.string().trim().max(80),
   title: z.string().trim().max(120),
   imageUrl: z.string().max(500).nullable(),
+  scale: z.number().min(0.6).max(1.5).optional(), // absent on older designs = normal size
 });
+
+/** How big one signature (picture, line, name and designation together) prints; older designs have no value and stay at normal size. */
+export function signatureScale(sig: { scale?: number | undefined }): number {
+  const v = sig.scale;
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(1.5, Math.max(0.6, v)) : 1;
+}
 
 export const logoSchema = z.object({
   ...point,
