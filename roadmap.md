@@ -70,3 +70,4 @@
 
 - [x] People single-menu actions verified with permission: 23 roster action/fee tests passed; signed-in 320/411/768/1280px checks show no horizontal overflow, all individual actions inside one menu, Edit opens/closes, and Check in confirmation cancels. No records saved, messages sent, or attendance changed.
 - [x] Print dialog: "Print background" and "Print signatures" switches for pre-printed paper / pen signatures; downloads stay complete. Not yet checked on screen or by tests (awaiting permission).
+- [x] Certificate design on one page: six collapsible parts (Basics, Text, Logos, Signatures, Background with "Design with AI", Special), certificate below with tap-to-edit bar, Sample PDF, Save and Lock. Not yet checked on screen (awaiting permission).
