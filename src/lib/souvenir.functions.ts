@@ -1,3 +1,4 @@
+import { AI_UNAVAILABLE } from "./ai-service";
 import { createServerFn } from "@tanstack/react-start";
 import { normalizeCommittee } from "@/lib/committee";
 import { z } from "zod";
@@ -104,15 +105,16 @@ export const polishMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { ok: false as const, message: "AI Polish is not available right now." };
+    if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Souvenir message polish", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
     const prompt = `Rewrite this message for the printed souvenir of "${event.title}" in formal, warm, respectful academic language. Keep the same language as the original (Hindi stays Hindi, English stays English). Keep all facts; do not add new claims. 120–250 words. Return only the message text, no title or signature.\nSender: ${data.name} ${data.designation}\n\nMESSAGE:\n${data.text}`;
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await (await import("./ai-service.server")).observedAiFetch("Souvenir message polish", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: [{ role: "user", content: prompt }] }),
     });
-    if (!res.ok) { console.error("polishMessage", res.status, await res.text().catch(() => "")); return { ok: false as const, message: res.status === 429 ? "Too many requests. Please wait a minute." : "AI Polish could not finish. Please try again." }; }
+    if (!res.ok) { console.error("polishMessage", res.status); return { ok: false as const, message: AI_UNAVAILABLE }; }
     const json = await res.json().catch(() => null) as any;
     const text = String(json?.choices?.[0]?.message?.content ?? "").trim();
+    if (text) await (await import("./ai-service.server")).recordAiService("Souvenir message polish", "available");
     return text ? { ok: true as const, text } : { ok: false as const, message: "AI Polish could not finish. Please try again." };
   });
 
@@ -128,16 +130,16 @@ export const draftMessage = createServerFn({ method: "POST" })
     const hindi = /[\u0900-\u097F]/.test(`${data.name} ${data.designation} ${data.notes}`);
     const { dateRange } = await import("./souvenir-rules");
     const prompt = `Write the message that ${data.name || "a dignitary"}${data.designation ? `, ${data.designation},` : ""} would contribute to the printed souvenir of an event. Write in ${hindi ? "Hindi (Devanagari script)" : "English"}, in the first person, formal, warm and dignified; 150-200 words in 2-3 paragraphs. Use only the facts below. Never invent numbers, names, awards, history or achievements. No heading, no salutation line, no signature, no placeholders.\n\nEvent: ${event.title}\nOrganised by: ${(ev?.organizations as any)?.name ?? ""}\nDates: ${dateRange(ev?.start_date, ev?.end_date)}\nVenue: ${ev?.venue_name ?? ""}\nKind of event: ${ev?.event_type ?? ""}\nAbout the event: ${about}\n${data.notes ? `Points the writer wants to make: ${data.notes}\n` : ""}`;
-    const { streamResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { streamResponse } = await import("@lovable.dev/ai-gateway");
     try {
       const stream = await streamResponse({ model: "openai/gpt-6-astra", reasoning: { effort: "low" }, input: prompt });
       let out = ""; let completed = false;
       for await (const e of stream) { if (e.type === "response.output_text.delta") out += e.delta; if (e.type === "response.completed") completed = true; }
       const text = out.trim().slice(0, 6000);
+      if (completed && text) await (await import("./ai-service.server")).recordAiService("Souvenir message draft", "available");
       return completed && text ? { ok: true as const, text } : { ok: false as const, message: "The draft was incomplete. Please try again." };
     } catch (error) {
-      if (error instanceof GatewayError) console.error("draftMessage failed", error.code, error.ids); else console.error("draftMessage failed");
-      return { ok: false as const, message: "The draft could not be written. Please try again." };
+      return (await import("./ai-service.server")).aiServiceFailure("Souvenir message draft", error);
     }
   });
 
@@ -160,7 +162,7 @@ export const designSouvenirCover = createServerFn({ method: "POST" })
     const about = String(desc?.["en"] ?? Object.values(desc ?? {}).find((v) => typeof v === "string") ?? "").slice(0, 600);
     const style = COVER_STYLES.find((x) => x.id === data.style) ?? COVER_STYLES[0];
     const prompt = `Full-bleed portrait background artwork for the printed cover of a souvenir book. Event: "${event.title}" (${ev?.event_type ?? "event"}) by ${(ev?.organizations as any)?.name ?? "an institution"}. ${about ? `About: ${about}. ` : ""}Style: ${style.brief}. ${data.hint ? `The organizer asks for: ${data.hint}. ` : ""}Absolutely no text, letters, numbers, logos, emblems, seals, signatures or watermarks anywhere. No recognisable people or faces. Put the richest detail along the edges and the lower third and keep the upper and middle area calmer, because a title panel is printed there. Dignified, print quality.`;
-    const { generateImage, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { generateImage } = await import("@lovable.dev/ai-gateway");
     let bytes: Buffer | null = null;
     try {
       const res = await generateImage({ model: "openai/gpt-image-2.5-sunburst", prompt, size: "1024x1456", quality: "medium", output_format: "jpeg" });
@@ -168,9 +170,10 @@ export const designSouvenirCover = createServerFn({ method: "POST" })
       if (img?.b64_json) bytes = Buffer.from(img.b64_json, "base64");
       else if (img?.url) bytes = Buffer.from(await (await fetch(img.url)).arrayBuffer());
     } catch (error) {
-      if (error instanceof GatewayError) console.error("designSouvenirCover failed", error.code, error.ids); else console.error("designSouvenirCover failed");
+      return (await import("./ai-service.server")).aiServiceFailure("Souvenir cover", error);
     }
     if (!bytes?.length) return { ok: false as const, message: "The cover could not be designed. Nothing was charged; please try again." };
+    await (await import("./ai-service.server")).recordAiService("Souvenir cover", "available");
     const path = `papers/${data.eventId}/souvenir-cover-${crypto.randomUUID()}.jpg`;
     const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg" });
     if (up.error) return { ok: false as const, message: "The cover could not be saved. Nothing was charged; please try again." };

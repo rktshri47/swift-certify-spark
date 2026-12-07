@@ -1,3 +1,4 @@
+import { AI_UNAVAILABLE } from "./ai-service";
 import { normalizeText } from "./legacy-hindi";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
@@ -217,22 +218,23 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     const AI_EXTRACT_COST = await creditPrice(db, "abstract_autofill_credits", 2);
     if (balance < AI_EXTRACT_COST) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { ok: false as const, message: "Auto-fill is not available right now. Please type your details below." };
+    if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Paper auto-fill", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
     const instruction = `Read this research abstract and return ONLY a JSON object with keys: title (string), authors (array of {name, affiliation, email}; first is the main author), abstract (string, the abstract body only, max ${settings.wordLimit} words, no headings), keywords (array of up to 5 strings), figureCaption (string, caption of the first figure/graph if any, else ""). COPY TEXT VERBATIM, character for character: never translate, never transliterate, never rephrase or correct. Documents often mix languages (e.g. Hindi with English words, acronyms like ICT, NEP 2020, names, citations): keep every word in the exact script it was written in — English words stay in Latin letters, Hindi stays in Devanagari. Keep all mathematical equations, formulas, chemical formulas, Greek letters, superscripts/subscripts (use Unicode like x², H₂O), units and special symbols exactly as written; never drop or simplify them. Do not invent anything not in the document.`;
     const content: any[] = [{ type: "text", text: instruction }];
     if (data.pdfBase64) content.push({ type: "file", file: { filename: "abstract.pdf", file_data: `data:application/pdf;base64,${data.pdfBase64}` } });
-    else content.push({ type: "text", text: `DOCUMENT:\n${data.text!.slice(0, 50_000)}` });
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    else content.push({ type: "text", text: `DOCUMENT:\n${(data.text ?? "").slice(0, 50_000)}` });
+    const res = await (await import("./ai-service.server")).observedAiFetch("Paper auto-fill", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: [{ role: "user", content }], response_format: { type: "json_object" } }),
     });
     if (!res.ok) {
-      console.error("abstract extract failed", res.status, await res.text().catch(() => ""));
-      return { ok: false as const, message: res.status === 429 ? "Too many requests. Please wait a minute and try again." : "We could not read this file. Please type your details below." };
+      console.error("abstract extract failed", res.status);
+      return { ok: false as const, message: AI_UNAVAILABLE };
     }
     const json = await res.json().catch(() => null) as any;
     const raw = String(json?.choices?.[0]?.message?.content ?? "").replace(/^```(json)?|```$/g, "").trim();
     let parsed: any; try { parsed = JSON.parse(raw); } catch { return { ok: false as const, message: "We could not read this file. Please type your details below." }; }
+    await (await import("./ai-service.server")).recordAiService("Paper auto-fill", "available");
     if (AI_EXTRACT_COST > 0) await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill" });
     const authors = (Array.isArray(parsed.authors) ? parsed.authors : []).map((a: any) => ({ name: String(a?.name ?? "").slice(0, 120), affiliation: String(a?.affiliation ?? "").slice(0, 200), email: String(a?.email ?? "").slice(0, 160) })).filter((a: any) => a.name);
     const fix = (v: unknown) => normalizeText(String(v ?? "")).text;

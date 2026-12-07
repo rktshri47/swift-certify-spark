@@ -26,6 +26,13 @@ export const getAdminSettings = createServerFn({ method: "GET" }).middleware([re
     enterprise: data.default_enterprise_quota, rate: Number(data.credit_to_inr_rate), packs: data.credit_recharge_packs as z.infer<typeof packSchema>[], languages: resolveLanguages(null, (data as any).default_languages), gatewayFee: Number((data as any).default_gateway_fee_percent ?? 2.36), serviceFee: Number((data as any).default_platform_fee_percent ?? 0), certCredits: Number((data as any).credits_per_certificate ?? 1) };
 });
 
+/** Only platform staff may read infrastructure failures; never included in organizer payloads. */
+export const getPlatformAiStatus = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const s = await requirePlatformAdmin(context);
+  const { readAiService } = await import("./ai-service.server");
+  return { observations: await readAiService(s.supabaseAdmin) };
+});
+
 export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
     pricePayPerEvent: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000), welcomeCredits: z.number().int().min(0).max(1000), souvenirCredits: z.number().int().min(0).max(1000), autofillCredits: z.number().int().min(0).max(1000), coverCredits: z.number().int().min(0).max(1000),

@@ -35,3 +35,4 @@
 - Event setup reads brochures/web pages via extractEventFromFlyer; prompt, clean-up, URL safety and page parsing live in src/lib/event-intake.ts; only empty fields are filled, so AI output never overwrites the organizer. Page pictures are matched by number and copied to private storage after a signature check, never hot-linked.
 - EventEditor holds a new event's paper-call draft; saved events get PaperSettingsSection from the page, since importing PapersPanel there is circular.
 - The public event page lists fees via publicFeeRows (src/lib/event-fees.ts), so shown amounts match what is charged.
+- AI service failures use the shared ai-service rules and null-organization audit records; only platform-authorized server functions read diagnostics, so organizer allocations never expose platform funding or configuration. Service status reflects observed calls, never an inferred master credit balance.

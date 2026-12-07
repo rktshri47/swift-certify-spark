@@ -73,3 +73,6 @@
 - [x] Certificate design on one page: six collapsible parts (Basics, Text, Logos, Signatures, Background with "Design with AI", Special), certificate below with tap-to-edit bar, Sample PDF, Save and Lock. Not yet checked on screen (awaiting permission).
 - [x] Certificate design clean-up: settings-style cards (details + language merged, logos, signatures, background, special), "Move items" switch against accidental touches, signatures only from saved list with add-here, name bold with wrapped designation, AI credits only, AI citation gets full event context. Not yet checked on screen or by tests (awaiting permission).
 - [x] Download button already says "Download PDF"; no "300 DPI" wording left on any button
+
+- [x] Separate organizer AI errors from private platform service alerts; preserve allocated wallets and reject failed/incomplete AI responses before charging. Platform Wallet/Settings show observed status and private funding/access alerts; design failures appear next to the AI button. Automatic build passed; tests/browser checks not run because permission was skipped.
+- [ ] Display live master AI balance (blocked: no supported app-readable balance endpoint available; organizer allocations must not be substituted for it).

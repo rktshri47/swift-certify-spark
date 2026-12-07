@@ -27,7 +27,7 @@ export function AiBackgroundStudio({ eventId, orientation, suggestion, onDone }:
       if (!r.ok) return setMsg(r.message);
       onDone(r.ref, r.url);
       setMsg(`Done. ${r.cost} credits used, ${r.balance} left. Check the preview, then save the design.`);
-    } catch { setMsg("The AI tool could not finish. No credits were taken."); } finally { setBusy(""); }
+    } catch { setMsg("The result could not be confirmed. Check your wallet before trying again."); } finally { setBusy(""); }
   }
 
   return <div className="space-y-4">
