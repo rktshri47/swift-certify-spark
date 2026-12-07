@@ -146,3 +146,14 @@ export function printParts(print?: PrintOptions) {
   const background = print?.background ?? true;
   return { background, wording: background, signatureImages: print?.signatures ?? true };
 }
+
+/**
+ * How wide (as a fraction of the page) one signature's name and designation may be: up to its nearest
+ * neighbour on the same row and the page edge, so signatures never run into each other.
+ */
+export function signatureTextWidth(all: { x: number; y: number }[], i: number): number {
+  const me = all[i]; if (!me) return 0.3;
+  const gaps = all.filter((o, j) => j !== i && Math.abs(o.y - me.y) < 0.1).map((o) => Math.abs(o.x - me.x) - 0.02).filter((g) => g > 0);
+  const edge = 2 * Math.min(me.x, 1 - me.x) - 0.04;
+  return Math.max(0.12, Math.min(0.5, edge, ...gaps));
+}

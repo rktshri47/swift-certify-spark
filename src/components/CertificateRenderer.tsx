@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, ImageDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
-import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, printParts, type CertificateTemplate, type PrintOptions } from "@/lib/certificate-template";
+import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, printParts, type CertificateTemplate, type PrintOptions, signatureTextWidth } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
 import { roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
@@ -95,13 +95,16 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage, participant.roleWith)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
     ;
   if (parts.wording) wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
-  for (const sig of layout.signatures) {
-    const x = sig.x * W, y = sig.y * H;
+  for (const [si, sig] of layout.signatures.entries()) {
+    const x = sig.x * W, y = sig.y * H, sigW = signatureTextWidth(layout.signatures, si) * W;
     if (sig.imageUrl && parts.signatureImages) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }
     if (!parts.background) continue;
     ctx.strokeStyle = preset?.muted ?? "#4e5b55"; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.moveTo(x - 140 * k, y - 6 * k); ctx.lineTo(x + 140 * k, y - 6 * k); ctx.stroke();
-    ctx.fillStyle = preset?.ink ?? "#17211d"; ctx.font = `600 ${24 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.name, x, y + 24 * k);
-    ctx.fillStyle = preset?.muted ?? "#4e5b55"; ctx.font = `${18 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText(sig.title, x, y + 50 * k);
+    // Name always first and bold on its own line; the designation wraps below it inside this signature's own width.
+    ctx.fillStyle = preset?.ink ?? "#17211d";
+    const nm = drawFitWrapped(ctx, sig.name, { weight: "600", size: 24 * k, min: 15 * k, step: k, stack: FONT_CHOICES.sans.stack, maxW: sigW, maxLines: 1, x, y: y + 24 * k });
+    ctx.fillStyle = preset?.muted ?? "#4e5b55";
+    if (sig.title.trim()) drawFitWrapped(ctx, sig.title, { weight: "400", size: 18 * k, min: 13 * k, step: k, stack: FONT_CHOICES.sans.stack, maxW: sigW, maxLines: 2, x, y: nm.bottom + 26 * k, lineHeight: 1.25 });
   }
   ctx.drawImage(qr, layout.qr.x * W - size / 2, layout.qr.y * H - size / 2, size, size);
   // Footer: permanent ID + forensic micro-hash
