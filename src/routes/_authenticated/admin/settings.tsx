@@ -10,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { getAdminSettings, saveAdminSettings } from "@/lib/platform-admin.functions";
 import { LangPickers } from "@/components/LanguagePickers";
+import { PlatformAiStatus } from "@/components/PlatformAiStatus";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({ meta: [{ title: "Platform settings | CerGeMA" }, { name: "description", content: "Manage CerGeMA certificate quotas, credit rates and recharge packs." }, { property: "og:title", content: "CerGeMA Platform Settings" }, { property: "og:description", content: "Manage certificate quotas and credit rates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -94,6 +95,7 @@ function SettingsPage() {
           </Section>
         </>}
         {tab === "credits" && <>
+          <PlatformAiStatus />
           <Section icon={Coins} title="Credit value & usage" desc="How credits are priced and what AI tools cost. Taken from the organizer's wallet; authors never pay.">
             <div className="rounded-md border bg-muted/30 p-4"><div className="flex items-center justify-between text-sm"><span className="font-medium">1 credit equals</span><strong className="font-display text-xl">₹{s.rate.toFixed(2)}</strong></div><Slider value={[s.rate]} onValueChange={(v) => set({ rate: v[0] ?? s.rate })} min={0.5} max={2} step={0.05} className="mt-3" /></div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

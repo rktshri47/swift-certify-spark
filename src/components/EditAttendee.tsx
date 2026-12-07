@@ -13,9 +13,9 @@ import type { ParticipantRole } from "@/lib/participant-roles";
 
 export type EditablePerson = { id: string; name: string; localName: string | null; mobile: string; email: string; organization: string | null; designation: string | null; certificateIssued: boolean; role: string; roleDetail: string | null; certificateEnabled: boolean; hasPhoto?: boolean; paymentStatus?: string; feeCategory?: string | null };
 
-export function EditAttendee({ person, eventId, onDone }: { person: EditablePerson; eventId: string; onDone: (note: string) => void }) {
+export function EditAttendee({ person, eventId, onDone, dialogOnly = false, onClose }: { person: EditablePerson; eventId: string; onDone: (note: string) => void; dialogOnly?: boolean; onClose?: () => void }) {
   const save = useServerFn(updateParticipantByStaff);
-  const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const [open, setOpen] = useState(dialogOnly); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [f, setF] = useState(person);
   const initRole = (): RoleValue => ({ role: person.role as ParticipantRole, roleDetail: person.roleDetail ?? "", certificateEnabled: person.certificateEnabled });
   const [rv, setRv] = useState<RoleValue>(initRole);
@@ -34,11 +34,11 @@ export function EditAttendee({ person, eventId, onDone }: { person: EditablePers
     try {
       const r = await save({ data: { participantId: person.id, name: f.name.trim(), nameLocal: auto.needed ? localValue.trim() || null : (f.localName?.trim() || null), mobile, email: f.email.trim(), organization: f.organization?.trim() || null, designation: f.designation?.trim() || null, role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled, fee: { category: fee.category || null, status: fee.status } } });
       if (!r.ok) return setMsg(r.message);
-      setOpen(false); onDone(r.reissued ? "Saved. The certificate now shows the corrected name." : "Attendee details saved.");
+      setOpen(false); onDone(r.reissued ? "Saved. The certificate now shows the corrected name." : "Attendee details saved."); onClose?.();
     } catch { setMsg("Please check the mobile number and email, then try again."); } finally { setBusy(false); }
   }
-  return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setF(person); setRv(initRole()); setFee(initFee()); setMsg(""); setForce(false); auto.reset(); } }}>
-    <DialogTrigger asChild><Button size="sm" variant="ghost" aria-label={`Edit ${person.name}`}><Pencil />Edit</Button></DialogTrigger>
+  return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setF(person); setRv(initRole()); setFee(initFee()); setMsg(""); setForce(false); auto.reset(); } else { onClose?.(); } }}>
+    {!dialogOnly && <DialogTrigger asChild><Button size="sm" variant="ghost" aria-label={`Edit ${person.name}`}><Pencil />Edit</Button></DialogTrigger>}
     <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-lg p-0">
       <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12"><DialogTitle>Edit attendee</DialogTitle></DialogHeader>
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>

@@ -37,7 +37,7 @@ export function SignatoryVault({ eventId }: { eventId: string }) {
   }
 
   const n = list.filter((g) => g.name.trim()).length;
-  return <Fold title="Signatures for certificates" badge={n ? `${n} saved` : "None"}>
+  return <Fold title="Certificate signatories" badge={n ? `${n} saved` : "None"}>
     <div className="flex items-center"><p className="mr-auto text-xs text-muted-foreground">Saved once for all events of this organization. In the certificate designer you just tick names.</p>
       <Button type="button" variant="outline" size="sm" disabled={list.length >= 12} onClick={() => setList((l) => [...l, { id: crypto.randomUUID(), name: "", title: "", imageUrl: null }])}><Plus />Add</Button></div>
     {q.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : <div className="mt-3 space-y-2">

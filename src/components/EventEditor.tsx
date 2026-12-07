@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Award, CheckCircle2, ChevronDown, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AiWriter } from "@/components/AiWriter";
+import { Fold } from "@/components/Fold";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { langInfo } from "@/lib/languages";
 import { LangPickers } from "@/components/LanguagePickers";
@@ -269,12 +270,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
-export function Fold({ title, badge, defaultOpen = false, children }: { title: string; badge?: string | undefined; defaultOpen?: boolean; children: React.ReactNode }) {
-  return <details className="group rounded-md border bg-card" open={defaultOpen || undefined}>
-    <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold [&::-webkit-details-marker]:hidden"><ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" /><span className="mr-auto">{title}</span>{badge && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal text-muted-foreground">{badge}</span>}</summary>
-    <div className="px-5 pb-5">{children}</div>
-  </details>;
-}
+export { Fold } from "@/components/Fold";
 function StatusToggle({ label, on, onText, offText, onChange, disabled }: { label: string; on: boolean; onText: string; offText: string; onChange: (v: boolean) => void; disabled?: boolean }) {
   return <label className={`flex items-start justify-between gap-3 rounded-md border p-3 text-sm ${on ? "border-primary/50 bg-primary/10" : "bg-muted/50"}`}><span><span className="block font-medium">{label}</span><span className={`mt-0.5 block text-xs ${on ? "text-primary" : "text-muted-foreground"}`}>{on ? onText : offText}</span></span><Switch checked={on} disabled={disabled} onCheckedChange={onChange} /></label>;
 }

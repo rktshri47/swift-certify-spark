@@ -1,3 +1,4 @@
+import { AI_UNAVAILABLE } from "./ai-service";
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { ROLE_IDS } from "./participant-roles";
@@ -645,7 +646,7 @@ export const generateEventPlan = createServerFn({ method: "POST" })
     const { data: ps } = await scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle();
     const languages = resolveLanguages(org.preferred_languages, ps?.default_languages);
     const { planningPrompt, normalizePlan } = await import("./event-planning");
-    const { streamResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { streamResponse } = await import("@lovable.dev/ai-gateway");
     try {
       const stream = await streamResponse({ model: "openai/gpt-6-astra", reasoning: { effort: "low" }, input: planningPrompt(data, languages), text: { format: { type: "json_object" } } });
       let out = ""; let completed = false;
@@ -656,13 +657,12 @@ export const generateEventPlan = createServerFn({ method: "POST" })
       if (!completed) return { ok: false as const, message: "The plan was incomplete. Your existing fields have not changed." };
       const plan = normalizePlan(JSON.parse(out), data, languages);
       if (!plan.event.title || !Object.keys(plan.descriptions).length) return { ok: false as const, message: "The plan was incomplete. Please try again." };
+      await (await import("./ai-service.server")).recordAiService("Event planner", "available");
       const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: "AI event planner" });
       if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
       return { ok: true as const, ...plan, cost, balance };
     } catch (error) {
-      if (error instanceof GatewayError) console.error("Event planner failed", error.code, error.ids);
-      else console.error("Event planner response could not be read");
-      return { ok: false as const, message: "The plan could not be completed. Your fields have not changed; please try later." };
+      return (await import("./ai-service.server")).aiServiceFailure("Event planner", error);
     }
   });
 
@@ -676,7 +676,7 @@ export const generateEventCopy = createServerFn({ method: "POST" })
     const { data: org } = await scope.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
     if (!org || org.wallet_balance_credits < cost) return { ok: false as const, message: `This uses ${cost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { ok: false as const, message: "The writing assistant is not set up yet." };
+    if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Event writing", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
     const langs = data.languages?.length ? data.languages : FALLBACK_LANGUAGES;
     const langList = langs.map((c) => `"${c}" = ${langInfo(c).name} (written in its native script)`).join(", ");
     const tasks = {
@@ -686,33 +686,25 @@ export const generateEventCopy = createServerFn({ method: "POST" })
       citation: 'Write one formal certificate citation line (max 25 words) for the given recipient category. You may use the placeholders {event} and {organization}. Return JSON {"text": string}.',
     } as const;
     const prompt = `${tasks[data.kind]}\nEvent: ${data.eventTitle || "(untitled)"}\n${data.audience ? `Recipient category: ${data.audience}\n` : ""}Organizer notes: ${data.keywords}\nReturn only the JSON object.`;
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+    const res = await (await import("./ai-service.server")).observedAiFetch("Event writing", "https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
       body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, instructions: "You are a professional event copywriter for Indian institutions. Be accurate; never invent dates, prices or names not given.", input: prompt }),
     });
     if (!res.ok || !res.body) {
-      console.error("AI copy failed", res.status, await res.text().catch(() => ""));
-      const message = res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The writing assistant could not answer. Please try again.";
+      console.error("AI copy failed", res.status);
+      const message = AI_UNAVAILABLE;
       return { ok: false as const, message };
     }
-    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
-    for (;;) {
-      const { done, value } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i: number;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim(); if (payload === "[DONE]") continue;
-        try { const ev = JSON.parse(payload) as { type?: string; delta?: string }; if (ev.type === "response.output_text.delta" && ev.delta) out += ev.delta; } catch { /* partial */ }
-      }
-    }
+    const output = await (await import("./ai-service.server")).observedResponseText("Event writing", res);
+    if (!output.ok) return output;
+    const out = output.text;
     const match = out.match(/\{[\s\S]*\}/);
     try {
       const parsed = JSON.parse(match?.[0] ?? "") as Record<string, unknown>;
       const descriptions: Record<string, string> = {};
       if (data.kind === "description") for (const c of langs) if (typeof parsed[c] === "string") descriptions[c] = parsed[c] as string;
+      await (await import("./ai-service.server")).recordAiService("Event writing", "available");
       const { data: balance, error: chargeError } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: `AI writing assistant: ${data.kind}` });
       if (chargeError) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
       return { ok: true as const, cost, balance: balance as number, descriptions, text: typeof parsed["text"] === "string" ? parsed["text"] as string : "" };
@@ -933,7 +925,7 @@ export const extractEventFromFlyer = createServerFn({ method: "POST" })
     const { data: org } = await scope.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
     if (!org || org.wallet_balance_credits < flyerCost) return { ok: false as const, message: `This uses ${flyerCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { ok: false as const, message: "The flyer reader is not set up yet." };
+    if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Event brochure reader", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
     const { INTAKE_PROMPT, normalizeIntake, imagePrompt, intakeImagePicks } = await import("./event-intake");
     let images: PageImage[] = [];
     const prompt = `${INTAKE_PROMPT}\nToday is ${new Date().toISOString().slice(0, 10)}; when a date has no year, use its next occurrence.`;
@@ -948,32 +940,24 @@ export const extractEventFromFlyer = createServerFn({ method: "POST" })
       content = page.kind === "pdf" ? [{ type: "input_text", text: prompt }, pdfPart("brochure.pdf", page.base64)] : [{ type: "input_text", text: `${prompt}\n\nWEB PAGE (${page.url}):\n${page.text}${page.images.length ? imagePrompt(page.images) : ""}` }];
       if (page.kind === "text") images = page.images;
     }
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+    const res = await (await import("./ai-service.server")).observedAiFetch("Event brochure reader", "https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
       body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, input: [{ role: "user", content }] }),
     });
     if (!res.ok || !res.body) {
-      console.error("Flyer read failed", res.status, await res.text().catch(() => ""));
-      const message = res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "This could not be read. Please try another file or link.";
+      console.error("Flyer read failed", res.status);
+      const message = AI_UNAVAILABLE;
       return { ok: false as const, message };
     }
-    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
-    for (;;) {
-      const { done, value } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i: number;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim(); if (payload === "[DONE]") continue;
-        try { const ev = JSON.parse(payload) as { type?: string; delta?: string }; if (ev.type === "response.output_text.delta" && ev.delta) out += ev.delta; } catch { /* partial */ }
-      }
-    }
+    const output = await (await import("./ai-service.server")).observedResponseText("Event brochure reader", res);
+    if (!output.ok) return output;
+    const out = output.text;
     try {
       const parsed: unknown = JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] ?? "");
       const result = normalizeIntake(parsed);
       if (!result.title && !result.startDate) return { ok: false as const, message: "No event details were found there. Please try the brochure or another link." };
+      await (await import("./ai-service.server")).recordAiService("Event brochure reader", "available");
       const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -flyerCost, _reason: "AI flyer reader" });
       if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
       // Pictures the AI matched on the page are copied into our own storage; a picture that cannot be fetched is just left out.
@@ -1031,23 +1015,26 @@ export const generateEventCover = createServerFn({ method: "POST" })
     const { data: org } = await scope.supabaseAdmin.from("organizations").select("wallet_balance_credits").eq("id", data.organizationId).maybeSingle();
     if (!org || org.wallet_balance_credits < coverCost) return { ok: false as const, message: `This uses ${coverCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { ok: false as const, message: "The banner maker is not set up yet." };
+    if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Event cover", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
     const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Atmospheric, modern, high quality, suitable as a website header with space for overlaid text. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await (await import("./ai-service.server")).observedAiFetch("Event cover", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
     });
     if (!res.ok) {
-      console.error("AI cover failed", res.status, await res.text().catch(() => ""));
-      return { ok: false as const, message: res.status === 429 ? "Too many requests right now. Please wait a minute and try again." : res.status === 402 ? "AI credits have run out. Please add credits to continue." : "The banner could not be made. Please try again." };
+      console.error("AI cover failed", res.status);
+      return { ok: false as const, message: AI_UNAVAILABLE };
     }
     const json = await res.json().catch(() => null) as any;
     const url: string | undefined = json?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
     const m = url?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
     if (!m) return { ok: false as const, message: "The banner could not be made. Please try again." };
-    const type = ["image/png", "image/jpeg", "image/webp"].includes(m[1]!) ? m[1]! : "image/png";
-    const stored = await storeCover(scope, data.organizationId, Buffer.from(m[2]!, "base64"), type);
+    const contentType = m[1]; const imageData = m[2];
+    if (!contentType || !imageData) return { ok: false as const, message: AI_UNAVAILABLE };
+    const type = ["image/png", "image/jpeg", "image/webp"].includes(contentType) ? contentType : "image/png";
+    await (await import("./ai-service.server")).recordAiService("Event cover", "available");
+    const stored = await storeCover(scope, data.organizationId, Buffer.from(imageData, "base64"), type);
     if (!stored) return { ok: false as const, message: "The banner could not be saved." };
     const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -coverCost, _reason: "AI cover banner" });
     if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };

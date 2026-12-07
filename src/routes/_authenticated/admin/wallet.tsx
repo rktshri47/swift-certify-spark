@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { adjustWalletCredits } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
 import { confirmDemoPayment, confirmLiveRecharge, createRechargeOrder, getWallet } from "@/lib/wallet.functions";
+import { PlatformAiStatus } from "@/components/PlatformAiStatus";
 
 export const Route = createFileRoute("/_authenticated/admin/wallet")({
   head: () => ({ meta: [{ title: "Wallet | CerGeMA" }, { name: "description", content: "Recharge certificate credits for your organization." }, { property: "og:title", content: "CerGeMA Wallet" }, { property: "og:description", content: "Recharge certificate credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -56,6 +57,7 @@ function PlatformWallet({ data }: { data: WalletData }) {
   const revenue = data.history.filter((h) => h.transaction_type === "recharge").reduce((a, h) => a + (h.amount_minor ?? 0), 0) / 100;
   const low = data.orgs.filter((o) => Number(o.wallet_balance_credits) < 50);
   return <>
+    <PlatformAiStatus />
     <div className="mt-6 grid gap-3 sm:grid-cols-3">
       {[["Credits with all organizations", total.toLocaleString("en-IN")], ["Recent recharges", `₹${revenue.toLocaleString("en-IN")}`], ["Low balance (under 50)", low.length.toString()]].map(([l, v]) => <div key={l} className="rounded-md border bg-card p-4"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-semibold">{v}</p></div>)}
     </div>

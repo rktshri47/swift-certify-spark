@@ -1,14 +1,15 @@
 import { QuotaNote } from "@/components/QuotaNote";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, Check, ChevronLeft, ChevronRight, Copy, ImagePlus, LoaderCircle, Lock, LockOpen, Plus, Save, Trash2, Upload, Wand2 } from "lucide-react";
+import { AlignCenter, Copy, ImagePlus, LoaderCircle, Lock, LockOpen, Move, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
 import { CertificateDragLayer, type DragItem } from "@/components/CertificateDragLayer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
+import { Fold } from "@/components/Fold";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
@@ -17,11 +18,11 @@ import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
-import { getStaffEvents, getStaffRoster } from "@/lib/staff-data.functions";
+import { getStaffEvents, getStaffRoster, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
-import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
-import { defaultLayout, FONT_CHOICES, PRESET_PREFIX, PRESET_THEMES, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { copyEventTemplate, getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
+import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -32,7 +33,6 @@ function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: Fo
 }
 
 type Target = string; // "name" | "secondary" | "qr" | `sig${n}` | `logo${n}`
-const STEPS = ["Content & logos", "Design, edit & save"] as const;
 
 function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(file); });
@@ -65,6 +65,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const copyFrom = useServerFn(copyEventTemplate);
   const saveOrgLogo = useServerFn(setOrganizationLogo);
   const saveLibrary = useServerFn(saveOrgSignatories);
+  const savePartners = useServerFn(saveEventPartners);
+  const uploadPartner = useServerFn(uploadPartnerLogo);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [newPartner, setNewPartner] = useState<{ name: string; role: string; file: File | null } | null>(null);
   const [library, setLibrary] = useState<Signatory[]>([]);
   const [autoFilled, setAutoFilled] = useState("");
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
@@ -74,7 +78,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   // Never refetch in the background: a refetch would overwrite unsaved fonts, colours and positions.
   const tplQuery = useQuery({ queryKey: ["template", eventId], queryFn: () => fetchTemplate({ data: { eventId } }), enabled: !!eventId, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
 
-  const [step, setStep] = useState(0);
+  const [movable, setMovable] = useState(false);
+  const qc = useQueryClient();
   const [id, setId] = useState<string | null>(null);
   const [title, setTitle] = useState("Participation certificate");
   const [orientation, setOrientation] = useState<"landscape" | "portrait">("landscape");
@@ -86,22 +91,26 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [pendingSig, setPendingSig] = useState<{ file: File; index: number } | null>(null);
+  const [pendingSig, setPendingSig] = useState<File | null>(null);
+  const [newSig, setNewSig] = useState<{ name: string; title: string; file: File | null } | null>(null);
   const fetchRoster = useServerFn(getStaffRoster);
   const rosterQuery = useQuery({ queryKey: ["designer-roster", eventId], queryFn: () => fetchRoster({ data: { eventId } }), enabled: !!eventId, staleTime: 60_000 });
   const [previewAs, setPreviewAs] = useState("sample");
   const issuedCount = tplQuery.data?.issuedCount ?? 0;
   const [override, setOverride] = useState(false);
-  useEffect(() => { setOverride(false); setPreviewAs("sample"); }, [eventId]);
+  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); setNewPartner(null); }, [eventId]);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; }) }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
-    setStep(t.id ? 1 : 0); setEditing(false);
+    const withPictures = t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; });
+    // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
+    const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
+    setMsg(cleaned.removed ? "Names that are not in your saved signatures were removed. Check the Signatures card, then save the design." : "");
+    setEditing(false);
   }, [tplQuery.data]);
 
   const event = events.find((e) => e.id === eventId);
-  const partners = tplQuery.data?.partners ?? [];
   const orgLanguages = tplQuery.data?.orgLanguages ?? ["en", "hi"];
   // Only the organization's chosen local languages that have ready sentences; keep a saved choice visible.
   const savedLocal = (layout.certLanguage ?? "en").split("+").find((c) => c !== "en");
@@ -148,7 +157,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout: nextLayout, confirmAfterIssue: issuedCount > 0 } });
       if (!r.ok) return setMsg(r.message);
-      setId(r.id); setLayout(nextLayout); setEditing(false); setStep(1);
+      setId(r.id); setLayout(nextLayout); setEditing(false);
       setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
     } catch { setMsg("Could not change the lock. Try again."); } finally { setBusy(false); }
   }
@@ -160,7 +169,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await copyFrom({ data: { eventId, sourceEventId } });
       if (!r.ok) return setMsg(r.message);
       setSigned((m) => ({ ...m, ...r.signed })); setLayout({ ...r.layout, logos: r.layout.logos ?? [] }); setBackground(r.backgroundUrl); setOrientation(r.orientation);
-      setMsg("Design copied. Update the text and logos for this event, then save."); setStep(1);
+      setMsg("Design copied. Update the text and logos for this event, then save.");
     } catch { setMsg("The design could not be copied."); } finally { setBusy(false); }
   }
 
@@ -174,6 +183,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   }
   const runComplete = useServerFn(aiCompleteCertificate);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState("");
   async function designWithAi() {
     const logos = layout.logos ?? [], sigs = layout.signatures;
     const brief = [
@@ -183,10 +193,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       `Body text: ${layout.secondary.text}`, `Name printing: ${layout.nameMode} (${layout.nameLanguage})`,
       `Logos: ${logos.length}`, `Signatures: ${sigs.map((s) => `${s.name} – ${s.title}`).join("; ") || "none"}`, `Page: ${orientation}`,
     ].filter(Boolean).join("\n").slice(0, 3000);
-    setAiBusy(true); setMsg("");
+    setAiBusy(true); setMsg(""); setAiMsg("");
     try {
       const r = await runComplete({ data: { eventId, orientation, brief, logos: logos.length, signatures: sigs.length } });
-      if (!r.ok) return setMsg(r.message);
+      if (!r.ok) return setAiMsg(r.message);
       setSigned((m) => ({ ...m, [r.ref]: r.url })); setBackground(r.ref);
       const portrait = orientation === "portrait";
       const row = (n: number, y: number, span: number) => Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0.5 : 0.5 - span / 2 + (span * i) / (n - 1), y }));
@@ -199,8 +209,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         logos: (l.logos ?? []).map((g, i) => ({ ...g, ...logoPos[i]!, size: logos.length > 3 ? 0.08 : 0.1 })),
         signatures: l.signatures.map((g, i) => ({ ...g, ...sigPos[i]! })),
       }));
-      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Click any item on the certificate to adjust it, then save.`);
-    } catch { setMsg("The AI design could not finish. No credits were taken."); } finally { setAiBusy(false); }
+      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
+      document.getElementById("cert-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); }
   }
 
   function applyPreset(pid: string) {
@@ -220,7 +231,13 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   useEffect(() => {
     const t = tplQuery.data;
-    if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) { setAutoFilled(eventId); fillFromEvent(true); }
+    if (t && !t.id && event && autoFilled !== eventId && orgLogo === t.orgLogo && library === t.signatories) {
+      // A new design opens as a finished certificate: event text, logos, signatures, a fitting look and the name in the certificate's language.
+      setAutoFilled(eventId); fillFromEvent(true); setTitle(`${event.title.slice(0, 100)} certificate`);
+      if (!t.backgroundUrl) applyPreset(suggestPreset(event.title));
+      setLayout((l) => ({ ...l, ...nameSettingsFor(l.certLanguage) }));
+      setMsg("Your certificate is ready from the event details. Pick another look or change anything, then save.");
+    }
   });
 
   const sigKey = (s: { name: string }) => s.name.trim().toLowerCase();
@@ -230,13 +247,62 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       if (!on) return { ...l, signatures: l.signatures.filter((s) => sigKey(s) !== sigKey(g)) };
       if (l.signatures.length >= 3 || l.signatures.some((s) => sigKey(s) === sigKey(g))) return l;
       const next = [...l.signatures, { x: 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }];
-      return { ...l, signatures: next.map((s, i) => ({ ...s, x: next.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5 })) };
+      return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i) })) };
     });
   }
   async function persistLibrary(next: Signatory[], note: string) {
     setBusy(true);
-    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) return setMsg(r.message); setLibrary(next); setMsg(note); }
-    catch { setMsg("The signatories could not be saved."); } finally { setBusy(false); }
+    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) { setMsg(r.message); return false; } setLibrary(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["signatories", eventId] }); return true; }
+    catch { setMsg("The signature could not be saved."); return false; } finally { setBusy(false); }
+  }
+  /** A signature added here joins the saved list in Settings and is ticked for this certificate. */
+  async function addSignatory() {
+    if (!newSig) return;
+    const name = newSig.name.trim(); if (!name) return;
+    if (library.some((g) => sigKey(g) === sigKey({ name })) || layout.signatures.some((s) => sigKey(s) === sigKey({ name }))) return setMsg("This name is already in the list.");
+    const full = layout.signatures.length >= 3;
+    let ref: string | null = null;
+    if (newSig.file) { ref = await uploadImage(newSig.file, "signature"); if (!ref) return; }
+    const g: Signatory = { id: crypto.randomUUID(), name, title: newSig.title.trim(), imageUrl: ref };
+    if (!(await persistLibrary([...library, g], full ? "Signature saved. Untick one to use it here — a certificate holds up to 3." : "Signature saved and added to this certificate."))) return;
+    togglePick(g, true); setNewSig(null);
+  }
+
+  async function partnerLogo(file: File) {
+    if (!event) return null;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMsg("Use a PNG, JPG or WebP picture."); return null; }
+    if (file.size > 2 * 1024 * 1024) { setMsg("Logos must be under 2 MB."); return null; }
+    setBusy(true); setMsg("");
+    try {
+      const r = await uploadPartner({ data: { organizationId: event.organizationId, contentType: file.type as "image/png", base64: await fileToBase64(file) } });
+      if (!r.ok) { setMsg(r.message); return null; }
+      setSigned((m) => ({ ...m, [r.ref]: r.url })); return r.ref;
+    } catch { setMsg("The logo could not be uploaded."); return null; } finally { setBusy(false); }
+  }
+  /** Co-hosts and sponsors changed here are saved to the event, so Settings shows the same list. */
+  async function persistPartners(next: Partner[], note: string) {
+    setBusy(true);
+    try {
+      const r = await savePartners({ data: { eventId, partners: next.filter((p) => p.name.trim()) } });
+      if (!r.ok) { setMsg(r.message); return false; }
+      setPartners(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["event-editor"] }); return true;
+    } catch { setMsg("The co-host could not be saved."); return false; } finally { setBusy(false); }
+  }
+  async function addPartner() {
+    if (!newPartner) return;
+    const name = newPartner.name.trim(); if (!name) return;
+    if (partners.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) return setMsg("This name is already in the list.");
+    const ref = newPartner.file ? await partnerLogo(newPartner.file) : null;
+    if (newPartner.file && !ref) return;
+    if (!(await persistPartners([...partners, { name, role: newPartner.role.trim(), logoUrl: ref }], ref ? "Saved to the event and added to this certificate." : "Saved to the event. Add its logo to show it on the certificate."))) return;
+    if (ref) toggleLogo(ref, name, true);
+    setNewPartner(null);
+  }
+  async function setPartnerLogo(index: number, file: File) {
+    const p = partners[index]; if (!p) return;
+    const ref = await partnerLogo(file); if (!ref) return;
+    if (!(await persistPartners(partners.map((x, j) => (j === index ? { ...x, logoUrl: ref } : x)), "Logo saved to the event and added to this certificate."))) return;
+    toggleLogo(ref, p.name, true);
   }
 
   const eventInfo = event ? { title: event.title, organizationName: event.organizationName, startDate: event.startDate, endDate: event.endDate, venueName: event.venueName, partnerNames: partners.map((p) => p.name) } : null;
@@ -252,28 +318,26 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const first = v.split("+")[0] ?? "en";
     setLayout((l) => {
       const t = eventInfo ? buildCertificateText(eventInfo, l.include ?? DEFAULT_INCLUDE, v) : null;
-      const nameMode: TemplateLayout["nameMode"] = v === "en" ? "english_only" : v.includes("+") ? "bilingual" : "local_only";
-      return { ...l, certLanguage: v, nameMode, nameLanguage: first !== "en" ? first : l.nameLanguage,
+      const names = nameSettingsFor(v);
+      return { ...l, certLanguage: v, ...names, nameLanguage: names.nameLanguage ?? l.nameLanguage,
         ...(t ? { heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } } : {}),
         headingStyle: first !== "en" && l.headingStyle ? { ...l.headingStyle, font: "rozha" } : l.headingStyle };
     });
-    setMsg("Title, text and date switched to the chosen language. You can still edit them.");
+    setMsg("Title, text, date and the name switched to the chosen language. You can still edit them.");
   }
 
   function fillFromEvent(silent = false) {
     if (!event || !eventInfo) return;
     setLayout((l) => {
-      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: a.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }))
-        : event.speakers.length ? event.speakers.map((s, i, a) => ({
-        x: a.length === 1 ? 0.3 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: s.name, title: s.role, imageUrl: l.signatures[i]?.imageUrl ?? null,
-      })) : l.signatures;
+      // Only the signatures saved in Settings sign a certificate; speakers are never added on their own.
+      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: signatureSpread(a.length, i), y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
       const inc = l.include ?? DEFAULT_INCLUDE;
       const t = buildCertificateText(eventInfo, inc, l.certLanguage);
       return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
-    setMsg(silent ? "We filled this in from your event details. Untick anything you don't want, then continue." : "Filled text, signatures and logos from the event. Check them, then continue.");
+    setMsg(silent ? "We filled this in from your event details." : "Filled text, signatures and logos from the event.");
   }
 
   // Approximate on-page boxes (fractions of the page) for the drag handles.
@@ -308,104 +372,38 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   const roster = rosterQuery.data ?? [];
   const realPick = roster.find((r) => r.id === previewAs);
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : "आरव शर्मा", eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : sampleLocalName(layout.nameLanguage), eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
+  const nameLanguageName = langInfo(layout.nameLanguage ?? "hi").name;
+  const missingLocal = layout.nameMode === "english_only" ? 0 : roster.filter((r) => !r.localName?.trim()).length;
+  // Everything the AI needs to write a fitting sentence: what the certificate is, for which event, and who gets it.
+  const citationContext = event ? [
+    `Certificate title: ${layout.heading || "Certificate of Participation"}`, layout.subtitle ? `Sub-title / theme: ${layout.subtitle}` : "",
+    `Event: ${event.title}`, `Organizer: ${event.organizationName}`,
+    eventDateText(event.startDate, event.endDate, "en") ? `Date: ${eventDateText(event.startDate, event.endDate, "en")}` : "", event.venueName ? `Venue: ${event.venueName}` : "",
+    partners.length ? `In association with: ${partners.map((p) => p.name).join(", ")}` : "",
+    `Write in: ${(layout.certLanguage ?? "en").split("+").map((c) => langInfo(c).name).join(" and ")}`,
+    `This sentence is for general participants${event.allowPapers || event.hasAwards ? `; ${[event.allowPapers && "paper presenters", event.hasAwards && "prize winners"].filter(Boolean).join(" and ")} get their own sentence automatically` : ""}.`,
+    "The person's name is printed just above this sentence, so do not repeat it.",
+  ].filter(Boolean).join("\n").slice(0, 1400) : "";
   const selectedLabel = dragItems.find((d) => d.key === target)?.label ?? "";
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
-    {embedded ? <p className="text-sm text-muted-foreground">Design this event's certificate in two steps, then save.</p> : <div className="flex flex-wrap items-end gap-3">
+    {embedded ? <p className="text-sm text-muted-foreground">Your certificate is made from the event details. Change anything you like, then save.</p> : <div className="flex flex-wrap items-end gap-3">
       <div className="mr-auto"><h1 className="font-display text-3xl">Certificate design</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Each event has its own design. Follow the two steps, then save.</p></div>
-      {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={(v) => { setEventId(v); setStep(0); }} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
+        <p className="mt-1 text-sm text-muted-foreground">Each event has its own certificate, made from its details. Change anything you like, then save.</p></div>
+      {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
     </div>}
     {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
     {eventId && tplQuery.isLoading && <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>}
     {eventId && tplQuery.data && <>
-      <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Steps">
-        {STEPS.map((label, i) => <li key={label}><button type="button" disabled={locked} onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined}
-          className={`flex w-full items-center gap-2 rounded-md border p-2 text-left text-sm transition md:p-3 ${step === i ? "border-primary bg-primary/10 font-semibold" : "hover:border-primary/50"}`}>
-          <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${step > i ? "bg-primary text-primary-foreground" : step === i ? "border-2 border-primary" : "border"}`}>{step > i ? <Check className="size-4" /> : i + 1}</span>
-          <span className="hidden sm:inline">{label}</span></button></li>)}
-      </ol>
-      <div className={step === 0 ? "mx-auto mt-4 max-w-3xl" : "mt-4 grid gap-6 lg:grid-cols-[1fr_380px]"}>
-        {step > 0 && <section className="space-y-2 lg:sticky lg:top-4 lg:self-start">
-          <div className="relative">
-            <CertificateRenderer preview template={previewTemplate} participant={sample} />
-            {step === 1 && !locked && <CertificateDragLayer items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2">
-            <Label className="text-xs">Check with</Label>
-            <Select value={previewAs} onValueChange={setPreviewAs}>
-              <SelectTrigger className="h-8 min-w-40 flex-1" aria-label="Preview with attendee"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="sample">Sample name (Aarav Sharma)</SelectItem>
-                {[...roster].sort((a, b) => b.name.length - a.name.length).slice(0, 200).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
-            </Select>
-            <SampleDownload template={previewTemplate} participant={sample} />
-          </div>
-          {eventId && <QuotaNote eventId={eventId} />}
-          <p className="text-xs text-muted-foreground">The sample is free: it does not use any certificate from your limit. Longest names are listed first so you can check they fit.</p>
-<p className="text-xs text-muted-foreground">Click any text, logo or signature on the certificate to change its size, font or colour. Drag to move it. Click an empty spot (or press Esc) to go back to design choices.</p>
-        </section>}
-
-        {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
-          <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design protected</h2></div>
-          <p className="text-sm text-muted-foreground">{issuedCount} certificates are already issued with this design, so it is protected from accidental changes.</p>
-          <Button variant="outline" disabled={busy} onClick={allowChange}><LockOpen />Change it anyway</Button>
-          {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
-        </aside> : locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
-          <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design locked</h2></div>
-          <p className="text-sm text-muted-foreground">This is the final design. Certificates will use it exactly as shown. To make changes, unlock it first.</p>
-          <Button variant="outline" disabled={busy} onClick={() => void setLock(false)}>{busy ? <LoaderCircle className="animate-spin" /> : <LockOpen />}Unlock design</Button>
-          {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
-        </aside> : <aside className="space-y-5 rounded-md border bg-card p-5">
-          {step === 1 && !editing && <>
-            <div><h2 className="font-semibold">2. Choose the design</h2><p className="text-xs text-muted-foreground">Pick a ready design, upload your own blank certificate (e.g. from Canva), or create one with AI.</p></div>
-            {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
-              <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
-                <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
-            <div className="space-y-2"><Label>Page direction</Label><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
-            <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
-              <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="preset">Ready</TabsTrigger><TabsTrigger value="upload">Upload</TabsTrigger><TabsTrigger value="ai">AI studio</TabsTrigger></TabsList>
-              <TabsContent value="preset" className="grid grid-cols-2 gap-2">
-                {PRESET_THEMES.map((p) => { const on = background === PRESET_PREFIX + p.id; return <button key={p.id} type="button" onClick={() => applyPreset(p.id)} title={p.description}
-                  className={`rounded-md border p-2 text-left text-xs transition ${on ? "border-primary ring-2 ring-primary" : "hover:border-primary/60"}`}>
-                  <span className="mb-1.5 block h-12 rounded-sm border-4" style={{ background: `linear-gradient(135deg, ${p.paper[0]}, ${p.paper[1]})`, borderColor: p.frame, boxShadow: `inset 0 0 0 2px ${p.accent}` }} />
-                  <span className="font-semibold">{p.label}</span></button>; })}
-                <p className="col-span-2 text-xs text-muted-foreground">Free and print-sharp. Also sets matching colours and fonts.</p>
-              </TabsContent>
-              <TabsContent value="upload" className="space-y-2">
-                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBackground(f); e.target.value = ""; }} /></label>
-                <p className="text-xs text-muted-foreground">PNG, JPG or PDF (first page is used). Best size: 3508 × 2480 px (wide) or 2480 × 3508 (tall), under 3 MB.</p>
-                {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
-              </TabsContent>
-              <TabsContent value="ai">
-                <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
-                  suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme. Keep the centre empty for the name and this line: "${layout.secondary.text.slice(0, 160)}". Leave room at the top for ${(layout.logos ?? []).length || 1} logo(s) and at the bottom for ${layout.signatures.length || 1} signature(s). No text in the image.`}
-                  onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
-              </TabsContent>
-            </Tabs>
-          </>}
-
-          {step === 0 && <>
-            <div><h2 className="font-semibold">1. Content, logos and signatures</h2><p className="text-xs text-muted-foreground">Fill everything from the event in one click, then adjust.</p></div>
-            {event && <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
-              <p className="text-sm font-semibold">From your event settings — tick what to print</p>
-              <p className="text-xs text-muted-foreground">One common certificate for everyone. Nothing to type.</p>
-              {([
-                ["event", "Event name", event.title],
-                ["organization", "Organizer", event.organizationName],
-                ["date", "Date", eventDateText(event.startDate, event.endDate, (layout.certLanguage ?? "en").split("+")[0]) || "Not set in event settings"],
-                ["venue", "Venue", event.venueName || "Not set in event settings"],
-                ...(partners.length ? [["partners", "In association with", partners.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}`).join(", ")]] : []),
-              ] as [keyof CertInclude, string, string][]).map(([k, label, value]) => <label key={k} className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={include[k]} onChange={(e) => setInclude(k, e.target.checked)} />
-                <span className="min-w-0"><span className="block text-xs text-muted-foreground">{label}</span><b className="break-words">{value}</b></span></label>)}
-              {(event.allowPapers || event.hasAwards) && <label className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />
-                <span><span className="block text-xs text-muted-foreground">Special certificates (on in event settings)</span><b>{[event.allowPapers && "Print paper / poster title for presenters", event.hasAwards && "Print prize and position for winners"].filter(Boolean).join(" · ")}</b>
-                  <span className="block text-xs text-muted-foreground">Others get the normal sentence above.</span></span></label>}
-              <Button size="sm" variant="outline" className="w-full" onClick={() => fillFromEvent()}><Wand2 />Reset from event details</Button>
-            </div>}
-            <div className="space-y-2 rounded-md border p-3"><p className="text-sm font-semibold">Certificate language</p>
+      <div className={locked ? "mx-auto mt-6 max-w-3xl" : "mt-6 grid gap-6 lg:grid-cols-[minmax(0,400px)_1fr]"}>
+        {!locked && <div className="min-w-0 space-y-3 self-start">
+          <Fold title="Certificate details" badge={(layout.certLanguage ?? "en").split("+").map((c) => langInfo(c).native).join(" + ")}><div className="min-w-0 space-y-3">
+              <div className="space-y-1.5"><Label htmlFor="tpl-head">Certificate title</Label>
+                <Input id="tpl-head" maxLength={80} placeholder="e.g. Certificate of Participation" value={layout.heading ?? ""} onChange={(e) => setLayout((l) => ({ ...l, heading: e.target.value }))} /></div>
+              <div className="space-y-1.5"><Label htmlFor="tpl-sub">Subtitle (optional)</Label>
+                <Input id="tpl-sub" maxLength={160} placeholder="e.g. {event} · In association with …" value={layout.subtitle ?? ""} onChange={(e) => setLayout((l) => ({ ...l, subtitle: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Certificate language</Label>
               <Select value={layout.certLanguage ?? "en"} onValueChange={setCertLanguage}>
                 <SelectTrigger className="h-9" aria-label="Certificate language"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -421,38 +419,99 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               <p className="text-xs text-muted-foreground">Only your organization's chosen languages are shown ({orgLanguages.map((c) => langInfo(c).name).join(", ")}). Change them in the event's Settings tab.{orgLanguages.filter((c) => c !== "en" && !PHRASE_LANGUAGES.includes(c)).length ? ` Ready sentences for ${orgLanguages.filter((c) => c !== "en" && !PHRASE_LANGUAGES.includes(c)).map((c) => langInfo(c).name).join(", ")} are coming soon.` : ""}</p>
               {layout.certLanguage !== "en" && layout.certLanguage && <p className="text-xs text-muted-foreground">Names: each person's {langInfo((layout.certLanguage.split("+").find((c) => c !== "en")) ?? "hi").name} name is written automatically when you upload the attendee list. Check and correct names in the People list before printing.</p>}
             </div>
-            <div className="space-y-3 rounded-md border p-3"><p className="text-sm font-semibold">Title and text</p>
-              <div className="space-y-1.5"><Label htmlFor="tpl-head">Certificate title</Label>
-                <Input id="tpl-head" maxLength={80} placeholder="e.g. Certificate of Participation" value={layout.heading ?? ""} onChange={(e) => setLayout((l) => ({ ...l, heading: e.target.value }))} /></div>
-              <div className="space-y-1.5"><Label htmlFor="tpl-sub">Subtitle (optional)</Label>
-                <Input id="tpl-sub" maxLength={160} placeholder="e.g. {event} · In association with …" value={layout.subtitle ?? ""} onChange={(e) => setLayout((l) => ({ ...l, subtitle: e.target.value }))} /></div>
-              <div className="space-y-1.5"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Body text (printed under the name)</Label><AiWriter kind="citation" label="AI citation" eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
+            <div className="space-y-2"><Label>Page direction</Label><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
+            {event && <div className="space-y-2">
+              <p className="text-sm font-semibold">From your event settings — tick what to print</p>
+              {([
+                ["event", "Event name", event.title],
+                ["organization", "Organizer", event.organizationName],
+                ["date", "Date", eventDateText(event.startDate, event.endDate, (layout.certLanguage ?? "en").split("+")[0]) || "Not set in event settings"],
+                ["venue", "Venue", event.venueName || "Not set in event settings"],
+                ...(partners.length ? [["partners", "In association with", partners.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}`).join(", ")]] : []),
+              ] as [keyof CertInclude, string, string][]).map(([k, label, value]) => <label key={k} className="flex items-start gap-2 rounded-md border bg-card p-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={include[k]} onChange={(e) => setInclude(k, e.target.checked)} />
+                <span className="min-w-0"><span className="block text-xs text-muted-foreground">{label}</span><b className="break-words">{value}</b></span></label>)}
+            </div>}
+              <div className="space-y-1.5"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Body text (printed under the name)</Label><AiWriter kind="citation" label="AI citation" context={citationContext} eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
                 <Textarea id="tpl-sec" rows={3} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} /></div>
-              <p className="text-xs text-muted-foreground">{"{event}"} and {"{organization}"} are replaced automatically.</p></div>
-
-            <div className="space-y-2"><Label>Logos on the certificate</Label>
+              <p className="text-xs text-muted-foreground">{"{event}"} and {"{organization}"} are replaced automatically.</p>
+          </div></Fold>
+          <Fold title="Logos" badge={`${(layout.logos ?? []).length} chosen`}><div className="min-w-0 space-y-3">
+            <div className="space-y-2">
               <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
                 action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); setMsg("Main logo saved for all events of this organization."); }} /></label>} />
-              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <span className="text-xs text-muted-foreground">No logo</span> : null} />)}
+              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
-              <label className={`flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-2 text-xs ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add another logo for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
-              <p className="text-xs text-muted-foreground">Add co-hosts and sponsors with their logos on the Events page — they appear here automatically. PNG with a clear background looks best. Up to 6 logos.</p>
+              {newPartner ? <div className="space-y-2 rounded-md border border-dashed p-3">
+                <Input placeholder="Co-host or sponsor name" maxLength={120} value={newPartner.name} onChange={(e) => setNewPartner({ ...newPartner, name: e.target.value })} />
+                <Input placeholder="Role, e.g. Co-host or Sponsor" maxLength={80} value={newPartner.role} onChange={(e) => setNewPartner({ ...newPartner, role: e.target.value })} />
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Add logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ ...newPartner, file: f }); }} /></label>
+                <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newPartner.name.trim()} onClick={() => void addPartner()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewPartner(null)}>Cancel</Button></div>
+              </div> : <Button size="sm" variant="outline" className="w-full" disabled={partners.length >= 8} onClick={() => setNewPartner({ name: "", role: "Co-host", file: null })}><Plus />Add co-host</Button>}
+              <label className={`flex cursor-pointer items-center gap-2 text-xs text-primary ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add a logo only for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
+              <p className="text-xs text-muted-foreground">{partners.length ? "Co-hosts and sponsors come from the event's Settings." : "No co-hosts or sponsors are saved for this event yet."} One added here is saved there too. Up to 6 logos.</p>
             </div>
+          </div></Fold>
+          <Fold title="Signatures" badge={`${layout.signatures.length} of 3`}><div className="min-w-0 space-y-2">
+              {library.map((g) => <SigRow key={g.id} name={g.name} title={g.title} url={g.imageUrl ? signed[g.imageUrl] : undefined} checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onToggle={(v) => togglePick(g, v)} />)}
+              {layout.signatures.filter((s) => !library.some((g) => sigKey(g) === sigKey(s))).map((s) => <SigRow key={s.name} name={s.name} title={s.title} note="Only on this certificate" url={s.imageUrl ? signed[s.imageUrl] : undefined} checked onToggle={() => setLayout((l) => ({ ...l, signatures: l.signatures.filter((x) => sigKey(x) !== sigKey(s)) }))} />)}
+              {library.length === 0 && layout.signatures.length === 0 && <p className="text-sm text-muted-foreground">No signatures saved yet.</p>}
+              {newSig ? <div className="space-y-2 rounded-md border border-dashed p-3">
+                <Input placeholder="Name" maxLength={80} value={newSig.name} onChange={(e) => setNewSig({ ...newSig, name: e.target.value })} />
+                <Input placeholder="Designation, e.g. Director" maxLength={80} value={newSig.title} onChange={(e) => setNewSig({ ...newSig, title: e.target.value })} />
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newSig.file ? "Signature picture added · change" : "Add signature picture (optional)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingSig(f); }} /></label>
+                <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newSig.name.trim()} onClick={() => void addSignatory()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewSig(null)}>Cancel</Button></div>
+              </div> : <Button size="sm" variant="outline" className="w-full" disabled={library.length >= 12} onClick={() => setNewSig({ name: "", title: "", file: null })}><Plus />Add signature</Button>}
+              <p className="text-xs text-muted-foreground">These are the signatures saved in the event's Settings. Tick up to 3. One added here is saved there too.</p>
+          </div></Fold>
+          <Fold title="Background" badge={!background ? "Standard" : background.startsWith(PRESET_PREFIX) ? PRESET_THEMES.find((t) => PRESET_PREFIX + t.id === background)?.label ?? "Ready" : "Own picture"}><div className="min-w-0 space-y-3">
+            {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
+              <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
+                <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
+            <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
+              <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="preset">Ready</TabsTrigger><TabsTrigger value="upload">Upload</TabsTrigger><TabsTrigger value="ai">AI</TabsTrigger></TabsList>
+              <TabsContent value="preset" className="grid grid-cols-2 gap-2">
+                {PRESET_THEMES.map((p) => { const on = background === PRESET_PREFIX + p.id; return <button key={p.id} type="button" onClick={() => applyPreset(p.id)} title={p.description}
+                  className={`rounded-md border p-2 text-left text-xs transition ${on ? "border-primary ring-2 ring-primary" : "hover:border-primary/60"}`}>
+                  <span className="mb-1.5 block h-12 rounded-sm border-4" style={{ background: `linear-gradient(135deg, ${p.paper[0]}, ${p.paper[1]})`, borderColor: p.frame, boxShadow: `inset 0 0 0 2px ${p.accent}` }} />
+                  <span className="font-semibold">{p.label}</span></button>; })}
+                <p className="col-span-2 text-xs text-muted-foreground">Free and print-sharp. Also sets matching colours and fonts.</p>
+              </TabsContent>
+              <TabsContent value="upload" className="space-y-2">
+                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBackground(f); e.target.value = ""; }} /></label>
+                <p className="text-xs text-muted-foreground">PNG, JPG or PDF (first page is used). Best size: 3508 × 2480 px (wide) or 2480 × 3508 (tall), under 3 MB.</p>
+                {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
+              </TabsContent>
+              <TabsContent value="ai">
+                <div className="mb-4 space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+                  <p className="text-sm font-semibold">Design with AI</p>
+                  <p className="text-xs text-muted-foreground">AI reads your event, wording, {(layout.logos ?? []).length} logo(s) and {layout.signatures.length} signature(s), then makes a matching border, colours and fonts and arranges everything. You can still change anything.</p>
+                  <Button className="w-full" disabled={aiBusy || busy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{aiBusy ? "Designing… about 30 seconds" : "Design with AI · 5 credits"}</Button>
+                  {aiMsg && <p role="status" className="text-sm text-muted-foreground">{aiMsg}</p>}
+                </div>
+                <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
+                  suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme. Keep the centre empty for the name and this line: "${layout.secondary.text.slice(0, 160)}". Leave room at the top for ${(layout.logos ?? []).length || 1} logo(s) and at the bottom for ${layout.signatures.length || 1} signature(s). No text in the image.`}
+                  onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
+              </TabsContent>
+            </Tabs>
+          </div></Fold>
+          <Fold title="Special certificates" badge={(layout.smartCitation ?? true) ? "On" : "Off"}><div className="min-w-0 space-y-3">
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />
+              <span>Change the sentence automatically for presenters, winners, guests and other roles<span className="block text-xs text-muted-foreground">{event && (event.allowPapers || event.hasAwards) ? [event.allowPapers && "Paper or poster title prints for presenters", event.hasAwards && "Prize and position print for winners"].filter(Boolean).join(" · ") + ". " : ""}Others get the normal sentence.</span></span></label>
+          </div></Fold>
+        </div>}
 
-            <div className="space-y-2"><Label>Signatures (up to 3)</Label>
-              {library.length === 0 ? <p className="text-xs text-muted-foreground">No signatures saved yet. Add them in the event's Settings tab, under "Signatures for certificates".</p>
-                : library.map((g) => <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded-md border bg-card p-2 text-sm">
-                  <input type="checkbox" className="size-4 accent-primary" checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onChange={(e) => togglePick(g, e.target.checked)} />
-                  {g.imageUrl && signed[g.imageUrl] ? <img src={signed[g.imageUrl]} alt="" className="h-8 w-16 object-contain" /> : <span className="w-16 text-[10px] text-muted-foreground">No signature</span>}
-                  <span className="min-w-0 flex-1 truncate"><b>{g.name}</b>{g.title ? ` · ${g.title}` : ""}</span>
-                </label>)}
-              {library.length > 0 && <p className="text-xs text-muted-foreground">To add a new name, go to the event's Settings tab.</p>}
-            </div>
-          </>}
-
-          {step === 1 && editing && <>
-            <Button size="sm" variant="outline" onClick={() => setEditing(false)}><ChevronLeft />Back to design choices</Button>
-            <div className="space-y-3 rounded-md bg-muted/50 p-3">
+        <section id="cert-preview" className="min-w-0 space-y-2 lg:sticky lg:top-4 lg:self-start">
+          {!locked && <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{movable ? "Drag an item to move it." : "Positions are safe. Tap an item to change it."}</p>
+            <Button size="sm" variant={movable ? "default" : "outline"} aria-pressed={movable} onClick={() => setMovable((m) => !m)}><Move />{movable ? "Done moving" : "Move items"}</Button>
+          </div>}
+          <div className="relative">
+            <CertificateRenderer preview template={previewTemplate} participant={sample} />
+            {!locked && <CertificateDragLayer movable={movable} items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
+          </div>
+          {editing && !locked ? <>
+            <div className="space-y-3 rounded-md border border-primary/40 bg-card p-3">
               <div className="flex items-center justify-between gap-1"><p className="mr-auto text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button><Button size="icon" variant="ghost" className="size-8" aria-label="Close" onClick={() => setEditing(false)}>✕</Button></div>
               {target === "name" && <><Label>Size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
@@ -462,32 +521,62 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 const set = (p: Partial<typeof cur>) => setLayout((l) => ({ ...l, [k2]: { ...cur, ...p } }));
                 return <><Label>Size: {Math.round(cur.scale * 100)}%</Label><Slider min={0.4} max={1.6} step={0.05} value={[cur.scale]} onValueChange={(v) => set({ scale: v[0] ?? 1 })} />
                   <FontPick value={cur.font ?? (target === "heading" ? layout.name.font ?? "serif" : "serif")} onChange={(f) => set({ font: f })} label={target === "heading" ? "Title font" : "Subtitle font"} />
-                  <p className="text-xs text-muted-foreground">Change the wording in step 1.</p></>; })()}
+                  <p className="text-xs text-muted-foreground">Change the wording in Certificate details.</p></>; })()}
               {target === "secondary" && <><Label>Size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
                 <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
                   <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />Change this sentence automatically for presenters, winners, guests and other roles</label>
-                <p className="text-xs text-muted-foreground">Change the wording in step 1.</p><Button size="sm" variant="ghost" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: "" } })); }}><Trash2 />Remove this line</Button></>}
+                <p className="text-xs text-muted-foreground">Change the wording in Certificate details.</p><Button size="sm" variant="ghost" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: "" } })); }}><Trash2 />Remove this line</Button></>}
               {target === "qr" && <><Label>Size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /><p className="text-xs text-muted-foreground">Scanning it opens the certificate's verification page.</p></>}
               {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = (layout.logos ?? [])[i]; return g ? <><Label>Size</Label><Slider min={0.03} max={0.4} step={0.005} value={[g.size]} onValueChange={(v) => setLogo(i, { size: v[0] ?? 0.1 })} />
                 <Button size="sm" variant="ghost" onClick={() => { setTarget("name"); toggleLogo(g.imageUrl, "", false); }}><Trash2 />Remove logo</Button></> : null; })()}
-              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Drag to move. Edit the name, title or signature picture in step 1.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
+              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Choose who signs in the Signatures section.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
             </div>
-            <div className="space-y-2"><Label htmlFor="tpl-title">Design name</Label><Input id="tpl-title" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-          </>}
-
-          <div className="flex gap-2 border-t pt-4">
-            {step > 0 && <Button variant="outline" onClick={() => setStep(step - 1)}><ChevronLeft />Back</Button>}
-            {step < 1 ? <Button className="ml-auto" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1]}<ChevronRight /></Button>
-              : <Button className="ml-auto" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>}
+          </> : <>
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2">
+            <Label className="text-xs">Check with</Label>
+            <Select value={previewAs} onValueChange={setPreviewAs}>
+              <SelectTrigger className="h-8 min-w-40 flex-1" aria-label="Preview with attendee"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="sample">Sample name (Aarav Sharma)</SelectItem>
+                {[...roster].sort((a, b) => b.name.length - a.name.length).slice(0, 200).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+            </Select>
+            <SampleDownload template={previewTemplate} participant={sample} />
           </div>
-          {step === 1 && id && <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void setLock(true)}><Lock />Lock as final design</Button>}
+          </>}
+          {missingLocal > 0 && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">{missingLocal} {missingLocal === 1 ? "person has" : "people have"} no {nameLanguageName} name yet, so {missingLocal === 1 ? "that name" : "those names"} will print in English. Add {missingLocal === 1 ? "it" : "them"} in the People list.</p>}
+          {eventId && !locked && <QuotaNote eventId={eventId} aiOnly />}
+          {!locked && !editing && <p className="text-xs text-muted-foreground">The sample is free. Tap anything on the certificate to change its size, colour or font.</p>}
+        {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+          <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design protected</h2></div>
+          <p className="text-sm text-muted-foreground">{issuedCount} certificates are already issued with this design, so it is protected from accidental changes.</p>
+          <Button variant="outline" disabled={busy} onClick={allowChange}><LockOpen />Change it anyway</Button>
           {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
-        </aside>}
+        </aside> : locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+          <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design locked</h2></div>
+          <p className="text-sm text-muted-foreground">This is the final design. Certificates will use it exactly as shown. To make changes, unlock it first.</p>
+          <Button variant="outline" disabled={busy} onClick={() => void setLock(false)}>{busy ? <LoaderCircle className="animate-spin" /> : <LockOpen />}Unlock design</Button>
+          {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
+          </aside> : null}
+          {!locked && <>
+            <div className="flex gap-2 pt-2">
+              {id && <Button variant="outline" className="flex-1" disabled={busy} onClick={() => void setLock(true)}><Lock />Lock final</Button>}
+              <Button className="flex-1" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save design</Button>
+            </div>
+            {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
+          </>}
+        </section>
       </div>
     </>}
-    <SignatureCleaner file={pendingSig?.file ?? null} onCancel={() => setPendingSig(null)} onDone={(f) => { const i = pendingSig?.index; setPendingSig(null); if (i !== undefined) void uploadImage(f, "signature", i); }} />
+    <SignatureCleaner file={pendingSig} onCancel={() => setPendingSig(null)} onDone={(f) => { setPendingSig(null); setNewSig((n) => (n ? { ...n, file: f } : n)); }} />
   </main>;
+}
+
+function SigRow({ name, title, note, url, checked, disabled, onToggle }: { name: string; title: string; note?: string; url?: string | undefined; checked: boolean; disabled?: boolean; onToggle: (v: boolean) => void }) {
+  return <label className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm">
+    <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} disabled={disabled} onChange={(e) => onToggle(e.target.checked)} />
+    {url ? <img src={url} alt="" className="h-8 w-16 shrink-0 object-contain" /> : <span className="w-16 shrink-0 text-[10px] text-muted-foreground">No picture</span>}
+    <span className="min-w-0 flex-1"><b className="block break-words">{name}</b>{title && <span className="block break-words text-xs text-muted-foreground">{title}</span>}{note && <span className="block text-[11px] text-primary">{note}</span>}</span>
+  </label>;
 }
 
 function LogoRow({ label, url, checked, disabled, onToggle, action }: { label: string; url?: string | undefined; checked: boolean; disabled?: boolean; onToggle: (v: boolean) => void; action?: React.ReactNode }) {

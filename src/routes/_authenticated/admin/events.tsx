@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EventEditor } from "@/components/EventEditor";
+import { SignatoryVault } from "@/components/SignatoryVault";
 import { PaperSettingsSection } from "@/components/PapersPanel";
 
 export const Route = createFileRoute("/_authenticated/admin/events")({
@@ -10,5 +11,5 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
 
 function EventsAdmin() {
   const { eventId } = Route.useSearch();
-  return <EventEditor key={eventId ?? "new"} eventId={eventId} extraSection={(id) => <PaperSettingsSection key={id} eventId={id} />} />;
+  return <EventEditor key={eventId ?? "new"} eventId={eventId} afterPartners={eventId && eventId !== "new" ? <SignatoryVault key={eventId} eventId={eventId} /> : null} extraSection={(id) => <PaperSettingsSection key={id} eventId={id} />} />;
 }

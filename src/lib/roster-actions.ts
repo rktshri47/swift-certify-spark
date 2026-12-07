@@ -9,9 +9,11 @@ export type RosterActionPerson = {
 
 // Presentation only: the server remains authoritative for eligibility and sending.
 export function rosterActions(p: RosterActionPerson, completed: boolean) {
-  const certificateLink = completed && p.checkedIn && p.certificateEnabled && p.paymentStatus !== "pending";
+  const whatsappCertificateLink = p.checkedIn && p.certificateEnabled && p.paymentStatus !== "pending";
+  const certificateLink = completed && whatsappCertificateLink;
   return {
     certificateLink,
+    whatsappCertificateLink,
     sendEmail: certificateLink && !p.readyNotified && !p.certificateDownloaded,
     shareCertificate: certificateLink && !p.certificateDownloaded,
     payLink: p.paymentStatus === "pending" && p.feeDue > 0,

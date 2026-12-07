@@ -1,3 +1,4 @@
+import { ClampTitle } from "@/components/ClampTitle";
 import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -60,7 +61,7 @@ function Hub() {
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
       <header>
         <p className="text-sm font-semibold text-primary">{d.event.organizationName}</p>
-        <h1 className="mt-1 font-display text-3xl font-semibold">{d.event.title}</h1>
+        <ClampTitle className="mt-1 font-display text-xl font-semibold sm:text-2xl md:text-3xl">{d.event.title}</ClampTitle>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
           {d.event.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{d.event.venue}</span>}

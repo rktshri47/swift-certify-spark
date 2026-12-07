@@ -15,7 +15,7 @@ export const Route = createFileRoute("/")({
     const [events, limits] = await Promise.all([listFeaturedEvents(), getPublicPlanLimits().catch(() => ({ free: null, payPerEvent: null, pro: null, enterprise: null }))]);
     return { events, limits };
   },
-  head: () => ({ meta: [{ title: "CerGeMA — Smart Events, Instant Certificates" }, { name: "description", content: "Run events and give every participant a beautiful, verifiable certificate. Start free, upgrade when you grow." }, { property: "og:title", content: "CerGeMA — Smart Events, Instant Certificates" }, { property: "og:description", content: "Registration, gate entry and verified certificates for colleges, NGOs and organizers. Start free." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "CerGeMA — Smart Events, Instant Certificates" }, { name: "description", content: "Run events and give every participant a beautiful, verifiable certificate. Start free, upgrade when you grow." }, { property: "og:title", content: "CerGeMA — Smart Events, Instant Certificates" }, { property: "og:description", content: "Registration, gate entry and verified certificates for colleges, NGOs and organizers. Start free." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, ...(summitHero.url.startsWith("https://") ? [{ property: "og:image", content: summitHero.url }, { name: "twitter:image", content: summitHero.url }] : [])] }),
   component: Index,
   errorComponent: ({ reset }) => {
     const router = useRouter();
