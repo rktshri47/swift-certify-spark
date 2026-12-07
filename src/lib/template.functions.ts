@@ -23,7 +23,7 @@ async function requireManager(supabase: any, userId: string, eventId: string) {
   return { supabaseAdmin, event };
 }
 
-type Partner = { name: string; role: string; logoUrl: string | null };
+export type Partner = { name: string; role: string; logoUrl: string | null };
 export function readPartners(v: unknown): Partner[] {
   return (Array.isArray(v) ? v : []).filter((p) => p && typeof p.name === "string").slice(0, 8)
     .map((p: any) => ({ name: String(p.name).slice(0, 120), role: String(p.role ?? "").slice(0, 80), logoUrl: typeof p.logoUrl === "string" ? p.logoUrl : null }));
@@ -87,6 +87,21 @@ export function readSignatories(v: unknown): Signatory[] {
   return (Array.isArray(v) ? v : []).filter((s) => s && typeof s.id === "string" && typeof s.name === "string").slice(0, 12)
     .map((s: any) => ({ id: s.id, name: String(s.name).slice(0, 80), title: String(s.title ?? "").slice(0, 80), imageUrl: typeof s.imageUrl === "string" ? s.imageUrl : null }));
 }
+
+/** Co-hosts and sponsors added from the certificate designer are saved to the event, so Settings shows them too. */
+export const saveEventPartners = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), partners: z.array(z.object({
+    name: z.string().trim().min(1).max(120), role: z.string().trim().max(80),
+    logoUrl: z.string().regex(/^asset:partners\/[\w\-./]+$/).max(300).nullable(),
+  })).max(8) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
+    const { error } = await supabaseAdmin.from("events").update({ sponsors: data.partners }).eq("id", data.eventId);
+    if (error) return { ok: false as const, message: "The co-host could not be saved." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "event_partners_updated", event_id: data.eventId, organization_id: event!.organization_id, performed_by: context.userId, metadata: { count: data.partners.length } });
+    return { ok: true as const };
+  });
 
 /** Organization-wide signatory library: saved once, ticked in any event's certificate. */
 export const saveOrgSignatories = createServerFn({ method: "POST" })

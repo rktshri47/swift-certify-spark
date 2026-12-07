@@ -157,3 +157,24 @@ export function signatureTextWidth(all: { x: number; y: number }[], i: number): 
   const edge = 2 * Math.min(me.x, 1 - me.x) - 0.04;
   return Math.max(0.12, Math.min(0.5, edge, ...gaps));
 }
+
+/** Left-to-right places for one to three signatures. */
+export function signatureSpread(count: number, index: number): number {
+  if (count <= 1) return 0.5;
+  return (count === 2 ? [0.3, 0.7] : [0.22, 0.5, 0.78])[index] ?? 0.5;
+}
+
+/**
+ * Only people saved in Settings sign a certificate. Drops every other name (for example speakers an
+ * older version added by itself); if none is left, the first three saved signatures take their place.
+ */
+export function keepSavedSignatures<S extends { name: string; title: string; imageUrl: string | null; x: number; y: number }>(
+  signatures: S[], saved: { name: string; title: string; imageUrl: string | null }[],
+): { signatures: (S | { name: string; title: string; imageUrl: string | null; x: number; y: number })[]; removed: number } {
+  const key = (v: { name: string }) => v.name.trim().toLowerCase();
+  const kept = signatures.filter((s) => saved.some((g) => key(g) === key(s)));
+  const removed = signatures.length - kept.length;
+  if (!removed) return { signatures, removed: 0 };
+  const next = kept.length ? kept : saved.slice(0, 3).map((g) => ({ name: g.name, title: g.title, imageUrl: g.imageUrl, x: 0.5, y: 0.82 }));
+  return { signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i) })), removed };
+}

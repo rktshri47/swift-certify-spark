@@ -18,11 +18,11 @@ import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
-import { getStaffEvents, getStaffRoster } from "@/lib/staff-data.functions";
+import { getStaffEvents, getStaffRoster, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
-import { copyEventTemplate, getEventTemplate, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Signatory } from "@/lib/template.functions";
-import { defaultLayout, FONT_CHOICES, nameSettingsFor, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { copyEventTemplate, getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
+import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -65,6 +65,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const copyFrom = useServerFn(copyEventTemplate);
   const saveOrgLogo = useServerFn(setOrganizationLogo);
   const saveLibrary = useServerFn(saveOrgSignatories);
+  const savePartners = useServerFn(saveEventPartners);
+  const uploadPartner = useServerFn(uploadPartnerLogo);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [newPartner, setNewPartner] = useState<{ name: string; role: string; file: File | null } | null>(null);
   const [library, setLibrary] = useState<Signatory[]>([]);
   const [autoFilled, setAutoFilled] = useState("");
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
@@ -94,16 +98,19 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [previewAs, setPreviewAs] = useState("sample");
   const issuedCount = tplQuery.data?.issuedCount ?? 0;
   const [override, setOverride] = useState(false);
-  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); }, [eventId]);
+  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); setNewPartner(null); }, [eventId]);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; }) }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setMsg("");
+    const withPictures = t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; });
+    // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
+    const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
+    setMsg(cleaned.removed ? "Names that are not in your saved signatures were removed. Check the Signatures card, then save the design." : "");
     setEditing(false);
   }, [tplQuery.data]);
 
   const event = events.find((e) => e.id === eventId);
-  const partners = tplQuery.data?.partners ?? [];
   const orgLanguages = tplQuery.data?.orgLanguages ?? ["en", "hi"];
   // Only the organization's chosen local languages that have ready sentences; keep a saved choice visible.
   const savedLocal = (layout.certLanguage ?? "en").split("+").find((c) => c !== "en");
@@ -240,7 +247,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       if (!on) return { ...l, signatures: l.signatures.filter((s) => sigKey(s) !== sigKey(g)) };
       if (l.signatures.length >= 3 || l.signatures.some((s) => sigKey(s) === sigKey(g))) return l;
       const next = [...l.signatures, { x: 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }];
-      return { ...l, signatures: next.map((s, i) => ({ ...s, x: next.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5 })) };
+      return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i) })) };
     });
   }
   async function persistLibrary(next: Signatory[], note: string) {
@@ -259,6 +266,43 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const g: Signatory = { id: crypto.randomUUID(), name, title: newSig.title.trim(), imageUrl: ref };
     if (!(await persistLibrary([...library, g], full ? "Signature saved. Untick one to use it here — a certificate holds up to 3." : "Signature saved and added to this certificate."))) return;
     togglePick(g, true); setNewSig(null);
+  }
+
+  async function partnerLogo(file: File) {
+    if (!event) return null;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMsg("Use a PNG, JPG or WebP picture."); return null; }
+    if (file.size > 2 * 1024 * 1024) { setMsg("Logos must be under 2 MB."); return null; }
+    setBusy(true); setMsg("");
+    try {
+      const r = await uploadPartner({ data: { organizationId: event.organizationId, contentType: file.type as "image/png", base64: await fileToBase64(file) } });
+      if (!r.ok) { setMsg(r.message); return null; }
+      setSigned((m) => ({ ...m, [r.ref]: r.url })); return r.ref;
+    } catch { setMsg("The logo could not be uploaded."); return null; } finally { setBusy(false); }
+  }
+  /** Co-hosts and sponsors changed here are saved to the event, so Settings shows the same list. */
+  async function persistPartners(next: Partner[], note: string) {
+    setBusy(true);
+    try {
+      const r = await savePartners({ data: { eventId, partners: next.filter((p) => p.name.trim()) } });
+      if (!r.ok) { setMsg(r.message); return false; }
+      setPartners(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["event-editor"] }); return true;
+    } catch { setMsg("The co-host could not be saved."); return false; } finally { setBusy(false); }
+  }
+  async function addPartner() {
+    if (!newPartner) return;
+    const name = newPartner.name.trim(); if (!name) return;
+    if (partners.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) return setMsg("This name is already in the list.");
+    const ref = newPartner.file ? await partnerLogo(newPartner.file) : null;
+    if (newPartner.file && !ref) return;
+    if (!(await persistPartners([...partners, { name, role: newPartner.role.trim(), logoUrl: ref }], ref ? "Saved to the event and added to this certificate." : "Saved to the event. Add its logo to show it on the certificate."))) return;
+    if (ref) toggleLogo(ref, name, true);
+    setNewPartner(null);
+  }
+  async function setPartnerLogo(index: number, file: File) {
+    const p = partners[index]; if (!p) return;
+    const ref = await partnerLogo(file); if (!ref) return;
+    if (!(await persistPartners(partners.map((x, j) => (j === index ? { ...x, logoUrl: ref } : x)), "Logo saved to the event and added to this certificate."))) return;
+    toggleLogo(ref, p.name, true);
   }
 
   const eventInfo = event ? { title: event.title, organizationName: event.organizationName, startDate: event.startDate, endDate: event.endDate, venueName: event.venueName, partnerNames: partners.map((p) => p.name) } : null;
@@ -286,7 +330,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     if (!event || !eventInfo) return;
     setLayout((l) => {
       // Only the signatures saved in Settings sign a certificate; speakers are never added on their own.
-      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: a.length === 1 ? 0.5 : [0.25, 0.5, 0.75][i] ?? 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
+      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: signatureSpread(a.length, i), y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
       const inc = l.include ?? DEFAULT_INCLUDE;
       const t = buildCertificateText(eventInfo, inc, l.certLanguage);
       return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
@@ -396,10 +440,16 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             <div className="space-y-2">
               <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
                 action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); setMsg("Main logo saved for all events of this organization."); }} /></label>} />
-              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <span className="text-xs text-muted-foreground">No logo</span> : null} />)}
+              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
-              <label className={`flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-2 text-xs ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add another logo for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
-              <p className="text-xs text-muted-foreground">Add co-hosts and sponsors with their logos on the Events page — they appear here automatically. PNG with a clear background looks best. Up to 6 logos.</p>
+              {newPartner ? <div className="space-y-2 rounded-md border border-dashed p-3">
+                <Input placeholder="Co-host or sponsor name" maxLength={120} value={newPartner.name} onChange={(e) => setNewPartner({ ...newPartner, name: e.target.value })} />
+                <Input placeholder="Role, e.g. Co-host or Sponsor" maxLength={80} value={newPartner.role} onChange={(e) => setNewPartner({ ...newPartner, role: e.target.value })} />
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Add logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ ...newPartner, file: f }); }} /></label>
+                <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newPartner.name.trim()} onClick={() => void addPartner()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewPartner(null)}>Cancel</Button></div>
+              </div> : <Button size="sm" variant="outline" className="w-full" disabled={partners.length >= 8} onClick={() => setNewPartner({ name: "", role: "Co-host", file: null })}><Plus />Add co-host</Button>}
+              <label className={`flex cursor-pointer items-center gap-2 text-xs text-primary ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add a logo only for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
+              <p className="text-xs text-muted-foreground">{partners.length ? "Co-hosts and sponsors come from the event's Settings." : "No co-hosts or sponsors are saved for this event yet."} One added here is saved there too. Up to 6 logos.</p>
             </div>
           </div></Fold>
           <Fold title="Signatures" badge={`${layout.signatures.length} of 3`}><div className="min-w-0 space-y-2">
