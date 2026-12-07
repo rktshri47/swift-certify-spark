@@ -76,3 +76,4 @@
 
 - [x] Separate organizer AI errors from private platform service alerts; preserve allocated wallets and reject failed/incomplete AI responses before charging. Platform Wallet/Settings show observed status and private funding/access alerts; design failures appear next to the AI button. Automatic build passed; tests/browser checks not run because permission was skipped.
 - [ ] Display live master AI balance (blocked: no supported app-readable balance endpoint available; organizer allocations must not be substituted for it).
+- [x] Languages limited to two (main + optional second) on Platform settings, organization choice and event description; default English + Hindi; older saved text untouched. Not checked on screen or by tests (awaiting permission).

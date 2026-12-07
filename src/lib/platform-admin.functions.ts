@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { scopeFor } from "./wallet.functions";
-import { LANGUAGE_CODES, resolveLanguages } from "./languages";
+import { LANGUAGE_CODES, MAX_LANGUAGES, resolveLanguages } from "./languages";
 
 const TIERS = ["free_community", "pay_per_event", "institutional_pro", "enterprise"] as const;
 const packSchema = z.object({ amount_inr: z.number().int().min(1).max(1000000), credits: z.number().int().min(1).max(10000000), bonus_label: z.string().max(40) });
@@ -36,7 +36,7 @@ export const getPlatformAiStatus = createServerFn({ method: "GET" }).middleware(
 export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
     pricePayPerEvent: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000), welcomeCredits: z.number().int().min(0).max(1000), souvenirCredits: z.number().int().min(0).max(1000), autofillCredits: z.number().int().min(0).max(1000), coverCredits: z.number().int().min(0).max(1000),
-    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length, "Pick different languages."), gatewayFee: z.number().min(0).max(10), serviceFee: z.number().min(0).max(30), certCredits: z.number().int().min(0).max(100) }).parse(i))
+    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).refine((a) => new Set(a).size === a.length, "Pick different languages."), gatewayFee: z.number().min(0).max(10), serviceFee: z.number().min(0).max(30), certCredits: z.number().int().min(0).max(100) }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
     const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent,

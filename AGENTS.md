@@ -37,3 +37,4 @@
 - The public event page lists fees via publicFeeRows (src/lib/event-fees.ts), so shown amounts match what is charged.
 - AI service failures use the shared ai-service rules and null-organization audit records; only platform-authorized server functions read diagnostics, so organizer allocations never expose platform funding or configuration. Service status reflects observed calls, never an inferred master credit balance.
 - The certificate designer writes co-hosts/sponsors through saveEventPartners (events.sponsors) and signatures through saveOrgSignatories, and drops unsaved signatory names with keepSavedSignatures in src/lib/certificate-template.ts, because Settings and the designer must share one list.
+- How many languages the app offers comes only from MAX_LANGUAGES and resolveLanguages (src/lib/languages.ts); older longer saved lists are trimmed on read, never rewritten, so stored descriptions stay intact.

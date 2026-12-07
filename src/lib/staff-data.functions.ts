@@ -5,7 +5,7 @@ import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FALLBACK_LANGUAGES, LANGUAGE_CODES, langInfo, resolveLanguages } from "./languages";
+import { FALLBACK_LANGUAGES, LANGUAGE_CODES, MAX_LANGUAGES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
 import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
 import type { PageImage } from "./event-intake";
@@ -479,7 +479,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length).nullable() }).parse(i))
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).refine((a) => new Set(a).size === a.length).nullable() }).parse(i))
   .handler(async ({ context, data }) => {
     const scope = await getScope(context);
     const allowed = scope.platformAdmin || scope.roles.some((r) => r.organization_id === data.organizationId && r.role === "org_admin");
@@ -630,7 +630,7 @@ const copySchema = z.object({
   eventTitle: z.string().max(200).default(""),
   audience: z.string().max(60).default(""),
   organizationId: z.string().uuid(),
-  languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).optional(),
+  languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).optional(),
 });
 const aiCost = { description: 5, rules: 3, invite: 3, citation: 3 } as const;
 
