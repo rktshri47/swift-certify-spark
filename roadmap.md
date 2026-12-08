@@ -1,5 +1,8 @@
 # CerGeMA roadmap
 
+- [x] Synchronize certificate Save/Lock/Unlock across tab returns without active draft refetch. Paper settings and event switches (special certificates, fees, registration, publication and completion) save independently of certificate templates; reviewed their shared save paths.
+- [ ] Verify certificate lock/unlock, saved design and settings-switch return flows on screen (blocked: awaiting permission for automated checks and a temporary test event).
+
 - [x] Simplify People cards to name, Registration ID, contacts and compact status chips; full paper title, institution, source and certificate details stay under View details. Restore persistent pass actions, direct WhatsApp/email contact and eligible certificate sharing inside the three-dot menu. With permission: 26 tests passed; signed-in live checks covered checked-in passes, certificate email/WhatsApp, pending payment, paper detail, Edit and cancelled Check in; menus fit 320/411/768/1280px with no runtime errors. No messages sent or records changed. Attendance undo is not added; certificate email remains completion-gated.
 
 - [x] Remove duplicate account statistics; align hosted, upcoming and issued-certificate navigation counts and simplify section framing. Verified signed-in section links and 320/411/768/1280px layouts, including zero hosted events; all 173 tests pass. Certificate eligibility, fees and account records unchanged.

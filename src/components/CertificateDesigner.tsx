@@ -118,7 +118,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [previewAs, setPreviewAs] = useState("sample");
   const issuedCount = tplQuery.data?.issuedCount ?? 0;
   const [override, setOverride] = useState(false);
-  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); setNewPartner(null); }, [eventId]);
+  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); setNewPartner(null); setMsg(""); }, [eventId]);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
@@ -126,7 +126,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
     const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
     setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
-    setMsg(cleaned.removed ? "Names that are not in your saved signatures were removed. Check the Signatures card, then save the design." : "");
+    if (cleaned.removed) setMsg("Names that are not in your saved signatures were removed. Check the Signatures card, then save the design.");
     setEditing(false);
   }, [tplQuery.data]);
 
@@ -155,11 +155,22 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     } catch { setMsg("The picture could not be uploaded."); return null; } finally { setBusy(false); }
   }
 
+  /** Publish successful saves immediately; refresh only on the next visit, never over an active draft. */
+  async function syncSavedTemplate(savedId: string, savedLayout: TemplateLayout) {
+    const queryKey = ["template", eventId];
+    await qc.cancelQueries({ queryKey, exact: true });
+    qc.setQueryData<Awaited<ReturnType<typeof fetchTemplate>>>(queryKey, (previous) => previous ? {
+      ...previous, id: savedId, title, orientation, backgroundUrl: background,
+      layout: savedLayout, signed, orgLogo, signatories: library, partners,
+    } : previous);
+    await qc.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+  }
+
   async function onSave() {
     setBusy(true); setMsg("");
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
-      if (r.ok) { setId(r.id); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
+      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
@@ -177,6 +188,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout: nextLayout, confirmAfterIssue: issuedCount > 0 } });
       if (!r.ok) return setMsg(r.message);
       setId(r.id); setLayout(nextLayout); setEditing(false);
+      await syncSavedTemplate(r.id, nextLayout);
       setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
     } catch { setMsg("Could not change the lock. Try again."); } finally { setBusy(false); }
   }
