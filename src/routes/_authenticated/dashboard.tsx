@@ -94,7 +94,7 @@ function Dashboard() {
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
       <Section id="upcoming" tone="upcoming" title="Upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
-        <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
+        <Button size="sm" variant="soft" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         {r.paper && <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><FileText className="size-3.5" />Paper · {PAPER_STATUS[r.paper.status] ?? r.paper.status}</span>}
       </>} menu={(r) => <>
@@ -232,8 +232,8 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
         <div className="min-w-0"><p title={w.name} className="line-clamp-2 break-words font-display text-base font-semibold sm:text-lg">{w.name}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}<span>{w.events.length} events</span>{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div>
         <div className="flex shrink-0 items-center gap-1">
-          {canNew ? <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus /><span className="sm:hidden">New</span><span className="hidden sm:inline">New event</span></Link></Button>
-            : canPlan && <Button size="sm" onClick={openPlan}><Zap />{planWord}</Button>}
+          {canNew ? <Button asChild size="sm" variant="soft"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus /><span className="sm:hidden">New</span><span className="hidden sm:inline">New event</span></Link></Button>
+            : canPlan && <Button size="sm" variant="soft" onClick={openPlan}><Zap />{planWord}</Button>}
           <RowMenu label={`More for ${w.name}`}>
             <DropdownMenuItem asChild><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></DropdownMenuItem>
             {w.canEdit && <DropdownMenuItem onSelect={() => setRename(w.id)}><Pencil />Rename</DropdownMenuItem>}
@@ -242,12 +242,12 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
         </div>
       </div>
       {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
-        <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 sm:gap-3 sm:p-4">
+        <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="p-3 sm:p-4">
           <div className="min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} title={e.title} className="line-clamp-2 break-words font-medium hover:text-primary">{e.title}</Link>
-            <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{eventDateRange(e.startDate, e.endDate)}</span><span className="inline-flex items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
-          <div className="flex shrink-0 items-center gap-1.5">
+            <p className="mt-0.5 flex items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground sm:text-sm"><span className="inline-flex min-w-0 items-center gap-1"><CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{eventDateRange(e.startDate, e.endDate)}</span></span><span className="inline-flex shrink-0 items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
+          <div className="mt-2 flex items-center gap-2">
             <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent/30 text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
-            <Button asChild size="sm" variant="outline"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open hub: ${e.title}`}><span className="hidden sm:inline">Open hub</span><ArrowRight /></Link></Button>
+            <Button asChild size="sm" variant="soft"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open Event Hub: ${e.title}`}>Open Event Hub<ArrowRight /></Link></Button>
           </div>
         </li>)}</ul>}
     </div>; })}
