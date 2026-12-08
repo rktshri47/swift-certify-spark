@@ -1,11 +1,12 @@
 import { eventDateRange } from "@/lib/event-dates";
-import { EditOrgButton } from "@/components/EditOrgButton";
+import { EditOrgDialog } from "@/components/EditOrgButton";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { canCreateEvent } from "@/lib/event-limits";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { FileText, IndianRupee, ArrowLeft, ArrowRight, Award, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X } from "lucide-react";
+import { FileText, IndianRupee, Info, MoreVertical, Zap, ArrowLeft, ArrowRight, Award, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
@@ -92,18 +93,17 @@ function Dashboard() {
       <Link to="/verify/$certificateId" params={{ certificateId: cert.c.certificateId }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">Public verification page <ArrowRight className="size-4" /></Link>
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
-      <Section id="upcoming" tone="upcoming" title="Upcoming" hint="" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
-        <FeeStep reg={r} onSaved={() => void q.refetch()} />
+      <Section id="upcoming" tone="upcoming" title="Upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
         <Button size="sm" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
-        {r.paper ? <>
-            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />Paper sent · {PAPER_STATUS[r.paper.status] ?? r.paper.status} ({r.paper.no})</span>
-            <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />View / edit abstract</Link></Button>
-          </>
-          : r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <Button asChild size="sm" variant="outline"><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper / abstract</Link></Button>}
-        <Button asChild size="sm" variant="ghost"><Link to="/events/$slug" params={{ slug: r.eventSlug }}>Details</Link></Button>
-        <CancelRegistration reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
+        <FeeStep reg={r} onSaved={() => void q.refetch()} />
+        {r.paper && <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><FileText className="size-3.5" />Paper · {PAPER_STATUS[r.paper.status] ?? r.paper.status}</span>}
+      </>} menu={(r) => <>
+        {r.paper ? <DropdownMenuItem asChild><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Edit abstract</Link></DropdownMenuItem>
+          : r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <DropdownMenuItem asChild><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper</Link></DropdownMenuItem>}
+        <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>
+        <CancelItem reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
-      <Section id="certificates" tone="certs" title="My certificates" hint="" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
+      <Section id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
         ? <span className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"><Clock3 className="size-3" />Fee pending{r.feePending ? `: ₹${r.feePending}` : ""} — contact the organizer</span>
         : r.checkedIn
         ? <>{r.correctionUntil && <Button size="sm" variant="outline" onClick={() => setFix(r)}><Pencil />Fix name ({hoursLeft(r.correctionUntil)}h left)</Button>}
@@ -143,41 +143,56 @@ function FixNameDialog({ reg, onClose, onSaved }: { reg: MyRegistration; onClose
 }
 
 type Tone = "host" | "upcoming" | "certs";
-const TONE: Record<Tone, { wrap: string; badge: string; Icon: typeof Building2 }> = {
-  host: { wrap: "border-chart-3/40 bg-chart-3/5", badge: "bg-chart-3 text-primary-foreground", Icon: Building2 },
-  upcoming: { wrap: "border-primary/40 bg-primary/5", badge: "bg-primary text-primary-foreground", Icon: Ticket },
-  certs: { wrap: "border-accent/60 bg-accent/10", badge: "bg-accent text-accent-foreground", Icon: Award },
+const TONE: Record<Tone, { badge: string; bar: string; frame: string; text: string; Icon: typeof Building2 }> = {
+  host: { badge: "bg-tone-host text-primary-foreground", bar: "bg-tone-host/10", frame: "border-tone-host/40", text: "text-tone-host", Icon: Building2 },
+  upcoming: { badge: "bg-tone-upcoming text-primary-foreground", bar: "bg-tone-upcoming/10", frame: "border-tone-upcoming/40", text: "text-tone-upcoming", Icon: Ticket },
+  certs: { badge: "bg-tone-certs text-primary-foreground", bar: "bg-tone-certs/10", frame: "border-tone-certs/40", text: "text-tone-certs", Icon: Award },
 };
 
-function SectionHead({ tone, title, hint, count }: { tone: Tone; title: string; hint: string; count?: number }) {
+function SectionHead({ tone, title, count, action }: { tone: Tone; title: string; count?: number; action?: React.ReactNode }) {
   const t = TONE[tone];
-  return <div className="flex items-center gap-3">
-    <span className={`grid size-10 shrink-0 place-items-center rounded-md ${t.badge}`}><t.Icon className="size-5" /></span>
-    <div className="min-w-0"><h2 className="font-display text-xl font-semibold">{title}{count != null && <span className="ml-2 text-base font-normal text-muted-foreground">({count})</span>}</h2>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
+  return <div className={`flex items-center gap-3 rounded-md px-3 py-2 ${t.bar}`}>
+    <span className={`grid size-9 shrink-0 place-items-center rounded-md ${t.badge}`}><t.Icon className="size-4" /></span>
+    <h2 className="min-w-0 font-display text-lg font-semibold">{title}{count != null && <span className="ml-2 text-base font-normal text-muted-foreground">({count})</span>}</h2>
+    {action && <div className="ml-auto shrink-0">{action}</div>}
   </div>;
 }
 
-function Section({ id, tone, title, hint, empty, items, count, render }: { id: string; tone: Tone; title: string; hint: string; empty: string; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode }) {
-  return <section id={id} className="mt-6 scroll-mt-20 border-t pt-4">
-    <SectionHead tone={tone} title={title} hint={hint} count={count ?? items.length} />
+/** Extra actions of a row sit behind one three-dot button, so only the main action stays in view. */
+function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+  return <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-8 shrink-0" aria-label={label}><MoreVertical /></Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-52">{children}</DropdownMenuContent></DropdownMenu>;
+}
+
+function Section({ id, tone, title, empty, items, count, render, menu }: { id: string; tone: Tone; title: string; empty: string; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode; menu?: (r: MyRegistration) => React.ReactNode }) {
+  return <section id={id} className="mt-6 scroll-mt-20">
+    <SectionHead tone={tone} title={title} count={count ?? items.length} />
     {items.length === 0 ? <p className="mt-3 rounded-md border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
-      <ul className="mt-4 divide-y rounded-md border bg-card">{items.map((r) => <li key={r.participantId} className="flex flex-wrap items-center gap-3 p-4">
-        <div className="mr-auto min-w-0"><p className="font-semibold">{r.eventTitle}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><Building2 className="size-3.5" />{r.organizationName}</span><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(r.startDate)}</span>{r.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{r.venue}</span>}</p>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">{r.registrationId} · {r.name}</p></div>
-        <div className="flex w-full flex-wrap gap-2">{render(r)}</div></li>)}</ul>}
+      <ul className={`mt-3 divide-y overflow-hidden rounded-md border-2 bg-card ${TONE[tone].frame}`}>{items.map((r) => <li key={r.participantId} className="p-3 sm:p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+          <div className="min-w-0"><p title={r.eventTitle} className="line-clamp-2 break-words font-semibold">{r.eventTitle}</p>
+            <p title={r.organizationName} className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{r.organizationName}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(r.startDate)}</span>{r.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{r.venue}</span></span>}</p>
+            <p className="mt-1 truncate font-mono text-xs text-muted-foreground">{r.registrationId} · {r.name}</p></div>
+          {menu && <RowMenu label={`More for ${r.eventTitle}`}>{menu(r)}</RowMenu>}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">{render(r)}</div></li>)}</ul>}
   </section>;
 }
 
 function JumpChips({ hosted, hostedCount, upcoming, certs }: { hosted: boolean; hostedCount: number | null; upcoming: number; certs: number }) {
-  const chips: { id: string; tone: Tone; label: string }[] = [
-    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: `My events (${hostedCount ?? "…"})` }] : []),
-    { id: "upcoming", tone: "upcoming", label: `Upcoming (${upcoming})` },
-    { id: "certificates", tone: "certs", label: `Certificates (${certs})` },
+  const chips: { id: string; tone: Tone; label: string; count: number | null }[] = [
+    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: "My events", count: hostedCount }] : []),
+    { id: "upcoming", tone: "upcoming", label: "Upcoming", count: upcoming },
+    { id: "certificates", tone: "certs", label: "Certificates", count: certs },
   ];
-  return <nav aria-label="Jump to section" className={`mt-4 grid gap-1 border-b pb-3 ${hosted ? "grid-cols-3" : "grid-cols-2"}`}>{chips.map((c) => {
-    return <Button key={c.id} asChild variant="ghost" size="sm" className="min-w-0 px-1 text-xs sm:text-sm"><a href={`#${c.id}`}>{c.label}</a></Button>; })}</nav>;
+  const [active, setActive] = useState(chips[0]?.id ?? "upcoming");
+  return <nav aria-label="Jump to section" className={`mt-4 grid gap-1 rounded-xl bg-muted p-1 ${hosted ? "grid-cols-3" : "grid-cols-2"}`}>{chips.map((c) => {
+    const t = TONE[c.tone]; const on = active === c.id;
+    return <a key={c.id} href={`#${c.id}`} aria-current={on ? "true" : undefined} onClick={() => setActive(c.id)}
+      className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-medium transition-colors sm:text-sm ${on ? `bg-card shadow-sm ${t.text}` : "text-muted-foreground hover:text-foreground"}`}>
+      <t.Icon className="hidden size-4 shrink-0 sm:block" /><span className="truncate">{c.label}</span>
+      <span className={`shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-5 ${on ? t.badge : "bg-background text-muted-foreground"}`}>{c.count ?? "…"}</span></a>; })}</nav>;
 }
 
 function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void }) {
@@ -201,28 +216,41 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
   const fetchWs = useServerFn(getMyHostedWorkspaces);
   const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
   const [upgrade, setUpgrade] = useState<{ id: string; name: string; tier: string; validTill?: string | null } | null>(null);
-  if (!q.data?.length) return <section id="hosted" className="mt-6 scroll-mt-20 border-t pt-4"><SectionHead tone="host" title="My events" hint="" count={0} /><p className="mt-3 text-sm text-muted-foreground">{q.isLoading ? "Loading your events…" : q.isError ? "Your events could not be loaded." : "No hosted events yet."}</p></section>;
-  return <section id="hosted" className="mt-6 scroll-mt-20 border-t pt-4"><div className="flex flex-wrap items-start gap-2"><div className="mr-auto"><SectionHead tone="host" title="My events" hint="" count={accountCounts([], q.data).hosted} /></div>
-      {onNewOrg && <Button size="sm" variant="outline" onClick={onNewOrg}><Plus />New organization</Button>}</div>
+  const [rename, setRename] = useState<string | null>(null);
+  if (!q.data?.length) return <section id="hosted" className="mt-6 scroll-mt-20"><SectionHead tone="host" title="My events" count={0} /><p className="mt-3 text-sm text-muted-foreground">{q.isLoading ? "Loading your events…" : q.isError ? "Your events could not be loaded." : "No hosted events yet."}</p></section>;
+  return <section id="hosted" className="mt-6 scroll-mt-20">
+    <SectionHead tone="host" title="My events" count={accountCounts([], q.data).hosted} action={onNewOrg && <Button size="sm" variant="outline" onClick={onNewOrg}><Plus /><span className="sm:hidden">Org</span><span className="hidden sm:inline">New organization</span></Button>} />
     {upgrade && <UpgradeDialog org={upgrade} validTill={upgrade.validTill ?? null} onClose={() => setUpgrade(null)} />}
-    {q.data.map((w) => <div key={w.id} className="mt-4 overflow-hidden rounded-md border-2 border-chart-3/40 bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b-2 border-chart-3/40 bg-chart-3/15 p-4">
-        <div className="mr-auto flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-chart-3 text-primary-foreground"><Building2 className="size-4" /></span>
-          <div className="min-w-0"><p className="font-display text-lg font-semibold">{w.name}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}{w.events.length} events{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div></div>
-        {(w.tier === "institutional_pro" ? w.plan.state === "ending" : w.tier !== "enterprise") && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier, validTill: w.plan.validTill })}>{w.plan.state === "none" ? "Upgrade plan" : "Renew plan"}</Button>}
-        {canCreateEvent(w.tier, w.events.length, w.passes) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
-        <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
-        {w.canEdit && <EditOrgButton organizationId={w.id} />}
+    {rename && <EditOrgDialog organizationId={rename} onClose={() => setRename(null)} />}
+    {q.data.map((w) => {
+      const canNew = canCreateEvent(w.tier, w.events.length, w.passes);
+      const canPlan = w.tier === "institutional_pro" ? w.plan.state === "ending" : w.tier !== "enterprise";
+      const planWord = w.plan.state === "none" ? "Upgrade" : "Renew";
+      const openPlan = () => setUpgrade({ id: w.id, name: w.name, tier: w.tier, validTill: w.plan.validTill });
+      return <div key={w.id} className="mt-3 overflow-hidden rounded-md border-2 border-tone-host/40 bg-card">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-tone-host/30 bg-tone-host/10 p-3 sm:p-4">
+        <div className="min-w-0"><p title={w.name} className="line-clamp-2 break-words font-display text-base font-semibold sm:text-lg">{w.name}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}<span>{w.events.length} events</span>{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div>
+        <div className="flex shrink-0 items-center gap-1">
+          {canNew ? <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus /><span className="sm:hidden">New</span><span className="hidden sm:inline">New event</span></Link></Button>
+            : canPlan && <Button size="sm" onClick={openPlan}><Zap />{planWord}</Button>}
+          <RowMenu label={`More for ${w.name}`}>
+            <DropdownMenuItem asChild><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></DropdownMenuItem>
+            {w.canEdit && <DropdownMenuItem onSelect={() => setRename(w.id)}><Pencil />Rename</DropdownMenuItem>}
+            {canPlan && canNew && <DropdownMenuItem onSelect={openPlan}><Zap />{planWord} plan</DropdownMenuItem>}
+          </RowMenu>
+        </div>
       </div>
       {w.events.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No events yet. Create your first event.</p> :
-        <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">
-          <div className="mr-auto min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} className="font-medium hover:text-primary">{e.title}</Link>
+        <ul className="divide-y">{w.events.map((e) => <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 sm:gap-3 sm:p-4">
+          <div className="min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} title={e.title} className="line-clamp-2 break-words font-medium hover:text-primary">{e.title}</Link>
             <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{eventDateRange(e.startDate, e.endDate)}</span><span className="inline-flex items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
-          <span className={`rounded-md px-2 py-1 text-xs font-medium ${e.isCompleted ? "bg-muted" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
-          <Button asChild size="sm" variant="ghost"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)}>Open hub<ArrowRight /></Link></Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent/30 text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+            <Button asChild size="sm" variant="outline"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open hub: ${e.title}`}><span className="hidden sm:inline">Open hub</span><ArrowRight /></Link></Button>
+          </div>
         </li>)}</ul>}
-    </div>)}
+    </div>; })}
   </section>;
 }
 
@@ -259,8 +287,8 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
     } catch { setErr("Payment could not be completed."); } finally { setBusy(false); }
   }
   const [cat, setCat] = useState(reg.feeCategory ?? ""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  if (!reg.isPaid || reg.paymentStatus === "not_required") return <p className="flex w-full items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary"><BadgeCheck className="size-4" />Free registration — no fee to pay.</p>;
-  if (reg.paymentStatus === "paid" || reg.paymentStatus === "exempt") return <p className="flex w-full items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary"><BadgeCheck className="size-4" />{reg.paymentStatus === "exempt" ? "Fee waived by the organizer." : `Fee paid${reg.amountPaid ? `: ₹${reg.amountPaid.toLocaleString("en-IN")}` : ""}.`}</p>;
+  if (!reg.isPaid || reg.paymentStatus === "not_required") return <p className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />Free entry</p>;
+  if (reg.paymentStatus === "paid" || reg.paymentStatus === "exempt") return <p className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />{reg.paymentStatus === "exempt" ? "Fee waived" : `Fee paid${reg.amountPaid ? `: ₹${reg.amountPaid.toLocaleString("en-IN")}` : ""}`}</p>;
   const needsCat = reg.feeTiers.length > 0 && !reg.feeCategory;
   async function choose() {
     if (!cat) return; setBusy(true); setErr("");
@@ -281,17 +309,16 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
   </div>;
 }
 
-function CancelRegistration({ reg, onDone }: { reg: MyRegistration; onDone: (msg: string) => void }) {
+function CancelItem({ reg, onDone }: { reg: MyRegistration; onDone: (msg: string) => void }) {
   const cancel = useServerFn(cancelMyRegistration);
-  const [busy, setBusy] = useState(false);
   if (reg.checkedIn || reg.issued) return null;
   async function run() {
     const paidNote = reg.paymentStatus === "paid" ? "\n\nYou have already paid the fee. For a refund, please contact the organizer." : "";
     if (!window.confirm(`Cancel your registration for "${reg.eventTitle}"? Your entry pass will stop working.${paidNote}`)) return;
-    setBusy(true);
-    const res = await cancel({ data: { participantId: reg.participantId } });
-    setBusy(false);
-    onDone(res.ok ? (res.wasPaid ? "Registration cancelled. Please contact the organizer for your fee refund." : "Your registration has been cancelled.") : res.message);
+    try {
+      const res = await cancel({ data: { participantId: reg.participantId } });
+      onDone(res.ok ? (res.wasPaid ? "Registration cancelled. Please contact the organizer for your fee refund." : "Your registration has been cancelled.") : res.message);
+    } catch { onDone("Your registration could not be cancelled. Please try again."); }
   }
-  return <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => void run()}>{busy ? <LoaderCircle className="animate-spin" /> : <X />}Cancel registration</Button>;
+  return <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void run()}><X />Cancel registration</DropdownMenuItem></>;
 }

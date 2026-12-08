@@ -16,7 +16,7 @@ export function EditOrgButton({ organizationId }: { organizationId: string }) {
   </>;
 }
 
-function EditOrgDialog({ organizationId, onClose }: { organizationId: string; onClose: () => void }) {
+export function EditOrgDialog({ organizationId, onClose }: { organizationId: string; onClose: () => void }) {
   const qc = useQueryClient();
   const fetchIt = useServerFn(getOrgProfile), save = useServerFn(updateOrgProfile);
   const q = useQuery({ queryKey: ["org-profile", organizationId], queryFn: () => fetchIt({ data: { organizationId } }) });
