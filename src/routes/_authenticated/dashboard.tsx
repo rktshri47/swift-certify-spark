@@ -19,6 +19,7 @@ import { PLATFORM_SCOPE, setActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { AccountPhoto } from "@/components/AccountPhoto";
 import { accountCounts } from "@/lib/account-counts";
+import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -199,17 +200,17 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
 function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
   const fetchWs = useServerFn(getMyHostedWorkspaces);
   const q = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWs() });
-  const [upgrade, setUpgrade] = useState<{ id: string; name: string; tier: string } | null>(null);
+  const [upgrade, setUpgrade] = useState<{ id: string; name: string; tier: string; validTill?: string | null } | null>(null);
   if (!q.data?.length) return <section id="hosted" className="mt-6 scroll-mt-20 border-t pt-4"><SectionHead tone="host" title="My events" hint="" count={0} /><p className="mt-3 text-sm text-muted-foreground">{q.isLoading ? "Loading your events…" : q.isError ? "Your events could not be loaded." : "No hosted events yet."}</p></section>;
   return <section id="hosted" className="mt-6 scroll-mt-20 border-t pt-4"><div className="flex flex-wrap items-start gap-2"><div className="mr-auto"><SectionHead tone="host" title="My events" hint="" count={accountCounts([], q.data).hosted} /></div>
       {onNewOrg && <Button size="sm" variant="outline" onClick={onNewOrg}><Plus />New organization</Button>}</div>
-    {upgrade && <UpgradeDialog org={upgrade} onClose={() => setUpgrade(null)} />}
+    {upgrade && <UpgradeDialog org={upgrade} validTill={upgrade.validTill ?? null} onClose={() => setUpgrade(null)} />}
     {q.data.map((w) => <div key={w.id} className="mt-4 overflow-hidden rounded-md border-2 border-chart-3/40 bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b-2 border-chart-3/40 bg-chart-3/15 p-4">
         <div className="mr-auto flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-chart-3 text-primary-foreground"><Building2 className="size-4" /></span>
           <div className="min-w-0"><p className="font-display text-lg font-semibold">{w.name}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.events.length} events{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div></div>
-        {w.tier !== "enterprise" && w.tier !== "institutional_pro" && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier })}>Upgrade plan</Button>}
+            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}{w.events.length} events{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div></div>
+        {(w.tier === "institutional_pro" ? w.plan.state === "ending" : w.tier !== "enterprise") && <Button size="sm" variant="secondary" onClick={() => setUpgrade({ id: w.id, name: w.name, tier: w.tier, validTill: w.plan.validTill })}>{w.plan.state === "none" ? "Upgrade plan" : "Renew plan"}</Button>}
         {canCreateEvent(w.tier, w.events.length, w.passes) && <Button asChild size="sm"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus />New event</Link></Button>}
         <Button asChild size="sm" variant="outline"><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></Button>
         {w.canEdit && <EditOrgButton organizationId={w.id} />}

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { adjustWalletCredits, createOrganization, getOrganizationsAdmin, setOrganizationVerified, updateOrganizationPlan } from "@/lib/platform-admin.functions";
 import { effectiveQuota, type TierDefaults } from "@/lib/quota";
+import { isTimedTier, planDay, planDayInput, planValidity } from "@/lib/plan-validity";
 import { listEnterpriseEnquiries } from "@/lib/enterprise.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/organizations")({
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/admin/organizations")({
 
 const TIERS = [["free_community", "Free Community"], ["pay_per_event", "Pay per Event"], ["institutional_pro", "Institutional Pro"], ["enterprise", "Enterprise"]] as const;
 type Tier = (typeof TIERS)[number][0];
-type Org = { id: string; name: string; slug: string; primary_email: string; is_verified: boolean; tier: Tier; wallet_balance_credits: number; custom_certificate_quota: number | null; custom_rate_per_credit: number | null; usedThisMonth: number };
+type Org = { id: string; name: string; slug: string; primary_email: string; is_verified: boolean; tier: Tier; wallet_balance_credits: number; custom_certificate_quota: number | null; custom_rate_per_credit: number | null; plan_started_at: string | null; plan_expires_at: string | null; lapsed_tier: Tier | null; usedThisMonth: number };
 type Ctx = { defaults: TierDefaults; rate: number };
 const PRESETS = [1000, 5000, 25000, 50000, 100000];
 
@@ -64,9 +65,10 @@ function NewOrg() {
 function OrgCard({ org, ctx }: { org: Org; ctx: Ctx }) {
   const savePlan = useServerFn(updateOrganizationPlan); const adjust = useServerFn(adjustWalletCredits); const verify = useServerFn(setOrganizationVerified); const qc = useQueryClient();
   const [tier, setTier] = useState<Tier>(org.tier); const [quota, setQuota] = useState(org.custom_certificate_quota?.toString() ?? ""); const [rate, setRate] = useState(org.custom_rate_per_credit?.toString() ?? "");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(""); const [till, setTill] = useState(planDayInput(org.plan_expires_at));
+  const timed = isTimedTier(tier); const validity = planValidity(org);
   const [credits, setCredits] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  async function plan() { setBusy(true); setMsg(""); try { await savePlan({ data: { organizationId: org.id, tier, customQuota: quota === "" ? null : Number(quota), customRate: rate === "" ? null : Number(rate), reason: note || undefined } }); setMsg("Plan saved."); setNote(""); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } catch { setMsg("Plan could not be saved. Check the values."); } finally { setBusy(false); } }
+  async function plan() { setBusy(true); setMsg(""); try { await savePlan({ data: { organizationId: org.id, tier, customQuota: quota === "" ? null : Number(quota), customRate: rate === "" ? null : Number(rate), validTill: timed && till ? till : null, reason: note || undefined } }); setMsg("Plan saved."); setNote(""); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } catch { setMsg("Plan could not be saved. Check the values."); } finally { setBusy(false); } }
   async function credit() { setBusy(true); setMsg(""); try { const r = await adjust({ data: { organizationId: org.id, credits: Number(credits), reason } }); if (r.ok) { setMsg(`Balance is now ${r.balance}.`); setCredits(""); setReason(""); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } else setMsg(r.message); } catch { setMsg("Enter a non-zero amount and a reason."); } finally { setBusy(false); } }
   const limit = effectiveQuota(org.tier, org.custom_certificate_quota, ctx.defaults);
   const pct = limit > 0 ? Math.min(100, (org.usedThisMonth / limit) * 100) : 100;
@@ -81,6 +83,8 @@ function OrgCard({ org, ctx }: { org: Org; ctx: Ctx }) {
       <label className="text-xs">Special monthly limit<Input type="number" min={0} value={quota} onChange={(e) => setQuota(e.target.value)} placeholder={`Plan default (${ctx.defaults[tier].toLocaleString("en-IN")})`} className="mt-1" /></label>
       <label className="text-xs">Special ₹ per credit<Input type="number" step="0.05" min={0.1} value={rate} onChange={(e) => setRate(e.target.value)} placeholder={`Platform rate (₹${ctx.rate})`} className="mt-1" /></label></div>
     <div className="mt-2 flex flex-wrap gap-1.5"><Button size="sm" variant={quota === "" ? "secondary" : "outline"} onClick={() => setQuota("")}>Plan default</Button>{PRESETS.map((n) => <Button key={n} size="sm" variant={quota === String(n) ? "secondary" : "outline"} onClick={() => setQuota(String(n))}>{n.toLocaleString("en-IN")}</Button>)}</div>
+    {validity.state !== "none" && <p className={`mt-3 text-sm ${validity.state === "active" ? "text-muted-foreground" : "font-medium text-destructive"}`}>{validity.state === "expired" ? `${TIERS.find(([v]) => v === validity.plan)?.[1] ?? "Plan"} ended on ${planDay(validity.validTill)}` : `Valid ${planDay(validity.startedAt)} – ${planDay(validity.validTill)}${validity.state === "ending" ? ` · ${validity.daysLeft} days left` : ""}`}</p>}
+    {timed && <label className="mt-3 block text-xs sm:max-w-xs">Valid till<Input type="date" value={till} onChange={(e) => setTill(e.target.value)} className="mt-1" /><span className="mt-1 block text-muted-foreground">Leave empty for 1 year from today.</span></label>}
     <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_auto] sm:items-end"><label className="text-xs">Note / agreement reference (optional)<Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. University MOU 2026-27" className="mt-1" /></label>
       <Button disabled={busy} onClick={() => void plan()}>Save plan · {preview.toLocaleString("en-IN")}/mo</Button></div>
     <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end"><label className="text-xs">Add / remove credits<Input type="number" value={credits} onChange={(e) => setCredits(e.target.value)} placeholder="e.g. 100 or -50" className="mt-1" /></label>

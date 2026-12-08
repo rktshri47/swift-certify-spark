@@ -105,6 +105,7 @@ export const createMyWorkspace = createServerFn({ method: "POST" })
     const ownedIds = (roleRows ?? []).filter((r) => r.role === "org_admin" && r.organization_id).map((r) => r.organization_id as string);
     let ownedTiers: string[] = [];
     if (ownedIds.length) {
+      const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(supabaseAdmin);
       const { data: owned } = await supabaseAdmin.from("organizations").select("tier").in("id", ownedIds);
       ownedTiers = (owned ?? []).map((o) => o.tier as string);
     }
@@ -161,8 +162,10 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
     const orgIds = [...new Set((roles ?? []).map((r) => r.organization_id).filter((x): x is string => !!x))];
     if (orgIds.length === 0) return [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(supabaseAdmin);
+    const { planValidity } = await import("./plan-validity");
     const [{ data: orgs }, { data: events }] = await Promise.all([
-      supabaseAdmin.from("organizations").select("id,name,tier,paid_event_passes").in("id", orgIds),
+      supabaseAdmin.from("organizations").select("id,name,tier,paid_event_passes,plan_started_at,plan_expires_at,lapsed_tier").in("id", orgIds),
       supabaseAdmin.from("events").select("id,organization_id,title,slug,start_date,end_date,is_published,is_completed")
         .in("organization_id", orgIds).order("start_date", { ascending: false }).limit(100),
     ]);
@@ -173,7 +176,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
       for (const p of parts ?? []) counts.set(p.event_id, (counts.get(p.event_id) ?? 0) + 1);
     }
     return (orgs ?? []).map((o) => ({
-      id: o.id, name: o.name, tier: o.tier, passes: o.paid_event_passes ?? 0,
+      id: o.id, name: o.name, tier: o.tier, plan: planValidity(o), passes: o.paid_event_passes ?? 0,
       canEdit: (roles ?? []).some((r) => r.role === "org_admin" && r.organization_id === o.id),
       events: (events ?? []).filter((e) => e.organization_id === o.id).map((e) => ({
         id: e.id, title: e.title, slug: e.slug, startDate: e.start_date, endDate: (e as any).end_date as string | null,

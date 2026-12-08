@@ -14,13 +14,19 @@ async function authorize(context: { supabase: any; userId: string }, organizatio
   return { supabaseAdmin, prices: { pay_per_event: s?.price_pay_per_event_inr ?? null, institutional_pro: s?.price_institutional_pro_inr ?? null } as Record<string, number | null> };
 }
 
-/** Pay-per-Event adds one Event Pass (keeps a higher plan); Institutional Pro switches the plan. */
+/** Pay-per-Event adds one Event Pass (keeps a higher plan); Institutional Pro switches the plan for one year, or adds a year when it is already running. */
 async function applyPlan(db: any, orgId: string, plan: "pay_per_event" | "institutional_pro") {
-  const { data: o } = await db.from("organizations").select("tier,paid_event_passes").eq("id", orgId).single();
+  const { settleExpiredPlans } = await import("./plan.server");
+  await settleExpiredPlans(db, orgId);
+  const { data: o } = await db.from("organizations").select("tier,paid_event_passes,plan_started_at,plan_expires_at").eq("id", orgId).single();
   if (!o) return "not found";
+  const { renewedExpiry } = await import("./plan-validity");
+  const now = new Date();
+  // Paying again while the same yearly plan is running is a renewal: the new year starts where the running one ends.
+  const running = o.tier === plan && !!o.plan_expires_at && new Date(o.plan_expires_at).getTime() > now.getTime();
   const update = plan === "pay_per_event"
     ? { paid_event_passes: (o.paid_event_passes ?? 0) + 1, ...(o.tier === "free_community" ? { tier: "pay_per_event" } : {}) }
-    : { tier: plan };
+    : { tier: plan, plan_started_at: running ? o.plan_started_at ?? now.toISOString() : now.toISOString(), plan_expires_at: renewedExpiry(running ? o.plan_expires_at : null, now).toISOString(), lapsed_tier: null };
   const { error } = await db.from("organizations").update(update).eq("id", orgId);
   return error;
 }

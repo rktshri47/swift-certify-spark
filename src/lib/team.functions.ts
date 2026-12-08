@@ -20,6 +20,7 @@ async function requireTeamManager(context: Parameters<typeof requireVerifiedStaf
   const platformAdmin = access.roles.some((r) => r.role === "platform_admin");
   const orgAdmin = access.roles.some((r) => r.role === "org_admin" && r.organization_id === orgId);
   if (!platformAdmin && !orgAdmin) throw new Error("Only the organization admin can manage the team.");
+  const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(access.supabaseAdmin, orgId);
   const { data: org } = await access.supabaseAdmin.from("organizations").select("id,name,tier").eq("id", orgId).maybeSingle();
   if (!org) throw new Error("Organization not found.");
   return { db: access.supabaseAdmin, org, platformAdmin };
@@ -32,6 +33,7 @@ async function requireTeamViewer(context: Parameters<typeof requireVerifiedStaff
   const orgAdmin = access.roles.some((r) => r.role === "org_admin" && r.organization_id === orgId);
   const member = access.roles.some((r) => r.organization_id === orgId);
   if (!platformAdmin && !member) throw new Error("You are not part of this organization.");
+  const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(access.supabaseAdmin, orgId);
   const { data: org } = await access.supabaseAdmin.from("organizations").select("id,name,tier").eq("id", orgId).maybeSingle();
   if (!org) throw new Error("Organization not found.");
   return { db: access.supabaseAdmin, org, platformAdmin, canManage: platformAdmin || orgAdmin };

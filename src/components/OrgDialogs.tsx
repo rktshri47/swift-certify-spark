@@ -10,21 +10,24 @@ import { createMyWorkspace, getMyWorkspaceContact, sendWorkspaceOtp } from "@/li
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { confirmDemoPlanPayment, confirmLivePlanPayment, startPlanCheckout } from "@/lib/plan.functions";
 import { setActiveOrgId } from "@/hooks/use-active-org";
+import { planDay } from "@/lib/plan-validity";
 
 export const TIER_LABEL: Record<string, string> = { free_community: "Free", pay_per_event: "Pay per event", institutional_pro: "Institution Pro", enterprise: "Enterprise" };
 
-export function UpgradeDialog({ org, onClose }: { org: { id: string; name: string; tier: string }; onClose: () => void }) {
+/** On Institution Pro the window renews the same plan for one more year; validTill is the running end date shown to the buyer. */
+export function UpgradeDialog({ org, onClose, validTill }: { org: { id: string; name: string; tier: string }; onClose: () => void; validTill?: string | null }) {
+  const renew = org.tier === "institutional_pro";
   const limitsFn = useServerFn(getPublicPlanLimits); const start = useServerFn(startPlanCheckout); const confirm = useServerFn(confirmDemoPlanPayment); const confirmLive = useServerFn(confirmLivePlanPayment);
   const qc = useQueryClient();
   const lq = useQuery({ queryKey: ["public-plan-limits"], queryFn: () => limitsFn() });
-  const [plan, setPlan] = useState<"pay_per_event" | "institutional_pro">(org.tier === "pay_per_event" ? "institutional_pro" : "pay_per_event");
+  const [plan, setPlan] = useState<"pay_per_event" | "institutional_pro">(org.tier === "pay_per_event" || renew ? "institutional_pro" : "pay_per_event");
   const [order, setOrder] = useState<{ orderId: string; amountInr: number } | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [done, setDone] = useState(false);
   const l = lq.data;
   const options = [
     { id: "pay_per_event" as const, name: "Pay per event", price: l?.pricePayPerEvent, per: "per event", limit: l?.payPerEvent },
     { id: "institutional_pro" as const, name: "Institution Pro", price: l?.pricePro, per: "per year", limit: l?.pro },
-  ].filter((o) => o.id !== org.tier);
+  ].filter((o) => renew ? o.id === "institutional_pro" : o.id !== org.tier);
   async function go() { setBusy(true); setMsg(""); try { const o = await start({ data: { organizationId: org.id, plan } });
     if (!o.demo) { const { openRazorpay } = await import("@/lib/razorpay-checkout"); const proof = await openRazorpay({ keyId: o.keyId, orderId: o.orderId, amountPaise: o.amountPaise, description: `Plan upgrade — ${org.name}` });
       if (!proof) { setMsg("Payment was cancelled."); return; } await confirmLive({ data: proof }); setDone(true); await qc.invalidateQueries(); return; }
@@ -32,11 +35,11 @@ export function UpgradeDialog({ org, onClose }: { org: { id: string; name: strin
   async function pay() { if (!order) return; setBusy(true); try { await confirm({ data: { organizationId: org.id, plan, orderId: order.orderId } }); setDone(true); await qc.invalidateQueries(); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
   return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur" role="dialog" aria-modal="true">
     <div className="w-full max-w-md rounded-md border bg-card p-6 shadow-xl">
-      <div className="flex items-start justify-between gap-3"><div><h2 className="font-display text-xl font-semibold">Upgrade plan</h2><p className="text-sm text-muted-foreground">{org.name}</p></div><Button size="icon" variant="ghost" aria-label="Close" onClick={onClose}><X /></Button></div>
+      <div className="flex items-start justify-between gap-3"><div><h2 className="font-display text-xl font-semibold">{renew ? "Renew plan" : "Upgrade plan"}</h2><p className="text-sm text-muted-foreground">{org.name}</p></div><Button size="icon" variant="ghost" aria-label="Close" onClick={onClose}><X /></Button></div>
       {done ? <div className="mt-5"><p className="flex items-center gap-2 font-semibold text-primary"><BadgeCheck />Your plan is now active!</p><p className="mt-1 text-sm text-muted-foreground">{options.find((o) => o.id === plan)?.name ?? "New plan"} is now on this workspace.</p><Button className="mt-4 w-full" onClick={onClose}>Done</Button></div>
       : order ? <div className="mt-5"><p className="text-sm">Pay <strong>₹{order.amountInr.toLocaleString("en-IN")}</strong> for {options.find((o) => o.id === plan)?.name}.</p><div className="mt-4 flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => void pay()}>{busy && <LoaderCircle className="animate-spin" />}Pay (test)</Button><Button variant="outline" onClick={() => setOrder(null)}>Back</Button></div></div>
-      : <div className="mt-5 space-y-2"><div className="flex items-center gap-3 rounded-md border border-dashed bg-muted/40 p-3"><div className="mr-auto"><p className="font-medium">{TIER_LABEL[org.tier] ?? org.tier}</p><p className="text-xs text-muted-foreground">Your plan now</p></div><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Current plan</span></div>
-        <p className="pt-1 text-xs font-semibold uppercase text-muted-foreground">Upgrade to</p>{options.map((o) => <label key={o.id} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 ${plan === o.id ? "border-primary ring-1 ring-primary" : ""}`}><input type="radio" name="plan" checked={plan === o.id} onChange={() => setPlan(o.id)} /><div className="mr-auto"><p className="font-medium">{o.name}</p>{o.limit != null && <p className="text-xs text-muted-foreground">Up to {o.limit.toLocaleString("en-IN")} certificates</p>}</div><p className="text-right font-semibold">{o.price != null ? `₹${o.price.toLocaleString("en-IN")}` : "—"}<span className="block text-xs font-normal text-muted-foreground">{o.per}</span></p></label>)}
+      : <div className="mt-5 space-y-2"><div className="flex items-center gap-3 rounded-md border border-dashed bg-muted/40 p-3"><div className="mr-auto"><p className="font-medium">{TIER_LABEL[org.tier] ?? org.tier}</p><p className="text-xs text-muted-foreground">{renew && validTill ? `Valid till ${planDay(validTill)}` : "Your plan now"}</p></div><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Current plan</span></div>
+        <p className="pt-1 text-xs font-semibold uppercase text-muted-foreground">{renew ? "Add 1 more year" : "Upgrade to"}</p>{options.map((o) => <label key={o.id} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 ${plan === o.id ? "border-primary ring-1 ring-primary" : ""}`}><input type="radio" name="plan" checked={plan === o.id} onChange={() => setPlan(o.id)} /><div className="mr-auto"><p className="font-medium">{o.name}</p>{o.limit != null && <p className="text-xs text-muted-foreground">Up to {o.limit.toLocaleString("en-IN")} certificates</p>}</div><p className="text-right font-semibold">{o.price != null ? `₹${o.price.toLocaleString("en-IN")}` : "—"}<span className="block text-xs font-normal text-muted-foreground">{o.per}</span></p></label>)}
         {options.length === 0 && <p className="text-sm text-muted-foreground">You are already on our top self-serve plan. For more, please talk to us about Enterprise.</p>}
         <a href="/enterprise" className="flex items-center gap-3 rounded-md border p-3 hover:border-primary"><div className="mr-auto"><p className="font-medium">Enterprise</p><p className="text-xs text-muted-foreground">Unlimited events and branches</p></div><span className="text-sm font-semibold text-primary">Talk to us</span></a>
         {options.length > 0 && <Button className="mt-3 w-full" disabled={busy} onClick={() => void go()}>{busy && <LoaderCircle className="animate-spin" />}Continue to payment</Button>}</div>}
