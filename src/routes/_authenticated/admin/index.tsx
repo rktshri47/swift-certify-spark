@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { getOrgOverview } from "@/lib/staff-data.functions";
 import { canCreateEvent } from "@/lib/event-limits";
+import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({ meta: [{ title: "Organization overview | CerGeMA" }, { name: "description", content: "All events, attendance, certificates and credits of your organization." }, { property: "og:title", content: "CerGeMA Organization Overview" }, { property: "og:description", content: "All events and totals of your organization at a glance." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -42,11 +43,13 @@ function Dashboard() {
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Organization</p>
         <h1 className="mt-1 truncate font-display text-2xl font-semibold sm:text-3xl lg:text-4xl">{d?.name ?? "Overview"}</h1>
         {d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><BadgeCheck className="size-3.5" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>
-          {canBuy && d.tier !== "enterprise" && d.tier !== "institutional_pro" && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Zap />Upgrade</Button>}</div>}
+          {d.plan.state !== "none" && <span className={`text-xs ${d.plan.state === "active" ? "text-muted-foreground" : "font-medium text-destructive"}`}>{d.plan.state === "expired" ? `${TIER_LABEL[d.plan.plan ?? ""] ?? "Plan"} ended ${planDay(d.plan.validTill)}` : `Valid till ${planDay(d.plan.validTill)}`}</span>}
+          {canBuy && (d.tier === "institutional_pro" ? d.plan.state === "ending" : d.tier !== "enterprise") && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Zap />{d.plan.state === "none" ? "Upgrade" : "Renew"}</Button>}
+          {canBuy && d.tier === "enterprise" && d.plan.state === "ending" && <Button asChild size="sm" variant="outline" className="h-7"><a href="/enterprise">Renew</a></Button>}</div>}
       </div>
       {!volunteer && <Button className="shrink-0" onClick={() => canNew ? void navigate({ to: "/admin/events", search: { eventId: "new" } }) : setUpgrade(true)}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
     </header>
-    {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} onClose={() => setUpgrade(false)} />}
+    {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} validTill={d.plan.validTill} onClose={() => setUpgrade(false)} />}
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
       {canWallet && <div className="mt-5"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>}
       <div className="mt-5">

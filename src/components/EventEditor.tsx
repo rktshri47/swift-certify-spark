@@ -157,7 +157,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   }
 
   const currentOrg = data?.organizations.find((o) => o.id === form?.organizationId);
-  const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi", "ar"];
+  const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi"];
   const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
   if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
@@ -185,7 +185,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       </div></Fold>
       <Fold title="Cover picture" badge={form.heroImageUrl ? "Custom picture" : "Default"}><CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} onChange={(ref, url) => { set("heroImageUrl", ref); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} /></Fold>
       <Fold title="Description, rules and video" badge={Object.values(form.descriptions).some((v) => v?.trim()) ? "Written" : "Empty"}><div className="flex flex-wrap items-center justify-end gap-2"><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
-        <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi", "ar"]} canEdit={canEditLangs} />
+        <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi"]} canEdit={canEditLangs} />
         <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
           {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
         </Tabs>
@@ -286,12 +286,12 @@ type LangOrg = { id: string; name: string; customLanguages: string[] | null; lan
 function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | undefined; platformLanguages: string[]; canEdit: boolean }) {
   const saveLangs = useServerFn(setOrganizationLanguages); const qc = useQueryClient();
   const [open, setOpen] = useState(false); const [useDefault, setUseDefault] = useState(true); const [pick, setPick] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  useEffect(() => { setUseDefault(!org?.customLanguages); setPick(org?.customLanguages ?? platformLanguages); setMsg(""); }, [org?.id, org?.customLanguages?.join()]);
+  useEffect(() => { setUseDefault(!org?.customLanguages); setPick((org?.customLanguages ?? platformLanguages).slice(0, 2)); setMsg(""); }, [org?.id, org?.customLanguages?.join()]);
   if (!org) return null;
   async function save() { if (!org) return; setBusy(true); setMsg("");
     try { const r = await saveLangs({ data: { organizationId: org.id, languages: useDefault ? null : pick } }); if (r.ok) { setMsg("Languages saved."); setOpen(false); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message); }
     catch { setMsg("Languages could not be saved."); } finally { setBusy(false); } }
-  return <div className="mt-2 text-xs text-muted-foreground"><span>Languages for {org.name}: {(org.languages ?? org.customLanguages ?? platformLanguages).map((c) => langInfo(c).name).join(", ")}{org.customLanguages ? "" : " (platform default)"}</span>
+  return <div className="mt-2 text-xs text-muted-foreground"><span>Languages for {org.name}: {(org.languages ?? platformLanguages).map((c) => langInfo(c).name).join(", ")}{org.customLanguages ? "" : " (platform default)"}</span>
     {canEdit && !open && <Button type="button" variant="link" size="sm" className="h-auto px-2 text-xs" onClick={() => setOpen(true)}>Change</Button>}{msg && <span className="ml-2">{msg}</span>}
     {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
       {!useDefault && <LangPickers value={pick} onChange={setPick} />}

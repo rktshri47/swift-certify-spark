@@ -23,13 +23,15 @@ export const LANGUAGES: Language[] = [
 ];
 
 export const LANGUAGE_CODES = LANGUAGES.map((l) => l.code) as [string, ...string[]];
-export const FALLBACK_LANGUAGES = ["en", "hi", "ar"];
+/** A certificate carries at most two languages, so nothing in the app offers more. */
+export const MAX_LANGUAGES = 2;
+export const FALLBACK_LANGUAGES = ["en", "hi"];
 export const langInfo = (code: string): Language => LANGUAGES.find((l) => l.code === code) ?? { code, name: code, native: code };
 
 function clean(v: unknown): string[] | null {
   if (!Array.isArray(v)) return null;
   const out = v.filter((c): c is string => typeof c === "string" && LANGUAGES.some((l) => l.code === c));
-  return out.length ? [...new Set(out)].slice(0, 3) : null;
+  return out.length ? [...new Set(out)].slice(0, MAX_LANGUAGES) : null;
 }
 
 /** Organization choice, else platform default, else built-in fallback. */

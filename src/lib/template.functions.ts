@@ -34,12 +34,11 @@ export const getEventTemplate = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
-    const [{ data: row }, { data: ev }, { data: org }, { data: siblings }, { count: issuedCount }] = await Promise.all([
+    const [{ data: row }, { data: ev }, { data: org }, { count: issuedCount }] = await Promise.all([
       supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
       supabaseAdmin.from("organizations").select("logo_url,signatories,preferred_languages,tier").eq("id", event!.organization_id).maybeSingle(),
-      supabaseAdmin.from("certificate_templates").select("event_id,title,events!inner(title)").eq("organization_id", event!.organization_id).neq("event_id", data.eventId).order("updated_at", { ascending: false }).limit(50),
       supabaseAdmin.from("participants").select("id", { count: "exact", head: true }).eq("event_id", data.eventId).not("certificate_issued_at", "is", null),
     ]);
     const layout = parseLayout(row?.canvas_schema);
@@ -48,10 +47,8 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const signatories = readSignatories((org as any)?.signatories);
     const { signRefs } = await import("./template-assets.server");
     const signed = await signRefs(supabaseAdmin, [...signatories.map((s) => s.imageUrl), row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
-    const seen = new Set<string>();
-    const otherDesigns = (siblings ?? []).flatMap((t: any) => (t.event_id && !seen.has(t.event_id) && seen.add(t.event_id) ? [{ eventId: t.event_id as string, eventTitle: t.events?.title as string, title: t.title as string }] : []));
     return {
-      signed, partners, orgLogo, otherDesigns, signatories, issuedCount: issuedCount ?? 0, poweredBy: (org as any)?.tier === "free_community",
+      signed, partners, orgLogo, signatories, issuedCount: issuedCount ?? 0, poweredBy: (org as any)?.tier === "free_community",
       orgLanguages: await (async () => {
         const { data: ps } = await supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle();
         const { resolveLanguages } = await import("./languages");
@@ -63,23 +60,6 @@ export const getEventTemplate = createServerFn({ method: "GET" })
       backgroundUrl: row?.background_image_url ?? null,
       layout,
     };
-  });
-
-/** Copy another event's design (same organization) into the editor. Nothing is saved until the user clicks Save. */
-export const copyEventTemplate = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ eventId: z.string().uuid(), sourceEventId: z.string().uuid() }).parse(input))
-  .handler(async ({ data, context }) => {
-    const target = await requireManager(context.supabase, context.userId, data.eventId);
-    const source = await requireManager(context.supabase, context.userId, data.sourceEventId);
-    if (target.event!.organization_id !== source.event!.organization_id) return { ok: false as const, message: "You can only copy designs within the same organization." };
-    const { data: row } = await source.supabaseAdmin.from("certificate_templates").select("orientation,background_image_url,canvas_schema").eq("event_id", data.sourceEventId)
-      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
-    if (!row) return { ok: false as const, message: "That event has no saved design yet." };
-    const layout = parseLayout(row.canvas_schema);
-    const { signRefs } = await import("./template-assets.server");
-    const signed = await signRefs(source.supabaseAdmin, [row.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl)]);
-    return { ok: true as const, signed, layout, backgroundUrl: row.background_image_url as string | null, orientation: (row.orientation === "portrait" ? "portrait" : "landscape") as "landscape" | "portrait" };
   });
 
 export type Signatory = { id: string; name: string; title: string; imageUrl: string | null };

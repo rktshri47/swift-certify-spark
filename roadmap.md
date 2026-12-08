@@ -1,5 +1,10 @@
 # CerGeMA roadmap
 
+- [x] Souvenir Cover, Messages, Organising team and Extra pages use separate shared Fold sections matching Settings; existing summaries and locked fields retained. No automated tests, browser checks or test data run.
+
+- [x] Synchronize certificate Save/Lock/Unlock across tab returns without active draft refetch. Paper settings and event switches (special certificates, fees, registration, publication and completion) save independently of certificate templates; reviewed their shared save paths.
+- [ ] Verify certificate lock/unlock, saved design and settings-switch return flows on screen (blocked: awaiting permission for automated checks and a temporary test event).
+
 - [x] Simplify People cards to name, Registration ID, contacts and compact status chips; full paper title, institution, source and certificate details stay under View details. Restore persistent pass actions, direct WhatsApp/email contact and eligible certificate sharing inside the three-dot menu. With permission: 26 tests passed; signed-in live checks covered checked-in passes, certificate email/WhatsApp, pending payment, paper detail, Edit and cancelled Check in; menus fit 320/411/768/1280px with no runtime errors. No messages sent or records changed. Attendance undo is not added; certificate email remains completion-gated.
 
 - [x] Remove duplicate account statistics; align hosted, upcoming and issued-certificate navigation counts and simplify section framing. Verified signed-in section links and 320/411/768/1280px layouts, including zero hosted events; all 173 tests pass. Certificate eligibility, fees and account records unchanged.
@@ -76,3 +81,6 @@
 
 - [x] Separate organizer AI errors from private platform service alerts; preserve allocated wallets and reject failed/incomplete AI responses before charging. Platform Wallet/Settings show observed status and private funding/access alerts; design failures appear next to the AI button. Automatic build passed; tests/browser checks not run because permission was skipped.
 - [ ] Display live master AI balance (blocked: no supported app-readable balance endpoint available; organizer allocations must not be substituted for it).
+- [x] Languages limited to two (main + optional second) on Platform settings, organization choice and event description; default English + Hindi; older saved text untouched. Not checked on screen or by tests (awaiting permission).
+- [x] Certificate designer: copy-from-another-event removed; signature size (60–150%); smaller/bigger buttons on every size; five ink colour dots; clearer selection box. Not checked on screen or by tests (awaiting permission).
+- [x] Plan validity: Institution Pro and custom (Enterprise) plans carry from–till dates (1 year), end automatically (back to Free / Pay per event), renew adds a year; dates shown on Overview, My workspaces and Platform → Organizations (with "Valid till" for custom dates). Existing 2 Pro orgs counted from the day they got the plan (owner may still choose "from today"). Not checked on screen or by tests (awaiting permission). Renewal reminder email not built.

@@ -5,7 +5,7 @@ import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FALLBACK_LANGUAGES, LANGUAGE_CODES, langInfo, resolveLanguages } from "./languages";
+import { FALLBACK_LANGUAGES, LANGUAGE_CODES, MAX_LANGUAGES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
 import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
 import type { PageImage } from "./event-intake";
@@ -143,7 +143,9 @@ export const getOrgOverview = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const db = scope.supabaseAdmin;
-    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier,paid_event_passes").order("name");
+    const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(db);
+    const { planValidity } = await import("./plan-validity");
+    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier,paid_event_passes,plan_started_at,plan_expires_at,lapsed_tier").order("name");
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return { orgs: [], org: null };
       orgQuery = orgQuery.in("id", scope.organizationIds);
@@ -171,7 +173,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     return {
       orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
       org: {
-        id: org.id, name: org.name, tier: org.tier, walletCredits: org.wallet_balance_credits ?? 0, passes: org.paid_event_passes ?? 0,
+        id: org.id, name: org.name, tier: org.tier, plan: planValidity(org), walletCredits: org.wallet_balance_credits ?? 0, passes: org.paid_event_passes ?? 0,
         totalEvents: events.length,
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,
@@ -479,7 +481,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length).nullable() }).parse(i))
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).refine((a) => new Set(a).size === a.length).nullable() }).parse(i))
   .handler(async ({ context, data }) => {
     const scope = await getScope(context);
     const allowed = scope.platformAdmin || scope.roles.some((r) => r.organization_id === data.organizationId && r.role === "org_admin");
@@ -534,6 +536,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
     } else {
       const { canCreateEvent, needsEventPass, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
+      const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin, data.organizationId);
       const [{ data: org }, { count }] = await Promise.all([
         scope.supabaseAdmin.from("organizations").select("tier,paid_event_passes").eq("id", data.organizationId).maybeSingle(),
         scope.supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("organization_id", data.organizationId),
@@ -630,7 +633,7 @@ const copySchema = z.object({
   eventTitle: z.string().max(200).default(""),
   audience: z.string().max(60).default(""),
   organizationId: z.string().uuid(),
-  languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).optional(),
+  languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).optional(),
 });
 const aiCost = { description: 5, rules: 3, invite: 3, citation: 3 } as const;
 
@@ -1196,6 +1199,7 @@ export const getEventReport = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
+    const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin);
     const { data: event } = await scope.supabaseAdmin.from("events")
       .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,organization_id,organizations(name,tier)")
       .eq("id", data.eventId).maybeSingle();

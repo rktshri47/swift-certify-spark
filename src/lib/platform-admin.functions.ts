@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { scopeFor } from "./wallet.functions";
-import { LANGUAGE_CODES, resolveLanguages } from "./languages";
+import { LANGUAGE_CODES, MAX_LANGUAGES, resolveLanguages } from "./languages";
 
 const TIERS = ["free_community", "pay_per_event", "institutional_pro", "enterprise"] as const;
 const packSchema = z.object({ amount_inr: z.number().int().min(1).max(1000000), credits: z.number().int().min(1).max(10000000), bonus_label: z.string().max(40) });
@@ -36,7 +36,7 @@ export const getPlatformAiStatus = createServerFn({ method: "GET" }).middleware(
 export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
     pricePayPerEvent: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000), welcomeCredits: z.number().int().min(0).max(1000), souvenirCredits: z.number().int().min(0).max(1000), autofillCredits: z.number().int().min(0).max(1000), coverCredits: z.number().int().min(0).max(1000),
-    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(3).refine((a) => new Set(a).size === a.length, "Pick different languages."), gatewayFee: z.number().min(0).max(10), serviceFee: z.number().min(0).max(30), certCredits: z.number().int().min(0).max(100) }).parse(i))
+    enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).refine((a) => new Set(a).size === a.length, "Pick different languages."), gatewayFee: z.number().min(0).max(10), serviceFee: z.number().min(0).max(30), certCredits: z.number().int().min(0).max(100) }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
     const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent,
@@ -49,7 +49,8 @@ export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([
 
 export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const s = await requirePlatformAdmin(context);
-  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,slug,primary_email,is_verified,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit").order("name");
+  const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(s.supabaseAdmin);
+  const { data: orgs } = await s.supabaseAdmin.from("organizations").select("id,name,slug,primary_email,is_verified,tier,wallet_balance_credits,custom_certificate_quota,custom_rate_per_credit,plan_started_at,plan_expires_at,lapsed_tier").order("name");
   const { data: used } = await s.supabaseAdmin.from("participants").select("events!inner(organization_id)").gte("certificate_issued_at", monthStartIST());
   const { data: st } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   const counts = new Map<string, number>();
@@ -62,13 +63,19 @@ export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middlewar
 });
 
 export const updateOrganizationPlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), tier: z.enum(TIERS), customQuota: z.number().int().min(0).max(1000000).nullable(), customRate: z.number().min(0.1).max(10).nullable(), reason: z.string().trim().max(200).optional() }).parse(i))
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), tier: z.enum(TIERS), customQuota: z.number().int().min(0).max(1000000).nullable(), customRate: z.number().min(0.1).max(10).nullable(), validTill: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), reason: z.string().trim().max(200).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
-    const { data: before } = await s.supabaseAdmin.from("organizations").select("tier,custom_certificate_quota,custom_rate_per_credit").eq("id", data.organizationId).single();
-    const { error } = await s.supabaseAdmin.from("organizations").update({ tier: data.tier, custom_certificate_quota: data.customQuota, custom_rate_per_credit: data.customRate }).eq("id", data.organizationId);
+    const { data: before } = await s.supabaseAdmin.from("organizations").select("tier,custom_certificate_quota,custom_rate_per_credit,plan_started_at,plan_expires_at").eq("id", data.organizationId).single();
+    const { isTimedTier, endOfIndiaDay, addOneYear } = await import("./plan-validity");
+    // Yearly and custom plans always carry an end date: the chosen day, else the running one, else one year from today.
+    const now = new Date(); const timed = isTimedTier(data.tier); const samePlan = before?.tier === data.tier;
+    const till = !timed ? null : data.validTill ? endOfIndiaDay(data.validTill) : samePlan && before?.plan_expires_at ? new Date(before.plan_expires_at) : addOneYear(now);
+    if (till && till.getTime() <= now.getTime()) throw new Error("Valid till must be a future date.");
+    const { error } = await s.supabaseAdmin.from("organizations").update({ tier: data.tier, custom_certificate_quota: data.customQuota, custom_rate_per_credit: data.customRate,
+      plan_started_at: !timed ? null : samePlan && before?.plan_started_at ? before.plan_started_at : now.toISOString(), plan_expires_at: till ? till.toISOString() : null, lapsed_tier: null }).eq("id", data.organizationId);
     if (error) throw new Error("Organization could not be saved.");
-    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_plan_updated", organization_id: data.organizationId, performed_by: context.userId, metadata: { ...data, before } } as any);
+    await s.supabaseAdmin.from("audit_logs").insert({ action: "organization_plan_updated", organization_id: data.organizationId, performed_by: context.userId, metadata: { ...data, validTill: till ? till.toISOString() : null, before } } as any);
     return { ok: true };
   });
 

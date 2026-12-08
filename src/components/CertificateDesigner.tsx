@@ -2,7 +2,7 @@ import { QuotaNote } from "@/components/QuotaNote";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, Copy, ImagePlus, LoaderCircle, Lock, LockOpen, Move, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
+import { AlignCenter, ImagePlus, LoaderCircle, Lock, LockOpen, Minus, Move, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
 import { CertificateDragLayer, type DragItem } from "@/components/CertificateDragLayer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,8 @@ import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents, getStaffRoster, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
-import { copyEventTemplate, getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
-import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
+import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureScale, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -30,6 +30,27 @@ function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: Fo
     <SelectTrigger className="h-9 flex-1" aria-label={label}><SelectValue /></SelectTrigger>
     <SelectContent>{(Object.keys(FONT_CHOICES) as FontKey[]).map((f) => <SelectItem key={f} value={f}><span style={{ fontFamily: FONT_CHOICES[f].stack }}>{FONT_CHOICES[f].label}</span></SelectItem>)}</SelectContent>
   </Select>;
+}
+
+/** Size with one-step smaller / bigger buttons, so a finger can make a fine change that a slider alone cannot. */
+function SizeRow({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
+  const set = (v: number) => onChange(Number(Math.min(max, Math.max(min, v)).toFixed(4)));
+  return <div className="space-y-1.5"><Label>{label}</Label>
+    <div className="flex items-center gap-2">
+      <Button type="button" size="icon" variant="outline" className="size-9 shrink-0" aria-label="Smaller" disabled={value <= min} onClick={() => set(value - step)}><Minus /></Button>
+      <Slider className="flex-1" min={min} max={max} step={step} value={[value]} onValueChange={(v) => set(v[0] ?? value)} />
+      <Button type="button" size="icon" variant="outline" className="size-9 shrink-0" aria-label="Bigger" disabled={value >= max} onClick={() => set(value + step)}><Plus /></Button>
+    </div></div>;
+}
+
+/** Classic certificate ink colours for one-tap choice; the box at the end opens any other colour. */
+const INK_COLOURS = [{ name: "Navy", hex: "#1b365d" }, { name: "Gold", hex: "#996515" }, { name: "Charcoal", hex: "#222222" }, { name: "Maroon", hex: "#6b1d2f" }, { name: "Green", hex: "#1e4d2b" }];
+function ColourRow({ value, onChange, label }: { value: string; onChange: (c: string) => void; label: string }) {
+  return <div className="flex items-center gap-2">
+    {INK_COLOURS.map((c) => <button key={c.hex} type="button" aria-label={`${label}: ${c.name}`} aria-pressed={value.toLowerCase() === c.hex} onClick={() => onChange(c.hex)}
+      className={`size-8 shrink-0 rounded-full border transition ${value.toLowerCase() === c.hex ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""}`} style={{ backgroundColor: c.hex }} />)}
+    <Input type="color" className="ml-auto h-9 w-12 shrink-0 p-1" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: other`} />
+  </div>;
 }
 
 type Target = string; // "name" | "secondary" | "qr" | `sig${n}` | `logo${n}`
@@ -62,7 +83,6 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const fetchTemplate = useServerFn(getEventTemplate);
   const save = useServerFn(saveEventTemplate);
   const upload = useServerFn(uploadTemplateImage);
-  const copyFrom = useServerFn(copyEventTemplate);
   const saveOrgLogo = useServerFn(setOrganizationLogo);
   const saveLibrary = useServerFn(saveOrgSignatories);
   const savePartners = useServerFn(saveEventPartners);
@@ -98,7 +118,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [previewAs, setPreviewAs] = useState("sample");
   const issuedCount = tplQuery.data?.issuedCount ?? 0;
   const [override, setOverride] = useState(false);
-  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); setNewPartner(null); }, [eventId]);
+  useEffect(() => { setOverride(false); setPreviewAs("sample"); setMovable(false); setNewSig(null); setNewPartner(null); setMsg(""); }, [eventId]);
 
   useEffect(() => {
     const t = tplQuery.data; if (!t) return;
@@ -106,7 +126,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
     const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
     setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
-    setMsg(cleaned.removed ? "Names that are not in your saved signatures were removed. Check the Signatures card, then save the design." : "");
+    if (cleaned.removed) setMsg("Names that are not in your saved signatures were removed. Check the Signatures card, then save the design.");
     setEditing(false);
   }, [tplQuery.data]);
 
@@ -115,7 +135,6 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   // Only the organization's chosen local languages that have ready sentences; keep a saved choice visible.
   const savedLocal = (layout.certLanguage ?? "en").split("+").find((c) => c !== "en");
   const certLocalLanguages = [...new Set([...orgLanguages.filter((c) => c !== "en" && PHRASE_LANGUAGES.includes(c)), ...(savedLocal ? [savedLocal] : [])])];
-  const otherDesigns = tplQuery.data?.otherDesigns ?? [];
   const resolve = (v: string | null) => (v && v.startsWith("asset:") ? signed[v] ?? null : v);
   const previewTemplate = useMemo(() => ({
     orientation, backgroundUrl: resolve(background),
@@ -136,11 +155,22 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     } catch { setMsg("The picture could not be uploaded."); return null; } finally { setBusy(false); }
   }
 
+  /** Publish successful saves immediately; refresh only on the next visit, never over an active draft. */
+  async function syncSavedTemplate(savedId: string, savedLayout: TemplateLayout) {
+    const queryKey = ["template", eventId];
+    await qc.cancelQueries({ queryKey, exact: true });
+    qc.setQueryData<Awaited<ReturnType<typeof fetchTemplate>>>(queryKey, (previous) => previous ? {
+      ...previous, id: savedId, title, orientation, backgroundUrl: background,
+      layout: savedLayout, signed, orgLogo, signatories: library, partners,
+    } : previous);
+    await qc.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+  }
+
   async function onSave() {
     setBusy(true); setMsg("");
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
-      if (r.ok) { setId(r.id); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
+      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
@@ -158,19 +188,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout: nextLayout, confirmAfterIssue: issuedCount > 0 } });
       if (!r.ok) return setMsg(r.message);
       setId(r.id); setLayout(nextLayout); setEditing(false);
+      await syncSavedTemplate(r.id, nextLayout);
       setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
     } catch { setMsg("Could not change the lock. Try again."); } finally { setBusy(false); }
-  }
-
-  async function onCopy(sourceEventId: string) {
-    if (!window.confirm("Replace the current design with a copy of that event's design? Nothing is saved until you click Save.")) return;
-    setBusy(true); setMsg("");
-    try {
-      const r = await copyFrom({ data: { eventId, sourceEventId } });
-      if (!r.ok) return setMsg(r.message);
-      setSigned((m) => ({ ...m, ...r.signed })); setLayout({ ...r.layout, logos: r.layout.logos ?? [] }); setBackground(r.backgroundUrl); setOrientation(r.orientation);
-      setMsg("Design copied. Update the text and logos for this event, then save.");
-    } catch { setMsg("The design could not be copied."); } finally { setBusy(false); }
   }
 
   async function uploadBackground(file: File) {
@@ -352,7 +372,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     { key: "name", label: "Name", x: layout.name.x, y: layout.name.y, w: 0.7, h: (layout.name.size * 2 * 1.3) / PH, anchor: "baseline" },
     { key: "secondary", label: "Body text", x: layout.secondary.x, y: layout.secondary.y, w: 0.78, h: (layout.secondary.size * 2 * (1.1 + (secLines - 1) * 1.4)) / PH, anchor: "baseline" },
     { key: "qr", label: "QR code", x: layout.qr.x, y: layout.qr.y, w: layout.qr.size, h: (layout.qr.size * PW) / PH, anchor: "center" },
-    ...layout.signatures.map((s, i) => ({ key: `sig${i}`, label: s.name || `Signature ${i + 1}`, x: s.x, y: s.y + 0.012, w: 300 * 2 / PW, h: 230 * 2 / PH, anchor: "center" as const })),
+    ...layout.signatures.map((s, i) => ({ key: `sig${i}`, label: s.name || `Signature ${i + 1}`, x: s.x, y: s.y + 0.012, w: (300 * 2 * signatureScale(s)) / PW, h: (230 * 2 * signatureScale(s)) / PH, anchor: "center" as const })),
     ...(layout.logos ?? []).map((l, i) => ({ key: `logo${i}`, label: l.label || `Logo ${i + 1}`, x: l.x, y: l.y, w: l.size, h: (l.size * PW * 0.6) / PH, anchor: "center" as const })),
   ];
   function moveItem(key: string, x: number, y: number) {
@@ -465,9 +485,6 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               <p className="text-xs text-muted-foreground">These are the signatures saved in the event's Settings. Tick up to 3. One added here is saved there too.</p>
           </div></Fold>
           <Fold title="Background" badge={!background ? "Standard" : background.startsWith(PRESET_PREFIX) ? PRESET_THEMES.find((t) => PRESET_PREFIX + t.id === background)?.label ?? "Ready" : "Own picture"}><div className="min-w-0 space-y-3">
-            {otherDesigns.length > 0 && <div className="space-y-1.5"><Label>Start from another event's design</Label>
-              <Select value="" onValueChange={(v) => void onCopy(v)}><SelectTrigger><Copy className="size-4" /><SelectValue placeholder="Copy a design…" /></SelectTrigger>
-                <SelectContent>{otherDesigns.map((d) => <SelectItem key={d.eventId} value={d.eventId}>{d.eventTitle}</SelectItem>)}</SelectContent></Select></div>}
             <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
               <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="preset">Ready</TabsTrigger><TabsTrigger value="upload">Upload</TabsTrigger><TabsTrigger value="ai">AI</TabsTrigger></TabsList>
               <TabsContent value="preset" className="grid grid-cols-2 gap-2">
@@ -513,24 +530,25 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           {editing && !locked ? <>
             <div className="space-y-3 rounded-md border border-primary/40 bg-card p-3">
               <div className="flex items-center justify-between gap-1"><p className="mr-auto text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button><Button size="icon" variant="ghost" className="size-8" aria-label="Close" onClick={() => setEditing(false)}>✕</Button></div>
-              {target === "name" && <><Label>Size: {layout.name.size}</Label><Slider min={16} max={120} step={1} value={[layout.name.size]} onValueChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v[0] ?? 58 } }))} />
-                <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.name.color} onChange={(e) => setLayout((l) => ({ ...l, name: { ...l.name, color: e.target.value } }))} aria-label="Name colour" />
-                  <FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div>
+              {target === "name" && <><SizeRow label={`Size: ${layout.name.size}`} min={16} max={120} step={1} value={layout.name.size} onChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v } }))} />
+                <ColourRow label="Name colour" value={layout.name.color} onChange={(c) => setLayout((l) => ({ ...l, name: { ...l.name, color: c } }))} />
+                <div className="flex"><FontPick value={layout.name.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, name: { ...l.name, font: f } }))} label="Name font" /></div>
                 </>}
               {(target === "heading" || target === "subtitle") && (() => { const k2 = target === "heading" ? "headingStyle" : "subtitleStyle"; const cur = target === "heading" ? hst : sst;
                 const set = (p: Partial<typeof cur>) => setLayout((l) => ({ ...l, [k2]: { ...cur, ...p } }));
-                return <><Label>Size: {Math.round(cur.scale * 100)}%</Label><Slider min={0.4} max={1.6} step={0.05} value={[cur.scale]} onValueChange={(v) => set({ scale: v[0] ?? 1 })} />
-                  <FontPick value={cur.font ?? (target === "heading" ? layout.name.font ?? "serif" : "serif")} onChange={(f) => set({ font: f })} label={target === "heading" ? "Title font" : "Subtitle font"} />
+                return <><SizeRow label={`Size: ${Math.round(cur.scale * 100)}%`} min={0.4} max={1.6} step={0.05} value={cur.scale} onChange={(v) => set({ scale: v })} />
+                  <div className="flex"><FontPick value={cur.font ?? (target === "heading" ? layout.name.font ?? "serif" : "serif")} onChange={(f) => set({ font: f })} label={target === "heading" ? "Title font" : "Subtitle font"} /></div>
                   <p className="text-xs text-muted-foreground">Change the wording in Certificate details.</p></>; })()}
-              {target === "secondary" && <><Label>Size: {layout.secondary.size}</Label><Slider min={10} max={60} step={1} value={[layout.secondary.size]} onValueChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v[0] ?? 28 } }))} />
-                <div className="flex gap-2"><Input type="color" className="h-9 w-16 p-1" value={layout.secondary.color} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: e.target.value } }))} aria-label="Text colour" />
-                  <FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
+              {target === "secondary" && <><SizeRow label={`Size: ${layout.secondary.size}`} min={10} max={60} step={1} value={layout.secondary.size} onChange={(v) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, size: v } }))} />
+                <ColourRow label="Text colour" value={layout.secondary.color} onChange={(c) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, color: c } }))} />
+                <div className="flex"><FontPick value={layout.secondary.font ?? "serif"} onChange={(f) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, font: f } }))} label="Text font" /></div>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />Change this sentence automatically for presenters, winners, guests and other roles</label>
                 <p className="text-xs text-muted-foreground">Change the wording in Certificate details.</p><Button size="sm" variant="ghost" onClick={() => { setTarget("name"); setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: "" } })); }}><Trash2 />Remove this line</Button></>}
-              {target === "qr" && <><Label>Size</Label><Slider min={0.05} max={0.3} step={0.005} value={[layout.qr.size]} onValueChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v[0] ?? 0.085 } }))} /><p className="text-xs text-muted-foreground">Scanning it opens the certificate's verification page.</p></>}
-              {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = (layout.logos ?? [])[i]; return g ? <><Label>Size</Label><Slider min={0.03} max={0.4} step={0.005} value={[g.size]} onValueChange={(v) => setLogo(i, { size: v[0] ?? 0.1 })} />
+              {target === "qr" && <><SizeRow label="Size" min={0.05} max={0.3} step={0.005} value={layout.qr.size} onChange={(v) => setLayout((l) => ({ ...l, qr: { ...l.qr, size: v } }))} /><p className="text-xs text-muted-foreground">Scanning it opens the certificate's verification page.</p></>}
+              {target.startsWith("logo") && (() => { const i = Number(target.slice(4)); const g = (layout.logos ?? [])[i]; return g ? <><SizeRow label="Size" min={0.03} max={0.4} step={0.005} value={g.size} onChange={(v) => setLogo(i, { size: v })} />
                 <Button size="sm" variant="ghost" onClick={() => { setTarget("name"); toggleLogo(g.imageUrl, "", false); }}><Trash2 />Remove logo</Button></> : null; })()}
-              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Choose who signs in the Signatures section.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
+              {target.startsWith("sig") && (() => { const i = Number(target.slice(3)); const g = layout.signatures[i]; return g ? <SizeRow label={`Size: ${Math.round(signatureScale(g) * 100)}%`} min={0.6} max={1.5} step={0.05} value={signatureScale(g)} onChange={(v) => setLayout((l) => ({ ...l, signatures: l.signatures.map((s, j) => (j === i ? { ...s, scale: v } : s)) }))} /> : null; })()}
+              {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Picture, name and designation change size together. Choose who signs in the Signatures section.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
             </div>
           </> : <>
           <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2">

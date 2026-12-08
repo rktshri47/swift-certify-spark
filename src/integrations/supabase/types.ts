@@ -664,10 +664,13 @@ export type Database = {
           custom_rate_per_credit: number | null
           id: string
           is_verified: boolean
+          lapsed_tier: Database["public"]["Enums"]["organization_tier"] | null
           logo_url: string | null
           low_balance_notified_at: string | null
           name: string
           paid_event_passes: number
+          plan_expires_at: string | null
+          plan_started_at: string | null
           preferred_languages: Json | null
           primary_email: string
           primary_mobile: string
@@ -688,10 +691,13 @@ export type Database = {
           custom_rate_per_credit?: number | null
           id?: string
           is_verified?: boolean
+          lapsed_tier?: Database["public"]["Enums"]["organization_tier"] | null
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name: string
           paid_event_passes?: number
+          plan_expires_at?: string | null
+          plan_started_at?: string | null
           preferred_languages?: Json | null
           primary_email: string
           primary_mobile: string
@@ -711,10 +717,13 @@ export type Database = {
           custom_rate_per_credit?: number | null
           id?: string
           is_verified?: boolean
+          lapsed_tier?: Database["public"]["Enums"]["organization_tier"] | null
           logo_url?: string | null
           low_balance_notified_at?: string | null
           name?: string
           paid_event_passes?: number
+          plan_expires_at?: string | null
+          plan_started_at?: string | null
           preferred_languages?: Json | null
           primary_email?: string
           primary_mobile?: string
@@ -1226,6 +1235,7 @@ export type Database = {
         Args: { _hash: string; _issued_at: string; _participant: string }
         Returns: Json
       }
+      settle_expired_plans: { Args: { _org?: string }; Returns: number }
     }
     Enums: {
       app_role: "platform_admin" | "org_admin" | "event_manager" | "volunteer"

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Fold } from "@/components/Fold";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -133,7 +133,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
       {!locked && !p.canCompile && <p className="mt-2 text-xs text-muted-foreground">{p.includedIds.length ? "Every included abstract must be green before you can compile." : "Accept some abstracts first."}</p>}
     </div>
 
-    <Accordion type="single" collapsible className="rounded-md border bg-card px-4">
+    <div className="space-y-4">
       <Section id="cover" title="Cover" summary={sum.cover} locked={locked}>
         <div className="flex gap-4">
           <div className="shrink-0"><CoverPreview config={cfg} event={d.event} urls={previews} width={120} /></div>
@@ -211,7 +211,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
         </div>
       </Section>
 
-      <Section id="extra" title="Extra pages" summary={sum.extra} locked={locked} last>
+      <Section id="extra" title="Extra pages" summary={sum.extra} locked={locked}>
         {cfg.inserts.map((x) => <div key={x.id} className="flex items-center gap-2">
           {x.imageRef && previews[x.imageRef] ? <img src={previews[x.imageRef]} alt="" className="h-14 w-10 shrink-0 rounded border object-cover" /> : <span className="h-14 w-10 shrink-0 rounded border bg-muted" />}
           <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_170px]"><Input placeholder="Note for you (e.g. Sponsor advertisement)" value={x.label} onChange={(e) => setInsert(x.id, { label: e.target.value })} />
@@ -229,7 +229,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
             {cfg.backCover.imageRef && previews[cfg.backCover.imageRef] && <img src={previews[cfg.backCover.imageRef]} alt="" className="h-14 w-10 rounded border object-cover" />}</div>}
         </div>
       </Section>
-    </Accordion>
+    </div>
     {!locked && <Button disabled={!!busy} onClick={() => void save()}>{busy === "save" || busy === "upload" ? <LoaderCircle className="animate-spin" /> : <Save />}{busy === "upload" ? "Uploading…" : "Save souvenir"}</Button>}
 
     <div ref={signRef} aria-hidden style={{ position: "fixed", left: -10000, top: 0 }}>{signing && <MessageSignSheet m={signing} photo={signing.photoRef ? previews[signing.photoRef] : undefined} eventTitle={d.event.title} title={title} />}</div>
@@ -245,9 +245,8 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
 }
 
 /** One closed-by-default part of the form; its heading says what is inside so nothing has to be opened to check. */
-function Section({ id, title, summary, locked, last, children }: { id: string; title: string; summary: string; locked: boolean; last?: boolean; children: React.ReactNode }) {
-  return <AccordionItem value={id} className={last ? "border-b-0" : ""}>
-    <AccordionTrigger className="hover:no-underline"><span className="flex min-w-0 flex-1 items-center justify-between gap-3 pr-2"><span className="font-semibold">{title}</span><span className="truncate text-xs font-normal text-muted-foreground">{summary}</span></span></AccordionTrigger>
-    <AccordionContent><fieldset disabled={locked} className="min-w-0 space-y-3 disabled:opacity-60">{children}</fieldset></AccordionContent>
-  </AccordionItem>;
+function Section({ id, title, summary, locked, children }: { id: string; title: string; summary: string; locked: boolean; children: React.ReactNode }) {
+  return <Fold title={title} badge={summary}>
+    <fieldset id={`souvenir-${id}`} disabled={locked} className="min-w-0 space-y-3 disabled:opacity-60">{children}</fieldset>
+  </Fold>;
 }
