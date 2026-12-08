@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Souvenir Cover, Messages, Organising team and Extra pages use separate shared Fold sections matching Settings; existing summaries and locked fields retained. No automated tests, browser checks or test data run.
+
 - [x] Synchronize certificate Save/Lock/Unlock across tab returns without active draft refetch. Paper settings and event switches (special certificates, fees, registration, publication and completion) save independently of certificate templates; reviewed their shared save paths.
 - [ ] Verify certificate lock/unlock, saved design and settings-switch return flows on screen (blocked: awaiting permission for automated checks and a temporary test event).
 
