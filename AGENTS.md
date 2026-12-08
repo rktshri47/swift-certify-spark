@@ -40,3 +40,4 @@
 - How many languages the app offers comes only from MAX_LANGUAGES and resolveLanguages (src/lib/languages.ts); older longer saved lists are trimmed on read, never rewritten, so stored descriptions stay intact.
 - Certificate Save, Lock and Unlock synchronize the event template query cache after a successful save and invalidate without active refetch; this prevents stale locks on tab returns without overwriting unsaved design changes.
 - SouvenirStudio sections use the shared Fold with a locked fieldset inside, so settings-style headings stay consistent without changing editing permissions.
+- My account section colours come only from the --tone-* tokens (src/styles.css) through TONE in the dashboard route, and row extras go through its RowMenu, so the jump tabs, section heads and cards never drift apart.
