@@ -41,6 +41,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminStaffRouteImport } from './routes/_authenticated/admin/staff'
 import { Route as AuthenticatedAdminTeamRouteImport } from './routes/_authenticated/admin/team'
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin/wallet'
+import { Route as AuthenticatedPreviewEventIdRouteImport } from './routes/_authenticated/preview.$eventId'
 import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
@@ -215,6 +216,12 @@ const AuthenticatedAdminWalletRoute =
     path: '/wallet',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedPreviewEventIdRoute =
+  AuthenticatedPreviewEventIdRouteImport.update({
+    id: '/preview/$eventId',
+    path: '/preview/$eventId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicRazorpayWebhookRoute =
   ApiPublicRazorpayWebhookRouteImport.update({
     id: '/api/public/razorpay-webhook',
@@ -280,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/admin/team': typeof AuthenticatedAdminTeamRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
+  '/preview/$eventId': typeof AuthenticatedPreviewEventIdRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
@@ -318,6 +326,7 @@ export interface FileRoutesByTo {
   '/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/admin/team': typeof AuthenticatedAdminTeamRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
+  '/preview/$eventId': typeof AuthenticatedPreviewEventIdRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
@@ -359,6 +368,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/staff': typeof AuthenticatedAdminStaffRoute
   '/_authenticated/admin/team': typeof AuthenticatedAdminTeamRoute
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
+  '/_authenticated/preview/$eventId': typeof AuthenticatedPreviewEventIdRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/embed/events/$slug': typeof EmbedEventsSlugRoute
   '/events/$slug_/abstract': typeof EventsSlugAbstractRoute
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/admin/staff'
     | '/admin/team'
     | '/admin/wallet'
+    | '/preview/$eventId'
     | '/api/public/razorpay-webhook'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
@@ -438,6 +449,7 @@ export interface FileRouteTypes {
     | '/admin/staff'
     | '/admin/team'
     | '/admin/wallet'
+    | '/preview/$eventId'
     | '/api/public/razorpay-webhook'
     | '/embed/events/$slug'
     | '/events/$slug/abstract'
@@ -478,6 +490,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/staff'
     | '/_authenticated/admin/team'
     | '/_authenticated/admin/wallet'
+    | '/_authenticated/preview/$eventId'
     | '/api/public/razorpay-webhook'
     | '/embed/events/$slug'
     | '/events/$slug_/abstract'
@@ -738,6 +751,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminWalletRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/preview/$eventId': {
+      id: '/_authenticated/preview/$eventId'
+      path: '/preview/$eventId'
+      fullPath: '/preview/$eventId'
+      preLoaderRoute: typeof AuthenticatedPreviewEventIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/razorpay-webhook': {
       id: '/api/public/razorpay-webhook'
       path: '/api/public/razorpay-webhook'
@@ -827,11 +847,13 @@ const AuthenticatedAdminRouteRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedPreviewEventIdRoute: typeof AuthenticatedPreviewEventIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedPreviewEventIdRoute: AuthenticatedPreviewEventIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

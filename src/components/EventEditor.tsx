@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Award, CheckCircle2, ExternalLink, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, ExternalLink, Eye, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -259,7 +259,9 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       </Fold>
       <div className="sticky bottom-20 rounded-md border bg-card/95 p-2 shadow-lg backdrop-blur md:bottom-4">
         <div className="flex items-center gap-2">
-          {form.id && form.isPublished && <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>}
+          {form.id && (data?.events.find((e) => e.id === form.id)?.is_published
+            ? <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>
+            : <Button asChild variant="outline" size="sm" title="Shows your last saved details"><Link to="/preview/$eventId" params={{ eventId: form.id }} target="_blank"><Eye />Preview page</Link></Button>)}
           {form.id && !embedded && <Button asChild variant="outline" size="sm"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Certificate</Link></Button>}
           <Button type="submit" disabled={busy || planning} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save event</Button>
         </div>

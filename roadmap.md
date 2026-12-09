@@ -1,5 +1,8 @@
 # CerGeMA roadmap
 
+- [x] Team-only "Preview page" for an event before publishing (same page as visitors get, registration and paper buttons inactive until published); public page stays hidden for drafts.
+- [ ] Verify the draft preview on screen (blocked: owner asks for permission before any automated or browser check; none run).
+
 - [x] Separate issued-certificate QR verification and verified-holder downloads from event publication; private unissued registrations remain hidden, and public event/registration gates stay unchanged.
 - [ ] Verify private issued-certificate QR and owner-download flows (blocked: owner requested code changes only; automated tests and browser checks not run, no test users/data created). Automatic compilation passed; regression cases saved for later permission.
 

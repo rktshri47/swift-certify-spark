@@ -42,3 +42,4 @@
 - Certificate Save, Lock and Unlock synchronize the event template query cache after a successful save and invalidate without active refetch; this prevents stale locks on tab returns without overwriting unsaved design changes.
 - SouvenirStudio sections use the shared Fold with a locked fieldset inside, so settings-style headings stay consistent without changing editing permissions.
 - My account section colours come only from the --tone-* tokens (src/styles.css) through TONE in the dashboard route, and row extras go through its RowMenu, so the jump tabs, section heads and cards never drift apart.
+- The event page is rendered only by EventPageView (src/components/EventPageView.tsx) from buildEventPage (src/lib/cergema.functions.ts); visitors reach it through the published-only getPublicEvent and the team through getEventPreview (rule in src/lib/event-preview.ts), so a preview can never differ from the published page and a draft never leaks.

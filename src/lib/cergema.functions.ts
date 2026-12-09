@@ -53,22 +53,29 @@ export const listFeaturedEvents = createServerFn({ method: "GET" }).handler(asyn
   return Promise.all(rows.map(async (r) => ({ ...(await signCover(supabaseAdmin, mapEvent(r))), isConcluded: r.end_date < today })));
 });
 
+type EventRow = Database["public"]["Tables"]["events"]["Row"] & { organizations: { name: string } | null };
+
+/** Builds the event page exactly as visitors get it; the caller decides who may read the row (published for everyone, a draft only for its own team). */
+export async function buildEventPage(admin: any, row: EventRow): Promise<PublicEvent> {
+  const { data: ps } = await admin.from("event_paper_settings").select("enabled,deadline,tracks,word_limit").eq("event_id", row.id).maybeSingle();
+  const papers = ps?.enabled ? { open: !ps.deadline || new Date(ps.deadline) > new Date(), deadline: ps.deadline ?? null, tracks: (Array.isArray(ps.tracks) ? ps.tracks : []).filter((t: unknown): t is string => typeof t === "string"), wordLimit: ps.word_limit ?? 300 } : null;
+  const event = mapEvent(row);
+  const speakers = Array.isArray(event.content.speakers) ? event.content.speakers : [];
+  if (speakers.some((sp) => sp?.photo)) {
+    const { signRefsBatch } = await import("./template-assets.server");
+    const urls = await signRefsBatch(admin, speakers.map((sp) => sp.photo), 60 * 60 * 24 * 7);
+    event.content = { ...event.content, speakers: speakers.map((sp) => ({ ...sp, photoUrl: sp.photo ? urls[sp.photo] ?? null : null })) };
+  }
+  return signCover(admin, { ...event, papers });
+}
+
 export const getPublicEvent = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(150) }).parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("events").select("*, organizations(name)").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (result.error || !result.data) return null;
-    const { data: ps } = await supabaseAdmin.from("event_paper_settings").select("enabled,deadline,tracks,word_limit").eq("event_id", result.data.id).maybeSingle();
-    const papers = ps?.enabled ? { open: !ps.deadline || new Date(ps.deadline) > new Date(), deadline: ps.deadline ?? null, tracks: (Array.isArray(ps.tracks) ? ps.tracks : []).filter((t): t is string => typeof t === "string"), wordLimit: ps.word_limit ?? 300 } : null;
-    const event = mapEvent(result.data);
-    const speakers = Array.isArray(event.content.speakers) ? event.content.speakers : [];
-    if (speakers.some((sp) => sp?.photo)) {
-      const { signRefsBatch } = await import("./template-assets.server");
-      const urls = await signRefsBatch(supabaseAdmin, speakers.map((sp) => sp.photo), 60 * 60 * 24 * 7);
-      event.content = { ...event.content, speakers: speakers.map((sp) => ({ ...sp, photoUrl: sp.photo ? urls[sp.photo] ?? null : null })) };
-    }
-    return signCover(supabaseAdmin, { ...event, papers });
+    return buildEventPage(supabaseAdmin, result.data);
   });
 
 export const verifyCertificate = createServerFn({ method: "GET" })
