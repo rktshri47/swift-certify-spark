@@ -12,6 +12,7 @@
 - Keep all CerGeMA app-internal data operations in TanStack server functions; use raw server routes only for external HTTP contracts, because the deployed runtime is TanStack Start.
 - Keep public event and certificate pages outside the authenticated layout, while staff operations live under the integration-managed `_authenticated` layout, because public sharing and staff authorization have different caching and security needs.
 - Treat certificate integrity as server-issued: the browser renders stored hashes but never receives signing secrets, because client-visible secrets cannot prove authenticity.
+- Certificate publication access comes from src/lib/certificate-access.ts: issued credentials verify regardless of event visibility; verified holders may retrieve private issued copies, while unissued private rows stay hidden, because event publicity must not control credential validity.
 - Store only minimal attendee roster fields offline and reconcile check-ins through authenticated server functions, because offline devices are not authoritative.
 - Event co-hosts/sponsors (name, role, private logo ref) live in events.sponsors and the organization's main logo in organizations.logo_url; certificate layouts reference logos by storage ref so one upload feeds every event's design.
 - Self-serve organizer onboarding creates a free_community organization plus org_admin role and staff contact via one server function (privileged insert), because organization INSERT RLS is platform-admin only.

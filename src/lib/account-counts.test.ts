@@ -15,6 +15,11 @@ describe("account navigation counts", () => {
   it("counts three issued certificates, not two completed registrations", () => {
     expect(accountCounts(registrations, []).certificates).toBe(3);
   });
+  it("counts a private issued certificate without listing its event as upcoming", () => {
+    const counts = accountCounts([{ isCompleted: false, issued: true, isPublished: false }], []);
+    expect(counts.certificates).toBe(1);
+    expect(counts.upcoming).toBe(0);
+  });
   it("counts hosted events across organizations once each", () => {
     expect(accountCounts([], [{ events: [{ id: "one" }, { id: "two" }] }, { events: [{ id: "two" }, { id: "three" }] }]).hosted).toBe(3);
   });

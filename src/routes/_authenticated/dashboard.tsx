@@ -56,8 +56,8 @@ function Dashboard() {
 
   const data = q.data;
   const regs = data?.registrations ?? [];
-  const upcoming = regs.filter((r) => !r.isCompleted);
-  const past = regs.filter((r) => r.isCompleted);
+  const upcoming = regs.filter((r) => !r.isCompleted && r.isPublished);
+  const past = regs.filter((r) => r.isCompleted || r.issued);
   const counts = accountCounts(regs, hostedQuery.data ?? []);
   const isStaff = (data?.roles.length ?? 0) > 0;
   const isPlatformAdmin = data?.roles.some((r) => r.role === "platform_admin") ?? false;
@@ -105,7 +105,7 @@ function Dashboard() {
       </>} />
       <Section id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
         ? <span className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"><Clock3 className="size-3" />Fee pending{r.feePending ? `: ₹${r.feePending}` : ""} — contact the organizer</span>
-        : r.checkedIn
+        : r.checkedIn || r.issued
         ? <>{r.correctionUntil && <Button size="sm" variant="outline" onClick={() => setFix(r)}><Pencil />Fix name ({hoursLeft(r.correctionUntil)}h left)</Button>}
           <Button size="sm" disabled={!!busy} onClick={() => { if (r.correctionUntil && !window.confirm(`Your certificate will show "${r.name}". After you open it, the name is locked permanently. Continue?`)) return; void openCert(r.participantId); }}>{busy === r.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}{r.issued ? "Open certificate" : "Get certificate"}</Button></>
         : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />Not checked in</span>} />

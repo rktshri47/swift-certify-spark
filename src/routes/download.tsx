@@ -93,7 +93,7 @@ function DownloadPage() {
         <Input id="lookup" type={mode === "email" ? "email" : "text"} value={value} onChange={e => setValue(e.target.value)} className={`mt-2 h-12 ${mode === "id" ? "font-mono uppercase" : ""}`} placeholder={mode === "email" ? "you@example.com" : "CGM-2026-X8K9P"} required /></div>
       <Button size="lg" type="submit" className="w-full" disabled={!!busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Mail />}Email me a code</Button>
       {msg && <p className="text-sm text-destructive">{msg}</p>}
-      <div className="flex items-start gap-3 rounded-md bg-muted/60 p-4"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-primary" /><p className="text-xs leading-5 text-muted-foreground">{mode === "id" ? "The code goes to the email used for that registration. " : ""}Certificates are available to checked-in attendees after the event ends. Your contact details are never shown publicly.</p></div>
+      <div className="flex items-start gap-3 rounded-md bg-muted/60 p-4"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-primary" /><p className="text-xs leading-5 text-muted-foreground">{mode === "id" ? "The code goes to the email used for that registration. " : ""}Already-issued certificates can be opened here, even if the event is private. New certificates are available to checked-in attendees after the event ends. Your contact details are never shown publicly.</p></div>
     </form> : <form onSubmit={confirm} className={card}>
       <p className="text-sm text-muted-foreground">{msg || `Code sent to ${hint}.`}</p>
       <InputOTP maxLength={4} value={code} onChange={setCode}><InputOTPGroup>{[0, 1, 2, 3].map(i => <InputOTPSlot key={i} index={i} />)}</InputOTPGroup></InputOTP>

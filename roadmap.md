@@ -1,5 +1,8 @@
 # CerGeMA roadmap
 
+- [x] Separate issued-certificate QR verification and verified-holder downloads from event publication; private unissued registrations remain hidden, and public event/registration gates stay unchanged.
+- [ ] Verify private issued-certificate QR and owner-download flows (blocked: owner requested code changes only; automated tests and browser checks not run, no test users/data created). Automatic compilation passed; regression cases saved for later permission.
+
 - [x] Souvenir Cover, Messages, Organising team and Extra pages use separate shared Fold sections matching Settings; existing summaries and locked fields retained. No automated tests, browser checks or test data run.
 
 - [x] Synchronize certificate Save/Lock/Unlock across tab returns without active draft refetch. Paper settings and event switches (special certificates, fees, registration, publication and completion) save independently of certificate templates; reviewed their shared save paths.
