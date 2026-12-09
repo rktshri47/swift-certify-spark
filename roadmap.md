@@ -1,5 +1,11 @@
 # CerGeMA roadmap
 
+- [x] Team-only "Preview page" for an event before publishing (same page as visitors get, registration and paper buttons inactive until published); public page stays hidden for drafts.
+- [ ] Verify the draft preview on screen (blocked: owner asks for permission before any automated or browser check; none run).
+
+- [x] Separate issued-certificate QR verification and verified-holder downloads from event publication; private unissued registrations remain hidden, and public event/registration gates stay unchanged.
+- [ ] Verify private issued-certificate QR and owner-download flows (blocked: owner requested code changes only; automated tests and browser checks not run, no test users/data created). Automatic compilation passed; regression cases saved for later permission.
+
 - [x] Souvenir Cover, Messages, Organising team and Extra pages use separate shared Fold sections matching Settings; existing summaries and locked fields retained. No automated tests, browser checks or test data run.
 
 - [x] Synchronize certificate Save/Lock/Unlock across tab returns without active draft refetch. Paper settings and event switches (special certificates, fees, registration, publication and completion) save independently of certificate templates; reviewed their shared save paths.

@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { CertificateTemplate } from "./certificate-template";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasIssuedCertificate, holderCanSeeCertificate } from "./certificate-access";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -37,23 +38,26 @@ const lookupSchema = z.discriminatedUnion("mode", [
 type Lookup = z.infer<typeof lookupSchema>;
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
-const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,event_id,events!inner(title,start_date,end_date,is_completed,is_published,organizations!inner(name))";
+const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,certificate_issued_at,certificate_hash_sha256,event_id,events!inner(title,start_date,end_date,is_completed,is_published,organizations!inner(name))";
 
 /** Resolve the email a lookup is tied to (for ID lookups, the email on file). */
 async function resolveEmail(admin: Admin, lookup: Lookup) {
   if (lookup.mode === "email") return lookup.value;
-  const p = await admin.from("participants").select("email,events!inner(is_published)").eq("certificate_id", lookup.value).eq("events.is_published", true).maybeSingle();
+  const p = await admin.from("participants").select("email,certificate_issued_at,certificate_hash_sha256,events!inner(is_published)").eq("certificate_id", lookup.value).maybeSingle();
+  if (!p.data || !holderCanSeeCertificate(p.data.events.is_published, p.data.certificate_issued_at, p.data.certificate_hash_sha256)) return null;
   return p.data?.email?.toLowerCase() ?? null;
 }
 
 async function listFor(admin: Admin, lookup: Lookup, email: string): Promise<CertificateListItem[]> {
-  let q = admin.from("participants").select(P_SELECT).eq("events.is_published", true);
+  let q = admin.from("participants").select(P_SELECT);
   q = lookup.mode === "id" ? q.eq("certificate_id", lookup.value) : q.ilike("email", email.replace(/[%_\\]/g, "\\$&"));
   const { data } = await q.order("created_at", { ascending: false }).limit(100);
-  return (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
+  return (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email && holderCanSeeCertificate(p.events.is_published, p.certificate_issued_at, p.certificate_hash_sha256)).map((p) => ({
     participantId: p.id, registrationId: p.certificate_id, name: p.name_english,
     eventTitle: p.events.title, organizationName: p.events.organizations.name, eventDate: p.events.start_date, eventEndDate: (p.events as any).end_date ?? null,
-    status: !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : p.payment_status === "pending" ? "fee_pending" : "ready", feeDue: Number(p.fee_due_inr ?? 0),
+    status: hasIssuedCertificate(p.certificate_issued_at, p.certificate_hash_sha256)
+      ? p.payment_status === "pending" ? "fee_pending" : "ready"
+      : !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : p.payment_status === "pending" ? "fee_pending" : "ready", feeDue: Number(p.fee_due_inr ?? 0),
   }));
 }
 
@@ -197,7 +201,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
 export type MyRegistration = {
   participantId: string; registrationId: string; name: string; nameLocal: string | null; eventTitle: string; eventSlug: string;
   organizationName: string; startDate: string; endDate: string; venue: string | null;
-  checkedIn: boolean; isCompleted: boolean; issued: boolean; correctionUntil: string | null;
+  checkedIn: boolean; isCompleted: boolean; isPublished: boolean; issued: boolean; correctionUntil: string | null;
   allowPapers: boolean; paper: { no: string; status: string } | null; role: string; roleDetail: string | null; feePending: number | null;
   isPaid: boolean; paymentStatus: string; feeCategory: string | null; amountPaid: number;
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null; flatEarlyFee: number | null;
@@ -218,19 +222,20 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { typoWindowUntil } = await import("./typo-window");
     const { data } = await supabaseAdmin.from("participants")
-      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name))")
-      .ilike("email", email.replace(/[%_\\]/g, "\\$&")).eq("events.is_published", true)
+      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name))")
+      .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
       .order("created_at", { ascending: false }).limit(200);
-    const eventIds = [...new Set((data ?? []).map((p) => p.event_id))];
+    const visible = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email && holderCanSeeCertificate(p.events.is_published, p.certificate_issued_at, p.certificate_hash_sha256));
+    const eventIds = [...new Set(visible.filter((p) => p.events.is_published).map((p) => p.event_id))];
     const { data: paperRows } = eventIds.length ? await supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds) : { data: [] };
     const papersOpen = new Set((paperRows ?? []).filter((s) => s.enabled && (!s.deadline || new Date(s.deadline) > new Date())).map((s) => s.event_id));
     const { data: absRows } = eventIds.length ? await supabaseAdmin.from("event_abstracts").select("event_id,submission_no,status").in("event_id", eventIds).eq("author_email", email) : { data: [] };
     const paperBy = new Map((absRows ?? []).map((a) => [a.event_id, { no: a.submission_no as string, status: a.status as string }]));
-    const registrations: MyRegistration[] = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email).map((p) => ({
+    const registrations: MyRegistration[] = visible.map((p) => ({
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
       startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue_name,
-      checkedIn: p.checkin_status, isCompleted: p.events.is_completed, issued: Boolean(p.certificate_issued_at),
+      checkedIn: p.checkin_status, isCompleted: p.events.is_completed, isPublished: p.events.is_published, issued: hasIssuedCertificate(p.certificate_issued_at, p.certificate_hash_sha256),
       correctionUntil: p.events.is_completed && p.checkin_status
         ? typoWindowUntil(p.events.end_date, { issued: Boolean(p.certificate_issued_at), locked: p.is_locked }) : null,
       allowPapers: papersOpen.has(p.event_id), paper: paperBy.get(p.event_id) ?? null,
@@ -281,10 +286,13 @@ export const openMyCertificate = createServerFn({ method: "POST" })
     if (!signingKey) return { ok: false as const, message: "Certificate downloads are temporarily unavailable." };
     const email = claimEmail(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const p = await supabaseAdmin.from("participants").select("email,checkin_status,events!inner(is_completed,is_published)").eq("id", data.participantId).maybeSingle();
-    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email || !p.data.events.is_published) return { ok: false as const, message: "Certificate not found." };
-    if (!p.data.events.is_completed) return { ok: false as const, message: "Your certificate will be available after the event ends." };
-    if (!p.data.checkin_status) return { ok: false as const, message: "Certificates are issued only to attendees who checked in." };
+    const p = await supabaseAdmin.from("participants").select("email,checkin_status,certificate_issued_at,certificate_hash_sha256,events!inner(is_completed,is_published)").eq("id", data.participantId).maybeSingle();
+    if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email || !holderCanSeeCertificate(p.data.events.is_published, p.data.certificate_issued_at, p.data.certificate_hash_sha256)) return { ok: false as const, message: "Certificate not found." };
+    // Retrieving an already-issued copy does not issue again or require attendance/completion retroactively.
+    if (!hasIssuedCertificate(p.data.certificate_issued_at, p.data.certificate_hash_sha256)) {
+      if (!p.data.events.is_completed) return { ok: false as const, message: "Your certificate will be available after the event ends." };
+      if (!p.data.checkin_status) return { ok: false as const, message: "Certificates are issued only to attendees who checked in." };
+    }
     return issueForParticipant(supabaseAdmin, data.participantId, signingKey);
   });
 

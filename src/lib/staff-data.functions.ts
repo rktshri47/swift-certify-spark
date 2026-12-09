@@ -460,6 +460,19 @@ function canManageOrg(scope: Awaited<ReturnType<typeof getScope>>, organizationI
   return scope.platformAdmin || scope.roles.some((r) => r.organization_id === organizationId && managerRoles.includes(r.role));
 }
 
+/** The event page as it will look once published, for the event's own team only; visitors still get nothing until Publish. */
+export const getEventPreview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { canPreviewEvent } = await import("./event-preview");
+    const { data: row } = await scope.supabaseAdmin.from("events").select("*, organizations(name)").eq("id", data.eventId).maybeSingle();
+    if (!row || !canPreviewEvent(scope.platformAdmin, scope.organizationIds, row.organization_id)) return null;
+    const { buildEventPage } = await import("./cergema.functions");
+    return { event: await buildEventPage(scope.supabaseAdmin, row), published: row.is_published };
+  });
+
 export const getEventEditorData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
