@@ -426,6 +426,7 @@ export type Database = {
         Row: {
           allow_spot_payment: boolean
           attachment_pdf_url: string | null
+          certificate_only: boolean
           co_hosts: NonNullable<Json>
           created_at: string
           description_bilingual: NonNullable<Json>
@@ -457,6 +458,7 @@ export type Database = {
         Insert: {
           allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
+          certificate_only?: boolean
           co_hosts?: NonNullable<Json>
           created_at?: string
           description_bilingual?: NonNullable<Json>
@@ -487,6 +489,7 @@ export type Database = {
         Update: {
           allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
+          certificate_only?: boolean
           co_hosts?: NonNullable<Json>
           created_at?: string
           description_bilingual?: NonNullable<Json>

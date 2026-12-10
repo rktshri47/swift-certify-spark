@@ -481,7 +481,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -536,6 +536,7 @@ const eventSchema = z.object({
   isCompleted: z.boolean(),
   allowPapers: z.boolean().default(false),
   hasAwards: z.boolean().default(false),
+  certificateOnly: z.boolean().default(false),
 });
 
 export const saveEvent = createServerFn({ method: "POST" })
@@ -545,9 +546,12 @@ export const saveEvent = createServerFn({ method: "POST" })
     const scope = await getScope(context);
     if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage events for this organization." };
     if (new Date(data.endDate) < new Date(data.startDate)) return { ok: false as const, message: "End date must be after the start date." };
+    // The kind is chosen once, when the event is made; saving settings never changes it.
+    let certificateOnly = data.certificateOnly;
     if (data.id) {
-      const existing = await scope.supabaseAdmin.from("events").select("organization_id").eq("id", data.id).maybeSingle();
+      const existing = await scope.supabaseAdmin.from("events").select("organization_id,certificate_only").eq("id", data.id).maybeSingle();
       if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
+      certificateOnly = existing.data.certificate_only;
     } else {
       const { canCreateEvent, needsEventPass, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
       const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin, data.organizationId);
@@ -564,7 +568,9 @@ export const saveEvent = createServerFn({ method: "POST" })
         await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, title: data.title } });
       }
     }
+    const visible = (await import("./event-kind")).visibilityFor(certificateOnly, data);
     const row = {
+      certificate_only: certificateOnly,
       organization_id: data.organizationId, title: data.title, slug: data.slug, event_type: data.eventType,
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
@@ -572,7 +578,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
-      is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
+      is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,
       is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
       fee_tiers: data.isPaid ? data.feeTiers : [], early_bird_until: data.isPaid ? data.earlyBirdUntil : null,
     };

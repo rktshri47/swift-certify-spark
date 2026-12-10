@@ -225,6 +225,13 @@
       "when": 1796869755938,
       "tag": "0031_keep_email_free_papers_separate",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796873485712,
+      "tag": "0032_certificate_only_events",
+      "breakpoints": true
     }
   ]
 }

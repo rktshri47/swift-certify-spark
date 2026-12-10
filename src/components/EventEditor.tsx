@@ -21,6 +21,7 @@ import { CoverImageStudio } from "@/components/CoverImageStudio";
 import type { FlyerEvent } from "@/components/FlyerScanner";
 import { EventStart } from "@/components/EventStart";
 import { freshCopy } from "@/lib/event-planning";
+import { batchDates, batchProblem } from "@/lib/event-kind";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
 import { getPaperSettingsForCopy, savePaperSettings } from "@/lib/abstract.functions";
 import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
@@ -30,9 +31,9 @@ import { normalizeCommittee } from "@/lib/committee";
 import type { CommitteeGroup } from "@/lib/cergema.types";
 
 type Speaker = { name: string; role: string; photo?: string | null }; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
-type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string; earlyBirdOn: boolean; earlyFeeInr: number | null; committee: CommitteeGroup[] };
+type Form = { id: string | null; organizationId: string; title: string; slug: string; eventType: "in_person" | "virtual" | "hybrid"; startDate: string; endDate: string; venueName: string; heroImageUrl: string; descriptions: Record<string, string>; rules: string; speakers: Speaker[]; schedule: Slot[]; videoTeaserUrl: string; partners: Partner[]; isPublished: boolean; isRegistrationOpen: boolean; isCompleted: boolean; allowPapers: boolean; hasAwards: boolean; isPaid: boolean; feeInr: number; feePaidBy: "participant" | "organizer"; allowSpotPayment: boolean; feeTiers: FeeTier[]; earlyBirdUntil: string; earlyBirdOn: boolean; earlyFeeInr: number | null; committee: CommitteeGroup[]; certificateOnly: boolean };
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false, earlyFeeInr: null, committee: [] });
+const blank = (org: string): Form => ({ id: null, organizationId: org, title: "", slug: "", eventType: "in_person", startDate: "", endDate: "", venueName: "", heroImageUrl: "", descriptions: {}, rules: "", speakers: [], schedule: [], videoTeaserUrl: "", partners: [], isPublished: false, isRegistrationOpen: true, isCompleted: false, allowPapers: false, hasAwards: false, isPaid: false, feeInr: 0, feePaidBy: "participant", allowSpotPayment: true, feeTiers: [], earlyBirdUntil: "", earlyBirdOn: false, earlyFeeInr: null, committee: [], certificateOnly: false });
 /** Paper call typed (or read from a brochure) while the event is still new; saved right after the event is created. */
 const noPapers = { enabled: false, deadline: "", tracks: "", wordLimit: 300 };
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
@@ -72,9 +73,9 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
     const copiedPapers = copy ? await copyPapers({ data: { eventId: id } }) : null;
     setMsg("");
     const d = (e.description_bilingual ?? {}) as Record<string, string>; const c = (e.event_page_content ?? {}) as { speakers?: Speaker[]; schedule?: Slot[]; video_teaser_url?: string; allow_papers?: boolean; has_awards?: boolean; committee?: unknown[]; early_fee_inr?: number | null };
-    const loaded: Form = { allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until), earlyFeeInr: c.early_fee_inr ?? null, committee: normalizeCommittee(c.committee) };
+    const loaded: Form = { certificateOnly: Boolean(e.certificate_only), allowPapers: Boolean(c.allow_papers), hasAwards: Boolean(c.has_awards), id: e.id, organizationId: e.organization_id, title: e.title, slug: e.slug, eventType: e.event_type, startDate: toLocal(e.start_date), endDate: toLocal(e.end_date), venueName: e.venue_name ?? "", heroImageUrl: e.hero_image_url ?? "", descriptions: { ...d }, rules: e.rules_and_guidelines ?? "", speakers: c.speakers ?? [], schedule: c.schedule ?? [], videoTeaserUrl: c.video_teaser_url ?? "", partners: (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => ({ name: String(p?.name ?? ""), role: String(p?.role ?? ""), logoUrl: typeof p?.logoUrl === "string" ? p.logoUrl : null })), isPublished: e.is_published, isRegistrationOpen: e.is_registration_open, isCompleted: e.is_completed, isPaid: Boolean(e.is_paid), feeInr: e.registration_fee_inr ?? 0, feePaidBy: e.fee_paid_by === "organizer" ? "organizer" : "participant", allowSpotPayment: e.allow_spot_payment ?? true, feeTiers: Array.isArray((e as any).fee_tiers) ? ((e as any).fee_tiers as FeeTier[]) : [], earlyBirdUntil: (e as any).early_bird_until ? String((e as any).early_bird_until).slice(0, 10) : "", earlyBirdOn: Boolean((e as any).early_bird_until), earlyFeeInr: c.early_fee_inr ?? null, committee: normalizeCommittee(c.committee) };
     if (copy) {
-      const draft = freshCopy(loaded);
+      const draft = { ...freshCopy(loaded), certificateOnly: false };
       draft.slug = `${slugify(draft.title).slice(0, 70)}-${crypto.randomUUID().slice(0, 6)}`;
       setForm(draft); setPapers(copiedPapers ?? noPapers); setPaperIntake(null); setFlyerNotes("");
     } else setForm(loaded);
@@ -89,6 +90,18 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       const r = await complete({ data: { eventId: form.id, origin: window.location.origin, notify: sendEmails } });
       if (r.ok) { setForm((f) => f && { ...f, isCompleted: true, isRegistrationOpen: false }); setMsg(sendEmails ? `Saved. Event completed. Emails sent: ${r.sent}${r.failed ? `, failed: ${r.failed}` : ""}.` : "Saved. Event completed."); await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch { setMsg("Could not complete the event."); } finally { setBusy(false); }
+  }
+
+  /** "Certificates only": saved from just a name and a date, then straight to adding names. Returns a message or null. */
+  async function createBatch(title: string, date: string): Promise<string | null> {
+    if (!form) return "Please try again.";
+    const problem = batchProblem(title, date); if (problem) return problem;
+    const name = title.trim().slice(0, 160); const days = batchDates(date);
+    const r = await save({ data: { ...blank(form.organizationId), title: name, slug: `${slugify(name).slice(0, 70) || "certificates"}-${crypto.randomUUID().slice(0, 6)}`, startDate: new Date(days.startDate).toISOString(), endDate: new Date(days.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: null, heroImageUrl: null, rules: null, videoTeaserUrl: null, earlyBirdUntil: null, isRegistrationOpen: false, certificateOnly: true } });
+    if (!r.ok) return r.message;
+    for (const key of ["event-editor", "org-overview", "staff-events"]) void qc.invalidateQueries({ queryKey: [key] });
+    void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id }, search: { tab: "participants" } });
+    return null;
   }
 
   const extraSave = useRef<Set<ExtraSaver>>(new Set());
@@ -166,7 +179,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
     {!embedded && <h1 className="font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>}
     {form && !form.id && <div hidden={startComplete} className="mt-5">
-        <EventStart key={form.organizationId} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
+        <EventStart key={form.organizationId} onBatch={createBatch} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
         applyFlyer(event);
         setForm((f) => f && { ...f, descriptions: { ...descriptions, ...Object.fromEntries(Object.entries(f.descriptions).filter(([, v]) => v.trim())) } });
       }} />
@@ -239,11 +252,11 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
         </div>
       </Fold>}
       {form.id ? (typeof extraSection === "function" ? extraSection(form.id) : extraSection) : null}
-      <Fold title="Event status & controls" badge={form.isCompleted ? "Completed" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
-        <div className="grid gap-3 sm:grid-cols-2">
+      <Fold title="Event status & controls" badge={form.isCompleted ? "Completed" : form.certificateOnly ? "Private" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
+        {form.certificateOnly ? <p className="text-sm text-muted-foreground">Certificates only — there is no public page or sign-up.</p> : <div className="grid gap-3 sm:grid-cols-2">
           <StatusToggle label="Visible to public" on={form.isPublished} onText="Anyone can see the event page" offText="Draft — only your team can see it" onChange={(v) => set("isPublished", v)} />
           <StatusToggle label="Registration open" on={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onText="People can register now" offText={form.isCompleted ? "Closed because the event is completed" : "New registrations are closed"} onChange={(v) => set("isRegistrationOpen", v)} />
-        </div>
+        </div>}
         {form.id && <div className="mt-3 rounded-md border p-3 text-sm">
           {!form.isCompleted ? <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block font-medium">Complete event</span><span className="block text-xs text-muted-foreground">Closes registration and unlocks certificates.</span></span><Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmDone(true)}><CheckCircle2 />Complete event</Button></div>
           : <div className="flex flex-wrap items-center gap-2"><span className="mr-auto inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary"><CheckCircle2 className="size-4" />Event completed</span>
@@ -259,7 +272,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       </Fold>
       <div className="sticky bottom-20 rounded-md border bg-card/95 p-2 shadow-lg backdrop-blur md:bottom-4">
         <div className="flex items-center gap-2">
-          {form.id && (data?.events.find((e) => e.id === form.id)?.is_published
+          {form.id && !form.certificateOnly && (data?.events.find((e) => e.id === form.id)?.is_published
             ? <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>
             : <Button asChild variant="outline" size="sm" title="Shows your last saved details"><Link to="/preview/$eventId" params={{ eventId: form.id }} target="_blank"><Eye />Preview page</Link></Button>)}
           {form.id && !embedded && <Button asChild variant="outline" size="sm"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Certificate</Link></Button>}
