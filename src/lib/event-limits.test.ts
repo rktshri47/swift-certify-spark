@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateEvent, needsEventPass } from "./event-limits";
+import { canCreateEvent, fullEventCount, needsEventPass } from "./event-limits";
 
 describe("event limits", () => {
   it("free plan allows the first event", () => expect(canCreateEvent("free_community", 0)).toBe(true));
@@ -12,4 +12,10 @@ describe("event limits", () => {
     expect(needsEventPass("pay_per_event", 1)).toBe(true);
     expect(needsEventPass("enterprise", 9)).toBe(false);
   });
+});
+
+describe("certificate batches and the event limit", () => {
+  it("batches are not counted as events", () => expect(fullEventCount([{ certificateOnly: true }, { certificateOnly: true }, { certificateOnly: false }])).toBe(1));
+  it("a free organization with only batches still has its pilot full event", () => expect(canCreateEvent("free_community", fullEventCount([{ certificateOnly: true }, { certificateOnly: true }]))).toBe(true));
+  it("many batches never use an Event Pass", () => expect(needsEventPass("pay_per_event", fullEventCount(Array.from({ length: 12 }, () => ({ certificateOnly: true }))))).toBe(false));
 });

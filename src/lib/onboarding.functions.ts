@@ -166,7 +166,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
     const { planValidity } = await import("./plan-validity");
     const [{ data: orgs }, { data: events }] = await Promise.all([
       supabaseAdmin.from("organizations").select("id,name,tier,paid_event_passes,plan_started_at,plan_expires_at,lapsed_tier").in("id", orgIds),
-      supabaseAdmin.from("events").select("id,organization_id,title,slug,start_date,end_date,is_published,is_completed")
+      supabaseAdmin.from("events").select("id,organization_id,title,slug,start_date,end_date,is_published,is_completed,certificate_only")
         .in("organization_id", orgIds).order("start_date", { ascending: false }).limit(100),
     ]);
     const evIds = (events ?? []).map((e) => e.id);
@@ -180,7 +180,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
       canEdit: (roles ?? []).some((r) => r.role === "org_admin" && r.organization_id === o.id),
       events: (events ?? []).filter((e) => e.organization_id === o.id).map((e) => ({
         id: e.id, title: e.title, slug: e.slug, startDate: e.start_date, endDate: (e as any).end_date as string | null,
-        isPublished: e.is_published, isCompleted: e.is_completed, registrations: counts.get(e.id) ?? 0,
+        isPublished: e.is_published, isCompleted: e.is_completed, certificateOnly: Boolean(e.certificate_only), registrations: counts.get(e.id) ?? 0,
       })),
     }));
   });

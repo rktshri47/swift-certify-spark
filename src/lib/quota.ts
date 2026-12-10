@@ -6,8 +6,18 @@ export function effectiveQuota(tier: keyof TierDefaults, customQuota: number | n
 }
 
 /** Pay-per-event plans get a fixed allowance for the whole event; it never refills monthly. Other plans count per month. */
-export function countsPerEvent(tier: string) {
-  return tier === "pay_per_event";
+export function countsPerEvent(tier: string, certificateOnly = false) {
+  return tier === "pay_per_event" && !certificateOnly;
+}
+
+/** A certificate batch never draws on an Event Pass allowance: under pay-per-event it gets the Free plan's monthly certificates, shared by all batches (mirrors issue_certificate_with_credit). */
+export function batchOnFreeAllowance(tier: string, certificateOnly: boolean) {
+  return tier === "pay_per_event" && certificateOnly;
+}
+
+/** The free certificates one event draws on: its plan's allowance, or the Free monthly one for a pay-per-event batch. */
+export function allowanceFor(tier: keyof TierDefaults, customQuota: number | null, defaults: TierDefaults, certificateOnly = false) {
+  return batchOnFreeAllowance(tier, certificateOnly) ? defaults.free_community ?? 0 : effectiveQuota(tier, customQuota, defaults);
 }
 
 export type QuotaState = "ok" | "near" | "using_credits" | "blocked";

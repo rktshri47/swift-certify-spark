@@ -20,6 +20,7 @@ import { LangPickers } from "@/components/LanguagePickers";
 import { CoverImageStudio } from "@/components/CoverImageStudio";
 import type { FlyerEvent } from "@/components/FlyerScanner";
 import { EventStart } from "@/components/EventStart";
+import { UpgradeDialog } from "@/components/OrgDialogs";
 import { freshCopy } from "@/lib/event-planning";
 import { batchDates, batchProblem } from "@/lib/event-kind";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
@@ -51,7 +52,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const copyPapers = useServerFn(getPaperSettingsForCopy);
-  const [planning, setPlanning] = useState(false);
+  const [planning, setPlanning] = useState(false); const [plans, setPlans] = useState(false);
   const [startComplete, setStartComplete] = useState(false);
   const pageRef = useRef<HTMLElement>(null);
   const continueToSettings = () => { setStartComplete(true); };
@@ -178,8 +179,9 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
 
   return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
     {!embedded && <h1 className="font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>}
+    {plans && currentOrg && <UpgradeDialog org={{ id: currentOrg.id, name: currentOrg.name, tier: currentOrg.tier }} onClose={() => { setPlans(false); void qc.invalidateQueries({ queryKey: ["event-editor"] }); }} />}
     {form && !form.id && <div hidden={startComplete} className="mt-5">
-        <EventStart key={form.organizationId} onBatch={createBatch} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
+        <EventStart key={form.organizationId} fullBlocked={currentOrg ? !currentOrg.fullEventAllowed : false} onUpgrade={() => setPlans(true)} onBatch={createBatch} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
         applyFlyer(event);
         setForm((f) => f && { ...f, descriptions: { ...descriptions, ...Object.fromEntries(Object.entries(f.descriptions).filter(([, v]) => v.trim())) } });
       }} />

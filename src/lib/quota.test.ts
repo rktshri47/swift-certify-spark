@@ -36,3 +36,13 @@ describe("allowance period by plan", () => {
   it("pay per event counts the whole event, with no monthly refill", () => expect(countsPerEvent("pay_per_event")).toBe(true));
   it.each(["free_community", "institutional_pro", "enterprise"])("%s refills every month", (t) => expect(countsPerEvent(t)).toBe(false));
 });
+
+import { allowanceFor, batchOnFreeAllowance } from "./quota";
+describe("certificate batch allowance", () => {
+  const defaults = { free_community: 50, pay_per_event: 250, institutional_pro: 1000, enterprise: 1000 };
+  it("a pay-per-event batch gets the Free monthly certificates, not the Event Pass ones", () => expect(allowanceFor("pay_per_event", null, defaults, true)).toBe(50));
+  it("a pay-per-event full event keeps its Event Pass certificates", () => expect(allowanceFor("pay_per_event", null, defaults, false)).toBe(250));
+  it("a batch counts per month, a pay-per-event full event per event", () => { expect(countsPerEvent("pay_per_event", true)).toBe(false); expect(countsPerEvent("pay_per_event", false)).toBe(true); });
+  it("Free and Pro batches follow their own monthly plan", () => { expect(batchOnFreeAllowance("free_community", true)).toBe(false); expect(allowanceFor("institutional_pro", null, defaults, true)).toBe(1000); });
+  it("50 free used, wallet of 150 credits at 5 each covers 30 more", () => expect(issuableNow(50, 50, 150, 5)).toBe(30));
+});

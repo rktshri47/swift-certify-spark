@@ -11,7 +11,7 @@ import { generateEventPlan } from "@/lib/staff-data.functions";
 import type { PlannerBrief } from "@/lib/event-planning";
 
 type Mode = "import" | "ai" | "copy" | "manual";
-export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed }: {
+export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
   organizationId: string; events: { id: string; title: string }[];
   onExtract: (event: FlyerEvent, pictures: Record<string, string>) => void;
   onPlan: (event: FlyerEvent, descriptions: Record<string, string>) => void;
@@ -19,6 +19,8 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
   onContinue: (hasImport?: boolean) => void; completed: boolean;
   /** Saves a certificate batch from a name and a date; returns a message when it could not. */
   onBatch: (title: string, date: string) => Promise<string | null>;
+  /** The pilot event is used and no Event Pass is left: a full event opens the plans instead. Certificates only is never blocked. */
+  fullBlocked?: boolean; onUpgrade?: () => void;
 }) {
   const [mode, setMode] = useState<Mode | null>(null); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [source, setSource] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -49,7 +51,7 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
       <div className="mb-4 flex items-center gap-3">{kind === "full" && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setKind(null); setMessage(""); }}><ArrowLeft />Back</Button>}
         <h2 ref={!inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "full" ? "Start with" : "What do you need?"}</h2></div>
       {kind !== "full" && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {([{ id: "batch", label: "Certificates only", note: "Add names, design and print. No public page.", icon: Award }, { id: "full", label: "Full event", note: "Public page, sign-up, fees and schedule.", icon: CalendarDays }] as const).map((k) => <Button key={k.id} type="button" variant="outline" disabled={busy} onClick={() => { setKind(k.id); setMessage(""); }} className="h-auto min-h-24 justify-start gap-3 whitespace-normal p-4 text-left hover:border-primary">
+        {([{ id: "batch", label: "Certificates only", note: "Add names, design and print. No Event Pass needed.", icon: Award }, { id: "full", label: "Full event", note: fullBlocked ? "Needs an Event Pass or Institutional Pro." : "Public page, sign-up, fees and schedule.", icon: CalendarDays }] as const).map((k) => <Button key={k.id} type="button" variant="outline" disabled={busy} onClick={() => { setMessage(""); if (k.id === "full" && fullBlocked) { onUpgrade?.(); return; } setKind(k.id); }} className="h-auto min-h-24 justify-start gap-3 whitespace-normal p-4 text-left hover:border-primary">
           <k.icon className="size-6 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block font-medium">{k.label}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">{k.note}</span></span><ArrowRight className="size-4 shrink-0 text-muted-foreground" />
         </Button>)}
       </div>}

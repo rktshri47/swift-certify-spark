@@ -1,13 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { countsPerEvent, istMonthStart } from "./quota";
+import { batchOnFreeAllowance, countsPerEvent, istMonthStart } from "./quota";
 
-/** Certificates counted against the plan allowance (mirrors issue_certificate_with_credit): the whole event for pay-per-event, this India-time month for other plans. Without an eventId, pay-per-event uses the organization's newest event. */
-export async function certificatesUsed(db: SupabaseClient<Database>, orgId: string, tier: string, eventId?: string) {
+/** Certificates counted against the allowance (mirrors issue_certificate_with_credit): the whole event for a pay-per-event full event, this India-time month for other plans, and this month's batch certificates for a pay-per-event batch. Without an eventId, pay-per-event uses the organization's newest full event. */
+export async function certificatesUsed(db: SupabaseClient<Database>, orgId: string, tier: string, eventId?: string, certificateOnly = false) {
+  if (batchOnFreeAllowance(tier, certificateOnly)) {
+    const { count } = await db.from("participants").select("id,events!inner(organization_id,certificate_only)", { count: "exact", head: true })
+      .eq("events.organization_id", orgId).eq("events.certificate_only", true).gte("certificate_issued_at", istMonthStart().toISOString());
+    return count ?? 0;
+  }
   if (countsPerEvent(tier)) {
     let id = eventId;
     if (!id) {
-      const { data } = await db.from("events").select("id").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const { data } = await db.from("events").select("id").eq("organization_id", orgId).eq("certificate_only", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
       id = data?.id;
     }
     if (!id) return 0;

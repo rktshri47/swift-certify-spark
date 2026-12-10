@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { UpgradeDialog } from "@/components/OrgDialogs";
 import { freeLeft, type QuotaState } from "@/lib/quota";
 
-type Q = { tier: string; quota: number; used: number; walletCredits: number; certCost?: number; state: QuotaState };
+type Q = { tier: string; quota: number; used: number; walletCredits: number; certCost?: number; perEvent?: boolean; state: QuotaState };
 
 /** Shows certificate allowance use (whole event for pay-per-event, monthly otherwise) and an upgrade prompt when the limit set in SuperAdmin settings is near or reached. */
 export function QuotaBanner({ org, q, canManage }: { org: { id: string; name: string }; q: Q; canManage: boolean }) {
@@ -14,7 +14,7 @@ export function QuotaBanner({ org, q, canManage }: { org: { id: string; name: st
   const canUpgrade = canManage && q.tier !== "institutional_pro" && q.tier !== "enterprise";
   const cost = q.certCost ?? 1;
   const costText = cost === 0 ? "extra certificates are free" : `${cost} credit${cost === 1 ? "" : "s"} per certificate after the free ones`;
-  const perEvent = q.tier === "pay_per_event";
+  const perEvent = q.perEvent ?? q.tier === "pay_per_event";
   const left = freeLeft(q.quota, q.used);
   const lowEvent = perEvent && (q.state === "ok" || q.state === "near") && q.quota > 0 && left <= 10;
   const msg = perEvent && q.state === "blocked" ? "Event certificates are used up and your wallet has no credits. New certificates are paused until you add credits or upgrade your plan."
