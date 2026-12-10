@@ -47,8 +47,8 @@ export function EditAttendee({ person, eventId, onDone, dialogOnly = false, onCl
         <div className="space-y-1"><Label htmlFor="ea-name">Name (English)</Label><Input id="ea-name" required minLength={2} value={f.name} onChange={set("name")} /></div>
         {auto.needed && <div className="space-y-1"><div className="flex items-center justify-between"><Label htmlFor="ea-local">Name in {auto.languageName}</Label><Button type="button" size="sm" variant="ghost" className="h-7 text-xs" disabled={auto.busy || f.name.trim().length < 2} onClick={() => { setForce(true); auto.regenerate(); }}>Write again</Button></div><Input id="ea-local" value={localValue} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Changes automatically when you correct the English name. You can also correct it here."}</p></div>}
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label htmlFor="ea-mobile">Mobile</Label><Input id="ea-mobile" required value={f.mobile} onChange={set("mobile")} /></div>
-          <div className="space-y-1"><Label htmlFor="ea-email">Email</Label><Input id="ea-email" type="email" required value={f.email} onChange={set("email")} /></div>
+          <div className="space-y-1"><Label htmlFor="ea-mobile">Mobile (optional)</Label><Input id="ea-mobile" inputMode="tel" value={f.mobile} onChange={set("mobile")} /></div>
+          <div className="space-y-1"><Label htmlFor="ea-email">Email (optional)</Label><Input id="ea-email" type="email" value={f.email} onChange={set("email")} /></div>
           <div className="space-y-1"><Label htmlFor="ea-org">Organization / school</Label><Input id="ea-org" value={f.organization ?? ""} onChange={set("organization")} /></div>
           <div className="space-y-1"><Label htmlFor="ea-des">Designation / class</Label><Input id="ea-des" value={f.designation ?? ""} onChange={set("designation")} /></div>
         </div>

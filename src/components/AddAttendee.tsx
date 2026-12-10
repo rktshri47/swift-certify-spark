@@ -29,8 +29,8 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
     e.preventDefault(); setMsg("");
     const mobile = normMobile(f.mobile); const email = f.email.trim().toLowerCase();
     if (f.name.trim().length < 2) return setMsg("Please enter the name.");
-    if (!/^\+[1-9]\d{7,14}$/.test(mobile)) return setMsg("Please enter a valid mobile number.");
-    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return setMsg("Please enter a valid email.");
+    if (mobile && !/^\+[1-9]\d{7,14}$/.test(mobile)) return setMsg("Please enter a valid mobile number.");
+    if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return setMsg("Please enter a valid email.");
     setBusy(true);
     try {
       const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: auto.needed ? auto.local.trim() || null : null, mobile, email, organization: f.organization.trim() || null, designation: null, userType: "delegate", role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled, fee: { category: fee.category || null, status: fee.status } }] } });
@@ -46,8 +46,8 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
       <form onSubmit={(e) => void submit(e)} className="grid gap-3">
         <div className="grid gap-1"><Label htmlFor="aa-name">Name</Label><Input id="aa-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         {auto.needed && <div className="grid gap-1"><Label htmlFor="aa-local">Name in {auto.languageName}</Label><Input id="aa-local" value={auto.local} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Filled in automatically. You can correct it if needed."}</p></div>}
-        <div className="grid gap-1"><Label htmlFor="aa-mobile">Mobile</Label><Input id="aa-mobile" inputMode="tel" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} /></div>
-        <div className="grid gap-1"><Label htmlFor="aa-email">Email</Label><Input id="aa-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
+        <div className="grid gap-1"><Label htmlFor="aa-mobile">Mobile (optional)</Label><Input id="aa-mobile" inputMode="tel" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} /></div>
+        <div className="grid gap-1"><Label htmlFor="aa-email">Email (optional)</Label><Input id="aa-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="aa-org">Organization (optional)</Label><Input id="aa-org" value={f.organization} onChange={(e) => setF({ ...f, organization: e.target.value })} /></div>
         <FeeFields idPrefix="aa" eventId={eventId} value={fee} onChange={setFee} />
         <RoleFields idPrefix="aa" value={rv} onChange={setRv} />

@@ -49,7 +49,7 @@ export function RosterPanel({eventId,embedded=false,initialFee="all"}:{eventId?:
   async function copyNotice(){const msg=`"${eventTitle}" के सभी प्रतिभागियों के प्रमाणपत्र तैयार हैं।\nअपना प्रमाणपत्र यहाँ से डाउनलोड करें: ${window.location.origin}/download\nअपना पंजीकृत ईमेल या Registration ID डालें — आपके ईमेल और मोबाइल पर एक कोड आएगा।`;try{await navigator.clipboard.writeText(msg);setNote("Group message copied. Paste it in your event WhatsApp group.")}catch{setNote("Could not copy. Please try again.")}}
   useEffect(()=>{if(!selectedEventId&&events[0])setSelectedEventId(events[0].id)},[events,selectedEventId]);
   const rosterQuery=useQuery({queryKey:["staff-roster",selectedEventId],queryFn:()=>getStaffRoster({data:{eventId:selectedEventId}}),enabled:Boolean(selectedEventId)});
-  const pending=(rosterQuery.data??[]).filter(p=>p.checkedIn&&!p.readyNotified&&p.certificateEnabled&&p.paymentStatus!=="pending").length;
+  const pending=(rosterQuery.data??[]).filter(p=>Boolean(p.email)&&p.checkedIn&&!p.readyNotified&&p.certificateEnabled&&p.paymentStatus!=="pending").length;
   const notIn=(rosterQuery.data??[]).filter(p=>!p.checkedIn).length;
   const unpaid=(rosterQuery.data??[]).filter(p=>p.paymentStatus==="pending"&&Number(p.feeDue??0)>0).length;
   const eventsCompleted=Boolean(events.find(e=>e.id===selectedEventId)?.completed);
@@ -60,6 +60,7 @@ export function RosterPanel({eventId,embedded=false,initialFee="all"}:{eventId?:
   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
     {participant.role!=="participant"&&<span className="rounded-sm bg-accent px-1.5 py-0.5 font-sans text-[10px] font-semibold text-accent-foreground">{participant.role==="presenter"?"Presenter":participant.role==="co_author"?"Co-author":roleLabel(participant.role)}</span>}
     <FeeChip p={participant}/>
+    {!participant.email&&<span className="rounded-sm border px-1.5 py-0.5 font-sans text-[10px]" title="No email for self-download; organizer can print the certificate">Print only</span>}
     <span className="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-sans text-[10px]">{participant.checkedIn&&<UserCheck className="size-3"/>}{participant.checkedIn?"Checked in":"Not checked in"}</span>
   </div>
   <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground"><span className="break-all">{participant.mobile}</span><span className="break-all">{participant.email}</span></div></div></div><DropdownMenu>

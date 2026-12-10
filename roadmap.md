@@ -1,5 +1,9 @@
 # CerGeMA roadmap
 
+- [x] Certificate-only simplicity — phase 1: optional organizer-entered email/mobile in Add, CSV import and Edit; preserve real-contact duplicate protection, fees, issuing and public registration. Empty contacts never identify another participant or paper; email-free rows show Print only. No records created or edited.
+- [ ] Verify optional-contact intake and editing (blocked: owner confirmed changes only; no automated tests, browser checks or test data run; focused rule tests saved for later permission).
+- [ ] Later phases: + New certificate/full-event choices, compact certificate hub, credit-only batch billing and explicit conversion to full event (not part of phase 1).
+
 - [x] Team-only "Preview page" for an event before publishing (same page as visitors get, registration and paper buttons inactive until published); public page stays hidden for drafts.
 - [ ] Verify the draft preview on screen (blocked: owner asks for permission before any automated or browser check; none run).
 
