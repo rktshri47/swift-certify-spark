@@ -490,9 +490,9 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const partnerRefs = evs.data.flatMap((e) => (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => (typeof p?.logoUrl === "string" ? p.logoUrl : null)));
     const speakerRefs = evs.data.flatMap((e) => { const sp = (e.event_page_content as { speakers?: unknown } | null)?.speakers; return (Array.isArray(sp) ? sp : []).map((x: any) => (typeof x?.photo === "string" ? x.photo : null)); });
     const coverUrls = { ...(await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs])), ...(await signRefsBatch(scope.supabaseAdmin, speakerRefs)) };
-    const { canCreateEvent } = await import("./event-limits");
+    const { canCreateEvent, fullEventCost } = await import("./event-limits");
     const fullCount = (orgId: string) => evs.data.filter((e) => e.organization_id === orgId && !e.certificate_only).length;
-    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
+    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), fullEventCost: fullEventCost(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
@@ -540,6 +540,38 @@ const eventSchema = z.object({
   hasAwards: z.boolean().default(false),
   certificateOnly: z.boolean().default(false),
 });
+
+/** One way only: a certificate batch becomes a full event (still a draft), using the pilot or one Event Pass exactly like a new full event. */
+export const turnIntoFullEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context); const db = scope.supabaseAdmin;
+    const { data: ev } = await db.from("events").select("id,title,organization_id,certificate_only").eq("id", data.eventId).maybeSingle();
+    if (!ev || !canManageOrg(scope, ev.organization_id)) return { ok: false as const, message: "Event not found." };
+    if (!ev.certificate_only) return { ok: true as const, cost: "included" as const };
+    const { fullEventCost, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
+    const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(db, ev.organization_id);
+    const [{ data: org }, { count }] = await Promise.all([
+      db.from("organizations").select("tier,paid_event_passes").eq("id", ev.organization_id).maybeSingle(),
+      db.from("events").select("id", { count: "exact", head: true }).eq("organization_id", ev.organization_id).eq("certificate_only", false),
+    ]);
+    const passes = org?.paid_event_passes ?? 0;
+    const cost = fullEventCost(org?.tier, count ?? 0, passes);
+    if (cost === "blocked") return { ok: false as const, blocked: true as const, message: FREE_EVENT_LIMIT_MESSAGE };
+    if (cost === "pass") {
+      // The equality check stops two requests spending the same pass.
+      const used = await db.from("organizations").update({ paid_event_passes: passes - 1 }).eq("id", ev.organization_id).eq("paid_event_passes", passes).select("id");
+      if (!used.data?.length) return { ok: false as const, message: "Please try again." };
+    }
+    const turned = await db.from("events").update({ certificate_only: false }).eq("id", ev.id).eq("certificate_only", true).select("id");
+    if (!turned.data?.length) {
+      if (cost === "pass") await db.from("organizations").update({ paid_event_passes: passes }).eq("id", ev.organization_id).eq("paid_event_passes", passes - 1);
+      return { ok: false as const, message: "Could not change this. Please try again." };
+    }
+    await db.from("audit_logs").insert({ organization_id: ev.organization_id, event_id: ev.id, action: "batch_turned_into_event", performed_by: context.userId, metadata: { title: ev.title, cost, ...(cost === "pass" ? { passesLeft: passes - 1 } : {}) } });
+    return { ok: true as const, cost };
+  });
 
 export const saveEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

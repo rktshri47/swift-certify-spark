@@ -99,4 +99,4 @@
 - [x] My account page: coloured sections and jump tabs, one main button per row with the rest in a three-dot menu, status fixed before Open hub, names kept to two lines. Not checked on screen (no permission asked for a browser check).
 - [x] Certificates-only step 3: batch hub reduced to People · Certificates · Settings (opens on People), settings form trimmed to name, date, logos, signatures, special certificates, status. Not checked on screen or by tests (owner asked for changes only).
 - [x] Certificates-only step 4: a batch needs no Event Pass and is not counted as an event; "+ New" is always open and Full event shows the pass notice; pay-per-event batches use the Free monthly certificates, then credits (owner confirmed). Not checked on screen or by tests (owner asked for changes only).
-- [ ] Certificates-only step 5: "Turn into full event".
+- [x] Certificates-only step 5: "Turn into full event" in a batch's Settings > Status, with confirmation; uses the pilot or one Event Pass, opens plans when neither is left, stays a draft, one way only. Not checked on screen or by tests (owner asked for changes only).

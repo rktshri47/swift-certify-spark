@@ -26,3 +26,10 @@ export const FREE_EVENT_LIMIT_MESSAGE = "Your pilot event is already used. To ru
 export function fullEventCount(events: readonly { certificateOnly?: boolean | null }[]): number {
   return events.filter((e) => !e.certificateOnly).length;
 }
+
+/** What starting one more full event (new, or a certificate batch turned into one) uses up. */
+export type FullEventCost = "included" | "pilot" | "pass" | "blocked";
+export function fullEventCost(tier: string | null | undefined, fullEvents: number, passes = 0): FullEventCost {
+  if (!needsEventPass(tier, fullEvents)) return tier && UNCAPPED.has(tier) ? "included" : "pilot";
+  return passes >= 1 ? "pass" : "blocked";
+}

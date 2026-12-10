@@ -21,11 +21,12 @@ import { CoverImageStudio } from "@/components/CoverImageStudio";
 import type { FlyerEvent } from "@/components/FlyerScanner";
 import { EventStart } from "@/components/EventStart";
 import { UpgradeDialog } from "@/components/OrgDialogs";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { freshCopy } from "@/lib/event-planning";
 import { batchDates, batchProblem } from "@/lib/event-kind";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
 import { getPaperSettingsForCopy, savePaperSettings } from "@/lib/abstract.functions";
-import { completeEventAndNotify, getEventEditorData, saveEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
+import { completeEventAndNotify, getEventEditorData, saveEvent, turnIntoFullEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { toast } from "sonner";
 import { useActiveOrgId } from "@/hooks/use-active-org";
 import { normalizeCommittee } from "@/lib/committee";
@@ -53,6 +54,19 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const copyPapers = useServerFn(getPaperSettingsForCopy);
   const [planning, setPlanning] = useState(false); const [plans, setPlans] = useState(false);
+  const turn = useServerFn(turnIntoFullEvent); const [turnAsk, setTurnAsk] = useState(false); const [turning, setTurning] = useState(false);
+  async function turnFull() {
+    if (!form?.id) return;
+    setTurning(true);
+    try {
+      const r = await turn({ data: { eventId: form.id } });
+      if (!r.ok) { if ("blocked" in r) setPlans(true); else toast.error(r.message); return; }
+      setForm((f) => f && { ...f, certificateOnly: false });
+      for (const key of ["event-editor", "event-report", "org-overview", "staff-events", "my-hosted"]) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success("This is now a full event. Fill in the page, then make it visible.");
+    } catch { toast.error("Could not change this. Please try again."); }
+    finally { setTurning(false); setTurnAsk(false); }
+  }
   const [startComplete, setStartComplete] = useState(false);
   const pageRef = useRef<HTMLElement>(null);
   const continueToSettings = () => { setStartComplete(true); };
@@ -255,7 +269,13 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       </Fold>}
       {form.id ? (typeof extraSection === "function" ? extraSection(form.id) : extraSection) : null}
       <Fold title={form.certificateOnly ? "Status" : "Event status & controls"} badge={form.isCompleted ? "Completed" : form.certificateOnly ? "Private" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
-        {form.certificateOnly ? <p className="text-sm text-muted-foreground">Certificates only — there is no public page or sign-up.</p> : <div className="grid gap-3 sm:grid-cols-2">
+        {form.certificateOnly ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 text-sm text-muted-foreground">Certificates only — there is no public page or sign-up.</p>
+          {form.id && <Button type="button" variant="outline" size="sm" disabled={turning} onClick={() => currentOrg?.fullEventCost === "blocked" ? setPlans(true) : setTurnAsk(true)}>Turn into full event</Button>}
+          <AlertDialog open={turnAsk} onOpenChange={(o) => { if (!turning) setTurnAsk(o); }}><AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>Turn into a full event?</AlertDialogTitle>
+              <AlertDialogDescription>You get a public page, online sign-up, fees and the other event tools. Names and certificates already here stay as they are. It starts as a draft, and it cannot be changed back. {currentOrg?.fullEventCost === "pass" ? "This uses 1 Event Pass." : currentOrg?.fullEventCost === "pilot" ? "This uses your one free pilot event." : ""}</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel disabled={turning}>Keep as is</AlertDialogCancel><AlertDialogAction disabled={turning} onClick={(e) => { e.preventDefault(); void turnFull(); }}>{turning ? "Changing…" : "Turn into event"}</AlertDialogAction></AlertDialogFooter>
+          </AlertDialogContent></AlertDialog></div> : <div className="grid gap-3 sm:grid-cols-2">
           <StatusToggle label="Visible to public" on={form.isPublished} onText="Anyone can see the event page" offText="Draft — only your team can see it" onChange={(v) => set("isPublished", v)} />
           <StatusToggle label="Registration open" on={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onText="People can register now" offText={form.isCompleted ? "Closed because the event is completed" : "New registrations are closed"} onChange={(v) => set("isRegistrationOpen", v)} />
         </div>}
