@@ -17,3 +17,9 @@ export function batchProblem(title: string, date: string): string | null {
 
 /** A batch lasts the one chosen day (local time), so existing date rules keep working. */
 export function batchDates(date: string) { return { startDate: `${date}T10:00`, endDate: `${date}T17:00` }; }
+
+/** A certificate batch's hub has only these sections: names, the certificate, and its few settings. */
+export const BATCH_HUB_TABS: readonly string[] = ["participants", "certificates", "settings"];
+export function hubTabAllowed(certificateOnly: boolean, tab: string): boolean { return !certificateOnly || BATCH_HUB_TABS.includes(tab); }
+/** The section a hub opens on: a batch starts at its names, a full event at its overview. */
+export function hubHomeTab(certificateOnly: boolean): "participants" | "overview" { return certificateOnly ? "participants" : "overview"; }

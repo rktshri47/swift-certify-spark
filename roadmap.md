@@ -97,3 +97,6 @@
 - [x] Certificate designer: copy-from-another-event removed; signature size (60–150%); smaller/bigger buttons on every size; five ink colour dots; clearer selection box. Not checked on screen or by tests (awaiting permission).
 - [x] Plan validity: Institution Pro and custom (Enterprise) plans carry from–till dates (1 year), end automatically (back to Free / Pay per event), renew adds a year; dates shown on Overview, My workspaces and Platform → Organizations (with "Valid till" for custom dates). Existing 2 Pro orgs counted from the day they got the plan (owner may still choose "from today"). Not checked on screen or by tests (awaiting permission). Renewal reminder email not built.
 - [x] My account page: coloured sections and jump tabs, one main button per row with the rest in a three-dot menu, status fixed before Open hub, names kept to two lines. Not checked on screen (no permission asked for a browser check).
+- [x] Certificates-only step 3: batch hub reduced to People · Certificates · Settings (opens on People), settings form trimmed to name, date, logos, signatures, special certificates, status. Not checked on screen or by tests (owner asked for changes only).
+- [ ] Certificates-only step 4: no Event Pass for a batch, certificates from allowance/credits only.
+- [ ] Certificates-only step 5: "Turn into full event".

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchDates, batchProblem, visibilityFor } from "./event-kind";
+import { batchDates, batchProblem, hubHomeTab, hubTabAllowed, visibilityFor } from "./event-kind";
 
 describe("certificate batch", () => {
   it("never gets a public page or sign-up, whatever is asked", () =>
@@ -14,4 +14,15 @@ describe("certificate batch", () => {
     expect(batchProblem("Executive election", "")).not.toBeNull();
   });
   it("lasts the one chosen day", () => expect(batchDates("2026-12-10")).toEqual({ startDate: "2026-12-10T10:00", endDate: "2026-12-10T17:00" }));
+});
+
+describe("certificate batch hub", () => {
+  it("shows only People, Certificates and Settings", () => {
+    expect(["overview", "accounts", "participants", "gate", "certificates", "papers", "settings"].filter((t) => hubTabAllowed(true, t))).toEqual(["participants", "certificates", "settings"]);
+  });
+  it("opens on People, while a full event opens on Overview with every section", () => {
+    expect(hubHomeTab(true)).toBe("participants");
+    expect(hubHomeTab(false)).toBe("overview");
+    expect(hubTabAllowed(false, "gate")).toBe(true);
+  });
 });
