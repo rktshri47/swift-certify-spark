@@ -41,7 +41,7 @@ function Dashboard() {
   const open = useServerFn(openMyCertificate);
   const q = useQuery({ queryKey: ["my-account"], queryFn: () => fetchAccount() });
   const fetchWorkspaces = useServerFn(getMyHostedWorkspaces);
-  const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces(), enabled: (q.data?.roles.length ?? 0) > 0 });
+  const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
   const [cert, setCert] = useState<{ c: IssuedCertificate; t: CertificateTemplate | null } | null>(null);

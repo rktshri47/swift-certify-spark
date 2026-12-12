@@ -9,6 +9,7 @@ import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
 import { markCertificateDownloaded } from "@/lib/certificate.functions";
 import { loadCertificateImage as loadImage } from "@/lib/certificate-image-cache";
+import { ensureCertificateFonts } from "@/lib/certificate-fonts";
 
 function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
@@ -36,7 +37,8 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     ...(parts.signatureImages ? layout.signatures.map(signature => signature.imageUrl) : []),
   ].filter((src): src is string => Boolean(src));
   // Decode every required asset together before drawing anything, including the QR.
-  const [qr] = await Promise.all([qrReady, document.fonts.ready, ...sources.map(loadImage)]);
+  const fontsReady = ensureCertificateFonts(JSON.stringify([participant, layout.heading, layout.subtitle, layout.signatures.map((x) => [x.name, x.title])])).then(() => document.fonts.ready);
+  const [qr] = await Promise.all([qrReady, fontsReady, ...sources.map(loadImage)]);
   const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("no canvas");
   // True A4 at 300 DPI. Layout sizes are authored on a 150 DPI grid, scaled by k.
   canvas.width = W; canvas.height = H;

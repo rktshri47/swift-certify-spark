@@ -1,0 +1,1 @@
+- The `_authenticated` guard reads the local session (no network call); authorization is enforced by each server function's token check, so the guard must stay a navigation convenience only.
