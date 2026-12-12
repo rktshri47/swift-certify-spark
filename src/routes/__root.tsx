@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { registerAppWorker } from "@/lib/pwa-registration";
 
 function NotFoundComponent() {
   return (
@@ -125,7 +126,7 @@ function RootShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = localStorage.getItem("cergema-theme");
     document.documentElement.classList.toggle("dark", stored === "dark");
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+    void registerAppWorker();
   }, []);
   return (
     <html lang="en">

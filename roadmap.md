@@ -1,7 +1,7 @@
 # CerGeMA roadmap
 
 - [x] Speed improvements — step 1: preload linked pages on intent with a 50 ms delay; keep TanStack Query responsible for data freshness. No automated tests, browser checks or test data run (owner requires prior permission); actual speed not measured.
-- [ ] Speed step 2: static asset cache-first strategy (blocked: awaiting owner's approval after step 1).
+- [x] Speed step 2: generated worker caches versioned same-origin assets first; only public home HTML uses network-first, private/API responses never cached. Remove legacy catch-all cache and refuse registration in dev/preview/iframes or with sw=off. No automated tests, browser checks or test data run; published/offline behavior not measured.
 - [ ] Speed step 3: lazy-load heavy hub tools (blocked: awaiting separate approval after step 2).
 - [ ] Speed step 4: optimize the home cover image (blocked: awaiting separate approval after step 3).
 - [ ] Speed step 5: optimize hosted-workspace participant counts (blocked: awaiting separate approval after step 4).
