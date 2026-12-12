@@ -1,5 +1,12 @@
 # CerGeMA roadmap
 
+- [x] Speed improvements — step 1: preload linked pages on intent with a 50 ms delay; keep TanStack Query responsible for data freshness. No automated tests, browser checks or test data run (owner requires prior permission); actual speed not measured.
+- [ ] Speed step 2: static asset cache-first strategy (blocked: awaiting owner's approval after step 1).
+- [ ] Speed step 3: lazy-load heavy hub tools (blocked: awaiting separate approval after step 2).
+- [ ] Speed step 4: optimize the home cover image (blocked: awaiting separate approval after step 3).
+- [ ] Speed step 5: optimize hosted-workspace participant counts (blocked: awaiting separate approval after step 4).
+- [ ] Speed step 6: non-blocking text font loading (blocked: awaiting separate approval after step 5).
+
 - [x] Certificate-only simplicity — phase 1: optional organizer-entered email/mobile in Add, CSV import and Edit; preserve real-contact duplicate protection, fees, issuing and public registration. Empty contacts never identify another participant or paper; email-free rows show Print only. No records created or edited.
 - [ ] Verify optional-contact intake and editing (blocked: owner confirmed changes only; no automated tests, browser checks or test data run; focused rule tests saved for later permission).
 - [x] Certificate-only simplicity — phase 2: New event first asks "Certificates only" or "Full event"; a batch is made from a name and a date, opens People, and can never be published or opened for sign-up. Existing events unchanged.
