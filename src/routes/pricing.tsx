@@ -3,14 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { getOrgOverview } from "@/lib/staff-data.functions";
 import { useActiveOrgId, PLATFORM_SCOPE } from "@/hooks/use-active-org";
 import { UpgradeDialog } from "@/components/OrgDialogs";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { PlanCards, rupees, type PlanLimits } from "@/components/PlanCards";
-import { Award, ArrowRight, Check, Minus } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { PlanFinder } from "@/components/PlanFinder";
-import { Button } from "@/components/ui/button";
 
 const n = (v: number | null, suffix: string) => (v == null ? "—" : `${v.toLocaleString("en-IN")} ${suffix}`);
 function compareRows(l: PlanLimits): { label: string; values: (string | boolean)[] }[] {
@@ -75,17 +74,7 @@ function PricingPage() {
   return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
     <p className="text-sm font-semibold uppercase text-primary">Pricing</p>
     <h1 className="mt-2 font-display text-4xl font-semibold">Start free. Grow when you need to.</h1>
-    <p className="mt-3 max-w-2xl text-muted-foreground">Just certificates or a full event? Choose what you need — no Event Pass is required for Certificate Lite.</p>
-    <section id="certificate-lite" className="mt-8 scroll-mt-24 border-y border-primary/30 bg-primary/5 px-4 py-6 md:px-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 max-w-2xl"><h2 className="flex items-center gap-2 font-display text-2xl font-semibold"><Award className="size-6 shrink-0 text-primary"/>Certificate Lite</h2>
-          <p className="mt-1 text-sm font-medium text-primary">Free to start · No Event Pass</p>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">Add names or upload a spreadsheet and issue verified certificates for sports, awards, training or completed programmes. Create unlimited batches without online registration or a public page.</p>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">Monthly free certificates first, then wallet credits. On Pay per event, Certificate Lite uses the Free monthly allowance{limits.free != null ? ` (${limits.free.toLocaleString("en-IN")} certificates)` : ""}, shared by all your batches — not your Event Pass allowance.</p>
-        </div>
-        <Button asChild className="w-fit shrink-0"><Link to={org ? "/dashboard" : "/auth"}>Start Lite<ArrowRight/></Link></Button>
-      </div>
-    </section>
+    <p className="mt-3 max-w-2xl text-muted-foreground">Just certificates? Start free with Certificate Lite — no Event Pass needed. Choose a Full Event Pass when you need registration, online fees or a souvenir book.</p>
     <div id="plans" className="mt-10 scroll-mt-24">{org && <p className="mb-4 text-sm text-muted-foreground"><span className="font-medium text-foreground">{org.name}</span> can use Certificate Lite on its current plan. Buy a Full Event Pass or choose a yearly plan when needed.</p>}
       <PlanCards limits={limits} suggested={suggested} currentTier={org?.tier ?? null} onUpgrade={() => setUpgrade(true)}/>
       {upgrade && org && <UpgradeDialog org={org} onClose={() => setUpgrade(false)} />}</div>
@@ -93,7 +82,7 @@ function PricingPage() {
     <p className="mt-4 text-xs text-muted-foreground">Optional AI helpers (writing text, designing borders) use prepaid credits on any plan.</p>
     <section className="mt-16"><h2 className="font-display text-2xl font-semibold">Compare plans in detail</h2>
       <div className="mt-6 overflow-x-auto rounded-md border bg-card"><table className="w-full min-w-[640px] text-sm">
-        <thead><tr className="border-b bg-muted/50 text-left">{["", "Free", "Full Event Pass", "Institution Pro", "Enterprise"].map((h) => <th key={h} className="p-4 font-semibold">{h}</th>)}</tr></thead>
+        <thead><tr className="border-b bg-muted/50 text-left">{["", "Free · Certificate Lite", "Full Event Pass", "Institution Pro", "Enterprise"].map((h) => <th key={h} className="p-4 font-semibold">{h}</th>)}</tr></thead>
         <tbody>{compareRows(limits).map((r) => <tr key={r.label} className="border-b last:border-0">
           <td className="p-4 font-medium">{r.label}</td>
           {r.values.map((v, i) => <td key={i} className="p-4 text-muted-foreground">{v === true ? <Check className="size-4 text-primary" aria-label="Included"/> : v === false ? <Minus className="size-4" aria-label="Not included"/> : v}</td>)}

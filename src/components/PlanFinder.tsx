@@ -18,7 +18,7 @@ type Who = (typeof WHO)[number]["id"];
 type Need = (typeof NEED)[number]["id"];
 
 function suggest(w: Who, n: Need) {
-  if (n === "certificates") return { plan: "Certificate Lite", why: "Start free on any plan. Create unlimited batches without an Event Pass. Your monthly free certificate allowance is used first, then wallet credits; batches share the allowance." };
+  if (n === "certificates") return { plan: "Free · Certificate Lite", why: "Start with the Free plan. Certificate Lite is also included on every other plan. Create unlimited batches without an Event Pass. Your applicable monthly free certificate allowance is used first, then wallet credits; batches share the allowance." };
   if (w === "yearly") return { plan: "Institution Pro", why: "One yearly plan covers every department and event, with a team of coordinators, saved designs and bonus AI credits." };
   if (n === "basic" && w === "solo") return { plan: "Free", why: "Start today at no cost. Registration, phone-scan entry and verifiable certificates are all included." };
   if (n === "basic") return { plan: "Free (upgrade any time)", why: "Begin free. When you want your own logo or a bigger event, buy a Full Event Pass." };
@@ -59,7 +59,7 @@ export function PlanFinder({ onSuggest }: { onSuggest?: (plan: string | null) =>
       <p className="mt-1 font-display text-xl font-semibold text-primary">{s.plan}</p>
       <p className="mt-1 text-sm">{s.why}</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button asChild><a href={s.plan === "Certificate Lite" ? "#certificate-lite" : "#plans"} onClick={() => onSuggest?.(s.plan === "Certificate Lite" ? null : s.plan.startsWith("Free") ? "Free" : s.plan)}>See option</a></Button>
+        <Button asChild><a href={s.plan === "Free · Certificate Lite" ? "#certificate-lite" : "#plans"} onClick={() => onSuggest?.(s.plan.startsWith("Free") ? "Free" : s.plan)}>See option</a></Button>
         <Button type="button" variant="outline" onClick={downloadProposal}><FileText className="size-4"/>Download proposal</Button>
       </div>
     </div>}

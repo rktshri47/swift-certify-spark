@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Merge pricing's separate Certificate Lite banner into the first “Free · Certificate Lite” card; align comparison and finder, preserving the Free selection key, existing prices, allowances and billing. No automated tests, browser checks or test data run (prior permission required).
+
 - [x] Apply Certificate Lite naming in creation and hub/settings; clarify monthly allowance then credits versus Full Event Pass on pricing, comparison and plan finder. Prices and billing unchanged; automatic compilation passed. No automated tests, browser checks or test data created (permission required).
 
 - [x] Optional guardian name in manual/CSV intake and editing; reuse institution/designation in automatic certificate composition across designer, print, download and verification; preserve older designs and protect issued personal values.

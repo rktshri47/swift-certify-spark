@@ -13,8 +13,8 @@ const TIER_RANK: Record<string, number> = { free_community: 0, pay_per_event: 1,
 export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limits: PlanLimits; suggested?: string | null; currentTier?: string | null; onUpgrade?: () => void }) {
   const current = currentTier ? TIER_RANK[currentTier] ?? 0 : null;
   const plans = [
-    { name: "Free", price: "₹0", per: "forever", for: "Students, clubs, NGOs and small workshops", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
-      items: ["Unlimited Certificate Lite batches", "One lifetime pilot full event", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
+    { name: "Free", price: "₹0", per: "forever", for: "Sports, awards, training & completed programmes", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
+      items: ["Unlimited Certificate Lite batches · no pass", "Add names or upload a spreadsheet", "Free allowance first, then wallet credits", "One lifetime pilot full event", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
     { name: "Full Event Pass", price: rupees(limits.pricePayPerEvent), per: "per full event", for: "Registration, online fees & souvenir", limit: fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`,
       items: ["One full event per pass", "Public page, registration & fee collection", "Optional papers & souvenir (credits)", "No CerGeMA mark", "Your logo and partner logos", "Up to 3 signatures"], cta: "Plan event", highlight: false },
     { name: "Institution Pro", price: rupees(limits.pricePro), per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,
@@ -22,9 +22,9 @@ export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limit
     { name: "Enterprise", price: "Custom", per: "yearly agreement", for: "Universities, government and large networks", limit: fmt(limits.enterprise) && `${fmt(limits.enterprise)}+ certificates every month`,
       items: ["Everything in Pro", "Your own web address", "Dedicated onboarding & support", "Custom limits"], cta: "Talk to us", highlight: false },
   ];
-  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{plans.map((p, i) => <div key={p.name} className={`flex flex-col rounded-md border bg-card p-6 transition ${suggested === p.name ? "border-accent bg-accent/10 shadow-2xl ring-4 ring-accent scale-[1.02]" : p.highlight && !suggested ? "border-primary shadow-xl ring-1 ring-primary" : suggested ? "opacity-80" : ""}`}>
+  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{plans.map((p, i) => <div key={p.name} id={p.name === "Free" ? "certificate-lite" : undefined} className={`flex scroll-mt-24 flex-col rounded-md border bg-card p-6 transition ${suggested === p.name ? "border-accent bg-accent/10 shadow-2xl ring-4 ring-accent scale-[1.02]" : p.highlight && !suggested ? "border-primary shadow-xl ring-1 ring-primary" : suggested ? "opacity-80" : ""}`}>
     {current === i ? <Badge className="mb-3 w-fit" variant="secondary">You are on this plan</Badge> : suggested === p.name ? <Badge className="mb-3 w-fit bg-accent text-accent-foreground">Suggested for you</Badge> : p.highlight && <Badge className="mb-3 w-fit">Most popular</Badge>}
-    <h3 className="text-lg font-semibold">{p.name}</h3>
+    <h3 className="text-lg font-semibold">{p.name === "Free" ? "Free · Certificate Lite" : p.name}</h3>
     <p className="mt-1 text-sm text-muted-foreground">{p.for}</p>
     <p className="mt-4"><span className="font-display text-3xl font-semibold">{p.price}</span> <span className="text-sm text-muted-foreground">{p.per}</span></p>
     {p.limit && <p className="mt-3 rounded-md bg-primary/10 px-3 py-2 text-sm font-medium text-primary">{p.limit}</p>}
