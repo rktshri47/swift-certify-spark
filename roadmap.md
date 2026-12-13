@@ -4,7 +4,7 @@
 - [x] Speed step 2: generated worker caches versioned same-origin assets first; only public home HTML uses network-first, private/API responses never cached. Remove legacy catch-all cache and refuse registration in dev/preview/iframes or with sw=off. No automated tests, browser checks or test data run; published/offline behavior not measured.
 - [x] Speed step 3: hub tools (roster, designer, settings, signatures, papers, gate, payouts) load on demand through lazyPanel and are warmed 2.5 s after the hub opens. No automated tests or browser checks run; load time not measured.
 - [x] Speed step 4: default cover picture served as WebP in two sizes (41 KB large, 17 KB small for cards) instead of a 225 KB JPEG; the old JPEG stays on the CDN because the published site still uses it until the next publish. No browser checks run.
-- [ ] Speed step 5: optimize hosted-workspace participant counts (blocked: awaiting separate approval after step 4).
+- [x] Speed step 5: My account event counts come from the event_participant_counts database function (server-only) instead of downloading every participant row; this also removes the old 1,000-row undercount. No automated tests or browser checks run.
 - [ ] Speed step 6: non-blocking text font loading (blocked: awaiting separate approval after step 5).
 
 - [x] Certificate-only simplicity — phase 1: optional organizer-entered email/mobile in Add, CSV import and Edit; preserve real-contact duplicate protection, fees, issuing and public registration. Empty contacts never identify another participant or paper; email-free rows show Print only. No records created or edited.

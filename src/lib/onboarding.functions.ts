@@ -172,8 +172,10 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
     const evIds = (events ?? []).map((e) => e.id);
     const counts = new Map<string, number>();
     if (evIds.length) {
-      const { data: parts } = await supabaseAdmin.from("participants").select("event_id").in("event_id", evIds);
-      for (const p of parts ?? []) counts.set(p.event_id, (counts.get(p.event_id) ?? 0) + 1);
+      // Counted in the database: fetching every row was slow and silently stopped at the row cap.
+      const { data: rows, error } = await supabaseAdmin.rpc("event_participant_counts", { _event_ids: evIds });
+      if (error) console.error("event_participant_counts failed", error.message);
+      for (const r of rows ?? []) counts.set(r.event_id, Number(r.registrations));
     }
     return (orgs ?? []).map((o) => ({
       id: o.id, name: o.name, tier: o.tier, plan: planValidity(o), passes: o.paid_event_passes ?? 0,
