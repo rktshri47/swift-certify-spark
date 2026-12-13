@@ -85,6 +85,8 @@ function ErrorComponent({ error, reset }: any) {
   );
 }
 
+const TEXT_FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -113,7 +115,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/pwa-192.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" },
+      // Text fonts are fetched early but never hold up the first paint; the script below applies them.
+      { rel: "preload", as: "style", href: TEXT_FONTS },
+    ],
+    scripts: [
+      { children: `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(TEXT_FONTS)};document.head.appendChild(l);})();` },
     ],
   }),
   shellComponent: RootShell,
