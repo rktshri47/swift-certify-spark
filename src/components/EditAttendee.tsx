@@ -11,7 +11,7 @@ import { RoleFields, type RoleValue } from "@/components/RoleFields";
 import { FeeFields, type FeeValue } from "@/components/FeeFields";
 import type { ParticipantRole } from "@/lib/participant-roles";
 
-export type EditablePerson = { id: string; name: string; localName: string | null; mobile: string; email: string; organization: string | null; designation: string | null; certificateIssued: boolean; role: string; roleDetail: string | null; certificateEnabled: boolean; hasPhoto?: boolean; paymentStatus?: string; feeCategory?: string | null };
+export type EditablePerson = { id: string; name: string; localName: string | null; mobile: string; email: string; organization: string | null; designation: string | null; guardianName?: string | null; certificateIssued: boolean; role: string; roleDetail: string | null; certificateEnabled: boolean; hasPhoto?: boolean; paymentStatus?: string; feeCategory?: string | null };
 
 export function EditAttendee({ person, eventId, onDone, dialogOnly = false, onClose }: { person: EditablePerson; eventId: string; onDone: (note: string) => void; dialogOnly?: boolean; onClose?: () => void }) {
   const save = useServerFn(updateParticipantByStaff);
@@ -32,7 +32,7 @@ export function EditAttendee({ person, eventId, onDone, dialogOnly = false, onCl
     let mobile = f.mobile.replace(/[\s\-().]/g, "");
     if (/^[6-9]\d{9}$/.test(mobile)) mobile = `+91${mobile}`;
     try {
-      const r = await save({ data: { participantId: person.id, name: f.name.trim(), nameLocal: auto.needed ? localValue.trim() || null : (f.localName?.trim() || null), mobile, email: f.email.trim(), organization: f.organization?.trim() || null, designation: f.designation?.trim() || null, role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled, fee: { category: fee.category || null, status: fee.status } } });
+      const r = await save({ data: { participantId: person.id, name: f.name.trim(), nameLocal: auto.needed ? localValue.trim() || null : (f.localName?.trim() || null), mobile, email: f.email.trim(), organization: f.organization?.trim() || null, designation: f.designation?.trim() || null, guardianName: f.guardianName?.trim() || null, role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled, fee: { category: fee.category || null, status: fee.status } } });
       if (!r.ok) return setMsg(r.message);
       setOpen(false); onDone(r.reissued ? "Saved. The certificate now shows the corrected name." : "Attendee details saved."); onClose?.();
     } catch { setMsg("Please check the mobile number and email, then try again."); } finally { setBusy(false); }
@@ -43,15 +43,16 @@ export function EditAttendee({ person, eventId, onDone, dialogOnly = false, onCl
       <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12"><DialogTitle>Edit attendee</DialogTitle></DialogHeader>
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-        {person.certificateIssued && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">This person already has a certificate. If you change the name, their certificate will show the new name. The certificate number stays the same.</p>}
+        {person.certificateIssued && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">This person already has a certificate. If you change the name, their certificate will show the new name. The certificate number stays the same. Guardian, organization and designation are fixed after issue.</p>}
         <div className="space-y-1"><Label htmlFor="ea-name">Name (English)</Label><Input id="ea-name" required minLength={2} value={f.name} onChange={set("name")} /></div>
         {auto.needed && <div className="space-y-1"><div className="flex items-center justify-between"><Label htmlFor="ea-local">Name in {auto.languageName}</Label><Button type="button" size="sm" variant="ghost" className="h-7 text-xs" disabled={auto.busy || f.name.trim().length < 2} onClick={() => { setForce(true); auto.regenerate(); }}>Write again</Button></div><Input id="ea-local" value={localValue} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Changes automatically when you correct the English name. You can also correct it here."}</p></div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label htmlFor="ea-mobile">Mobile (optional)</Label><Input id="ea-mobile" inputMode="tel" value={f.mobile} onChange={set("mobile")} /></div>
           <div className="space-y-1"><Label htmlFor="ea-email">Email (optional)</Label><Input id="ea-email" type="email" value={f.email} onChange={set("email")} /></div>
-          <div className="space-y-1"><Label htmlFor="ea-org">Organization / school</Label><Input id="ea-org" value={f.organization ?? ""} onChange={set("organization")} /></div>
-          <div className="space-y-1"><Label htmlFor="ea-des">Designation / class</Label><Input id="ea-des" value={f.designation ?? ""} onChange={set("designation")} /></div>
+          <div className="space-y-1"><Label htmlFor="ea-org">Organization / school</Label><Input id="ea-org" disabled={person.certificateIssued} value={f.organization ?? ""} onChange={set("organization")} /></div>
+          <div className="space-y-1"><Label htmlFor="ea-des">Designation / class</Label><Input id="ea-des" disabled={person.certificateIssued} value={f.designation ?? ""} onChange={set("designation")} /></div>
         </div>
+        <div className="space-y-1"><Label htmlFor="ea-guardian">Father / Guardian name (optional)</Label><Input id="ea-guardian" maxLength={120} disabled={person.certificateIssued} value={f.guardianName ?? ""} onChange={set("guardianName")} /></div>
         <FeeFields idPrefix="ea" eventId={eventId} value={fee} onChange={setFee} />
         <RoleFields idPrefix="ea" value={rv} onChange={setRv} />
         <PhotoField participantId={person.id} hasPhoto={!!person.hasPhoto} onDone={onDone} />

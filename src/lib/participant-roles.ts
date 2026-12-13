@@ -19,6 +19,23 @@ export const SELF_ROLES: ParticipantRole[] = ["participant", "presenter"];
 
 export const roleLabel = (role: string | null | undefined) => PARTICIPANT_ROLES.find((r) => r.id === role)?.label ?? "Participant";
 
+/** Older saved designs opt in explicitly; a newly composed design includes available personal details. */
+export function certificatePersonalEnabled(template: { layout: { personalDetails?: boolean | undefined } } | null | undefined, hasNewGuardian = false): boolean {
+  return template ? template.layout.personalDetails === true : hasNewGuardian;
+}
+
+/** Neutral labels: never infer gender, parent relationship, student status or membership. */
+export function certificatePersonLines(person: { guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null }, language = "en"): string[] {
+  const guardian = person.guardianName?.trim();
+  const organization = person.recipientOrganization?.trim();
+  const designation = person.designation?.trim();
+  return splitCertLanguage(language).flatMap((lang) => [
+    guardian ? `${lang === "hi" ? "पिता / अभिभावक" : "Father / Guardian"}: ${guardian}` : "",
+    organization ? `${lang === "hi" ? "संस्था / विद्यालय" : "Organization / School"}: ${organization}` : "",
+    designation ? `${lang === "hi" ? "पद / कक्षा" : "Designation / Class"}: ${designation}` : "",
+  ].filter(Boolean));
+}
+
 /** The certificate sentence for a role, in the certificate's language(s). Returns null for plain participants (keep organizer's own text). */
 export function roleCitation(role: string | null | undefined, detail: string | null | undefined, event: string, lang = "en", withNames: string[] = []): string | null {
   const d = detail?.trim() || undefined;

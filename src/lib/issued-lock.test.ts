@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { isMinorNameFix, issuedEditProblem } from "./issued-lock";
+import { isMinorNameFix, issuedEditProblem, issuedPersonalChanged } from "./issued-lock";
+
+describe("issued personal details", () => {
+  const details = { guardianName: "Ramesh", organization: "City School", designation: "Class 10" };
+  it("allows optional guardian entry before issue", () => {
+    expect(issuedPersonalChanged(false, {}, { guardianName: "Ramesh" })).toBe(false);
+  });
+  it("protects guardian name after issue", () => {
+    expect(issuedPersonalChanged(true, details, { ...details, guardianName: "Suresh" })).toBe(true);
+  });
+  it("protects institution after issue", () => {
+    expect(issuedPersonalChanged(true, details, { ...details, organization: "Other School" })).toBe(true);
+  });
+  it("protects designation after issue", () => {
+    expect(issuedPersonalChanged(true, details, { ...details, designation: "Class 11" })).toBe(true);
+  });
+  it("keeps absent guardian input compatible with older callers", () => {
+    expect(issuedPersonalChanged(true, details, { organization: "City School", designation: "Class 10" })).toBe(false);
+  });
+});
 
 const before = { name: "Ramesh Kumar", mobile: "+919999999999", email: "r@x.in" };
 describe("issued certificate lock", () => {

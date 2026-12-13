@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
 import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, printParts, type CertificateTemplate, type PrintOptions, signatureScale, signatureTextWidth } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
-import { roleCitation } from "@/lib/participant-roles";
+import { certificatePersonalEnabled, certificatePersonLines, roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
 import { markCertificateDownloaded } from "@/lib/certificate.functions";
@@ -16,7 +16,7 @@ import { buildCertificateText, DEFAULT_INCLUDE } from "@/lib/certificate-content
 
 function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean; sample?: boolean; certificateBatch?: CertificateBatch | null };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean; sample?: boolean; certificateBatch?: CertificateBatch | null; guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null };
 
 function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, size: number, stack: string, maxW: number) {
   let s = size; ctx.font = `${weight} ${s}px ${stack}`;
@@ -101,9 +101,10 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
   const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage, participant.roleWith)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
     ;
-  if (parts.wording && batch) {
-    const dates = splitCertLanguage(layout.certLanguage).flatMap((lang) => batchDateLines(batch, lang));
-    const text = [bodyText, ...dates].filter(Boolean).join("\n");
+  const personalLines = certificatePersonalEnabled(template, Boolean(participant.guardianName?.trim())) ? certificatePersonLines(participant, layout.certLanguage) : [];
+  if (parts.wording && (batch || personalLines.length)) {
+    const dates = batch ? splitCertLanguage(layout.certLanguage).flatMap((lang) => batchDateLines(batch, lang)) : [];
+    const text = [...personalLines, bodyText, ...dates].filter(Boolean).join("\n");
     const limits = [...layout.signatures.map((sig) => sig.y - 0.08), layout.qr.y - layout.qr.size * W / H / 2 - 0.02, 0.88].filter((y) => y > s.y);
     const available = Math.max(H * 0.08, (Math.min(...limits) - s.y) * H);
     let fontSize = s.size * k;

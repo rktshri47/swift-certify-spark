@@ -55,6 +55,8 @@ export const layoutSchema = z.object({
   certLanguage: z.string().max(12).default("en"),
   /** Change the sentence automatically for presenters, winners, guests etc. */
   smartCitation: z.boolean().default(true),
+  /** Absent on older saved designs: do not alter their certificate wording. */
+  personalDetails: z.boolean().optional(),
   /** Certificate title, e.g. "Certificate of Participation". Empty = design's own title. */
   heading: z.string().max(80).optional(),
   /** Line under the title, e.g. "In association with …". */

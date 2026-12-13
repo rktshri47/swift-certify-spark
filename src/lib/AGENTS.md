@@ -14,3 +14,5 @@
 - A certificate batch becomes a full event only through turnIntoFullEvent (src/lib/staff-data.functions.ts), one way, charged by fullEventCost (src/lib/event-limits.ts) like a new full event; saveEvent never changes the kind, so the pass rule cannot be skipped by editing settings.
 - Certificate-only fonts load through ensureCertificateFonts (src/lib/certificate-fonts.ts) when a certificate is drawn; the root head carries only the app's own text fonts, preloaded and applied by a head script rather than a stylesheet link, because a font stylesheet in the shell blocks every page's first paint.
 - Per-event participant totals come from the server-only event_participant_counts database function, never from fetching rows and counting in code, because row fetches are slow and capped.
+
+- Optional guardian names live on participants; certificatePersonalEnabled and certificatePersonLines in participant-roles decide personal wording for every renderer, with explicit saved-design opt-in and issued personal values protected, so older certificates and neutral identity wording remain intact.

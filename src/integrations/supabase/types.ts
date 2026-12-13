@@ -814,6 +814,7 @@ export type Database = {
           fee_due_inr: number | null
           feedback_rating: number | null
           feedback_text: string | null
+          guardian_name: string | null
           id: string
           is_locked: boolean
           is_spot_registration: boolean
@@ -856,6 +857,7 @@ export type Database = {
           fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
+          guardian_name?: string | null
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
@@ -897,6 +899,7 @@ export type Database = {
           fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
+          guardian_name?: string | null
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean

@@ -14,7 +14,7 @@ import { parsePaymentStatus, type ImportPaymentStatus } from "@/lib/roster-fee";
 import { sheetPaperReader, type SheetPaper } from "@/lib/abstract-import";
 
 type UserType = "student" | "professional" | "delegate" | "volunteer";
-type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; paper: SheetPaper | null; problems: string[]; fixes: string[] };
+type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; guardianName: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; paper: SheetPaper | null; problems: string[]; fixes: string[] };
 
 const aliases: Record<string, string[]> = {
   name: ["name", "full name", "name english", "participant name", "name_english"],
@@ -23,6 +23,7 @@ const aliases: Record<string, string[]> = {
   email: ["email", "email address", "e-mail", "mail"],
   organization: ["organization", "organisation", "school", "college", "institution", "organization_or_school"],
   designation: ["designation", "grade", "class", "role", "designation_or_grade"],
+  guardianName: ["father name", "father's name", "father’s name", "father / guardian name", "father/guardian name", "guardian name", "parent name", "guardian_name", "father_name", "पिता का नाम", "अभिभावक का नाम"],
   userType: ["type", "user type", "user_type"],
   feeCategory: ["fee category", "fee slab", "slab", "fee tier", "category", "fee_category"],
   payment: ["payment status", "fee status", "payment", "paid", "payment_status"],
@@ -53,12 +54,13 @@ function lint(cells: string[][]): Row[] {
     else if (/@(gmial|gamil|gmai|gmal)\.com$/.test(email)) problems.push("email looks misspelt (gmail?)");
     if (email && seenE.has(email)) problems.push("duplicate email in file");
     if (email) seenE.set(email, (seenE.get(email) ?? 0) + 1);
+    if (get("guardianName").length > 120) problems.push("father / guardian name too long");
     const t = get("userType").toLowerCase();
     const userType: UserType = (["student", "professional", "delegate", "volunteer"] as const).find((x) => t.startsWith(x)) ?? "delegate";
     const rawPay = get("payment"); const payment = parsePaymentStatus(rawPay);
     if (rawPay && !payment) problems.push("payment status not understood (use Paid, Pending or Exempt)");
     const feeCategory = get("feeCategory") || null;
-    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, feeCategory, payment, paper: readPaper && name.length >= 2 ? readPaper(r, name) : null, problems, fixes };
+    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, guardianName: get("guardianName") || null, userType, feeCategory, payment, paper: readPaper && name.length >= 2 ? readPaper(r, name) : null, problems, fixes };
   });
 }
 
@@ -99,7 +101,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType, feeCategory, payment, paper }) => ({ name, nameLocal, mobile, email, organization, designation, userType, ...(paper ? { paper } : {}), ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
+      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, guardianName, userType, feeCategory, payment, paper }) => ({ name, nameLocal, mobile, email, organization, designation, guardianName, userType, ...(paper ? { paper } : {}), ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
       if (r.ok) {
         const parts = [`Added ${r.added} new attendees.`];
         if (r.skipped) parts.push(`${r.skipped} were already registered (same mobile or email) and were kept as they are${r.skippedNames.length ? `: ${r.skippedNames.slice(0, 10).join(", ")}${r.skipped > 10 ? "…" : ""}` : ""}.`);
@@ -110,14 +112,14 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function template() {
-    const csv = "Name,Mobile,Email,Organization,Designation,Type,Fee Category,Payment Status,Paper Title,Paper File Link\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student,Student,Paid,,\nPriya Verma,9876543211,priya@example.com,City College,Professor,professional,Faculty,Pending,Indian Knowledge Tradition and Artificial Intelligence,\nRahul Singh,9876543212,rahul@example.com,City College,Guest,delegate,,Exempt,,\n";
+    const csv = "Name,Mobile,Email,Organization,Designation,Father / Guardian name,Type,Fee Category,Payment Status,Paper Title,Paper File Link\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,,student,Student,Paid,,\nPriya Verma,9876543211,priya@example.com,City College,Professor,,professional,Faculty,Pending,Indian Knowledge Tradition and Artificial Intelligence,\nRahul Singh,9876543212,rahul@example.com,City College,Guest,,delegate,,Exempt,,\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
     <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
       <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">Name is required. Mobile, Email, Hindi name, Organization, Designation / Role, Type, Fee Category and Payment Status (Paid / Pending / Exempt) are optional. Paid entries stay in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
+      <p className="text-sm text-muted-foreground">Name is required. Mobile, Email, Hindi name, Organization, Designation / Role, Father / Guardian name, Type, Fee Category and Payment Status (Paid / Pending / Exempt) are optional. Paid entries stay in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
       <p className="text-sm text-muted-foreground">Does your Google Form sheet also ask about papers? Keep those columns (Paper title, Presenting yes/no, Theme, Co-authors, file link) — presenters are listed under Papers too, so you need not enter them again.</p>
       <div className="flex flex-wrap gap-2">
         <div className="w-full space-y-2 rounded-md bg-muted/50 p-3 text-sm">

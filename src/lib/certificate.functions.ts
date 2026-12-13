@@ -17,6 +17,7 @@ export type IssuedCertificate = {
   eventTitle: string; organizationName: string; hash: string; issuedAt: string;
   role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean;
   certificateBatch?: CertificateBatch | null;
+  guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -156,7 +157,7 @@ const FEE_MSG = "Your registration fee is pending. Please pay the organizer to u
 
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,email,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,event_page_content,organizations!inner(name,tier))")
+      .select("id,certificate_id,name_english,name_devanagari,guardian_name,organization_or_school,designation_or_grade,email,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,event_page_content,organizations!inner(name,tier))")
       .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
     if (p.data.payment_status === "pending") return { ok: false, message: FEE_MSG };
@@ -196,6 +197,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
     return { ok: true, certificate: {
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.issued_org_name ?? p.data.events.organizations.name, hash, issuedAt,
+      guardianName: p.data.guardian_name, recipientOrganization: p.data.organization_or_school, designation: p.data.designation_or_grade,
       role: p.data.participant_role, roleDetail: p.data.role_detail, roleWith, poweredBy: p.data.events.organizations.tier === "free_community",
       certificateBatch: readCertificateBatch(p.data.events.event_page_content),
     }, template };

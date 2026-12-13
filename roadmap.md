@@ -1,5 +1,8 @@
 # CerGeMA roadmap
 
+- [x] Optional guardian name in manual/CSV intake and editing; reuse institution/designation in automatic certificate composition across designer, print, download and verification; preserve older designs and protect issued personal values.
+- [ ] Verify guardian intake and certificate composition (blocked: prior permission required for tests/browser checks; none authorized).
+
 - [x] Certificates-only setup: clear purpose, certificate title, local-today issue date and optional validity; share fields with Settings and synchronize designer, print/download and verification without changing full-event dates or legacy certificates. Metadata edits are protected after issuance; missing validity means no expiry specified. Automatic compilation passed; requested tests and screen checks not run.
 - [x] Plan optional personal certificate fields for the next step: choose batch-wide fields once (course/activity, period) and per-person fields in People (guardian name, internal registration number, rank/category/level, grade/score); reuse existing name, organization, role and certificate ID rather than duplicate them. Support manual/Excel entry and a designer field picker, optional private photo only if explicitly enabled, and explicit print/public visibility. Do not collect national IDs by default; keep issued values protected. No custom fields implemented in this step.
 - [ ] Verify new certificate setup end-to-end (blocked: owner explicitly declined automated tests and browser checks on 2026-12-13; no test users or records permitted).
