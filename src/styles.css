@@ -164,6 +164,15 @@
     color: var(--color-foreground);
     font-family: "Manrope", "Noto Sans Devanagari", sans-serif;
   }
+
+  /* Taps answer at once on phones: no double-tap wait, no grey flash. Scrolling and pinch zoom stay. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a, button, summary, label, select, input, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"] {
+    touch-action: manipulation;
+  }
 }
 
 @layer utilities {
