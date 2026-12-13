@@ -51,8 +51,19 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
       <div className="mb-4 flex items-center gap-3">{kind === "full" && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setKind(null); setMessage(""); }}><ArrowLeft />Back</Button>}
         <h2 ref={!inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "full" ? "Start with" : "What do you need?"}</h2></div>
       {kind !== "full" && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {([{ id: "batch", label: "Certificates only", note: "Add names, design and print. No Event Pass needed.", icon: Award }, { id: "full", label: "Full event", note: fullBlocked ? "Needs an Event Pass or Institutional Pro." : "Public page, sign-up, fees and schedule.", icon: CalendarDays }] as const).map((k) => <Button key={k.id} type="button" variant="outline" disabled={busy} onClick={() => { setMessage(""); if (k.id === "full" && fullBlocked) { onUpgrade?.(); return; } setKind(k.id); }} className="h-auto min-h-24 justify-start gap-3 whitespace-normal p-4 text-left hover:border-primary">
-          <k.icon className="size-6 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block font-medium">{k.label}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">{k.note}</span></span><ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+        {([
+          { id: "batch", label: "Certificates only", purpose: "Issue certificates directly", description: "Add or import names, design your certificate, then print or download. No public page or online registration.", examples: "Sports & competitions · Awards & elections · Completed workshops", note: "No Event Pass needed. Monthly free allowance, then wallet credits.", icon: Award },
+          { id: "full", label: "Full event", purpose: "Registration + certificates", description: "Create a public event page, accept online registrations and issue certificates. Add fees, schedules or paper submissions as needed.", examples: "Conferences & seminars · Paid workshops · Fests & webinars", note: fullBlocked ? "An Event Pass or eligible plan is needed to continue." : "Uses your free pilot event, an Event Pass or an eligible plan.", icon: CalendarDays },
+        ] as const).map((k) => <Button key={k.id} type="button" variant="outline" disabled={busy} onClick={() => { setMessage(""); if (k.id === "full" && fullBlocked) { onUpgrade?.(); return; } setKind(k.id); }} className="h-auto items-start justify-start gap-3 whitespace-normal p-4 text-left hover:border-primary">
+          <k.icon aria-hidden="true" className="mt-1 size-6 shrink-0 text-primary" />
+          <span className="flex min-w-0 flex-1 flex-col self-stretch font-normal">
+            <span className="block text-base font-semibold text-foreground">{k.label}</span>
+            <span className="mt-1 block text-sm font-medium text-primary">{k.purpose}</span>
+            <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">{k.description}</span>
+            <span className="mt-3 block text-xs leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Best for: </span>{k.examples}</span>
+            <span className="mt-auto block pt-3 text-xs leading-relaxed text-muted-foreground">{k.note}</span>
+          </span>
+          <ArrowRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />
         </Button>)}
       </div>}
       <div hidden={kind !== "full"} className="grid grid-cols-1 gap-3 sm:grid-cols-2">

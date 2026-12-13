@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Clarify +New choices in English with short purpose lines, descriptions, suitable program examples and pass/credit notes; keep all selection and creation behavior unchanged. No automated tests, browser checks or test data run (prior permission required).
+
 - [x] Speed improvements — step 1: preload linked pages on intent with a 50 ms delay; keep TanStack Query responsible for data freshness. No automated tests, browser checks or test data run (owner requires prior permission); actual speed not measured.
 - [x] Speed step 2: generated worker caches versioned same-origin assets first; only public home HTML uses network-first, private/API responses never cached. Remove legacy catch-all cache and refuse registration in dev/preview/iframes or with sw=off. No automated tests, browser checks or test data run; published/offline behavior not measured.
 - [x] Speed step 3: hub tools (roster, designer, settings, signatures, papers, gate, payouts) load on demand through lazyPanel and are warmed 2.5 s after the hub opens. No automated tests or browser checks run; load time not measured.
