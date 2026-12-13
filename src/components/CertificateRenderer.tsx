@@ -10,10 +10,13 @@ import { drawFitWrapped } from "@/lib/canvas-text";
 import { markCertificateDownloaded } from "@/lib/certificate.functions";
 import { loadCertificateImage as loadImage } from "@/lib/certificate-image-cache";
 import { ensureCertificateFonts } from "@/lib/certificate-fonts";
+import { batchDateLines, type CertificateBatch } from "@/lib/certificate-batch";
+import { splitCertLanguage } from "@/lib/certificate-phrases";
+import { buildCertificateText, DEFAULT_INCLUDE } from "@/lib/certificate-content";
 
 function track(p: { certificateId: string; hash: string; sample?: boolean }) { if (p.sample || !p.hash || p.hash.length < 16) return; void markCertificateDownloaded({ data: { certificateId: p.certificateId, hash: p.hash } }).catch(() => {}); }
 
-type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean; sample?: boolean };
+type Participant = { certificateId: string; nameEnglish: string; nameLocal?: string | null; eventTitle: string; organizationName: string; hash: string; role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean; sample?: boolean; certificateBatch?: CertificateBatch | null };
 
 function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, size: number, stack: string, maxW: number) {
   let s = size; ctx.font = `${weight} ${s}px ${stack}`;
@@ -25,7 +28,9 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, si
 export async function drawCertificate(canvas: HTMLCanvasElement, participant: Participant, template?: CertificateTemplate | null, print?: PrintOptions) {
   const parts = printParts(print);
   const portrait = template?.orientation === "portrait";
-  const layout = template?.layout ?? defaultLayout;
+  const batch = participant.certificateBatch;
+  const batchText = batch && !template ? buildCertificateText({ title: participant.eventTitle, organizationName: participant.organizationName, startDate: null, endDate: null, venueName: "", partnerNames: [], certificateBatch: batch }, DEFAULT_INCLUDE) : null;
+  const layout = template?.layout ?? (batchText ? { ...defaultLayout, heading: batchText.heading, subtitle: batchText.subtitle, secondary: { ...defaultLayout.secondary, text: batchText.body } } : defaultLayout);
   const preset = presetFromRef(template?.backgroundUrl);
   const W = portrait ? 2480 : 3508, H = portrait ? 3508 : 2480, k = 2;
   const size = Math.round(layout.qr.size * W);
@@ -96,7 +101,23 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   ctx.fillStyle = s.color; ctx.font = `${s.size * k}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
   const bodyText = (((layout.smartCitation ?? true) && roleCitation(participant.role, participant.roleDetail, "{event}", layout.certLanguage, participant.roleWith)) || s.text).replaceAll("{event}", participant.eventTitle).replaceAll("{organization}", participant.organizationName)
     ;
-  if (parts.wording) wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
+  if (parts.wording && batch) {
+    const dates = splitCertLanguage(layout.certLanguage).flatMap((lang) => batchDateLines(batch, lang));
+    const text = [bodyText, ...dates].filter(Boolean).join("\n");
+    const limits = [...layout.signatures.map((sig) => sig.y - 0.08), layout.qr.y - layout.qr.size * W / H / 2 - 0.02, 0.88].filter((y) => y > s.y);
+    const available = Math.max(H * 0.08, (Math.min(...limits) - s.y) * H);
+    let fontSize = s.size * k;
+    let lines: string[] = [];
+    do {
+      ctx.font = `${fontSize}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
+      lines = wrapLines(ctx, text, W * 0.76);
+      if (lines.length * fontSize * 1.4 <= available) break;
+      fontSize -= k;
+    } while (fontSize > 12 * k);
+    ctx.font = `${fontSize}px ${FONT_CHOICES[s.font ?? "serif"].stack}`;
+    lines = wrapLines(ctx, text, W * 0.76);
+    lines.forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * fontSize * 1.4));
+  } else if (parts.wording) wrapLines(ctx, bodyText, W * 0.76).forEach((line, i) => ctx.fillText(line, s.x * W, s.y * H + i * s.size * k * 1.4));
   for (const [si, sig] of layout.signatures.entries()) {
     const x = sig.x * W, y = sig.y * H, sigW = signatureTextWidth(layout.signatures, si) * W, sc = signatureScale(sig);
     if (sig.imageUrl && parts.signatureImages) { try { const img = await loadImage(sig.imageUrl); const h = 90 * k * sc, w = (img.width / img.height) * h; ctx.drawImage(img, x - w / 2, y - h - 12 * k, w, h); } catch { /* skip */ } }

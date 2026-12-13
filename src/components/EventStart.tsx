@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FlyerScanner, type FlyerEvent } from "./FlyerScanner";
 import { generateEventPlan } from "@/lib/staff-data.functions";
 import type { PlannerBrief } from "@/lib/event-planning";
+import { CertificateBatchFields } from "./CertificateBatchFields";
+import { certificateBatchSchema, localCertificateToday, type CertificateBatch } from "@/lib/certificate-batch";
 
 type Mode = "import" | "ai" | "copy" | "manual";
 export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
@@ -17,19 +19,23 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
   onPlan: (event: FlyerEvent, descriptions: Record<string, string>) => void;
   onCopy: (id: string) => Promise<void>; onBusy: (value: boolean) => void;
   onContinue: (hasImport?: boolean) => void; completed: boolean;
-  /** Saves a certificate batch from a name and a date; returns a message when it could not. */
-  onBatch: (title: string, date: string) => Promise<string | null>;
+  /** Saves the batch's purpose and dates, then opens People. */
+  onBatch: (title: string, details: CertificateBatch) => Promise<string | null>;
   /** The pilot event is used and no Event Pass is left: a full event opens the plans instead. Certificates only is never blocked. */
   fullBlocked?: boolean; onUpgrade?: () => void;
 }) {
   const [mode, setMode] = useState<Mode | null>(null); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [source, setSource] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   // First choice: certificates only, or a full event (which then offers the four ways to plan it).
-  const [kind, setKind] = useState<"batch" | "full" | null>(null); const [batch, setBatch] = useState({ title: "", date: "" });
+  const [kind, setKind] = useState<"batch" | "full" | null>(null); const [batchTitle, setBatchTitle] = useState("");
+  const [batch, setBatch] = useState<CertificateBatch>({ purpose: "participation", issueDate: "", validUntil: null });
+  useEffect(() => { setBatch((b) => b.issueDate ? b : { ...b, issueDate: localCertificateToday() }); }, []);
   const inputStep = kind === "batch" || (mode !== null && mode !== "manual");
   async function makeBatch() {
+    const parsed = certificateBatchSchema.safeParse(batch);
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Please check the dates."); return; }
     setBusy(true); onBusy(true); setMessage("");
-    try { const problem = await onBatch(batch.title, batch.date); if (problem) setMessage(problem); }
+    try { const problem = await onBatch(batchTitle, parsed.data); if (problem) setMessage(problem); }
     catch { setMessage("Could not create this. Please try again."); }
     finally { setBusy(false); onBusy(false); }
   }
@@ -78,9 +84,8 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
         <h2 ref={inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "batch" ? "Certificates only" : mode === "ai" ? "Plan with AI" : mode === "import" ? "Brochure / Link" : "Copy event"}</h2>
       </div>
     {kind === "batch" && <div className="space-y-3">
-      <label className="block space-y-1 text-sm font-medium">Name<Input aria-label="Name" value={batch.title} maxLength={160} placeholder="Executive committee election 2026–28" onChange={(e) => setBatch((b) => ({ ...b, title: e.target.value }))} /></label>
-      <label className="block space-y-1 text-sm font-medium">Certificate date<Input aria-label="Certificate date" type="date" value={batch.date} onChange={(e) => setBatch((b) => ({ ...b, date: e.target.value }))} /></label>
-      <Button type="button" disabled={busy || batch.title.trim().length < 3 || !batch.date} onClick={() => void makeBatch()}>{busy ? <LoaderCircle className="animate-spin" /> : <ArrowRight />}{busy ? "Creating…" : "Create & add names"}</Button>
+      <CertificateBatchFields title={batchTitle} value={batch} onTitle={setBatchTitle} onChange={setBatch} />
+      <Button type="button" disabled={busy || batchTitle.trim().length < 3 || !batch.issueDate} onClick={() => void makeBatch()}>{busy ? <LoaderCircle className="animate-spin" /> : <ArrowRight />}{busy ? "Creating…" : "Add names"}</Button>
     </div>}
     <div hidden={kind === "batch" || mode !== "import"}><FlyerScanner organizationId={organizationId} resultOnly={completed} onBusy={(value) => { setBusy(value); onBusy(value); }} onExtract={onExtract} onComplete={() => onContinue(true)} /></div>
     {kind !== "batch" && mode === "ai" && <div className="space-y-3">

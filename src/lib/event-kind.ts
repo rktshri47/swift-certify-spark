@@ -1,3 +1,5 @@
+import { isCertificateDate } from "./certificate-batch";
+
 // A certificate batch ("Certificates only") is an event with no public page and no sign-up:
 // the organizer adds names, designs and prints. A full event may be published and opened.
 export type Visibility = { isPublished: boolean; isRegistrationOpen: boolean };
@@ -10,8 +12,8 @@ export function visibilityFor(certificateOnly: boolean, wanted: Visibility & { i
 
 /** The two things asked for a batch: a name and a certificate date (YYYY-MM-DD). Returns a message or null. */
 export function batchProblem(title: string, date: string): string | null {
-  if (title.trim().length < 3) return "Please write a name of at least 3 letters.";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T12:00:00`).getTime())) return "Please choose the date.";
+  if (title.trim().length < 3) return "Please write a certificate title of at least 3 letters.";
+  if (!isCertificateDate(date)) return "Please choose a valid issue date.";
   return null;
 }
 

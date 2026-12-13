@@ -1,5 +1,9 @@
 # CerGeMA roadmap
 
+- [x] Certificates-only setup: clear purpose, certificate title, local-today issue date and optional validity; share fields with Settings and synchronize designer, print/download and verification without changing full-event dates or legacy certificates. Metadata edits are protected after issuance; missing validity means no expiry specified. Automatic compilation passed; requested tests and screen checks not run.
+- [x] Plan optional personal certificate fields for the next step: choose batch-wide fields once (course/activity, period) and per-person fields in People (guardian name, internal registration number, rank/category/level, grade/score); reuse existing name, organization, role and certificate ID rather than duplicate them. Support manual/Excel entry and a designer field picker, optional private photo only if explicitly enabled, and explicit print/public visibility. Do not collect national IDs by default; keep issued values protected. No custom fields implemented in this step.
+- [ ] Verify new certificate setup end-to-end (blocked: owner explicitly declined automated tests and browser checks on 2026-12-13; no test users or records permitted).
+
 - [x] Highlight the +New Full event choice with a soft brand tint, subtle border and All-in-one label; clarify online fee collection and optional souvenir/abstract book in English. Creation, pricing and permissions unchanged; no tests, browser checks or test data run (prior permission required).
 
 - [x] Restore repeat Event Pass purchases in the shared plan dialog for Pay-per-Event organizations; select Event Pass by default, clarify purchase/success wording, preserve Pro renewal, admin-set prices and existing payment processing. No automated tests, browser checks or payment/test data created (prior permission required).

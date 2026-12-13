@@ -10,6 +10,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
 import type { PageImage } from "./event-intake";
 import { contactKeys, rosterEmail, rosterMobile } from "./roster-contact";
+import { certificateBatchSchema, readCertificateBatch } from "./certificate-batch";
 
 type StaffContext = {
   supabase: SupabaseClient<Database>;
@@ -100,6 +101,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         venueName: event.venue_name ?? "",
         allowPapers: Boolean(content.allow_papers),
         hasAwards: Boolean(content.has_awards),
+        certificateBatch: readCertificateBatch(event.event_page_content),
         speakers: (Array.isArray(content.speakers) ? content.speakers : [])
           .filter((s) => s && typeof s.name === "string" && s.name.trim())
           .slice(0, 3).map((s) => ({ name: String(s.name).slice(0, 80), role: String(s.role ?? "").slice(0, 120) })),
@@ -539,6 +541,7 @@ const eventSchema = z.object({
   allowPapers: z.boolean().default(false),
   hasAwards: z.boolean().default(false),
   certificateOnly: z.boolean().default(false),
+  certificateBatch: certificateBatchSchema.nullable().optional(),
 });
 
 /** One way only: a certificate batch becomes a full event (still a draft), using the pilot or one Event Pass exactly like a new full event. */
@@ -582,10 +585,12 @@ export const saveEvent = createServerFn({ method: "POST" })
     if (new Date(data.endDate) < new Date(data.startDate)) return { ok: false as const, message: "End date must be after the start date." };
     // The kind is chosen once, when the event is made; saving settings never changes it.
     let certificateOnly = data.certificateOnly;
+    let savedBatch: ReturnType<typeof readCertificateBatch> = null;
     if (data.id) {
-      const existing = await scope.supabaseAdmin.from("events").select("organization_id,certificate_only").eq("id", data.id).maybeSingle();
+      const existing = await scope.supabaseAdmin.from("events").select("organization_id,certificate_only,event_page_content").eq("id", data.id).maybeSingle();
       if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
       certificateOnly = existing.data.certificate_only;
+      savedBatch = readCertificateBatch(existing.data.event_page_content);
     } else if (!certificateOnly) {
       // Only a full event uses the pilot or an Event Pass; a certificate batch needs neither and is never counted.
       const { canCreateEvent, needsEventPass, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
@@ -603,6 +608,14 @@ export const saveEvent = createServerFn({ method: "POST" })
         await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, title: data.title } });
       }
     }
+    const nextBatch = certificateOnly ? (data.certificateBatch ?? savedBatch) : savedBatch;
+    if (certificateOnly && nextBatch) {
+      if (data.id && JSON.stringify(savedBatch) !== JSON.stringify(nextBatch)) {
+        const issued = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", data.id).not("certificate_issued_at", "is", null).limit(1);
+        if (issued.error) return { ok: false as const, message: "Could not check issued certificates. Please try again." };
+        if (issued.data?.length) return { ok: false as const, message: "Certificates are already issued. Their purpose, issue date and validity cannot be changed. Create a new batch instead." };
+      }
+    }
     const visible = (await import("./event-kind")).visibilityFor(certificateOnly, data);
     const row = {
       certificate_only: certificateOnly,
@@ -610,7 +623,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
+      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { CertificateVerification, EventContent, PublicEvent } from "./cergema.types";
 import { hasIssuedCertificate } from "./certificate-access";
+import { readCertificateBatch } from "./certificate-batch";
 
 function asObjects(value: Json): { name: string }[] {
   if (!Array.isArray(value)) return [];
@@ -83,7 +84,7 @@ export const verifyCertificate = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<CertificateVerification | null> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.from("participants")
-      .select("id,email,certificate_id,event_id,name_english,name_devanagari,certificate_hash_sha256,certificate_issued_at,issued_org_name,checkin_status,checkin_timestamp,participant_role,role_detail,events!inner(title,start_date,end_date,is_published,organizations!inner(name,tier))")
+      .select("id,email,certificate_id,event_id,name_english,name_devanagari,certificate_hash_sha256,certificate_issued_at,issued_org_name,checkin_status,checkin_timestamp,participant_role,role_detail,events!inner(title,start_date,end_date,is_published,event_page_content,organizations!inner(name,tier))")
       .eq("certificate_id", data.certificateId.toUpperCase()).not("certificate_issued_at", "is", null).maybeSingle();
     if (result.error || !result.data || !hasIssuedCertificate(result.data.certificate_issued_at, result.data.certificate_hash_sha256) || !result.data.certificate_issued_at || !result.data.certificate_hash_sha256) return null;
     const event = result.data.events;
@@ -100,7 +101,7 @@ export const verifyCertificate = createServerFn({ method: "GET" })
       participantNameLocal: result.data.name_devanagari, eventTitle: event.title, eventDate: event.start_date, eventEndDate: (event as any).end_date ?? null,
       organizationName: result.data.issued_org_name ?? event.organizations.name, certificateHash: result.data.certificate_hash_sha256, poweredBy: event.organizations.tier === "free_community",
       issuedAt: result.data.certificate_issued_at, checkinStatus: result.data.checkin_status, checkinTimestamp: result.data.checkin_timestamp,
-      role: result.data.participant_role, roleDetail: result.data.role_detail, roleWith, template };
+      role: result.data.participant_role, roleDetail: result.data.role_detail, roleWith, template, certificateBatch: readCertificateBatch(event.event_page_content) };
   });
 
 /** Public, read-only plan limits set by the SuperAdmin (numbers only, no other settings). */

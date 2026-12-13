@@ -1,9 +1,10 @@
 /** Builds the common certificate's title, subtitle and body from saved event details, in the chosen language(s). */
 import { formatCertDate, phrasesFor, splitCertLanguage } from "@/lib/certificate-phrases";
+import { purposeFor, type CertificateBatch } from "./certificate-batch";
 export type CertInclude = { event: boolean; date: boolean; venue: boolean; organization: boolean; partners: boolean };
 export const DEFAULT_INCLUDE: CertInclude = { event: true, date: true, venue: true, organization: true, partners: true };
 
-export type EventInfo = { title: string; organizationName: string; startDate: string | null; endDate: string | null; venueName: string; partnerNames: string[] };
+export type EventInfo = { title: string; organizationName: string; startDate: string | null; endDate: string | null; venueName: string; partnerNames: string[]; certificateBatch?: CertificateBatch | null };
 
 export function eventDateText(start: string | null, end: string | null, lang = "en"): string {
   if (!start) return "";
@@ -15,6 +16,11 @@ export function eventDateText(start: string | null, end: string | null, lang = "
 
 function one(info: EventInfo, inc: CertInclude, lang: string) {
   const p = phrasesFor(lang);
+  if (info.certificateBatch) {
+    const purpose = purposeFor(info.certificateBatch.purpose);
+    const body = lang === "hi" ? purpose.bodyHi : purpose.body;
+    return { heading: lang === "hi" ? purpose.hi : purpose.en, partners: "", body: body.replaceAll("{event}", inc.event ? "{event}" : lang === "hi" ? "इस कार्यक्रम" : "this programme") };
+  }
   const date = inc.date ? eventDateText(info.startDate, info.endDate, lang) : "";
   const venue = inc.venue ? info.venueName.trim() : "";
   const partners = inc.partners ? info.partnerNames.filter(Boolean).slice(0, 3).join(", ") : "";
