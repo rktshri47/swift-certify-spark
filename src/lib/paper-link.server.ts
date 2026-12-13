@@ -13,12 +13,13 @@ export type PersonPaper = {
 export async function createPapersForPeople(db: SupabaseClient<Database>, eventId: string, items: PersonPaper[]): Promise<number> {
   if (!items.length) return 0;
   const { data: have } = await db.from("event_abstracts").select("author_email,participant_id").eq("event_id", eventId).limit(5000);
-  const emails = new Set((have ?? []).map((h) => h.author_email.toLowerCase()));
+  const emails = new Set((have ?? []).map((h) => h.author_email.toLowerCase()).filter(Boolean));
   const linked = new Set((have ?? []).map((h) => h.participant_id).filter(Boolean));
   const fresh = items.filter((p) => {
     const email = p.email.toLowerCase();
-    if (emails.has(email) || linked.has(p.participantId)) return false;
-    emails.add(email); return true;
+    if ((email && emails.has(email)) || linked.has(p.participantId)) return false;
+    if (email) emails.add(email);
+    linked.add(p.participantId); return true;
   });
   const year = new Date().getUTCFullYear(); const base = have?.length ?? 0;
   const records = fresh.map((p, i) => {
@@ -73,7 +74,7 @@ export async function certificatePartners(db: SupabaseClient<Database>, p: { id:
   let rows = (p.participant_role === "presenter"
     ? await papers().eq("participant_id", p.id).order("created_at", newest).limit(20)
     : await papers().eq("title", (p.role_detail ?? "").trim()).order("created_at", newest).limit(20)).data ?? [];
-  if (!rows.length && p.participant_role === "presenter") rows = (await papers().eq("author_email", p.email.toLowerCase()).order("created_at", newest).limit(20)).data ?? [];
+  if (!rows.length && p.participant_role === "presenter" && p.email) rows = (await papers().eq("author_email", p.email.toLowerCase()).order("created_at", newest).limit(20)).data ?? [];
   const paper = rows.find((r) => r.title.trim().slice(0, 200).toLowerCase() === detail);
   if (!paper) return [];
   const { paperPartners } = await import("./abstract-import");

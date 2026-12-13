@@ -14,7 +14,7 @@ import { parsePaymentStatus, type ImportPaymentStatus } from "@/lib/roster-fee";
 import { sheetPaperReader, type SheetPaper } from "@/lib/abstract-import";
 
 type UserType = "student" | "professional" | "delegate" | "volunteer";
-type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; paper: SheetPaper | null; problems: string[]; fixes: string[] };
+type Row = { line: number; name: string; nameLocal: string | null; mobile: string; email: string; organization: string | null; designation: string | null; guardianName: string | null; userType: UserType; feeCategory: string | null; payment: ImportPaymentStatus | null; paper: SheetPaper | null; problems: string[]; fixes: string[] };
 
 const aliases: Record<string, string[]> = {
   name: ["name", "full name", "name english", "participant name", "name_english"],
@@ -23,6 +23,7 @@ const aliases: Record<string, string[]> = {
   email: ["email", "email address", "e-mail", "mail"],
   organization: ["organization", "organisation", "school", "college", "institution", "organization_or_school"],
   designation: ["designation", "grade", "class", "role", "designation_or_grade"],
+  guardianName: ["father name", "father's name", "father’s name", "father / guardian name", "father/guardian name", "guardian name", "parent name", "guardian_name", "father_name", "पिता का नाम", "अभिभावक का नाम"],
   userType: ["type", "user type", "user_type"],
   feeCategory: ["fee category", "fee slab", "slab", "fee tier", "category", "fee_category"],
   payment: ["payment status", "fee status", "payment", "paid", "payment_status"],
@@ -30,13 +31,13 @@ const aliases: Record<string, string[]> = {
 
 function lint(cells: string[][]): Row[] {
   const header = (cells[0] ?? []).map((h) => h.trim().toLowerCase());
-  const col = (k: string) => header.findIndex((h) => aliases[k]!.includes(h));
+  const col = (k: string) => header.findIndex((h) => aliases[k]?.includes(h));
   const idx = Object.fromEntries(Object.keys(aliases).map((k) => [k, col(k)])) as Record<keyof typeof aliases, number>;
   const seenM = new Set<string>(); const seenE = new Map<string, number>();
   // Paper columns of a Google Form sheet (title, presenting yes/no, theme, file link) are read from the same row.
   const readPaper = sheetPaperReader(cells[0] ?? []);
   return cells.slice(1).map((r, i) => {
-    const get = (k: string) => (idx[k]! >= 0 ? (r[idx[k]!] ?? "").trim() : "");
+    const get = (k: string) => { const column = idx[k]; return column !== undefined && column >= 0 ? (r[column] ?? "").trim() : ""; };
     const problems: string[] = []; const fixes: string[] = [];
     const rawName = get("name").replace(/\s+/g, " ");
     const name = rawName === rawName.toUpperCase() || rawName === rawName.toLowerCase() ? rawName.toLowerCase().replace(/\b\p{L}/gu, (m) => m.toUpperCase()) : rawName;
@@ -46,18 +47,20 @@ function lint(cells: string[][]): Row[] {
     if (/^0\d{10}$/.test(mobile)) mobile = mobile.slice(1);
     if (/^91\d{10}$/.test(mobile)) mobile = `+${mobile}`;
     if (/^[6-9]\d{9}$/.test(mobile)) { mobile = `+91${mobile}`; fixes.push("+91 added"); }
-    if (!/^\+[1-9]\d{7,14}$/.test(mobile)) problems.push("mobile invalid");
-    else if (seenM.has(mobile)) problems.push("duplicate mobile in file"); else seenM.add(mobile);
+    if (mobile && !/^\+[1-9]\d{7,14}$/.test(mobile)) problems.push("mobile invalid");
+    else if (mobile && seenM.has(mobile)) problems.push("duplicate mobile in file"); else if (mobile) seenM.add(mobile);
     const email = get("email").toLowerCase().replace(/\s/g, "");
-    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) problems.push("email invalid");
+    if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) problems.push("email invalid");
     else if (/@(gmial|gamil|gmai|gmal)\.com$/.test(email)) problems.push("email looks misspelt (gmail?)");
+    if (email && seenE.has(email)) problems.push("duplicate email in file");
     if (email) seenE.set(email, (seenE.get(email) ?? 0) + 1);
+    if (get("guardianName").length > 120) problems.push("father / guardian name too long");
     const t = get("userType").toLowerCase();
     const userType: UserType = (["student", "professional", "delegate", "volunteer"] as const).find((x) => t.startsWith(x)) ?? "delegate";
     const rawPay = get("payment"); const payment = parsePaymentStatus(rawPay);
     if (rawPay && !payment) problems.push("payment status not understood (use Paid, Pending or Exempt)");
     const feeCategory = get("feeCategory") || null;
-    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, userType, feeCategory, payment, paper: readPaper && name.length >= 2 ? readPaper(r, name) : null, problems, fixes };
+    return { line: i + 2, name, nameLocal: get("nameLocal") || null, mobile, email, organization: get("organization") || null, designation: get("designation") || null, guardianName: get("guardianName") || null, userType, feeCategory, payment, paper: readPaper && name.length >= 2 ? readPaper(r, name) : null, problems, fixes };
   });
 }
 
@@ -79,11 +82,11 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
         const chunk = need.slice(i, i + 300);
         const r = await translit({ data: { language, names: chunk.map((x) => x.name) } });
         if (!r.ok) { setMsg(r.message); break; }
-        chunk.forEach((x, j) => { if (r.names[j]) map.set(x.line, r.names[j]!); });
+        chunk.forEach((x, j) => { const name = r.names[j]; if (name) map.set(x.line, name); });
       }
       if (map.size) setMsg(`${map.size} names written in ${langInfo(language).name}. Please check them below; you can correct any name.`);
     } catch { setMsg("Names could not be converted right now. You can still add the list."); } finally { setConverting(false); }
-    return list.map((r) => (map.has(r.line) ? { ...r, nameLocal: map.get(r.line)!, fixes: [...r.fixes, "name auto-written"] } : r));
+    return list.map((r) => { const name = map.get(r.line); return name ? { ...r, nameLocal: name, fixes: [...r.fixes, "name auto-written"] } : r; });
   }
   const setLocal = (line: number, v: string) => setRows((rs) => rs.map((r) => (r.line === line ? { ...r, nameLocal: v || null } : r)));
   const good = rows.filter((r) => !r.problems.length); const bad = rows.filter((r) => r.problems.length); const papers = good.filter((r) => r.paper).length;
@@ -98,7 +101,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, userType, feeCategory, payment, paper }) => ({ name, nameLocal, mobile, email, organization, designation, userType, ...(paper ? { paper } : {}), ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
+      const r = await run({ data: { eventId, markAttended: attended, source: "excel", rows: good.map(({ name, nameLocal, mobile, email, organization, designation, guardianName, userType, feeCategory, payment, paper }) => ({ name, nameLocal, mobile, email, organization, designation, guardianName, userType, ...(paper ? { paper } : {}), ...(payment || feeCategory ? { fee: { category: feeCategory, status: payment ?? "pending" } } : {}) })) } });
       if (r.ok) {
         const parts = [`Added ${r.added} new attendees.`];
         if (r.skipped) parts.push(`${r.skipped} were already registered (same mobile or email) and were kept as they are${r.skippedNames.length ? `: ${r.skippedNames.slice(0, 10).join(", ")}${r.skipped > 10 ? "…" : ""}` : ""}.`);
@@ -109,14 +112,14 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
     } catch { setMsg("The import failed. Please check the file and try again."); } finally { setBusy(false); }
   }
   function template() {
-    const csv = "Name,Mobile,Email,Organization,Designation,Type,Fee Category,Payment Status,Paper Title,Paper File Link\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,student,Student,Paid,,\nPriya Verma,9876543211,priya@example.com,City College,Professor,professional,Faculty,Pending,Indian Knowledge Tradition and Artificial Intelligence,\nRahul Singh,9876543212,rahul@example.com,City College,Guest,delegate,,Exempt,,\n";
+    const csv = "Name,Mobile,Email,Organization,Designation,Father / Guardian name,Type,Fee Category,Payment Status,Paper Title,Paper File Link\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,,student,Student,Paid,,\nPriya Verma,9876543211,priya@example.com,City College,Professor,,professional,Faculty,Pending,Indian Knowledge Tradition and Artificial Intelligence,\nRahul Singh,9876543212,rahul@example.com,City College,Guest,,delegate,,Exempt,,\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
     <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] max-w-3xl overflow-auto">
       <DialogHeader><DialogTitle>Import attendees from a spreadsheet</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">Columns: Name, Mobile, Email (required) and Hindi name, Organization, Designation, Type, Fee Category, Payment Status — Paid / Pending / Exempt (optional). Paid entries are counted in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
+      <p className="text-sm text-muted-foreground">Name is required. Mobile, Email, Hindi name, Organization, Designation / Role, Father / Guardian name, Type, Fee Category and Payment Status (Paid / Pending / Exempt) are optional. Paid entries stay in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
       <p className="text-sm text-muted-foreground">Does your Google Form sheet also ask about papers? Keep those columns (Paper title, Presenting yes/no, Theme, Co-authors, file link) — presenters are listed under Papers too, so you need not enter them again.</p>
       <div className="flex flex-wrap gap-2">
         <div className="w-full space-y-2 rounded-md bg-muted/50 p-3 text-sm">

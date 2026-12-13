@@ -1,5 +1,35 @@
 # CerGeMA roadmap
 
+- [x] Merge pricing's separate Certificate Lite banner into the first “Free · Certificate Lite” card; align comparison and finder, preserving the Free selection key, existing prices, allowances and billing. No automated tests, browser checks or test data run (prior permission required).
+
+- [x] Apply Certificate Lite naming in creation and hub/settings; clarify monthly allowance then credits versus Full Event Pass on pricing, comparison and plan finder. Prices and billing unchanged; automatic compilation passed. No automated tests, browser checks or test data created (permission required).
+
+- [x] Optional guardian name in manual/CSV intake and editing; reuse institution/designation in automatic certificate composition across designer, print, download and verification; preserve older designs and protect issued personal values.
+- [ ] Verify guardian intake and certificate composition (blocked: prior permission required for tests/browser checks; none authorized).
+
+- [x] Certificates-only setup: clear purpose, certificate title, local-today issue date and optional validity; share fields with Settings and synchronize designer, print/download and verification without changing full-event dates or legacy certificates. Metadata edits are protected after issuance; missing validity means no expiry specified. Automatic compilation passed; requested tests and screen checks not run.
+- [x] Plan optional personal certificate fields for the next step: choose batch-wide fields once (course/activity, period) and per-person fields in People (guardian name, internal registration number, rank/category/level, grade/score); reuse existing name, organization, role and certificate ID rather than duplicate them. Support manual/Excel entry and a designer field picker, optional private photo only if explicitly enabled, and explicit print/public visibility. Do not collect national IDs by default; keep issued values protected. No custom fields implemented in this step.
+- [ ] Verify new certificate setup end-to-end (blocked: owner explicitly declined automated tests and browser checks on 2026-12-13; no test users or records permitted).
+
+- [x] Highlight the +New Full event choice with a soft brand tint, subtle border and All-in-one label; clarify online fee collection and optional souvenir/abstract book in English. Creation, pricing and permissions unchanged; no tests, browser checks or test data run (prior permission required).
+
+- [x] Restore repeat Event Pass purchases in the shared plan dialog for Pay-per-Event organizations; select Event Pass by default, clarify purchase/success wording, preserve Pro renewal, admin-set prices and existing payment processing. No automated tests, browser checks or payment/test data created (prior permission required).
+
+- [x] Clarify +New choices in English with short purpose lines, descriptions, suitable program examples and pass/credit notes; keep all selection and creation behavior unchanged. No automated tests, browser checks or test data run (prior permission required).
+
+- [x] Speed improvements — step 1: preload linked pages on intent with a 50 ms delay; keep TanStack Query responsible for data freshness. No automated tests, browser checks or test data run (owner requires prior permission); actual speed not measured.
+- [x] Speed step 2: generated worker caches versioned same-origin assets first; only public home HTML uses network-first, private/API responses never cached. Remove legacy catch-all cache and refuse registration in dev/preview/iframes or with sw=off. No automated tests, browser checks or test data run; published/offline behavior not measured.
+- [x] Speed step 3: hub tools (roster, designer, settings, signatures, papers, gate, payouts) load on demand through lazyPanel and are warmed 2.5 s after the hub opens. No automated tests or browser checks run; load time not measured.
+- [x] Speed step 4: default cover picture served as WebP in two sizes (41 KB large, 17 KB small for cards) instead of a 225 KB JPEG; the old JPEG stays on the CDN because the published site still uses it until the next publish. No browser checks run.
+- [x] Speed step 5: My account event counts come from the event_participant_counts database function (server-only) instead of downloading every participant row; this also removes the old 1,000-row undercount. No automated tests or browser checks run.
+- [x] Speed step 6: text fonts are preloaded and applied by a small head script, so the page paints in system fonts first and swaps when fonts arrive. No browser checks run; first-paint time not measured.
+
+- [x] Certificate-only simplicity — phase 1: optional organizer-entered email/mobile in Add, CSV import and Edit; preserve real-contact duplicate protection, fees, issuing and public registration. Empty contacts never identify another participant or paper; email-free rows show Print only. No records created or edited.
+- [ ] Verify optional-contact intake and editing (blocked: owner confirmed changes only; no automated tests, browser checks or test data run; focused rule tests saved for later permission).
+- [x] Certificate-only simplicity — phase 2: New event first asks "Certificates only" or "Full event"; a batch is made from a name and a date, opens People, and can never be published or opened for sign-up. Existing events unchanged.
+- [ ] Verify the two-choice New screen and batch creation (blocked: owner asks for permission before any automated or browser check; none run, rule tests saved).
+- [ ] Later phases: compact certificate hub (phase 3), batches without an Event Pass / credit-only billing (phase 4), explicit conversion to full event (phase 5). Until phase 4 a batch still uses the pilot event or an Event Pass.
+
 - [x] Team-only "Preview page" for an event before publishing (same page as visitors get, registration and paper buttons inactive until published); public page stays hidden for drafts.
 - [ ] Verify the draft preview on screen (blocked: owner asks for permission before any automated or browser check; none run).
 
@@ -91,3 +121,8 @@
 - [x] Certificate designer: copy-from-another-event removed; signature size (60–150%); smaller/bigger buttons on every size; five ink colour dots; clearer selection box. Not checked on screen or by tests (awaiting permission).
 - [x] Plan validity: Institution Pro and custom (Enterprise) plans carry from–till dates (1 year), end automatically (back to Free / Pay per event), renew adds a year; dates shown on Overview, My workspaces and Platform → Organizations (with "Valid till" for custom dates). Existing 2 Pro orgs counted from the day they got the plan (owner may still choose "from today"). Not checked on screen or by tests (awaiting permission). Renewal reminder email not built.
 - [x] My account page: coloured sections and jump tabs, one main button per row with the rest in a three-dot menu, status fixed before Open hub, names kept to two lines. Not checked on screen (no permission asked for a browser check).
+- [x] Certificates-only step 3: batch hub reduced to People · Certificates · Settings (opens on People), settings form trimmed to name, date, logos, signatures, special certificates, status. Not checked on screen or by tests (owner asked for changes only).
+- [x] Certificates-only step 4: a batch needs no Event Pass and is not counted as an event; "+ New" is always open and Full event shows the pass notice; pay-per-event batches use the Free monthly certificates, then credits (owner confirmed). Not checked on screen or by tests (owner asked for changes only).
+- [x] Certificates-only step 5: "Turn into full event" in a batch's Settings > Status, with confirmation; uses the pilot or one Event Pass, opens plans when neither is left, stays a draft, one way only. Not checked on screen or by tests (owner asked for changes only).
+- [x] Speed, second round, part 1: database look-up indexes on nine links, signed-in user checked once per query in 20 access rules (same access as before), instant taps on phones. Not checked on screen or measured (owner asked for changes only).
+- [x] Speed, second round, part 2 (owner approved): event report collector emails in one service-only, event-scoped read alongside quota; standalone souvenir and scanner loaded through lazyPanel; lossless 512px install icon reduced from 127,293 to 69,308 bytes (artwork unchanged), touch PNG and old URLs retained. No automated tests, browser checks or test data run; speed and live installation not measured.

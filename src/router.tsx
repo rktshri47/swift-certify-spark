@@ -27,12 +27,15 @@ if (typeof window !== "undefined" && !(window as any).__cgmPreloadGuard) {
 }
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  // Screens reuse what they loaded for a short while instead of fetching again on every tab change.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 30 * 60_000 } } });
 
   const router = createRouter({
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    defaultPreload: "intent",
+    defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 0,
   });
 

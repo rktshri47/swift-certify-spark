@@ -9,6 +9,8 @@ import { FALLBACK_LANGUAGES, LANGUAGE_CODES, MAX_LANGUAGES, langInfo, resolveLan
 import type { Database } from "@/integrations/supabase/types";
 import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
 import type { PageImage } from "./event-intake";
+import { contactKeys, rosterEmail, rosterMobile } from "./roster-contact";
+import { certificateBatchSchema, readCertificateBatch } from "./certificate-batch";
 
 type StaffContext = {
   supabase: SupabaseClient<Database>;
@@ -18,21 +20,21 @@ type StaffContext = {
 type StaffRoleRow = Database["public"]["Tables"]["user_roles"]["Row"];
 
 /** Certificate allowance status of one organization, from SuperAdmin plan settings + any special limit. Pay-per-event counts the given event for its whole life; other plans count this month. */
-async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string, eventId?: string) {
-  const { effectiveQuota, quotaState } = await import("./quota");
+async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string, eventId?: string, certificateOnly = false) {
+  const { allowanceFor, countsPerEvent, quotaState } = await import("./quota");
   const { certificatesUsed } = await import("./quota.server");
   const [{ data: o }, { data: s }] = await Promise.all([
     db.from("organizations").select("tier,custom_certificate_quota,wallet_balance_credits").eq("id", orgId).maybeSingle(),
     db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
   ]);
   const tier = (o?.tier ?? "free_community") as "free_community" | "pay_per_event" | "institutional_pro" | "enterprise";
-  const quota = effectiveQuota(tier, o?.custom_certificate_quota ?? null, {
+  const quota = allowanceFor(tier, o?.custom_certificate_quota ?? null, {
     free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0,
     institutional_pro: s?.default_institutional_pro_quota ?? 0, enterprise: s?.default_enterprise_quota ?? 0,
-  });
-  const used = await certificatesUsed(db, orgId, tier, eventId); const walletCredits = o?.wallet_balance_credits ?? 0;
+  }, certificateOnly);
+  const used = await certificatesUsed(db, orgId, tier, eventId, certificateOnly); const walletCredits = o?.wallet_balance_credits ?? 0;
   const certCost = Math.max(0, Number(s?.credits_per_certificate ?? 1));
-  return { tier, quota, used, walletCredits, certCost, state: quotaState(quota, used, walletCredits, certCost) };
+  return { tier, quota, used, walletCredits, certCost, perEvent: countsPerEvent(tier, certificateOnly), state: quotaState(quota, used, walletCredits, certCost) };
 }
 type StaffRole = Database["public"]["Enums"]["app_role"];
 
@@ -99,6 +101,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         venueName: event.venue_name ?? "",
         allowPapers: Boolean(content.allow_papers),
         hasAwards: Boolean(content.has_awards),
+        certificateBatch: readCertificateBatch(event.event_page_content),
         speakers: (Array.isArray(content.speakers) ? content.speakers : [])
           .filter((s) => s && typeof s.name === "string" && s.name.trim())
           .slice(0, 3).map((s) => ({ name: String(s.name).slice(0, 80), role: String(s.role ?? "").slice(0, 120) })),
@@ -154,7 +157,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     if (orgError) throw new Error("Organizations could not be loaded.");
     const org = orgs.find((o) => o.id === data.organizationId) ?? orgs[0];
     if (!org) return { orgs: [], org: null };
-    const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,is_published,venue_name").eq("organization_id", org.id).order("start_date", { ascending: false });
+    const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,is_published,venue_name,certificate_only").eq("organization_id", org.id).order("start_date", { ascending: false });
     if (error) throw new Error("Events could not be loaded.");
     const now = Date.now();
     const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" | "draft" => !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
@@ -174,13 +177,13 @@ export const getOrgOverview = createServerFn({ method: "GET" })
       orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
       org: {
         id: org.id, name: org.name, tier: org.tier, plan: planValidity(org), walletCredits: org.wallet_balance_credits ?? 0, passes: org.paid_event_passes ?? 0,
-        totalEvents: events.length,
+        totalEvents: events.length, fullEvents: events.filter((e) => !e.certificate_only).length,
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,
         completed: statuses.filter((s) => s === "completed").length,
         draft: statuses.filter((s) => s === "draft").length,
         registered, checkedIn, certificates, quota: await orgQuotaStatus(db, org.id),
-        recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name ?? "", status: statusOf(e), registered: recentCounts[i] ?? 0 })),
+        recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name ?? "", status: statusOf(e), certificateOnly: Boolean(e.certificate_only), registered: recentCounts[i] ?? 0 })),
       },
     };
   });
@@ -195,7 +198,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -208,6 +211,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       email: participant.email,
       organization: participant.organization_or_school,
       designation: participant.designation_or_grade,
+      guardianName: participant.guardian_name,
       source: participant.registration_source as "web" | "excel" | "manual",
       checkedIn: participant.checkin_status,
       checkedInAt: participant.checkin_timestamp,
@@ -479,8 +483,8 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
-    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until").order("start_date", { ascending: false });
+    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes").order("name");
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -489,7 +493,9 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const partnerRefs = evs.data.flatMap((e) => (Array.isArray(e.sponsors) ? e.sponsors : []).map((p: any) => (typeof p?.logoUrl === "string" ? p.logoUrl : null)));
     const speakerRefs = evs.data.flatMap((e) => { const sp = (e.event_page_content as { speakers?: unknown } | null)?.speakers; return (Array.isArray(sp) ? sp : []).map((x: any) => (typeof x?.photo === "string" ? x.photo : null)); });
     const coverUrls = { ...(await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs])), ...(await signRefsBatch(scope.supabaseAdmin, speakerRefs)) };
-    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
+    const { canCreateEvent, fullEventCost } = await import("./event-limits");
+    const fullCount = (orgId: string) => evs.data.filter((e) => e.organization_id === orgId && !e.certificate_only).length;
+    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), fullEventCost: fullEventCost(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
@@ -535,7 +541,41 @@ const eventSchema = z.object({
   isCompleted: z.boolean(),
   allowPapers: z.boolean().default(false),
   hasAwards: z.boolean().default(false),
+  certificateOnly: z.boolean().default(false),
+  certificateBatch: certificateBatchSchema.nullable().optional(),
 });
+
+/** One way only: a certificate batch becomes a full event (still a draft), using the pilot or one Event Pass exactly like a new full event. */
+export const turnIntoFullEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const scope = await getScope(context); const db = scope.supabaseAdmin;
+    const { data: ev } = await db.from("events").select("id,title,organization_id,certificate_only").eq("id", data.eventId).maybeSingle();
+    if (!ev || !canManageOrg(scope, ev.organization_id)) return { ok: false as const, message: "Event not found." };
+    if (!ev.certificate_only) return { ok: true as const, cost: "included" as const };
+    const { fullEventCost, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
+    const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(db, ev.organization_id);
+    const [{ data: org }, { count }] = await Promise.all([
+      db.from("organizations").select("tier,paid_event_passes").eq("id", ev.organization_id).maybeSingle(),
+      db.from("events").select("id", { count: "exact", head: true }).eq("organization_id", ev.organization_id).eq("certificate_only", false),
+    ]);
+    const passes = org?.paid_event_passes ?? 0;
+    const cost = fullEventCost(org?.tier, count ?? 0, passes);
+    if (cost === "blocked") return { ok: false as const, blocked: true as const, message: FREE_EVENT_LIMIT_MESSAGE };
+    if (cost === "pass") {
+      // The equality check stops two requests spending the same pass.
+      const used = await db.from("organizations").update({ paid_event_passes: passes - 1 }).eq("id", ev.organization_id).eq("paid_event_passes", passes).select("id");
+      if (!used.data?.length) return { ok: false as const, message: "Please try again." };
+    }
+    const turned = await db.from("events").update({ certificate_only: false }).eq("id", ev.id).eq("certificate_only", true).select("id");
+    if (!turned.data?.length) {
+      if (cost === "pass") await db.from("organizations").update({ paid_event_passes: passes }).eq("id", ev.organization_id).eq("paid_event_passes", passes - 1);
+      return { ok: false as const, message: "Could not change this. Please try again." };
+    }
+    await db.from("audit_logs").insert({ organization_id: ev.organization_id, event_id: ev.id, action: "batch_turned_into_event", performed_by: context.userId, metadata: { title: ev.title, cost, ...(cost === "pass" ? { passesLeft: passes - 1 } : {}) } });
+    return { ok: true as const, cost };
+  });
 
 export const saveEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -544,15 +584,21 @@ export const saveEvent = createServerFn({ method: "POST" })
     const scope = await getScope(context);
     if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage events for this organization." };
     if (new Date(data.endDate) < new Date(data.startDate)) return { ok: false as const, message: "End date must be after the start date." };
+    // The kind is chosen once, when the event is made; saving settings never changes it.
+    let certificateOnly = data.certificateOnly;
+    let savedBatch: ReturnType<typeof readCertificateBatch> = null;
     if (data.id) {
-      const existing = await scope.supabaseAdmin.from("events").select("organization_id").eq("id", data.id).maybeSingle();
+      const existing = await scope.supabaseAdmin.from("events").select("organization_id,certificate_only,event_page_content").eq("id", data.id).maybeSingle();
       if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
-    } else {
+      certificateOnly = existing.data.certificate_only;
+      savedBatch = readCertificateBatch(existing.data.event_page_content);
+    } else if (!certificateOnly) {
+      // Only a full event uses the pilot or an Event Pass; a certificate batch needs neither and is never counted.
       const { canCreateEvent, needsEventPass, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
       const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin, data.organizationId);
       const [{ data: org }, { count }] = await Promise.all([
         scope.supabaseAdmin.from("organizations").select("tier,paid_event_passes").eq("id", data.organizationId).maybeSingle(),
-        scope.supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("organization_id", data.organizationId),
+        scope.supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("organization_id", data.organizationId).eq("certificate_only", false),
       ]);
       const passes = org?.paid_event_passes ?? 0;
       if (!canCreateEvent(org?.tier, count ?? 0, passes)) return { ok: false as const, message: FREE_EVENT_LIMIT_MESSAGE };
@@ -563,15 +609,25 @@ export const saveEvent = createServerFn({ method: "POST" })
         await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, title: data.title } });
       }
     }
+    const nextBatch = certificateOnly ? (data.certificateBatch ?? savedBatch) : savedBatch;
+    if (certificateOnly && nextBatch) {
+      if (data.id && JSON.stringify(savedBatch) !== JSON.stringify(nextBatch)) {
+        const issued = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", data.id).not("certificate_issued_at", "is", null).limit(1);
+        if (issued.error) return { ok: false as const, message: "Could not check issued certificates. Please try again." };
+        if (issued.data?.length) return { ok: false as const, message: "Certificates are already issued. Their purpose, issue date and validity cannot be changed. Create a new batch instead." };
+      }
+    }
+    const visible = (await import("./event-kind")).visibilityFor(certificateOnly, data);
     const row = {
+      certificate_only: certificateOnly,
       organization_id: data.organizationId, title: data.title, slug: data.slug, event_type: data.eventType,
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
+      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
-      is_published: data.isPublished, is_registration_open: data.isRegistrationOpen && !data.isCompleted, is_completed: data.isCompleted,
+      is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,
       is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
       fee_tiers: data.isPaid ? data.feeTiers : [], early_bird_until: data.isPaid ? data.earlyBirdUntil : null,
     };
@@ -730,10 +786,11 @@ export const generateEventCopy = createServerFn({ method: "POST" })
 const importRow = z.object({
   name: z.string().trim().min(2).max(120),
   nameLocal: z.string().trim().max(120).nullable(),
-  mobile: z.string().regex(/^\+[1-9]\d{7,14}$/),
-  email: z.string().trim().toLowerCase().email().max(200),
+  mobile: rosterMobile,
+  email: rosterEmail,
   organization: z.string().trim().max(160).nullable(),
   designation: z.string().trim().max(120).nullable(),
+  guardianName: z.string().trim().max(120).nullable().optional(),
   userType: z.enum(["student", "professional", "delegate", "volunteer"]),
   role: z.enum(ROLE_IDS).optional(),
   roleDetail: z.string().trim().max(200).nullable().optional(),
@@ -769,21 +826,23 @@ export const importParticipants = createServerFn({ method: "POST" })
     const event = await requireEventAccess(scope, data.eventId);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can import attendees." };
     const fees = data.rows.some((r) => r.fee) ? await loadEventFees(scope, data.eventId) : null;
-    const { data: existing } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status,name_english,organization_or_school").eq("event_id", data.eventId).limit(20000);
-    const byMobile = new Map((existing ?? []).map((p) => [p.mobile_number, p]));
-    const byEmail = new Map((existing ?? []).map((p) => [p.email.toLowerCase(), p]));
+    const { data: existing, error: existingError } = await scope.supabaseAdmin.from("participants").select("id,mobile_number,email,checkin_status,name_english,organization_or_school").eq("event_id", data.eventId).limit(20000);
+    if (existingError) return { ok: false as const, message: "Could not check the existing attendees. Please try again." };
+    const byMobile = new Map((existing ?? []).filter((p) => p.mobile_number).map((p) => [p.mobile_number, p]));
+    const byEmail = new Map((existing ?? []).filter((p) => p.email).map((p) => [p.email.toLowerCase(), p]));
     const seen = new Set<string>();
     const skippedNames: string[] = []; const toCheckIn: string[] = [];
     // A typed-in presenter with a paper title counts as a paper too.
-    const paperOf = (r: (typeof data.rows)[number]) => r.paper ?? (r.role === "presenter" && (r.roleDetail ?? "").length >= 5 ? { title: r.roleDetail!, titleAwaited: false, track: "", presentationType: "oral" as const, abstractText: "", link: "", coAuthors: [] as string[] } : null);
+    const paperOf = (r: (typeof data.rows)[number]) => r.paper ?? (r.role === "presenter" && r.roleDetail && r.roleDetail.length >= 5 ? { title: r.roleDetail, titleAwaited: false, track: "", presentationType: "oral" as const, abstractText: "", link: "", coAuthors: [] as string[] } : null);
     const papers: import("./paper-link.server").PersonPaper[] = [];
     const fresh = data.rows.filter((r) => {
-      const match = byMobile.get(r.mobile) ?? byEmail.get(r.email);
+      const match = (r.mobile ? byMobile.get(r.mobile) : undefined) ?? (r.email ? byEmail.get(r.email) : undefined);
+      const keys = contactKeys(r);
       // Already in the list: the person is kept as they are, but a paper in this row is still added for them.
       const paper = match ? paperOf(r) : null;
       if (match && paper) papers.push({ participantId: match.id, name: match.name_english, email: match.email, mobile: match.mobile_number, affiliation: match.organization_or_school, ...paper, setRole: true });
-      if (match || seen.has(r.mobile)) { skippedNames.push(r.name); if (match && !match.checkin_status) toCheckIn.push(match.id); return false; }
-      seen.add(r.mobile); return true;
+      if (match || keys.some((key) => seen.has(key))) { skippedNames.push(r.name); if (match && !match.checkin_status) toCheckIn.push(match.id); return false; }
+      keys.forEach((key) => seen.add(key)); return true;
     });
     const year = new Date().getUTCFullYear();
     const now = new Date().toISOString();
@@ -795,16 +854,17 @@ export const importParticipants = createServerFn({ method: "POST" })
         const pf = paymentFieldsFor(r.fee.status, feeFor({ ...fees, category: r.fee.category }).amount);
         pay = { ...pf, fee_category: r.fee.category || null, ...(pf.payment_status === "paid" ? { payment_mode: "offline", payment_collected_by: context.userId, payment_received_at: now } : {}) };
       }
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, user_type: r.userType, registration_source: data.source, participant_role: r.paper ? "presenter" : r.role ?? "participant", role_detail: r.paper ? (r.paper.titleAwaited ? null : r.paper.title.slice(0, 200)) : r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, guardian_name: r.guardianName || null, user_type: r.userType, registration_source: data.source, participant_role: r.paper ? "presenter" : r.role ?? "participant", role_detail: r.paper ? (r.paper.titleAwaited ? null : r.paper.title.slice(0, 200)) : r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
-      const { error, data: saved } = await scope.supabaseAdmin.from("participants").insert(records.slice(i, i + 500)).select("id,mobile_number");
+      const { error, data: saved } = await scope.supabaseAdmin.from("participants").insert(records.slice(i, i + 500)).select("id,certificate_id");
       if (error) { console.error("import failed", error); return { ok: false as const, message: `Saved ${added} attendees, then the import stopped. Please try the rest again.` }; }
       added += saved?.length ?? 0;
-      const ids = new Map((saved ?? []).map((p) => [p.mobile_number, p.id]));
-      for (const r of fresh.slice(i, i + 500)) {
-        const paper = paperOf(r); const id = ids.get(r.mobile);
+      const ids = new Map((saved ?? []).map((p) => [p.certificate_id, p.id]));
+      for (const [offset, r] of fresh.slice(i, i + 500).entries()) {
+        const record = records[i + offset];
+        const paper = paperOf(r); const id = record ? ids.get(record.certificate_id) : undefined;
         if (paper && id) papers.push({ participantId: id, name: r.name, email: r.email, mobile: r.mobile, affiliation: r.organization, ...paper });
       }
     }
@@ -821,19 +881,25 @@ export const importParticipants = createServerFn({ method: "POST" })
 
 export const updateParticipantByStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: z.string().regex(/^\+[1-9]\d{7,14}$/), email: z.string().trim().toLowerCase().email().max(200), organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable(), role: z.enum(ROLE_IDS).default("participant"), roleDetail: z.string().trim().max(200).nullable().default(null), certificateEnabled: z.boolean().default(true), fee: feeInput.optional() }).parse(input))
+  .inputValidator((input) => z.object({ participantId: z.string().uuid(), name: z.string().trim().min(2).max(120), nameLocal: z.string().trim().max(120).nullable(), mobile: rosterMobile, email: rosterEmail, organization: z.string().trim().max(160).nullable(), designation: z.string().trim().max(120).nullable(), guardianName: z.string().trim().max(120).nullable().optional(), role: z.enum(ROLE_IDS).default("participant"), roleDetail: z.string().trim().max(200).nullable().default(null), certificateEnabled: z.boolean().default(true), fee: feeInput.optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
-    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,certificate_issued_at,payment_status").eq("id", data.participantId).maybeSingle();
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,certificate_id,name_english,name_devanagari,mobile_number,email,guardian_name,organization_or_school,designation_or_grade,certificate_issued_at,payment_status").eq("id", data.participantId).maybeSingle();
     if (!p) return { ok: false as const, message: "Participant not found." };
     const event = await requireEventAccess(scope, p.event_id);
     if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can edit attendees." };
-    const { issuedEditProblem } = await import("./issued-lock");
+    const { issuedEditProblem, issuedPersonalChanged } = await import("./issued-lock");
     const lockProblem = issuedEditProblem(!!p.certificate_issued_at, { name: p.name_english, mobile: p.mobile_number, email: p.email }, { name: data.name, mobile: data.mobile, email: data.email });
     if (lockProblem) return { ok: false as const, message: lockProblem };
-    const { data: clash } = await scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).or(`mobile_number.eq.${data.mobile},email.eq.${data.email}`).limit(1);
-    if (clash?.length) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
-    const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null, participant_role: data.role, role_detail: data.roleDetail || null, certificate_enabled: data.certificateEnabled };
+    if (issuedPersonalChanged(!!p.certificate_issued_at, { guardianName: p.guardian_name, organization: p.organization_or_school, designation: p.designation_or_grade }, data))
+      return { ok: false as const, message: "This certificate is already issued. Its guardian, organization and designation details cannot be changed." };
+    const clashes = await Promise.all([
+      ...(data.mobile ? [scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).eq("mobile_number", data.mobile).limit(1)] : []),
+      ...(data.email ? [scope.supabaseAdmin.from("participants").select("id").eq("event_id", p.event_id).neq("id", p.id).eq("email", data.email).limit(1)] : []),
+    ]);
+    if (clashes.some((result) => result.error)) return { ok: false as const, message: "Could not check the contact details. Please try again." };
+    if (clashes.some((result) => result.data?.length)) return { ok: false as const, message: "Another attendee in this event already uses this mobile or email." };
+    const update: Database["public"]["Tables"]["participants"]["Update"] = { name_english: data.name, name_devanagari: data.nameLocal || null, mobile_number: data.mobile, email: data.email, organization_or_school: data.organization || null, designation_or_grade: data.designation || null, ...(data.guardianName === undefined ? {} : { guardian_name: data.guardianName || null }), participant_role: data.role, role_detail: data.roleDetail || null, certificate_enabled: data.certificateEnabled };
     if (data.fee) {
       const fees = await loadEventFees(scope, p.event_id);
       if (fees.isPaid) {
@@ -853,8 +919,8 @@ export const updateParticipantByStaff = createServerFn({ method: "POST" })
     const { error } = await scope.supabaseAdmin.from("participants").update(update).eq("id", p.id);
     if (error) { console.error("participant edit failed", error); return { ok: false as const, message: "Could not save the changes. Please try again." }; }
     // Marked as a presenter with a paper title: the paper is listed under Papers (once), waiting for the author's file.
-    if (data.role === "presenter" && (data.roleDetail ?? "").length >= 5) {
-      await (await import("./paper-link.server")).createPapersForPeople(scope.supabaseAdmin, p.event_id, [{ participantId: p.id, name: data.name, email: data.email, mobile: data.mobile, affiliation: data.organization, title: data.roleDetail! }]);
+    if (data.role === "presenter" && data.roleDetail && data.roleDetail.length >= 5) {
+      await (await import("./paper-link.server")).createPapersForPeople(scope.supabaseAdmin, p.event_id, [{ participantId: p.id, name: data.name, email: data.email, mobile: data.mobile, affiliation: data.organization, title: data.roleDetail }]);
     }
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "participant_edited_by_staff", performed_by: context.userId, metadata: { participantId: p.id, from: { en: p.name_english, local: p.name_devanagari, mobile: p.mobile_number, email: p.email }, to: { en: data.name, local: data.nameLocal, mobile: data.mobile, email: data.email }, reissued } });
     return { ok: true as const, reissued };
@@ -1214,7 +1280,7 @@ export const getEventReport = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin);
     const { data: event } = await scope.supabaseAdmin.from("events")
-      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,organization_id,organizations(name,tier)")
+      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,certificate_only,organization_id,organizations(name,tier)")
       .eq("id", data.eventId).maybeSingle();
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: ps, error } = await scope.supabaseAdmin.from("participants")
@@ -1230,11 +1296,17 @@ export const getEventReport = createServerFn({ method: "GET" })
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};
-    await Promise.all(ids.map(async (id) => { const u = await scope.supabaseAdmin.auth.admin.getUserById(id); collectors[id] = u.data.user?.email ?? "Staff member"; }));
+    const [collectorResult, quota] = await Promise.all([
+      ids.length ? scope.supabaseAdmin.rpc("event_report_collectors", { _event_id: event.id, _user_ids: ids }) : Promise.resolve({ data: [], error: null }),
+      orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id, Boolean(event.certificate_only)),
+    ]);
+    if (collectorResult.error) console.error("Report collectors could not be loaded", collectorResult.error);
+    for (const id of ids) collectors[id] = "Staff member";
+    for (const collector of collectorResult.data ?? []) collectors[collector.user_id] = collector.email ?? "Staff member";
     return {
-      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
+      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, certificateOnly: Boolean(event.certificate_only), organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
-      quota: await orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id),
+      quota,
       rows, collectors,
     };
   });
@@ -1254,6 +1326,7 @@ export const sendFeeReminders = createServerFn({ method: "POST" })
     const { data: rows } = await q.limit(2000);
     let sent = 0, failed = 0;
     for (const p of (rows ?? []).filter(needsFeeReminder)) {
+      if (!p.email) continue;
       const ok = await sendFeeReminderEmail({ email: p.email, name: p.name_english, eventTitle: ev.data?.title ?? "your event", registrationId: p.certificate_id, amount: Number(p.fee_due_inr), origin: data.origin });
       if (ok) sent++; else failed++;
     }

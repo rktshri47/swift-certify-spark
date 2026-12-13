@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ScanPanel } from "@/components/ScanPanel";
+import { lazyPanel } from "@/components/lazy-panel";
+
+const ScanPanel = lazyPanel(() => import("@/components/ScanPanel").then((m) => m.ScanPanel));
 
 export const Route = createFileRoute("/_authenticated/admin/scan")({
   head: () => ({ meta: [

@@ -7,7 +7,8 @@ import { MobileBar } from "@/components/MobileBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSessionEmail } from "@/hooks/use-session";
-import summitHero from "@/assets/summit-hero.jpg.asset.json";
+import summitHero from "@/assets/summit-hero.webp.asset.json";
+import summitHeroSmall from "@/assets/summit-hero-small.webp.asset.json";
 import { AiShowcase } from "@/components/AiShowcase";
 
 export const Route = createFileRoute("/")({
@@ -45,7 +46,7 @@ function Index() {
 
   return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main>
     <section className="relative min-h-[70vh] overflow-hidden bg-foreground text-background">
-      <img src={summitHero.url} alt="Students and educators at a conference" className="absolute inset-0 size-full object-cover opacity-55"/>
+      <img src={summitHero.url} srcSet={`${summitHeroSmall.url} 800w, ${summitHero.url} 1600w`} sizes="100vw" fetchPriority="high" decoding="async" alt="Students and educators at a conference" className="absolute inset-0 size-full object-cover opacity-55"/>
       <div className="absolute inset-0 bg-hero-scrim"/>
       <div className="relative mx-auto flex min-h-[70vh] max-w-7xl items-end px-4 pb-14 pt-24 md:px-8 md:pb-20"><div className="max-w-3xl">
         <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent"><Sparkles/> AI certificate design — ready in minutes</Badge>
@@ -85,7 +86,7 @@ function Index() {
       <div className="mb-8 flex items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase text-primary">Live on CerGeMA</p><h2 className="mt-2 font-display text-3xl font-semibold">Featured events</h2></div>
         <Link to="/events" className="text-sm font-medium text-primary">See all events →</Link></div>
       <div className="grid gap-5 lg:grid-cols-2">{events.map((event) => <Link key={event.id} to="/events/$slug" params={{ slug: event.slug }} className="group overflow-hidden rounded-md border bg-card transition hover:-translate-y-1 hover:shadow-xl">
-        <div className="aspect-[16/7] overflow-hidden bg-muted"><img src={event.heroImageUrl ?? summitHero.url} alt="" onError={(e) => { if (e.currentTarget.src !== summitHero.url) e.currentTarget.src = summitHero.url; }} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/></div>
+        <div className="aspect-[16/7] overflow-hidden bg-muted"><img loading="lazy" decoding="async" src={event.heroImageUrl ?? summitHeroSmall.url} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(summitHeroSmall.url)) e.currentTarget.src = summitHeroSmall.url; }} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/></div>
         <div className="p-5 md:p-6"><div className="flex items-center justify-between gap-3"><div className="flex flex-wrap gap-2"><Badge variant="secondary" className="capitalize">{event.eventType.replace("_", " ")}</Badge>{event.isConcluded && <Badge variant="outline">Concluded · Certificates issued</Badge>}</div><span className="text-xs text-muted-foreground">{event.organizationName}</span></div>
           <h3 className="mt-4 font-display text-2xl font-semibold">{event.title}</h3><p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{event.description.en}</p>
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{eventDateRange(event.startDate, event.endDate)}</span><span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span></div></div>

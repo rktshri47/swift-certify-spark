@@ -26,11 +26,11 @@ export function RosterCommunication({ person, completed, busy, certificateUrl, p
       <DropdownMenuLabel>Payment</DropdownMenuLabel>
       <DropdownMenuItem asChild><a href={paymentUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />Send pay link</a></DropdownMenuItem>
     </>}
-    {((actions.certificateLink && person.email) || (actions.whatsappCertificateLink && person.mobile)) && <>
+    {person.email && (actions.certificateLink || (actions.whatsappCertificateLink && person.mobile)) && <>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Certificate</DropdownMenuLabel>
       {actions.certificateLink && person.email && <DropdownMenuItem disabled={busy} onSelect={onEmail}><Send />{busy ? "Sending…" : person.readyNotified ? "Resend email" : "Email link"}</DropdownMenuItem>}
-      {actions.whatsappCertificateLink && person.mobile && <DropdownMenuItem asChild><a href={certificateUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp link</a></DropdownMenuItem>}
+      {actions.whatsappCertificateLink && person.mobile && person.email && <DropdownMenuItem asChild><a href={certificateUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp link</a></DropdownMenuItem>}
     </>}
   </>;
 }

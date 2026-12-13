@@ -1,6 +1,15 @@
 /** Rules that protect a certificate once it has been issued, so a slot can't be reused for someone else. */
 const norm = (s: string) => s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
+type PersonalDetails = { guardianName?: string | null | undefined; organization?: string | null | undefined; designation?: string | null | undefined };
+/** Newly printed personal values cannot silently change an issued copy. Omitted guardian input preserves it. */
+export function issuedPersonalChanged(issued: boolean, before: PersonalDetails, after: PersonalDetails): boolean {
+  if (!issued) return false;
+  const clean = (value: string | null | undefined) => value?.trim() || "";
+  return (after.guardianName !== undefined && clean(before.guardianName) !== clean(after.guardianName)) ||
+    clean(before.organization) !== clean(after.organization) || clean(before.designation) !== clean(after.designation);
+}
+
 function distance(a: string, b: string) {
   const A = [...a], B = [...b];
   let prev = Array.from({ length: B.length + 1 }, (_, j) => j);

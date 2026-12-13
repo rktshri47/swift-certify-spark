@@ -10,7 +10,6 @@ import { BadgeCheck, CalendarDays, ChevronRight, LayoutDashboard, MapPin, Plus, 
 import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { getOrgOverview } from "@/lib/staff-data.functions";
-import { canCreateEvent } from "@/lib/event-limits";
 import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
@@ -34,7 +33,6 @@ function Dashboard() {
   if (isPlatform) return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <PlatformCockpit />
   </main>;
-  const canNew = d ? canCreateEvent(d.tier, d.recent.length, d.passes) : true;
   const top = d?.recent.find((e) => e.status !== "completed") ?? d?.recent[0];
   const others = d?.recent.filter((e) => e.id !== top?.id).slice(0, 4) ?? [];
   const STATUS: Record<string, string> = { live: "Live", upcoming: "Upcoming", draft: "Draft", completed: "Completed" };
@@ -47,7 +45,7 @@ function Dashboard() {
           {canBuy && (d.tier === "institutional_pro" ? d.plan.state === "ending" : d.tier !== "enterprise") && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Zap />{d.plan.state === "none" ? "Upgrade" : "Renew"}</Button>}
           {canBuy && d.tier === "enterprise" && d.plan.state === "ending" && <Button asChild size="sm" variant="outline" className="h-7"><a href="/enterprise">Renew</a></Button>}</div>}
       </div>
-      {!volunteer && <Button className="shrink-0" onClick={() => canNew ? void navigate({ to: "/admin/events", search: { eventId: "new" } }) : setUpgrade(true)}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
+      {!volunteer && <Button className="shrink-0" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
     </header>
     {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} validTill={d.plan.validTill} onClose={() => setUpgrade(false)} />}
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
@@ -63,7 +61,7 @@ function Dashboard() {
               <Button asChild variant="outline"><Link to="/admin/scan" search={{ eventId: top.id }}><QrCode />Gate scanner</Link></Button>
               <Button asChild variant="outline"><Link to="/admin/roster" search={{ eventId: top.id }}><UsersRound />Attendee list</Link></Button>
             </div>
-          </> : <div className="py-6 text-center"><CalendarDays className="mx-auto size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-semibold">Create your first event</h2><p className="mt-1 text-sm text-muted-foreground">Set up registration, gate check-in and certificates in a few steps.</p>{!volunteer && <Button className="mt-4" onClick={() => canNew ? void navigate({ to: "/admin/events", search: { eventId: "new" } }) : setUpgrade(true)}><Plus />New event</Button>}</div>}
+          </> : <div className="py-6 text-center"><CalendarDays className="mx-auto size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-semibold">Create your first event</h2><p className="mt-1 text-sm text-muted-foreground">Set up registration, gate check-in and certificates in a few steps.</p>{!volunteer && <Button className="mt-4" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus />New event</Button>}</div>}
         </section>
       </div>
       <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

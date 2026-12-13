@@ -426,6 +426,7 @@ export type Database = {
         Row: {
           allow_spot_payment: boolean
           attachment_pdf_url: string | null
+          certificate_only: boolean
           co_hosts: NonNullable<Json>
           created_at: string
           description_bilingual: NonNullable<Json>
@@ -457,6 +458,7 @@ export type Database = {
         Insert: {
           allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
+          certificate_only?: boolean
           co_hosts?: NonNullable<Json>
           created_at?: string
           description_bilingual?: NonNullable<Json>
@@ -487,6 +489,7 @@ export type Database = {
         Update: {
           allow_spot_payment?: boolean
           attachment_pdf_url?: string | null
+          certificate_only?: boolean
           co_hosts?: NonNullable<Json>
           created_at?: string
           description_bilingual?: NonNullable<Json>
@@ -811,6 +814,7 @@ export type Database = {
           fee_due_inr: number | null
           feedback_rating: number | null
           feedback_text: string | null
+          guardian_name: string | null
           id: string
           is_locked: boolean
           is_spot_registration: boolean
@@ -853,6 +857,7 @@ export type Database = {
           fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
+          guardian_name?: string | null
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
@@ -894,6 +899,7 @@ export type Database = {
           fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
+          guardian_name?: string | null
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
@@ -1230,6 +1236,20 @@ export type Database = {
       adjust_wallet: {
         Args: { _credits: number; _org: string; _reason: string }
         Returns: number
+      }
+      event_participant_counts: {
+        Args: { _event_ids: string[] }
+        Returns: {
+          event_id: string
+          registrations: number
+        }[]
+      }
+      event_report_collectors: {
+        Args: { _event_id: string; _user_ids: string[] }
+        Returns: {
+          email: string
+          user_id: string
+        }[]
       }
       issue_certificate_with_credit: {
         Args: { _hash: string; _issued_at: string; _participant: string }

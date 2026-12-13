@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { roleCitation } from "./participant-roles";
+import { certificatePersonalEnabled, roleCitation } from "./participant-roles";
+
+describe("personal certificate details", () => {
+  it("keeps older saved designs unchanged", () => {
+    expect(certificatePersonalEnabled({ layout: {} })).toBe(false);
+  });
+  it("enables newly provided guardian details without a saved design", () => {
+    expect(certificatePersonalEnabled(null, true)).toBe(true);
+    expect(certificatePersonalEnabled(null)).toBe(false);
+  });
+  it("honours the organizer's choice", () => {
+    expect(certificatePersonalEnabled({ layout: { personalDetails: true } })).toBe(true);
+    expect(certificatePersonalEnabled({ layout: { personalDetails: false } })).toBe(false);
+  });
+});
 
 describe("roleCitation", () => {
   it("plain participants keep the organizer's own sentence", () => {

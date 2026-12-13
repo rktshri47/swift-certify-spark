@@ -125,7 +125,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const withPictures = t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; });
     // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
     const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
     if (cleaned.removed) setMsg("Names that are not in your saved signatures were removed. Check the Signatures card, then save the design.");
     setEditing(false);
   }, [tplQuery.data]);
@@ -325,7 +325,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     toggleLogo(ref, p.name, true);
   }
 
-  const eventInfo = event ? { title: event.title, organizationName: event.organizationName, startDate: event.startDate, endDate: event.endDate, venueName: event.venueName, partnerNames: partners.map((p) => p.name) } : null;
+  const eventInfo = event ? { title: event.title, organizationName: event.organizationName, startDate: event.startDate, endDate: event.endDate, venueName: event.venueName, partnerNames: partners.map((p) => p.name), certificateBatch: event.certificateBatch } : null;
   const include = layout.include ?? DEFAULT_INCLUDE;
   function setInclude(key: keyof CertInclude, on: boolean) {
     if (!eventInfo) return;
@@ -392,7 +392,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   const roster = rosterQuery.data ?? [];
   const realPick = roster.find((r) => r.id === previewAs);
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : sampleLocalName(layout.nameLanguage), eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null };
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : sampleLocalName(layout.nameLanguage), eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null, guardianName: realPick?.guardianName ?? null, recipientOrganization: realPick?.organization ?? null, designation: realPick?.designation ?? null, certificateBatch: event?.certificateBatch ?? null };
   const nameLanguageName = langInfo(layout.nameLanguage ?? "hi").name;
   const missingLocal = layout.nameMode === "english_only" ? 0 : roster.filter((r) => !r.localName?.trim()).length;
   // Everything the AI needs to write a fitting sentence: what the certificate is, for which event, and who gets it.
@@ -515,6 +515,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           <Fold title="Special certificates" badge={(layout.smartCitation ?? true) ? "On" : "Off"}><div className="min-w-0 space-y-3">
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.smartCitation ?? true} onChange={(e) => setLayout((l) => ({ ...l, smartCitation: e.target.checked }))} />
               <span>Change the sentence automatically for presenters, winners, guests and other roles<span className="block text-xs text-muted-foreground">{event && (event.allowPapers || event.hasAwards) ? [event.allowPapers && "Paper or poster title prints for presenters", event.hasAwards && "Prize and position print for winners"].filter(Boolean).join(" · ") + ". " : ""}Others get the normal sentence.</span></span></label>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={layout.personalDetails === true} onChange={(e) => setLayout((l) => ({ ...l, personalDetails: e.target.checked }))} /><span>Include available personal details<span className="block text-xs text-muted-foreground">Father / guardian, organization / school and designation / class. Blank fields stay hidden. Included details appear on the certificate and its public verification copy.</span></span></label>
           </div></Fold>
         </div>}
 

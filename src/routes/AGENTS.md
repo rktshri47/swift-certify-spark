@@ -1,0 +1,2 @@
+- The `_authenticated` guard reads the local session (no network call); authorization is enforced by each server function's token check, so the guard must stay a navigation convenience only.
+- Heavy tools shown inside a tabbed page are wrapped with lazyPanel (src/components/lazy-panel.tsx) instead of imported statically, because a static import ships every tool's code with the page's first load.

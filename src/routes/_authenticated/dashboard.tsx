@@ -1,7 +1,6 @@
 import { eventDateRange } from "@/lib/event-dates";
 import { EditOrgDialog } from "@/components/EditOrgButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { canCreateEvent } from "@/lib/event-limits";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,7 +41,7 @@ function Dashboard() {
   const open = useServerFn(openMyCertificate);
   const q = useQuery({ queryKey: ["my-account"], queryFn: () => fetchAccount() });
   const fetchWorkspaces = useServerFn(getMyHostedWorkspaces);
-  const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces(), enabled: (q.data?.roles.length ?? 0) > 0 });
+  const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
   const [cert, setCert] = useState<{ c: IssuedCertificate; t: CertificateTemplate | null } | null>(null);
@@ -223,7 +222,6 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
     {upgrade && <UpgradeDialog org={upgrade} validTill={upgrade.validTill ?? null} onClose={() => setUpgrade(null)} />}
     {rename && <EditOrgDialog organizationId={rename} onClose={() => setRename(null)} />}
     {q.data.map((w) => {
-      const canNew = canCreateEvent(w.tier, w.events.length, w.passes);
       const canPlan = w.tier === "institutional_pro" ? w.plan.state === "ending" : w.tier !== "enterprise";
       const planWord = w.plan.state === "none" ? "Upgrade" : "Renew";
       const openPlan = () => setUpgrade({ id: w.id, name: w.name, tier: w.tier, validTill: w.plan.validTill });
@@ -232,12 +230,11 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
         <div className="min-w-0"><p title={w.name} className="line-clamp-2 break-words font-display text-base font-semibold sm:text-lg">{w.name}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}<span>{w.events.length} events</span>{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Event Pass{w.passes > 1 ? "es" : ""} left</span>}</p></div>
         <div className="flex shrink-0 items-center gap-1">
-          {canNew ? <Button asChild size="sm" variant="soft"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus /><span className="sm:hidden">New</span><span className="hidden sm:inline">New event</span></Link></Button>
-            : canPlan && <Button size="sm" variant="soft" onClick={openPlan}><Zap />{planWord}</Button>}
+          <Button asChild size="sm" variant="soft"><Link to="/admin/events" search={{ eventId: "new" }} onClick={() => setActiveOrgId(w.id)}><Plus /><span className="sm:hidden">New</span><span className="hidden sm:inline">New event</span></Link></Button>
           <RowMenu label={`More for ${w.name}`}>
             <DropdownMenuItem asChild><Link to="/admin" onClick={() => setActiveOrgId(w.id)}><Building2 />Manage</Link></DropdownMenuItem>
             {w.canEdit && <DropdownMenuItem onSelect={() => setRename(w.id)}><Pencil />Rename</DropdownMenuItem>}
-            {canPlan && canNew && <DropdownMenuItem onSelect={openPlan}><Zap />{planWord} plan</DropdownMenuItem>}
+            {canPlan && <DropdownMenuItem onSelect={openPlan}><Zap />{planWord} plan</DropdownMenuItem>}
           </RowMenu>
         </div>
       </div>

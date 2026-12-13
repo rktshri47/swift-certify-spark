@@ -66,7 +66,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
   const { roles } = useStaffAccess();
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }) });
   const events = q.data?.org?.recent ?? [];
-  const limitReached = !!q.data?.org && !canCreateEvent(q.data.org.tier, events.length, q.data.org.passes);
+  const limitReached = !!q.data?.org && !canCreateEvent(q.data.org.tier, q.data.org.fullEvents, q.data.org.passes);
   const shown = filter === "all" ? events : events.filter((e) => e.status === filter);
   const count = (f: Filter) => (f === "all" ? events.length : events.filter((e) => e.status === f).length);
 
@@ -74,12 +74,10 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-sm font-semibold uppercase text-primary">Events</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">My events</h1>
         <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>
-      {limitReached
-        ? (roles.some((r) => r === "volunteer") && !roles.some((r) => r === "org_admin" || r === "event_manager" || r === "platform_admin")
-          ? null : <Button variant="outline" onClick={() => setUpgrade(true)}>Upgrade for next event</Button>)
-        : <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>}
+      <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
     </div>
-    {limitReached && <p className="mt-4 rounded-md border bg-accent p-3 text-sm text-accent-foreground">1 of 1 free pilot event used. For your next event, choose a Pay-per-Event pass or Institutional Pro.</p>}
+    {limitReached && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-accent p-3 text-sm text-accent-foreground"><p className="min-w-0 flex-1">Certificate Lite is always open. A new full event needs an Event Pass or Institutional Pro.</p>
+      {roles.some((r) => r === "org_admin" || r === "event_manager" || r === "platform_admin") && <Button size="sm" variant="outline" onClick={() => setUpgrade(true)}>Upgrade</Button>}</div>}
     <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
       {(["all", "live", "upcoming", "completed", "draft"] as const).map((f) => <button key={f} type="button" onClick={() => setFilter(f)}
         className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${filter === f ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}>

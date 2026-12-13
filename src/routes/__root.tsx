@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { registerAppWorker } from "@/lib/pwa-registration";
 
 function NotFoundComponent() {
   return (
@@ -84,6 +85,8 @@ function ErrorComponent({ error, reset }: any) {
   );
 }
 
+const TEXT_FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -112,7 +115,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/pwa-192.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Serif:wght@400;600;700&family=Noto+Serif+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Bengali:wght@600;700&family=Noto+Sans+Tamil:wght@600;700&family=Noto+Sans+Telugu:wght@600;700&family=Noto+Sans+Kannada:wght@600;700&family=Noto+Sans+Malayalam:wght@600;700&family=Noto+Sans+Gujarati:wght@600;700&family=Noto+Sans+Gurmukhi:wght@600;700&family=Noto+Sans+Oriya:wght@600;700&family=Noto+Naskh+Arabic:wght@600;700&family=Cinzel:wght@500;700&family=Cinzel+Decorative:wght@700&family=Great+Vibes&family=Rozha+One&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" },
+      // Text fonts are fetched early but never hold up the first paint; the script below applies them.
+      { rel: "preload", as: "style", href: TEXT_FONTS },
+    ],
+    scripts: [
+      { children: `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(TEXT_FONTS)};document.head.appendChild(l);})();` },
     ],
   }),
   shellComponent: RootShell,
@@ -125,7 +132,7 @@ function RootShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = localStorage.getItem("cergema-theme");
     document.documentElement.classList.toggle("dark", stored === "dark");
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+    void registerAppWorker();
   }, []);
   return (
     <html lang="en">

@@ -11,14 +11,20 @@ import { UpgradeDialog } from "@/components/OrgDialogs";
 import { QuotaBanner } from "@/components/QuotaBanner";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
+import { hubTabAllowed } from "@/lib/event-kind";
 import { FEE_FILTERS, type FeeFilter } from "@/lib/roster-fee";
-import { PayoutPanel } from "@/components/PayoutPanel";
-import { RosterPanel } from "@/components/RosterPanel";
-import { ScanPanel } from "@/components/ScanPanel";
-import { CertificateDesigner } from "@/components/CertificateDesigner";
-import { EventEditor } from "@/components/EventEditor";
-import { SignatoryVault } from "@/components/SignatoryVault";
-import { PapersPanel, PaperSettingsSection } from "@/components/PapersPanel";
+import { lazyPanel } from "@/components/lazy-panel";
+
+// Heavy tools load only when their tab opens, so the hub itself opens light.
+const PayoutPanel = lazyPanel(() => import("@/components/PayoutPanel").then((m) => m.PayoutPanel));
+const RosterPanel = lazyPanel(() => import("@/components/RosterPanel").then((m) => m.RosterPanel));
+const ScanPanel = lazyPanel(() => import("@/components/ScanPanel").then((m) => m.ScanPanel));
+const CertificateDesigner = lazyPanel(() => import("@/components/CertificateDesigner").then((m) => m.CertificateDesigner));
+const EventEditor = lazyPanel(() => import("@/components/EventEditor").then((m) => m.EventEditor));
+const SignatoryVault = lazyPanel(() => import("@/components/SignatoryVault").then((m) => m.SignatoryVault));
+const PapersPanel = lazyPanel(() => import("@/components/PapersPanel").then((m) => m.PapersPanel));
+const PaperSettingsSection = lazyPanel(() => import("@/components/PapersPanel").then((m) => m.PaperSettingsSection));
+const HUB_TOOLS = [RosterPanel, CertificateDesigner, EventEditor, SignatoryVault, PapersPanel, ScanPanel, PayoutPanel];
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
@@ -42,12 +48,17 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
+  // Once the hub is on screen and the device is idle, fetch the tools quietly so tabs open at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => HUB_TOOLS.forEach((tool) => tool.warm()), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
   const search = Route.useSearch();
-  const tab: HubTab = search.tab ?? "overview";
   const showPeople = (fee: FeeFilter) => void navigate({ search: { tab: "participants", fee }, replace: false });
   const navigate = useNavigate({ from: Route.fullPath });
   const setTab = (t: HubTab) => void navigate({ search: t === "overview" ? {} : { tab: t }, replace: true });
-  const { q, papersQ, d, s, showPapers, showAccounts, tabs, tools } = useHubSections(eventId);
+  const { q, papersQ, d, s, showPapers, showAccounts, tabs, tools, batch, home } = useHubSections(eventId);
+  const tab: HubTab = search.tab && hubTabAllowed(batch, search.tab) ? search.tab : home;
   useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
   useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]); // eslint-disable-line react-hooks/exhaustive-deps
   function download() {
@@ -64,8 +75,9 @@ function Hub() {
         <ClampTitle className="mt-1 font-display text-xl font-semibold sm:text-2xl md:text-3xl">{d.event.title}</ClampTitle>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
-          {d.event.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{d.event.venue}</span>}
-          <span className="rounded-md bg-primary/10 px-2 text-primary">{d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
+          {d.event.venue && !batch && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{d.event.venue}</span>}
+          {batch && <span>{s.registered} {s.registered === 1 ? "name" : "names"} · {s.certificates} issued</span>}
+          <span className="rounded-md bg-primary/10 px-2 text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>
       </header>
 
@@ -79,7 +91,7 @@ function Hub() {
         </ul>
       </nav>
       <div className="min-w-0 flex-1 [&>section:first-child]:mt-0">
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={<PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />

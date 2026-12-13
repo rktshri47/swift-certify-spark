@@ -211,6 +211,62 @@
       "when": 1796698236128,
       "tag": "0029_plan_validity",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796869668857,
+      "tag": "0030_allow_contact_free_roster_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796869755938,
+      "tag": "0031_keep_email_free_papers_separate",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796873485712,
+      "tag": "0032_certificate_only_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796874811684,
+      "tag": "0033_batch_certificates_use_monthly_free_allowance",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797130432114,
+      "tag": "0034_event_participant_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797131756552,
+      "tag": "0035_speed_indexes_and_policy_user_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797134652172,
+      "tag": "0036_event_report_collectors_single_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797142114602,
+      "tag": "0037_optional_certificate_guardian",
+      "breakpoints": true
     }
   ]
 }

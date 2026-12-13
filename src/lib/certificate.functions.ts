@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { CertificateTemplate } from "./certificate-template";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasIssuedCertificate, holderCanSeeCertificate } from "./certificate-access";
+import { readCertificateBatch, type CertificateBatch } from "./certificate-batch";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -15,6 +16,8 @@ export type IssuedCertificate = {
   certificateId: string; nameEnglish: string; nameLocal: string | null;
   eventTitle: string; organizationName: string; hash: string; issuedAt: string;
   role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean;
+  certificateBatch?: CertificateBatch | null;
+  guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -154,7 +157,7 @@ const FEE_MSG = "Your registration fee is pending. Please pay the organizer to u
 
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,email,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,organizations!inner(name,tier))")
+      .select("id,certificate_id,name_english,name_devanagari,guardian_name,organization_or_school,designation_or_grade,email,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,event_page_content,organizations!inner(name,tier))")
       .eq("id", participantId).single();
     if (!p.data) return { ok: false, message: "Certificate not found." };
     if (p.data.payment_status === "pending") return { ok: false, message: FEE_MSG };
@@ -194,7 +197,9 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
     return { ok: true, certificate: {
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.issued_org_name ?? p.data.events.organizations.name, hash, issuedAt,
+      guardianName: p.data.guardian_name, recipientOrganization: p.data.organization_or_school, designation: p.data.designation_or_grade,
       role: p.data.participant_role, roleDetail: p.data.role_detail, roleWith, poweredBy: p.data.events.organizations.tier === "free_community",
+      certificateBatch: readCertificateBatch(p.data.events.event_page_content),
     }, template };
 }
 
@@ -216,20 +221,24 @@ export const getMyAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const email = claimEmail(context.claims);
-    const { data: roleRows } = await context.supabase.from("user_roles").select("role,organization_id,organizations(name)").eq("user_id", context.userId);
-    const roles = (roleRows ?? []).map((r) => ({ role: r.role, organization: (r.organizations as { name: string } | null)?.name ?? null }));
-    if (!email) return { email, roles, registrations: [] as MyRegistration[] };
+    const rolesQuery = context.supabase.from("user_roles").select("role,organization_id,organizations(name)").eq("user_id", context.userId);
+    const toRoles = (rows: Awaited<typeof rolesQuery>["data"]) => (rows ?? []).map((r) => ({ role: r.role, organization: (r.organizations as { name: string } | null)?.name ?? null }));
+    if (!email) return { email, roles: toRoles((await rolesQuery).data), registrations: [] as MyRegistration[] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { typoWindowUntil } = await import("./typo-window");
-    const { data } = await supabaseAdmin.from("participants")
+    // Roles and registrations do not depend on each other, so they are fetched together.
+    const [{ data: roleRows }, { data }] = await Promise.all([rolesQuery, supabaseAdmin.from("participants")
       .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
-      .order("created_at", { ascending: false }).limit(200);
+      .order("created_at", { ascending: false }).limit(200)]);
+    const roles = toRoles(roleRows);
     const visible = (data ?? []).filter((p) => (p.email ?? "").toLowerCase() === email && holderCanSeeCertificate(p.events.is_published, p.certificate_issued_at, p.certificate_hash_sha256));
     const eventIds = [...new Set(visible.filter((p) => p.events.is_published).map((p) => p.event_id))];
-    const { data: paperRows } = eventIds.length ? await supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds) : { data: [] };
+    const [{ data: paperRows }, { data: absRows }] = eventIds.length ? await Promise.all([
+      supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds),
+      supabaseAdmin.from("event_abstracts").select("event_id,submission_no,status").in("event_id", eventIds).eq("author_email", email),
+    ]) : [{ data: [] }, { data: [] }];
     const papersOpen = new Set((paperRows ?? []).filter((s) => s.enabled && (!s.deadline || new Date(s.deadline) > new Date())).map((s) => s.event_id));
-    const { data: absRows } = eventIds.length ? await supabaseAdmin.from("event_abstracts").select("event_id,submission_no,status").in("event_id", eventIds).eq("author_email", email) : { data: [] };
     const paperBy = new Map((absRows ?? []).map((a) => [a.event_id, { no: a.submission_no as string, status: a.status as string }]));
     const registrations: MyRegistration[] = visible.map((p) => ({
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,

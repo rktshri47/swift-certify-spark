@@ -1,5 +1,6 @@
 export type CommitteeGroup = { group: string; names: string };
 import type { CertificateTemplate } from "./certificate-template";
+import type { CertificateBatch } from "./certificate-batch";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
 export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null };
@@ -39,6 +40,8 @@ export type PublicEvent = {
 };
 
 export type CertificateVerification = { poweredBy?: boolean;
+  guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null;
+  certificateBatch?: CertificateBatch | null;
   certificateId: string;
   participantName: string;
   participantNameLocal: string | null;
