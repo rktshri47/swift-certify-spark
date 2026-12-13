@@ -1241,6 +1241,13 @@ export type Database = {
           registrations: number
         }[]
       }
+      event_report_collectors: {
+        Args: { _event_id: string; _user_ids: string[] }
+        Returns: {
+          email: string
+          user_id: string
+        }[]
+      }
       issue_certificate_with_credit: {
         Args: { _hash: string; _issued_at: string; _participant: string }
         Returns: Json

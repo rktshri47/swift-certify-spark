@@ -7,5 +7,5 @@
   "background_color": "#17211d",
   "theme_color": "#17674f",
   "orientation": "any",
-  "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/pwa-512.png", "sizes": "512x512", "type": "image/png" }]
+  "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/__l5e/assets-v1/1824999b-04fb-4732-a86c-ee28961348b4/pwa-512.webp", "sizes": "512x512", "type": "image/webp" }]
 }

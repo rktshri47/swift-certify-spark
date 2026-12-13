@@ -253,6 +253,13 @@
       "when": 1797131756552,
       "tag": "0035_speed_indexes_and_policy_user_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797134652172,
+      "tag": "0036_event_report_collectors_single_read",
+      "breakpoints": true
     }
   ]
 }

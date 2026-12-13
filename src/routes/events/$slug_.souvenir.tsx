@@ -2,8 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClientOnly } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
-import { SouvenirBook, type SouvenirSnapshot } from "@/components/SouvenirBook";
+import type { SouvenirSnapshot } from "@/components/SouvenirBook";
+import { lazyPanel } from "@/components/lazy-panel";
 import { getPublicSouvenir } from "@/lib/souvenir.functions";
+
+const SouvenirBook = lazyPanel(() => import("@/components/SouvenirBook").then((m) => m.SouvenirBook));
 
 export const Route = createFileRoute("/events/$slug_/souvenir")({
   loader: ({ params }) => getPublicSouvenir({ data: { slug: params.slug } }),
