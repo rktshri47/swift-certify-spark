@@ -21,7 +21,7 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
   onContinue: (hasImport?: boolean) => void; completed: boolean;
   /** Saves the batch's purpose and dates, then opens People. */
   onBatch: (title: string, details: CertificateBatch) => Promise<string | null>;
-  /** The pilot event is used and no Event Pass is left: a full event opens the plans instead. Certificates only is never blocked. */
+  /** The pilot event is used and no Event Pass is left: a full event opens the plans instead. Certificate Lite is never blocked. */
   fullBlocked?: boolean; onUpgrade?: () => void;
 }) {
   const [mode, setMode] = useState<Mode | null>(null); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [source, setSource] = useState("");
@@ -58,7 +58,7 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
         <h2 ref={!inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "full" ? "Start with" : "What do you need?"}</h2></div>
       {kind !== "full" && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {([
-          { id: "batch", label: "Certificates only", purpose: "Issue certificates directly", description: "Add or import names, design your certificate, then print or download. No public page or online registration.", examples: "Sports & competitions · Awards & elections · Completed workshops", note: "No Event Pass needed. Monthly free allowance, then wallet credits.", icon: Award },
+          { id: "batch", label: "Certificate Lite", purpose: "Free to start · Direct certificates", description: "Add names or upload a spreadsheet and issue verified certificates. Print or download without a public page or online registration.", examples: "Sports & competitions · Awards & elections · Completed workshops", note: "No Event Pass needed. Monthly free allowance, then wallet credits.", icon: Award },
           { id: "full", label: "Full event", purpose: "Registration, fees & souvenir", description: "Create a public event page, collect fees online and issue verified certificates. Accept papers and publish a print-ready souvenir or abstract book as needed.", examples: "Conferences & seminars · Paid workshops · Fests & webinars", note: fullBlocked ? "An Event Pass or eligible plan is needed to continue." : "Uses your free pilot event, an Event Pass or an eligible plan.", icon: CalendarDays },
         ] as const).map((k) => <Button key={k.id} type="button" variant="outline" disabled={busy} onClick={() => { setMessage(""); if (k.id === "full" && fullBlocked) { onUpgrade?.(); return; } setKind(k.id); }} className={`h-auto items-start justify-start gap-3 whitespace-normal p-4 text-left hover:border-primary ${k.id === "full" ? "border-primary/30 bg-primary/5 hover:bg-primary/10" : ""}`}>
           <k.icon aria-hidden="true" className="mt-1 size-6 shrink-0 text-primary" />
@@ -81,7 +81,7 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
     <div className="event-start-pane event-start-inputs" data-active={inputStep && (!completed || mode === "import")} inert={!inputStep || (completed && mode !== "import")} aria-hidden={!inputStep || (completed && mode !== "import")}>
       <div className={completed ? "hidden" : "mb-5 flex items-center gap-3"}>
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { if (kind === "batch") setKind(null); setMode(null); setMessage(""); }}><ArrowLeft />Back</Button>
-        <h2 ref={inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "batch" ? "Certificates only" : mode === "ai" ? "Plan with AI" : mode === "import" ? "Brochure / Link" : "Copy event"}</h2>
+        <h2 ref={inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "batch" ? "Certificate Lite" : mode === "ai" ? "Plan with AI" : mode === "import" ? "Brochure / Link" : "Copy event"}</h2>
       </div>
     {kind === "batch" && <div className="space-y-3">
       <CertificateBatchFields title={batchTitle} value={batch} onTitle={setBatchTitle} onChange={setBatch} />

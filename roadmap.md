@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Apply Certificate Lite naming in creation and hub/settings; clarify monthly allowance then credits versus Full Event Pass on pricing, comparison and plan finder. Prices and billing unchanged; automatic compilation passed. No automated tests, browser checks or test data created (permission required).
+
 - [x] Optional guardian name in manual/CSV intake and editing; reuse institution/designation in automatic certificate composition across designer, print, download and verification; preserve older designs and protect issued personal values.
 - [ ] Verify guardian intake and certificate composition (blocked: prior permission required for tests/browser checks; none authorized).
 

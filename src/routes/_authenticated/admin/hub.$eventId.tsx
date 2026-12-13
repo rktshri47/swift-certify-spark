@@ -77,7 +77,7 @@ function Hub() {
           <span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
           {d.event.venue && !batch && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{d.event.venue}</span>}
           {batch && <span>{s.registered} {s.registered === 1 ? "name" : "names"} · {s.certificates} issued</span>}
-          <span className="rounded-md bg-primary/10 px-2 text-primary">{batch ? "Certificates only" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
+          <span className="rounded-md bg-primary/10 px-2 text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>
       </header>
 

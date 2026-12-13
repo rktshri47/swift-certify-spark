@@ -275,7 +275,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       </Fold>}
       {form.id ? (typeof extraSection === "function" ? extraSection(form.id) : extraSection) : null}
       <Fold title={form.certificateOnly ? "Status" : "Event status & controls"} badge={form.isCompleted ? "Completed" : form.certificateOnly ? "Private" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
-        {form.certificateOnly ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 text-sm text-muted-foreground">Certificates only — there is no public page or sign-up.</p>
+        {form.certificateOnly ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 text-sm text-muted-foreground">Certificate Lite — there is no public page or sign-up.</p>
           {form.id && <Button type="button" variant="outline" size="sm" disabled={turning} onClick={() => currentOrg?.fullEventCost === "blocked" ? setPlans(true) : setTurnAsk(true)}>Turn into full event</Button>}
           <AlertDialog open={turnAsk} onOpenChange={(o) => { if (!turning) setTurnAsk(o); }}><AlertDialogContent>
             <AlertDialogHeader><AlertDialogTitle>Turn into a full event?</AlertDialogTitle>

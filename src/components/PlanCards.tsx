@@ -14,9 +14,9 @@ export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limit
   const current = currentTier ? TIER_RANK[currentTier] ?? 0 : null;
   const plans = [
     { name: "Free", price: "₹0", per: "forever", for: "Students, clubs, NGOs and small workshops", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
-      items: ["Unlimited events", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
-    { name: "Pay per event", price: rupees(limits.pricePayPerEvent), per: "per event", for: "A single seminar, workshop or fest", limit: fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`,
-      items: ["Everything in Free", "No CerGeMA mark", "Your logo and partner logos", "Up to 3 signatures"], cta: "Plan an event", highlight: false },
+      items: ["Unlimited Certificate Lite batches", "One lifetime pilot full event", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
+    { name: "Full Event Pass", price: rupees(limits.pricePayPerEvent), per: "per full event", for: "Registration, online fees & souvenir", limit: fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`,
+      items: ["One full event per pass", "Public page, registration & fee collection", "Optional papers & souvenir (credits)", "No CerGeMA mark", "Your logo and partner logos", "Up to 3 signatures"], cta: "Plan event", highlight: false },
     { name: "Institution Pro", price: rupees(limits.pricePro), per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,
       items: ["Unlimited events all year", "Team of coordinators", "Registration form on your own website", "Saved designs for every department", "Bonus AI credits"], cta: "Choose Pro", highlight: true },
     { name: "Enterprise", price: "Custom", per: "yearly agreement", for: "Universities, government and large networks", limit: fmt(limits.enterprise) && `${fmt(limits.enterprise)}+ certificates every month`,
@@ -33,7 +33,7 @@ export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limit
       const rank = i;
       if (current != null && rank === current && rank !== 1) return <Button className="mt-6" variant="secondary" disabled>Your current plan</Button>;
       if (current != null && rank < current) return <Button className="mt-6" variant="ghost" disabled>Included in your plan</Button>;
-      if (current != null && rank < 3 && onUpgrade) return <Button className="mt-6" variant={p.highlight ? "default" : "outline"} onClick={onUpgrade}>{rank === 1 ? "Buy an Event Pass" : "Upgrade to Pro"}</Button>;
+      if (current != null && rank < 3 && onUpgrade) return <Button className="mt-6" variant={p.highlight ? "default" : "outline"} onClick={onUpgrade}>{rank === 1 ? "Buy pass" : "Choose Pro"}</Button>;
       return <Button asChild className="mt-6" variant={p.highlight ? "default" : "outline"}><Link to={p.name === "Free" ? "/auth" : p.name === "Enterprise" ? "/enterprise" : "/dashboard"}>{p.cta}</Link></Button>;
     })()}
   </div>)}</div>;
