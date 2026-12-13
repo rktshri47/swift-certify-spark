@@ -13,13 +13,18 @@ import { getEventReport } from "@/lib/staff-data.functions";
 import { summarize, toCsv } from "@/lib/event-report";
 import { hubTabAllowed } from "@/lib/event-kind";
 import { FEE_FILTERS, type FeeFilter } from "@/lib/roster-fee";
-import { PayoutPanel } from "@/components/PayoutPanel";
-import { RosterPanel } from "@/components/RosterPanel";
-import { ScanPanel } from "@/components/ScanPanel";
-import { CertificateDesigner } from "@/components/CertificateDesigner";
-import { EventEditor } from "@/components/EventEditor";
-import { SignatoryVault } from "@/components/SignatoryVault";
-import { PapersPanel, PaperSettingsSection } from "@/components/PapersPanel";
+import { lazyPanel } from "@/components/lazy-panel";
+
+// Heavy tools load only when their tab opens, so the hub itself opens light.
+const PayoutPanel = lazyPanel(() => import("@/components/PayoutPanel").then((m) => m.PayoutPanel));
+const RosterPanel = lazyPanel(() => import("@/components/RosterPanel").then((m) => m.RosterPanel));
+const ScanPanel = lazyPanel(() => import("@/components/ScanPanel").then((m) => m.ScanPanel));
+const CertificateDesigner = lazyPanel(() => import("@/components/CertificateDesigner").then((m) => m.CertificateDesigner));
+const EventEditor = lazyPanel(() => import("@/components/EventEditor").then((m) => m.EventEditor));
+const SignatoryVault = lazyPanel(() => import("@/components/SignatoryVault").then((m) => m.SignatoryVault));
+const PapersPanel = lazyPanel(() => import("@/components/PapersPanel").then((m) => m.PapersPanel));
+const PaperSettingsSection = lazyPanel(() => import("@/components/PapersPanel").then((m) => m.PaperSettingsSection));
+const HUB_TOOLS = [RosterPanel, CertificateDesigner, EventEditor, SignatoryVault, PapersPanel, ScanPanel, PayoutPanel];
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
@@ -43,6 +48,11 @@ const MODE: Record<string, string> = { cash: "Cash", upi: "UPI at counter", offl
 
 function Hub() {
   const { eventId } = Route.useParams();
+  // Once the hub is on screen and the device is idle, fetch the tools quietly so tabs open at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => HUB_TOOLS.forEach((tool) => tool.warm()), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
   const search = Route.useSearch();
   const showPeople = (fee: FeeFilter) => void navigate({ search: { tab: "participants", fee }, replace: false });
   const navigate = useNavigate({ from: Route.fullPath });

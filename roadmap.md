@@ -2,7 +2,7 @@
 
 - [x] Speed improvements — step 1: preload linked pages on intent with a 50 ms delay; keep TanStack Query responsible for data freshness. No automated tests, browser checks or test data run (owner requires prior permission); actual speed not measured.
 - [x] Speed step 2: generated worker caches versioned same-origin assets first; only public home HTML uses network-first, private/API responses never cached. Remove legacy catch-all cache and refuse registration in dev/preview/iframes or with sw=off. No automated tests, browser checks or test data run; published/offline behavior not measured.
-- [ ] Speed step 3: lazy-load heavy hub tools (blocked: awaiting separate approval after step 2).
+- [x] Speed step 3: hub tools (roster, designer, settings, signatures, papers, gate, payouts) load on demand through lazyPanel and are warmed 2.5 s after the hub opens. No automated tests or browser checks run; load time not measured.
 - [ ] Speed step 4: optimize the home cover image (blocked: awaiting separate approval after step 3).
 - [ ] Speed step 5: optimize hosted-workspace participant counts (blocked: awaiting separate approval after step 4).
 - [ ] Speed step 6: non-blocking text font loading (blocked: awaiting separate approval after step 5).
