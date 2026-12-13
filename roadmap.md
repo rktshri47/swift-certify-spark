@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Highlight the +New Full event choice with a soft brand tint, subtle border and All-in-one label; clarify online fee collection and optional souvenir/abstract book in English. Creation, pricing and permissions unchanged; no tests, browser checks or test data run (prior permission required).
+
 - [x] Restore repeat Event Pass purchases in the shared plan dialog for Pay-per-Event organizations; select Event Pass by default, clarify purchase/success wording, preserve Pro renewal, admin-set prices and existing payment processing. No automated tests, browser checks or payment/test data created (prior permission required).
 
 - [x] Clarify +New choices in English with short purpose lines, descriptions, suitable program examples and pass/credit notes; keep all selection and creation behavior unchanged. No automated tests, browser checks or test data run (prior permission required).
