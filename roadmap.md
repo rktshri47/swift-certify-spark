@@ -1,5 +1,8 @@
 # CerGeMA roadmap
 
+- [x] Add lightweight Hindi/English microphone input to new-event AI ideas and Certificate Lite titles, preserving typed text, length limits and existing explicit planning/saving. Browser speech service only; no new library or app audio upload.
+- [ ] Verify voice input on supported phones and permission-denied browsers (blocked: owner's prior permission required for browser checks/tests; no checks or test data created).
+
 - [x] Merge pricing's separate Certificate Lite banner into the first “Free · Certificate Lite” card; align comparison and finder, preserving the Free selection key, existing prices, allowances and billing. No automated tests, browser checks or test data run (prior permission required).
 
 - [x] Apply Certificate Lite naming in creation and hub/settings; clarify monthly allowance then credits versus Full Event Pass on pricing, comparison and plan finder. Prices and billing unchanged; automatic compilation passed. No automated tests, browser checks or test data created (permission required).

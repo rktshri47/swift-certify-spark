@@ -1,9 +1,10 @@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CERTIFICATE_PURPOSES, purposeFor, type CertificateBatch } from "@/lib/certificate-batch";
+import { VoiceInput } from "./VoiceInput";
 
-export function CertificateBatchFields({ title, value, onTitle, onChange }: {
-  title: string; value: CertificateBatch; onTitle: (title: string) => void; onChange: (value: CertificateBatch) => void;
+export function CertificateBatchFields({ title, value, onTitle, onChange, voice = false, disabled = false }: {
+  title: string; value: CertificateBatch; onTitle: (title: string) => void; onChange: (value: CertificateBatch) => void; voice?: boolean; disabled?: boolean;
 }) {
   return <div className="grid gap-4 sm:grid-cols-2">
     <div className="space-y-1.5 sm:col-span-2"><label htmlFor="batch-purpose" className="text-sm font-medium">Certificate purpose</label>
@@ -13,6 +14,7 @@ export function CertificateBatchFields({ title, value, onTitle, onChange }: {
     </div>
     <div className="space-y-1.5 sm:col-span-2"><label htmlFor="batch-title" className="text-sm font-medium">Certificate title</label>
       <Input id="batch-title" required value={title} maxLength={160} placeholder={purposeFor(value.purpose).example} onChange={(e) => onTitle(e.target.value)} aria-describedby="batch-title-help" />
+      {voice && <VoiceInput field="certificate title" value={title} onChange={onTitle} maxLength={160} disabled={disabled} />}
       <p id="batch-title-help" className="text-xs text-muted-foreground">Name of the programme, course or award — not a person's name.</p>
     </div>
     <div className="min-w-0 space-y-1.5"><label htmlFor="batch-issue" className="text-sm font-medium">Issue date</label>

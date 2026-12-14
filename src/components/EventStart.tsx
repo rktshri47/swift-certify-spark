@@ -11,6 +11,7 @@ import { generateEventPlan } from "@/lib/staff-data.functions";
 import type { PlannerBrief } from "@/lib/event-planning";
 import { CertificateBatchFields } from "./CertificateBatchFields";
 import { certificateBatchSchema, localCertificateToday, type CertificateBatch } from "@/lib/certificate-batch";
+import { VoiceInput } from "./VoiceInput";
 
 type Mode = "import" | "ai" | "copy" | "manual";
 export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
@@ -84,12 +85,13 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
         <h2 ref={inputStep ? heading : undefined} tabIndex={-1} className="min-w-0 text-lg font-semibold outline-none">{kind === "batch" ? "Certificate Lite" : mode === "ai" ? "Plan with AI" : mode === "import" ? "Brochure / Link" : "Copy event"}</h2>
       </div>
     {kind === "batch" && <div className="space-y-3">
-      <CertificateBatchFields title={batchTitle} value={batch} onTitle={setBatchTitle} onChange={setBatch} />
+      <CertificateBatchFields title={batchTitle} value={batch} onTitle={setBatchTitle} onChange={setBatch} voice disabled={busy || completed} />
       <Button type="button" disabled={busy || batchTitle.trim().length < 3 || !batch.issueDate} onClick={() => void makeBatch()}>{busy ? <LoaderCircle className="animate-spin" /> : <ArrowRight />}{busy ? "Creating…" : "Add names"}</Button>
     </div>}
     <div hidden={kind === "batch" || mode !== "import"}><FlyerScanner organizationId={organizationId} resultOnly={completed} onBusy={(value) => { setBusy(value); onBusy(value); }} onExtract={onExtract} onComplete={() => onContinue(true)} /></div>
     {kind !== "batch" && mode === "ai" && <div className="space-y-3">
       <label className="block space-y-1 text-sm font-medium">Topic / idea<Textarea aria-label="Topic / idea" value={brief.topic} maxLength={1500} rows={3} placeholder="A two-day workshop on digital learning for teachers" onChange={(e) => update("topic", e.target.value)} /></label>
+      <VoiceInput field="event idea" value={brief.topic} onChange={(text) => update("topic", text)} maxLength={1500} disabled={busy || completed} />
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1 text-sm">Type<Select value={brief.kind} onValueChange={(v) => update("kind", v as PlannerBrief["kind"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="conference">Conference</SelectItem><SelectItem value="workshop">Workshop</SelectItem><SelectItem value="sports">Sports</SelectItem><SelectItem value="cultural">Cultural</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></label>
         <label className="space-y-1 text-sm">Format<Select value={brief.format} onValueChange={(v) => update("format", v as PlannerBrief["format"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></label>
