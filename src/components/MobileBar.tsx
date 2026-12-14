@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, House, LayoutDashboard, Search, Tag, UserRound } from "lucide-react";
+import { CalendarDays, House, Info, LayoutDashboard, Tag, UserRound } from "lucide-react";
 import { useSessionEmail } from "@/hooks/use-session";
 import { InstallApp } from "@/components/InstallApp";
 
@@ -7,7 +7,7 @@ export function MobileBar() {
   const email = useSessionEmail();
   const items = [
     { to: "/events" as const, label: "Events", icon: CalendarDays },
-    { to: "/download" as const, label: "Find", icon: Search },
+    { to: "/about" as const, label: "About", icon: Info },
     { to: "/" as const, label: "Home", icon: House },
     { to: "/pricing" as const, label: "Pricing", icon: Tag },
     email ? { to: "/dashboard" as const, label: "My account", icon: LayoutDashboard } : { to: "/auth" as const, label: "Sign in", icon: UserRound },
