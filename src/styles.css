@@ -203,5 +203,6 @@
 }
 
 @keyframes ribbon-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes placard-fall { 0% { opacity: 0; transform: translateY(-160px) rotate(-7deg); } 45% { opacity: 1; transform: translateY(10px) rotate(3.5deg); } 65% { transform: translateY(-4px) rotate(-2deg); } 82% { transform: translateY(1px) rotate(1deg); } 100% { opacity: 1; transform: translateY(0) rotate(0); } }
 @keyframes placard-drop { from { opacity: 0; transform: translateY(-28px) rotate(-3deg); } to { opacity: 1; transform: translateY(0) rotate(0); } }
-@media (prefers-reduced-motion: reduce) { [style*="placard-drop"] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { [style*="placard-drop"], [style*="placard-fall"] { animation: none !important; } }

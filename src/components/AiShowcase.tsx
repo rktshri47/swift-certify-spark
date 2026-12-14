@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, FileImage, FileText, Languages, Printer, QrCode, ScanLine, ShieldCheck, Sparkles, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CountTo, OfferingsRibbon, PullPlacard } from "@/components/motion";
+import { CountTo, FallingPlacards, OfferingsRibbon } from "@/components/motion";
 
 const AI_FEATURES = [
   { icon: FileImage, title: "Poster to live event in a minute", text: "Upload your poster or brochure. AI fills in the event name, topic, dates and venue — no typing." },
@@ -45,7 +45,7 @@ export function AiShowcase({ cta = true }: { cta?: boolean }) {
         <p className="mt-1 text-sm leading-6 text-background/70">{text}</p>
       </div>)}</div>
       <OfferingsRibbon items={OFFERS.map((o) => o.title)}/>
-      <PullPlacard items={OFFERS}/>
+      <div className="mt-4"><p className="text-sm font-semibold uppercase text-accent">Everything we offer</p><FallingPlacards items={OFFERS} dark/></div>
       <div className="mt-10 flex flex-col gap-5 rounded-md border border-accent/40 bg-accent/10 p-5 md:flex-row md:items-center md:justify-between">
         <p className="flex items-start gap-3 text-sm leading-6 text-background/85"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent"/>Every name, logo and verification code is placed exactly right by CerGeMA itself — never guessed — so each certificate stays accurate and genuine.</p>
         {cta && <Button asChild className="shrink-0 bg-accent text-accent-foreground hover:bg-accent/90"><Link to="/auth">TRY IT FOR FREE <ArrowRight/></Link></Button>}
