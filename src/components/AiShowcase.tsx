@@ -34,7 +34,7 @@ export function AiShowcase({ cta = true }: { cta?: boolean }) {
       </div>)}</div>
       <div className="mt-8 flex flex-col gap-5 rounded-md border border-accent/40 bg-accent/10 p-5 md:flex-row md:items-center md:justify-between">
         <p className="flex items-start gap-3 text-sm leading-6 text-background/85"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent"/>Every name, logo and verification code is placed exactly right by CerGeMA itself — never guessed — so each certificate stays accurate and genuine.</p>
-        {cta && <Button asChild className="shrink-0 bg-accent text-accent-foreground hover:bg-accent/90"><Link to="/auth">Try it free <ArrowRight/></Link></Button>}
+        {cta && <Button asChild className="shrink-0 bg-accent text-accent-foreground hover:bg-accent/90"><Link to="/auth">TRY IT FOR FREE <ArrowRight/></Link></Button>}
       </div>
     </div>
   </section>;
