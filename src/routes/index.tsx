@@ -10,6 +10,7 @@ import { useSessionEmail } from "@/hooks/use-session";
 import summitHero from "@/assets/summit-hero.webp.asset.json";
 import summitHeroSmall from "@/assets/summit-hero-small.webp.asset.json";
 import { AiShowcase } from "@/components/AiShowcase";
+import { HowItWorks } from "@/components/motion";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
@@ -62,9 +63,7 @@ function Index() {
     <section className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
       <p className="text-sm font-semibold uppercase text-primary">How it works</p>
       <h2 className="mt-2 font-display text-3xl font-semibold">Three simple steps</h2>
-      <div className="mt-8 grid gap-5 md:grid-cols-3">{STEPS.map(({ icon: Icon, title, text }, i) => <div key={title} className="rounded-md border bg-card p-6">
-        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground font-semibold">{i + 1}</span><Icon className="size-5 text-primary"/></div>
-        <h3 className="mt-4 text-lg font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div>)}</div>
+      <HowItWorks steps={STEPS}/>
     </section>
 
     <AiShowcase/>

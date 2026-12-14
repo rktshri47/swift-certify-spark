@@ -78,7 +78,7 @@ function PricingPage() {
     <div id="plans" className="mt-10 scroll-mt-24">{org && <p className="mb-4 text-sm text-muted-foreground"><span className="font-medium text-foreground">{org.name}</span> can use Certificate Lite on its current plan. Buy a Full Event Pass or choose a yearly plan when needed.</p>}
       <PlanCards limits={limits} suggested={suggested} currentTier={org?.tier ?? null} onUpgrade={() => setUpgrade(true)}/>
       {upgrade && org && <UpgradeDialog org={org} onClose={() => setUpgrade(false)} />}</div>
-    <PlanFinder onSuggest={setSuggested}/>
+    <PlanFinder onSuggest={setSuggested} freeLimit={limits.free}/>
     <p className="mt-4 text-xs text-muted-foreground">Optional AI helpers (writing text, designing borders) use prepaid credits on any plan.</p>
     <section className="mt-16"><h2 className="font-display text-2xl font-semibold">Compare plans in detail</h2>
       <div className="mt-6 overflow-x-auto rounded-md border bg-card"><table className="w-full min-w-[640px] text-sm">

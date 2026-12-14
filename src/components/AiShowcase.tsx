@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, FileImage, FileText, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, FileImage, FileText, Languages, Printer, QrCode, ScanLine, ShieldCheck, Sparkles, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CountTo, OfferingsRibbon, PullPlacard } from "@/components/motion";
 
 const AI_FEATURES = [
   { icon: FileImage, title: "Poster to live event in a minute", text: "Upload your poster or brochure. AI fills in the event name, topic, dates and venue — no typing." },
@@ -10,9 +11,20 @@ const AI_FEATURES = [
 ];
 
 const SAVINGS = [
-  { value: "90%", label: "less manual work" },
-  { value: "₹0", label: "DTP & designer cost" },
-  { value: "Minutes", label: "not weeks, for souvenir & certificates" },
+  { value: <CountTo from={0} to={90} suffix="%"/>, label: "less manual work — AI fills the forms, you just approve" },
+  { value: <CountTo from={500} to={0} prefix="₹"/>, label: "spent on designers or DTP operators" },
+  { value: "Minutes", label: "not weeks — from poster to printed souvenir" },
+];
+
+const OFFERS = [
+  { icon: Printer, title: "Print-ready certificates", text: "Sharp enough to frame, light enough for WhatsApp." },
+  { icon: BookOpen, title: "1-Click souvenir book", text: "Accepted abstracts become a print-ready A4 book." },
+  { icon: Languages, title: "English + Hindi, side by side", text: "Names and text in your own language." },
+  { icon: QrCode, title: "QR verification for life", text: "Anyone can scan to prove a certificate is genuine." },
+  { icon: ScanLine, title: "Gate entry on any phone", text: "Scan passes even with weak internet." },
+  { icon: Wallet, title: "Registration & fee collection", text: "Free or paid events, one shareable link." },
+  { icon: FileText, title: "Papers & abstracts", text: "Authors upload; AI fills the form neatly." },
+  { icon: Users, title: "Your team, your roles", text: "Coordinators and volunteers, each with the right access." },
 ];
 
 export function AiShowcase({ cta = true }: { cta?: boolean }) {
@@ -32,7 +44,9 @@ export function AiShowcase({ cta = true }: { cta?: boolean }) {
         <h3 className="mt-4 text-lg font-semibold">{title}</h3>
         <p className="mt-1 text-sm leading-6 text-background/70">{text}</p>
       </div>)}</div>
-      <div className="mt-8 flex flex-col gap-5 rounded-md border border-accent/40 bg-accent/10 p-5 md:flex-row md:items-center md:justify-between">
+      <OfferingsRibbon items={OFFERS.map((o) => o.title)}/>
+      <PullPlacard items={OFFERS}/>
+      <div className="mt-10 flex flex-col gap-5 rounded-md border border-accent/40 bg-accent/10 p-5 md:flex-row md:items-center md:justify-between">
         <p className="flex items-start gap-3 text-sm leading-6 text-background/85"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent"/>Every name, logo and verification code is placed exactly right by CerGeMA itself — never guessed — so each certificate stays accurate and genuine.</p>
         {cta && <Button asChild className="shrink-0 bg-accent text-accent-foreground hover:bg-accent/90"><Link to="/auth">TRY IT FOR FREE <ArrowRight/></Link></Button>}
       </div>

@@ -201,3 +201,7 @@
   body.print-invoice #invoice-sheet, body.print-invoice #invoice-sheet * { visibility: visible; }
   body.print-invoice #invoice-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+@keyframes ribbon-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes placard-drop { from { opacity: 0; transform: translateY(-28px) rotate(-3deg); } to { opacity: 1; transform: translateY(0) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { [style*="placard-drop"] { animation: none !important; } }
