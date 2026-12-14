@@ -1,5 +1,7 @@
 # CerGeMA roadmap
 
+- [x] Simplify voice entry: remove language selection, inset the mic in event ideas and Certificate Lite titles, show a concise typing/speaking hint and live listening text; use browser-default recognition without promising automatic multilingual detection. No additional libraries or changes to planning/saving.
+
 - [x] Add lightweight Hindi/English microphone input to new-event AI ideas and Certificate Lite titles, preserving typed text, length limits and existing explicit planning/saving. Browser speech service only; no new library or app audio upload.
 - [ ] Verify voice input on supported phones and permission-denied browsers (blocked: owner's prior permission required for browser checks/tests; no checks or test data created).
 

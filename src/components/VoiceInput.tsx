@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type SpeechResult = { isFinal: boolean; [index: number]: { transcript: string } };
 type Recognition = {
@@ -17,12 +16,11 @@ type SpeechWindow = Window & {
 };
 
 /** Uses the browser's speech service only after a deliberate microphone click. */
-export function VoiceInput({ value, onChange, maxLength, disabled = false, field }: {
-  value: string; onChange: (value: string) => void; maxLength: number; disabled?: boolean; field: string;
+export function VoiceInput({ value, onChange, maxLength, disabled = false, field, children }: {
+  value: string; onChange: (value: string) => void; maxLength: number; disabled?: boolean; field: string; children: ReactNode;
 }) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const [language, setLanguage] = useState("hi-IN");
   const [status, setStatus] = useState("");
   const recognition = useRef<Recognition | null>(null);
   const current = useRef({ value, onChange });
@@ -52,7 +50,8 @@ export function VoiceInput({ value, onChange, maxLength, disabled = false, field
     if (!Constructor || disabled) return;
     const active = new Constructor();
     recognition.current = active;
-    active.lang = language;
+    // Leave language unset: use the browser's default speech language.
+    // The Web Speech API does not guarantee multilingual auto-detection.
     active.continuous = false;
     active.interimResults = true;
     let previous = current.current.value;
@@ -69,12 +68,13 @@ export function VoiceInput({ value, onChange, maxLength, disabled = false, field
         const text = result?.[0]?.transcript ?? "";
         if (result?.isFinal) final += text; else interim += text;
       }
-      if (final.trim()) {
-        previous = [base, final.trim()].filter(Boolean).join(" ").slice(0, maxLength);
+      const spoken = [final.trim(), interim.trim()].filter(Boolean).join(" ");
+      if (spoken) {
+        previous = [base, spoken].filter(Boolean).join(" ").slice(0, maxLength);
         current.current.value = previous;
         current.current.onChange(previous);
       }
-      setStatus(interim ? `Listening: ${interim}` : "Listening…");
+      setStatus("Listening… Speak now. Tap stop when finished.");
       if (previous.length >= maxLength) active.stop();
     };
     active.onerror = ({ error }) => {
@@ -85,7 +85,7 @@ export function VoiceInput({ value, onChange, maxLength, disabled = false, field
         "audio-capture": "No microphone found. You can still type.",
         "no-speech": "No speech heard. Tap the microphone to try again.",
         network: "Voice connection failed. You can still type.",
-        "language-not-supported": "This voice language is unavailable. Try another language or type.",
+        "language-not-supported": "Your browser's voice language is unavailable. You can still type.",
       };
       setStatus(messages[error] ?? "Voice input stopped. You can still type.");
       setListening(false);
@@ -97,23 +97,21 @@ export function VoiceInput({ value, onChange, maxLength, disabled = false, field
     };
     try {
       active.start(); setListening(true);
-      setStatus("Listening… Your browser's speech service processes your voice.");
+      setStatus("Listening… Speak now. Tap stop when finished.");
     } catch {
       cancel(); setListening(false); setStatus("Voice input could not start. You can still type.");
     }
   }
 
-  return <div className="space-y-1">
-    <div className="flex items-center justify-end gap-2">
-      {supported && <Select value={language} onValueChange={setLanguage} disabled={disabled || listening}>
-        <SelectTrigger aria-label={`Voice language for ${field}`} className="h-9 w-28"><SelectValue /></SelectTrigger>
-        <SelectContent><SelectItem value="hi-IN">हिन्दी</SelectItem><SelectItem value="en-IN">English</SelectItem></SelectContent>
-      </Select>}
+  return <div className="space-y-1.5">
+    <div className="relative [&_input]:pr-12 [&_textarea]:pr-12">
+      {children}
       <Button type="button" size="icon" variant={listening ? "soft" : "ghost"} disabled={disabled || !supported}
+        className={`absolute right-0.5 top-0.5 h-8 w-10 ${listening ? "motion-safe:animate-pulse" : ""}`}
         aria-label={listening ? `Stop voice input for ${field}` : `Speak ${field}`} aria-pressed={listening}
-        title={supported ? (listening ? "Stop listening" : "Speak — uses your browser's speech service") : "Voice unavailable here. Use typing or your keyboard microphone."}
+        title={supported ? (listening ? "Stop listening" : "Tap to speak") : "Voice unavailable here. Use typing or your keyboard microphone."}
         onClick={toggle}>{listening ? <Square /> : <Mic />}</Button>
     </div>
-    {(status || !supported) && <p role="status" className="break-words text-xs text-muted-foreground">{status || "Use typing or your keyboard microphone if voice input is unavailable."}</p>}
+    <p role="status" className="break-words text-xs text-muted-foreground">{status || (supported ? "Type or tap the mic to speak." : "Type here, or use your keyboard's microphone.")}</p>
   </div>;
 }

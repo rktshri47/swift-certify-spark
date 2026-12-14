@@ -90,8 +90,11 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
     </div>}
     <div hidden={kind === "batch" || mode !== "import"}><FlyerScanner organizationId={organizationId} resultOnly={completed} onBusy={(value) => { setBusy(value); onBusy(value); }} onExtract={onExtract} onComplete={() => onContinue(true)} /></div>
     {kind !== "batch" && mode === "ai" && <div className="space-y-3">
-      <label className="block space-y-1 text-sm font-medium">Topic / idea<Textarea aria-label="Topic / idea" value={brief.topic} maxLength={1500} rows={3} placeholder="A two-day workshop on digital learning for teachers" onChange={(e) => update("topic", e.target.value)} /></label>
-      <VoiceInput field="event idea" value={brief.topic} onChange={(text) => update("topic", text)} maxLength={1500} disabled={busy || completed} />
+      <div className="space-y-1"><label htmlFor="event-idea" className="text-sm font-medium">Topic / idea</label>
+        <VoiceInput field="event idea" value={brief.topic} onChange={(text) => update("topic", text)} maxLength={1500} disabled={busy || completed}>
+          <Textarea id="event-idea" aria-label="Topic / idea" value={brief.topic} maxLength={1500} rows={3} placeholder="Describe your event — e.g. a two-day workshop for teachers" onChange={(e) => update("topic", e.target.value)} />
+        </VoiceInput>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1 text-sm">Type<Select value={brief.kind} onValueChange={(v) => update("kind", v as PlannerBrief["kind"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="conference">Conference</SelectItem><SelectItem value="workshop">Workshop</SelectItem><SelectItem value="sports">Sports</SelectItem><SelectItem value="cultural">Cultural</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></label>
         <label className="space-y-1 text-sm">Format<Select value={brief.format} onValueChange={(v) => update("format", v as PlannerBrief["format"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></label>

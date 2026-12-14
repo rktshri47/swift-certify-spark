@@ -13,8 +13,9 @@ export function CertificateBatchFields({ title, value, onTitle, onChange, voice 
       </Select>
     </div>
     <div className="space-y-1.5 sm:col-span-2"><label htmlFor="batch-title" className="text-sm font-medium">Certificate title</label>
-      <Input id="batch-title" required value={title} maxLength={160} placeholder={purposeFor(value.purpose).example} onChange={(e) => onTitle(e.target.value)} aria-describedby="batch-title-help" />
-      {voice && <VoiceInput field="certificate title" value={title} onChange={onTitle} maxLength={160} disabled={disabled} />}
+      {voice ? <VoiceInput field="certificate title" value={title} onChange={onTitle} maxLength={160} disabled={disabled}>
+        <Input id="batch-title" required value={title} maxLength={160} placeholder={purposeFor(value.purpose).example} onChange={(e) => onTitle(e.target.value)} aria-describedby="batch-title-help" />
+      </VoiceInput> : <Input id="batch-title" required value={title} maxLength={160} placeholder={purposeFor(value.purpose).example} onChange={(e) => onTitle(e.target.value)} aria-describedby="batch-title-help" />}
       <p id="batch-title-help" className="text-xs text-muted-foreground">Name of the programme, course or award — not a person's name.</p>
     </div>
     <div className="min-w-0 space-y-1.5"><label htmlFor="batch-issue" className="text-sm font-medium">Issue date</label>
