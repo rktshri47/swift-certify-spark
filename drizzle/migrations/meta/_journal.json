@@ -274,6 +274,13 @@
       "when": 1797670271803,
       "tag": "0038_standard_and_conference_pro_passes",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797686481456,
+      "tag": "0039_separate_conference_certificate_allowance",
+      "breakpoints": true
     }
   ]
 }

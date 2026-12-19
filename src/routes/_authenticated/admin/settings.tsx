@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; priceConferencePro: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; coverCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
+type S = { free: number; payPerEvent: number; conferencePro: number; pro: number; enterprise: number; pricePayPerEvent: number; priceConferencePro: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; coverCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
 type Tab = "plans" | "credits" | "languages";
 
 const int = (v: string, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -47,11 +47,11 @@ function Pct({ label, hint, value, max, onChange }: { label: string; hint: strin
     </div><span className="mt-1 block text-xs text-muted-foreground">{hint}</span></label>;
 }
 
-function QuotaRow({ label, badge, value, max, step, onChange }: { label: string; badge: string; value: number; max: number; step: number; onChange: (n: number) => void }) {
+function QuotaRow({ label, badge, period = "month", value, max, step, onChange }: { label: string; badge: string; period?: "month" | "event"; value: number; max: number; step: number; onChange: (n: number) => void }) {
   return <div className="grid items-center gap-3 border-b py-4 last:border-0 sm:grid-cols-[180px_1fr_140px]">
     <div><p className="font-medium">{label}</p><span className="text-xs text-muted-foreground">{badge}</span></div>
     <Slider value={[Math.min(value, max)]} onValueChange={(v) => onChange(v[0] ?? value)} min={0} max={max} step={step} />
-    <div className="flex items-center rounded-md border bg-background"><Input type="number" min={0} value={value} onChange={(e) => onChange(int(e.target.value))} className="border-0 text-right shadow-none focus-visible:ring-0" /><span className="pr-3 text-xs text-muted-foreground">/mo</span></div>
+    <div className="flex items-center rounded-md border bg-background"><Input aria-label={`${label} certificate allowance`} type="number" min={0} value={value} onChange={(e) => onChange(int(e.target.value))} className="border-0 text-right shadow-none focus-visible:ring-0" /><span className="shrink-0 pr-3 text-xs text-muted-foreground">{period === "event" ? "/event" : "/mo"}</span></div>
   </div>;
 }
 
@@ -81,11 +81,12 @@ function SettingsPage() {
       </nav>
       <div className="mt-6 space-y-6">
         {tab === "plans" && <>
-          <Section icon={WalletCards} title="Free certificates per month" desc="Beyond this, each certificate uses the credits set in Credits & recharge. Organizers see a warning at 80% and an upgrade message at the limit.">
-            <QuotaRow label="Free Community" badge="Pilot plan" value={s.free} max={1000} step={10} onChange={(n) => set({ free: n })} />
-            <QuotaRow label="Event passes" badge="Per event · both passes" value={s.payPerEvent} max={5000} step={50} onChange={(n) => set({ payPerEvent: n })} />
-            <QuotaRow label="Institutional Pro" badge="Yearly" value={s.pro} max={15000} step={100} onChange={(n) => set({ pro: n })} />
-            <QuotaRow label="Enterprise" badge="Custom" value={s.enterprise} max={100000} step={500} onChange={(n) => set({ enterprise: n })} />
+          <Section icon={WalletCards} title="Included certificate allowances" desc="Event passes include a total for one event, with no monthly reset. Other plans share a monthly allowance. Beyond this, each certificate uses the credits set in Credits & recharge. Organizers see a warning at 80% and an upgrade message at the limit.">
+            <QuotaRow label="Free · Certificate Lite" badge="Shared monthly allowance" value={s.free} max={1000} step={10} onChange={(n) => set({ free: n })} />
+            <QuotaRow label="Standard Event Pass" badge="Total for one event" period="event" value={s.payPerEvent} max={5000} step={50} onChange={(n) => set({ payPerEvent: n })} />
+            <QuotaRow label="Conference Pro Pass" badge="Total for one event" period="event" value={s.conferencePro} max={10000} step={50} onChange={(n) => set({ conferencePro: n })} />
+            <QuotaRow label="Institutional Pro" badge="Monthly allowance · yearly plan" value={s.pro} max={15000} step={100} onChange={(n) => set({ pro: n })} />
+            <QuotaRow label="Enterprise" badge="Shared monthly allowance" value={s.enterprise} max={100000} step={500} onChange={(n) => set({ enterprise: n })} />
           </Section>
           <Section icon={IndianRupee} title="Plan prices" desc="Shown on the Pricing and home pages. Free is always ₹0; Enterprise is custom.">
             <div className="grid gap-4 sm:grid-cols-2">

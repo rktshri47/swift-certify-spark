@@ -133,4 +133,9 @@
 - [x] Speed, second round, part 2 (owner approved): event report collector emails in one service-only, event-scoped read alongside quota; standalone souvenir and scanner loaded through lazyPanel; lossless 512px install icon reduced from 127,293 to 69,308 bytes (artwork unchanged), touch PNG and old URLs retained. No automated tests, browser checks or test data run; speed and live installation not measured.
 
 - [x] Standard Event Pass and Conference Pro Pass: two per-event passes (1 pass = 1 full event), papers and souvenir only in Conference Pro, upgrade of a Standard event by paying the difference, Institution Pro (yearly) includes Conference Pro. Pilot event is Standard; events made earlier keep papers. Prices in Platform settings (Conference Pro starts at ₹9,999).
-- [ ] Later, if wanted: separate free-certificate allowance for Conference Pro (both passes share one today); pass choice in "Turn into full event" when both kinds are held; grant passes from the platform admin screen.
+- [ ] Later, if wanted: pass choice in "Turn into full event" when both kinds are held; grant passes from the platform admin screen.
+
+- [x] Separate Standard / Conference Pro certificate allowances across Super Admin, issuing, event reports, wallet and pricing; preserve monthly Certificate Lite and yearly-plan rules.
+- [ ] Verify focused allowance rules and Pricing screen (deferred: owner chose code changes only; no automated tests, browser checks or test records).
+
+- [x] Set Conference Pro’s initial total to the owner-approved 1,000 certificates per event; Standard remains unchanged at 500.

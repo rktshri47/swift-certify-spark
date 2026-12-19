@@ -23,3 +23,13 @@ export async function certificatesUsed(db: SupabaseClient<Database>, orgId: stri
     .eq("events.organization_id", orgId).gte("certificate_issued_at", istMonthStart().toISOString());
   return count ?? 0;
 }
+
+/** Preserve the organization screens' newest-full-event scope, with its level and title explicit. */
+export async function allowanceEvent(db: SupabaseClient<Database>, orgId: string, tier: string, eventId?: string, certificateOnly = false) {
+  if (!countsPerEvent(tier, certificateOnly)) return null;
+  let q = db.from("events").select("id,title,event_level").eq("organization_id", orgId).eq("certificate_only", false);
+  if (eventId) q = q.eq("id", eventId);
+  const { data, error } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("Event allowance could not be loaded.");
+  return data;
+}
