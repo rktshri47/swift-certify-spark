@@ -432,6 +432,7 @@ export type Database = {
           description_bilingual: NonNullable<Json>
           early_bird_until: string | null
           end_date: string
+          event_level: string
           event_page_content: NonNullable<Json>
           event_type: Database["public"]["Enums"]["event_type"]
           fee_paid_by: string
@@ -464,6 +465,7 @@ export type Database = {
           description_bilingual?: NonNullable<Json>
           early_bird_until?: string | null
           end_date: string
+          event_level?: string
           event_page_content?: NonNullable<Json>
           event_type?: Database["public"]["Enums"]["event_type"]
           fee_paid_by?: string
@@ -495,6 +497,7 @@ export type Database = {
           description_bilingual?: NonNullable<Json>
           early_bird_until?: string | null
           end_date?: string
+          event_level?: string
           event_page_content?: NonNullable<Json>
           event_type?: Database["public"]["Enums"]["event_type"]
           fee_paid_by?: string
@@ -662,6 +665,7 @@ export type Database = {
           billing_address: string | null
           billing_gstin: string | null
           billing_state: string | null
+          conference_passes: number
           created_at: string
           custom_certificate_quota: number | null
           custom_rate_per_credit: number | null
@@ -689,6 +693,7 @@ export type Database = {
           billing_address?: string | null
           billing_gstin?: string | null
           billing_state?: string | null
+          conference_passes?: number
           created_at?: string
           custom_certificate_quota?: number | null
           custom_rate_per_credit?: number | null
@@ -715,6 +720,7 @@ export type Database = {
           billing_address?: string | null
           billing_gstin?: string | null
           billing_state?: string | null
+          conference_passes?: number
           created_at?: string
           custom_certificate_quota?: number | null
           custom_rate_per_credit?: number | null
@@ -1005,6 +1011,7 @@ export type Database = {
           credit_recharge_packs: NonNullable<Json>
           credit_to_inr_rate: number
           credits_per_certificate: number
+          default_conference_pro_quota: number
           default_enterprise_quota: number
           default_free_tier_monthly_quota: number
           default_gateway_fee_percent: number
@@ -1014,6 +1021,7 @@ export type Database = {
           default_platform_fee_percent: number
           default_welcome_ai_credits: number
           id: string
+          price_conference_pro_inr: number
           price_institutional_pro_inr: number
           price_pay_per_event_inr: number
           souvenir_cover_credits: number
@@ -1027,6 +1035,7 @@ export type Database = {
           credit_recharge_packs?: NonNullable<Json>
           credit_to_inr_rate?: number
           credits_per_certificate?: number
+          default_conference_pro_quota?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_gateway_fee_percent?: number
@@ -1036,6 +1045,7 @@ export type Database = {
           default_platform_fee_percent?: number
           default_welcome_ai_credits?: number
           id?: string
+          price_conference_pro_inr?: number
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
           souvenir_cover_credits?: number
@@ -1048,6 +1058,7 @@ export type Database = {
           credit_recharge_packs?: NonNullable<Json>
           credit_to_inr_rate?: number
           credits_per_certificate?: number
+          default_conference_pro_quota?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_gateway_fee_percent?: number
@@ -1057,6 +1068,7 @@ export type Database = {
           default_platform_fee_percent?: number
           default_welcome_ai_credits?: number
           id?: string
+          price_conference_pro_inr?: number
           price_institutional_pro_inr?: number
           price_pay_per_event_inr?: number
           souvenir_cover_credits?: number

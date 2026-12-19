@@ -22,17 +22,18 @@ type StaffRoleRow = Database["public"]["Tables"]["user_roles"]["Row"];
 /** Certificate allowance status of one organization, from SuperAdmin plan settings + any special limit. Pay-per-event counts the given event for its whole life; other plans count this month. */
 async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string, eventId?: string, certificateOnly = false) {
   const { allowanceFor, countsPerEvent, quotaState } = await import("./quota");
-  const { certificatesUsed } = await import("./quota.server");
+  const { certificatesUsed, allowanceEvent } = await import("./quota.server");
   const [{ data: o }, { data: s }] = await Promise.all([
     db.from("organizations").select("tier,custom_certificate_quota,wallet_balance_credits").eq("id", orgId).maybeSingle(),
-    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
+    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_conference_pro_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
   ]);
   const tier = (o?.tier ?? "free_community") as "free_community" | "pay_per_event" | "institutional_pro" | "enterprise";
+  const scopedEvent = await allowanceEvent(db, orgId, tier, eventId, certificateOnly);
   const quota = allowanceFor(tier, o?.custom_certificate_quota ?? null, {
-    free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0,
+    free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0, conference_pro: s?.default_conference_pro_quota ?? 0,
     institutional_pro: s?.default_institutional_pro_quota ?? 0, enterprise: s?.default_enterprise_quota ?? 0,
-  }, certificateOnly);
-  const used = await certificatesUsed(db, orgId, tier, eventId, certificateOnly); const walletCredits = o?.wallet_balance_credits ?? 0;
+  }, certificateOnly, scopedEvent?.event_level);
+  const used = await certificatesUsed(db, orgId, tier, scopedEvent?.id ?? eventId, certificateOnly); const walletCredits = o?.wallet_balance_credits ?? 0;
   const certCost = Math.max(0, Number(s?.credits_per_certificate ?? 1));
   return { tier, quota, used, walletCredits, certCost, perEvent: countsPerEvent(tier, certificateOnly), state: quotaState(quota, used, walletCredits, certCost) };
 }
@@ -148,7 +149,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     const db = scope.supabaseAdmin;
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(db);
     const { planValidity } = await import("./plan-validity");
-    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier,paid_event_passes,plan_started_at,plan_expires_at,lapsed_tier").order("name");
+    let orgQuery = db.from("organizations").select("id,name,wallet_balance_credits,tier,paid_event_passes,conference_passes,plan_started_at,plan_expires_at,lapsed_tier").order("name");
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return { orgs: [], org: null };
       orgQuery = orgQuery.in("id", scope.organizationIds);
@@ -176,7 +177,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     return {
       orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
       org: {
-        id: org.id, name: org.name, tier: org.tier, plan: planValidity(org), walletCredits: org.wallet_balance_credits ?? 0, passes: org.paid_event_passes ?? 0,
+        id: org.id, name: org.name, tier: org.tier, plan: planValidity(org), walletCredits: org.wallet_balance_credits ?? 0, passes: (org.paid_event_passes ?? 0) + (org.conference_passes ?? 0),
         totalEvents: events.length, fullEvents: events.filter((e) => !e.certificate_only).length,
         live: statuses.filter((s) => s === "live").length,
         upcoming: statuses.filter((s) => s === "upcoming").length,
@@ -483,8 +484,8 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
-    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only").order("start_date", { ascending: false });
+    let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes,conference_passes").order("name");
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -495,7 +496,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const coverUrls = { ...(await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs])), ...(await signRefsBatch(scope.supabaseAdmin, speakerRefs)) };
     const { canCreateEvent, fullEventCost } = await import("./event-limits");
     const fullCount = (orgId: string) => evs.data.filter((e) => e.organization_id === orgId && !e.certificate_only).length;
-    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), fullEventCost: fullEventCost(o.tier, fullCount(o.id), o.paid_event_passes ?? 0), customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
+    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), (o.paid_event_passes ?? 0) + (o.conference_passes ?? 0)), fullEventCost: fullEventCost(o.tier, fullCount(o.id), (o.paid_event_passes ?? 0) + (o.conference_passes ?? 0)), standardPasses: o.paid_event_passes ?? 0, conferencePasses: o.conference_passes ?? 0, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
@@ -543,38 +544,44 @@ const eventSchema = z.object({
   hasAwards: z.boolean().default(false),
   certificateOnly: z.boolean().default(false),
   certificateBatch: certificateBatchSchema.nullable().optional(),
+  /** New full event only: which pass to use when one is needed. */
+  level: z.enum(["standard", "conference_pro"]).nullable().optional(),
 });
+
+/** The unused-pass column of one kind, as an update. */
+const passCount = (col: "conference_passes" | "paid_event_passes", n: number) => col === "conference_passes" ? { conference_passes: n } : { paid_event_passes: n };
 
 /** One way only: a certificate batch becomes a full event (still a draft), using the pilot or one Event Pass exactly like a new full event. */
 export const turnIntoFullEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))
+  .inputValidator((input) => z.object({ eventId: z.string().uuid(), level: z.enum(["standard", "conference_pro"]).nullable().optional() }).parse(input))
   .handler(async ({ context, data }) => {
     const scope = await getScope(context); const db = scope.supabaseAdmin;
     const { data: ev } = await db.from("events").select("id,title,organization_id,certificate_only").eq("id", data.eventId).maybeSingle();
     if (!ev || !canManageOrg(scope, ev.organization_id)) return { ok: false as const, message: "Event not found." };
     if (!ev.certificate_only) return { ok: true as const, cost: "included" as const };
-    const { fullEventCost, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
+    const { FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits"); const { planFullEvent } = await import("./event-level");
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(db, ev.organization_id);
     const [{ data: org }, { count }] = await Promise.all([
-      db.from("organizations").select("tier,paid_event_passes").eq("id", ev.organization_id).maybeSingle(),
+      db.from("organizations").select("tier,paid_event_passes,conference_passes").eq("id", ev.organization_id).maybeSingle(),
       db.from("events").select("id", { count: "exact", head: true }).eq("organization_id", ev.organization_id).eq("certificate_only", false),
     ]);
-    const passes = org?.paid_event_passes ?? 0;
-    const cost = fullEventCost(org?.tier, count ?? 0, passes);
+    const { cost, level } = planFullEvent(org?.tier, count ?? 0, { standard: org?.paid_event_passes ?? 0, conference: org?.conference_passes ?? 0 }, data.level);
     if (cost === "blocked") return { ok: false as const, blocked: true as const, message: FREE_EVENT_LIMIT_MESSAGE };
+    // One pass of the chosen kind is used by this one event.
+    const col = level === "conference_pro" ? "conference_passes" : "paid_event_passes"; const passes = org?.[col] ?? 0;
     if (cost === "pass") {
       // The equality check stops two requests spending the same pass.
-      const used = await db.from("organizations").update({ paid_event_passes: passes - 1 }).eq("id", ev.organization_id).eq("paid_event_passes", passes).select("id");
+      const used = await db.from("organizations").update(passCount(col, passes - 1)).eq("id", ev.organization_id).eq(col, passes).select("id");
       if (!used.data?.length) return { ok: false as const, message: "Please try again." };
     }
-    const turned = await db.from("events").update({ certificate_only: false }).eq("id", ev.id).eq("certificate_only", true).select("id");
+    const turned = await db.from("events").update({ certificate_only: false, event_level: level }).eq("id", ev.id).eq("certificate_only", true).select("id");
     if (!turned.data?.length) {
-      if (cost === "pass") await db.from("organizations").update({ paid_event_passes: passes }).eq("id", ev.organization_id).eq("paid_event_passes", passes - 1);
+      if (cost === "pass") await db.from("organizations").update(passCount(col, passes)).eq("id", ev.organization_id).eq(col, passes - 1);
       return { ok: false as const, message: "Could not change this. Please try again." };
     }
-    await db.from("audit_logs").insert({ organization_id: ev.organization_id, event_id: ev.id, action: "batch_turned_into_event", performed_by: context.userId, metadata: { title: ev.title, cost, ...(cost === "pass" ? { passesLeft: passes - 1 } : {}) } });
-    return { ok: true as const, cost };
+    await db.from("audit_logs").insert({ organization_id: ev.organization_id, event_id: ev.id, action: "batch_turned_into_event", performed_by: context.userId, metadata: { title: ev.title, cost, level, ...(cost === "pass" ? { passesLeft: passes - 1 } : {}) } });
+    return { ok: true as const, cost, level };
   });
 
 export const saveEvent = createServerFn({ method: "POST" })
@@ -587,6 +594,8 @@ export const saveEvent = createServerFn({ method: "POST" })
     // The kind is chosen once, when the event is made; saving settings never changes it.
     let certificateOnly = data.certificateOnly;
     let savedBatch: ReturnType<typeof readCertificateBatch> = null;
+    // What a new full event unlocks; fixed here, when it is made.
+    let newLevel: "standard" | "conference_pro" = "standard";
     if (data.id) {
       const existing = await scope.supabaseAdmin.from("events").select("organization_id,certificate_only,event_page_content").eq("id", data.id).maybeSingle();
       if (!existing.data || !canManageOrg(scope, existing.data.organization_id)) return { ok: false as const, message: "Event not found." };
@@ -594,19 +603,21 @@ export const saveEvent = createServerFn({ method: "POST" })
       savedBatch = readCertificateBatch(existing.data.event_page_content);
     } else if (!certificateOnly) {
       // Only a full event uses the pilot or an Event Pass; a certificate batch needs neither and is never counted.
-      const { canCreateEvent, needsEventPass, FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits");
+      const { FREE_EVENT_LIMIT_MESSAGE } = await import("./event-limits"); const { planFullEvent, PASS_LABEL } = await import("./event-level");
       const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin, data.organizationId);
       const [{ data: org }, { count }] = await Promise.all([
-        scope.supabaseAdmin.from("organizations").select("tier,paid_event_passes").eq("id", data.organizationId).maybeSingle(),
+        scope.supabaseAdmin.from("organizations").select("tier,paid_event_passes,conference_passes").eq("id", data.organizationId).maybeSingle(),
         scope.supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("organization_id", data.organizationId).eq("certificate_only", false),
       ]);
-      const passes = org?.paid_event_passes ?? 0;
-      if (!canCreateEvent(org?.tier, count ?? 0, passes)) return { ok: false as const, message: FREE_EVENT_LIMIT_MESSAGE };
-      if (needsEventPass(org?.tier, count ?? 0)) {
-        // Use up one pass; the equality check stops two saves spending the same pass.
-        const used = await scope.supabaseAdmin.from("organizations").update({ paid_event_passes: passes - 1 }).eq("id", data.organizationId).eq("paid_event_passes", passes).select("id");
+      const plan = planFullEvent(org?.tier, count ?? 0, { standard: org?.paid_event_passes ?? 0, conference: org?.conference_passes ?? 0 }, data.level);
+      if (plan.cost === "blocked") return { ok: false as const, message: data.level ? `You have no ${PASS_LABEL[data.level]} left. Please buy one to make this event.` : FREE_EVENT_LIMIT_MESSAGE };
+      newLevel = plan.level;
+      if (plan.cost === "pass") {
+        // Use up one pass of the chosen kind; the equality check stops two saves spending the same pass.
+        const col = plan.level === "conference_pro" ? "conference_passes" : "paid_event_passes"; const passes = org?.[col] ?? 0;
+        const used = await scope.supabaseAdmin.from("organizations").update(passCount(col, passes - 1)).eq("id", data.organizationId).eq(col, passes).select("id");
         if (!used.data?.length) return { ok: false as const, message: "Please try again." };
-        await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, title: data.title } });
+        await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, level: plan.level, title: data.title } });
       }
     }
     const nextBatch = certificateOnly ? (data.certificateBatch ?? savedBatch) : savedBatch;
@@ -633,7 +644,7 @@ export const saveEvent = createServerFn({ method: "POST" })
     };
     const res = data.id
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
-      : await scope.supabaseAdmin.from("events").insert(row).select("id,slug").single();
+      : await scope.supabaseAdmin.from("events").insert({ ...row, event_level: newLevel }).select("id,slug").single();
     if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
     await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { title: data.title } });
     let feesUpdated = 0;
@@ -1280,7 +1291,7 @@ export const getEventReport = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin);
     const { data: event } = await scope.supabaseAdmin.from("events")
-      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,certificate_only,organization_id,organizations(name,tier)")
+      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,certificate_only,event_level,organization_id,organizations(name,tier)")
       .eq("id", data.eventId).maybeSingle();
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: ps, error } = await scope.supabaseAdmin.from("participants")
@@ -1304,7 +1315,7 @@ export const getEventReport = createServerFn({ method: "GET" })
     for (const id of ids) collectors[id] = "Staff member";
     for (const collector of collectorResult.data ?? []) collectors[collector.user_id] = collector.email ?? "Staff member";
     return {
-      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, certificateOnly: Boolean(event.certificate_only), organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
+      event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, certificateOnly: Boolean(event.certificate_only), level: event.event_level === "conference_pro" ? "conference_pro" as const : "standard" as const, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota,
       rows, collectors,

@@ -21,8 +21,8 @@ export const getAdminSettings = createServerFn({ method: "GET" }).middleware([re
   const s = await requirePlatformAdmin(context);
   const { data, error } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   if (error) throw new Error("Settings could not be loaded.");
-  return { free: data.default_free_tier_monthly_quota, payPerEvent: data.default_pay_per_event_quota, pro: data.default_institutional_pro_quota,
-    pricePayPerEvent: data.price_pay_per_event_inr, pricePro: data.price_institutional_pro_inr, welcomeCredits: data.default_welcome_ai_credits, souvenirCredits: data.souvenir_credits_per_abstract, autofillCredits: data.abstract_autofill_credits, coverCredits: data.souvenir_cover_credits,
+  return { free: data.default_free_tier_monthly_quota, payPerEvent: data.default_pay_per_event_quota, conferencePro: data.default_conference_pro_quota, pro: data.default_institutional_pro_quota,
+    pricePayPerEvent: data.price_pay_per_event_inr, priceConferencePro: data.price_conference_pro_inr, pricePro: data.price_institutional_pro_inr, welcomeCredits: data.default_welcome_ai_credits, souvenirCredits: data.souvenir_credits_per_abstract, autofillCredits: data.abstract_autofill_credits, coverCredits: data.souvenir_cover_credits,
     enterprise: data.default_enterprise_quota, rate: Number(data.credit_to_inr_rate), packs: data.credit_recharge_packs as z.infer<typeof packSchema>[], languages: resolveLanguages(null, (data as any).default_languages), gatewayFee: Number((data as any).default_gateway_fee_percent ?? 2.36), serviceFee: Number((data as any).default_platform_fee_percent ?? 0), certCredits: Number((data as any).credits_per_certificate ?? 1) };
 });
 
@@ -34,13 +34,13 @@ export const getPlatformAiStatus = createServerFn({ method: "GET" }).middleware(
 });
 
 export const saveAdminSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
-    pricePayPerEvent: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000), welcomeCredits: z.number().int().min(0).max(1000), souvenirCredits: z.number().int().min(0).max(1000), autofillCredits: z.number().int().min(0).max(1000), coverCredits: z.number().int().min(0).max(1000),
+  .inputValidator((i) => z.object({ free: z.number().int().min(0).max(100000), payPerEvent: z.number().int().min(0).max(100000), conferencePro: z.number().int().min(0).max(100000), pro: z.number().int().min(0).max(100000),
+    pricePayPerEvent: z.number().int().min(0).max(10000000), priceConferencePro: z.number().int().min(0).max(10000000), pricePro: z.number().int().min(0).max(10000000), welcomeCredits: z.number().int().min(0).max(1000), souvenirCredits: z.number().int().min(0).max(1000), autofillCredits: z.number().int().min(0).max(1000), coverCredits: z.number().int().min(0).max(1000),
     enterprise: z.number().int().min(0).max(1000000), rate: z.number().min(0.1).max(10), packs: z.array(packSchema).min(1).max(6), languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).refine((a) => new Set(a).size === a.length, "Pick different languages."), gatewayFee: z.number().min(0).max(10), serviceFee: z.number().min(0).max(30), certCredits: z.number().int().min(0).max(100) }).parse(i))
   .handler(async ({ data, context }) => {
     const s = await requirePlatformAdmin(context);
-    const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent,
-      price_pay_per_event_inr: data.pricePayPerEvent, price_institutional_pro_inr: data.pricePro, default_welcome_ai_credits: data.welcomeCredits, souvenir_credits_per_abstract: data.souvenirCredits, abstract_autofill_credits: data.autofillCredits, souvenir_cover_credits: data.coverCredits,
+    const { error } = await s.supabaseAdmin.from("platform_settings").update({ default_free_tier_monthly_quota: data.free, default_pay_per_event_quota: data.payPerEvent, default_conference_pro_quota: data.conferencePro,
+      price_pay_per_event_inr: data.pricePayPerEvent, price_conference_pro_inr: data.priceConferencePro, price_institutional_pro_inr: data.pricePro, default_welcome_ai_credits: data.welcomeCredits, souvenir_credits_per_abstract: data.souvenirCredits, abstract_autofill_credits: data.autofillCredits, souvenir_cover_credits: data.coverCredits,
       default_institutional_pro_quota: data.pro, default_enterprise_quota: data.enterprise, credit_to_inr_rate: data.rate, credit_recharge_packs: data.packs, default_languages: data.languages, default_gateway_fee_percent: data.gatewayFee, default_platform_fee_percent: data.serviceFee, credits_per_certificate: data.certCredits } as any).eq("id", "global_config");
     if (error) throw new Error("Settings could not be saved.");
     await s.supabaseAdmin.from("audit_logs").insert({ action: "platform_settings_updated", performed_by: context.userId, metadata: data } as any);
@@ -55,11 +55,12 @@ export const getOrganizationsAdmin = createServerFn({ method: "GET" }).middlewar
   const { data: st } = await s.supabaseAdmin.from("platform_settings").select("*").eq("id", "global_config").single();
   const counts = new Map<string, number>();
   for (const u of used ?? []) counts.set(u.events.organization_id, (counts.get(u.events.organization_id) ?? 0) + 1);
-  const { countsPerEvent } = await import("./quota"); const { certificatesUsed } = await import("./quota.server");
-  await Promise.all((orgs ?? []).filter((o) => countsPerEvent(o.tier)).map(async (o) => { counts.set(o.id, await certificatesUsed(s.supabaseAdmin, o.id, o.tier)); }));
-  const defaults = { free_community: st?.default_free_tier_monthly_quota ?? 0, pay_per_event: st?.default_pay_per_event_quota ?? 0,
+  const { countsPerEvent } = await import("./quota"); const { certificatesUsed, allowanceEvent } = await import("./quota.server");
+  const eventScopes = new Map<string, Awaited<ReturnType<typeof allowanceEvent>>>();
+  await Promise.all((orgs ?? []).filter((o) => countsPerEvent(o.tier)).map(async (o) => { const ev = await allowanceEvent(s.supabaseAdmin, o.id, o.tier); eventScopes.set(o.id, ev); counts.set(o.id, await certificatesUsed(s.supabaseAdmin, o.id, o.tier, ev?.id)); }));
+  const defaults = { free_community: st?.default_free_tier_monthly_quota ?? 0, pay_per_event: st?.default_pay_per_event_quota ?? 0, conference_pro: st?.default_conference_pro_quota ?? 0,
     institutional_pro: st?.default_institutional_pro_quota ?? 0, enterprise: st?.default_enterprise_quota ?? 0 };
-  return { defaults, rate: Number(st?.credit_to_inr_rate ?? 1), orgs: (orgs ?? []).map((o) => ({ ...o, usedThisMonth: counts.get(o.id) ?? 0 })) };
+  return { defaults, rate: Number(st?.credit_to_inr_rate ?? 1), orgs: (orgs ?? []).map((o) => ({ ...o, usedThisMonth: counts.get(o.id) ?? 0, allowanceEvent: eventScopes.get(o.id) ?? null })) };
 });
 
 export const updateOrganizationPlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

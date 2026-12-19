@@ -28,6 +28,7 @@ import { CertificateBatchFields } from "./CertificateBatchFields";
 import { certificateBatchSchema, readCertificateBatch, type CertificateBatch } from "@/lib/certificate-batch";
 import { earlyBirdWarning, type FeeTier } from "@/lib/event-fees";
 import { getPaperSettingsForCopy, savePaperSettings } from "@/lib/abstract.functions";
+import { LEVEL_LABEL, PASS_LABEL, planFullEvent, type EventLevel } from "@/lib/event-level";
 import { completeEventAndNotify, getEventEditorData, saveEvent, turnIntoFullEvent, setOrganizationLanguages, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { toast } from "sonner";
 import { useActiveOrgId } from "@/hooks/use-active-org";
@@ -56,12 +57,14 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const copyPapers = useServerFn(getPaperSettingsForCopy);
   const [planning, setPlanning] = useState(false); const [plans, setPlans] = useState(false);
+  // Which pass a new full event should use, when the organizer holds a choice.
+  const [wantLevel, setWantLevel] = useState<EventLevel | null>(null);
   const turn = useServerFn(turnIntoFullEvent); const [turnAsk, setTurnAsk] = useState(false); const [turning, setTurning] = useState(false);
   async function turnFull() {
     if (!form?.id) return;
     setTurning(true);
     try {
-      const r = await turn({ data: { eventId: form.id } });
+      const r = await turn({ data: { eventId: form.id, level: wantLevel } });
       if (!r.ok) { if ("blocked" in r) setPlans(true); else toast.error(r.message); return; }
       setForm((f) => f && { ...f, certificateOnly: false });
       for (const key of ["event-editor", "event-report", "org-overview", "staff-events", "my-hosted"]) void qc.invalidateQueries({ queryKey: [key] });
@@ -129,12 +132,12 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
     ev.preventDefault(); if (!form) return; setBusy(true); setMsg("");
     try {
       if (form.certificateOnly && form.certificateBatch) { const parsed = certificateBatchSchema.safeParse(form.certificateBatch); if (!parsed.success) { setMsg(parsed.error.issues[0]?.message ?? "Please check the dates."); return; } }
-      if (!form.id && papers.enabled && !papers.deadline) { setMsg("Please choose the last date for abstracts (paper submission)."); return; }
+      if (!form.id && paperCall && !papers.deadline) { setMsg("Please choose the last date for abstracts (paper submission)."); return; }
       for (const fn of [...extraSave.current]) { const err = await fn(); if (err) { setMsg(err); return; } }
       if (form.videoTeaserUrl && parseVideoUrl(form.videoTeaserUrl)?.kind === "invalid") { setMsg("Please fix or clear the teaser video link."); return; }
-      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()).map((s) => ({ name: s.name, role: s.role, photo: s.photo ?? null })), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), committee: form.committee.filter((g) => g.group.trim() || g.names.trim()), earlyFeeInr: form.earlyBirdOn && form.feeTiers.length === 0 ? form.earlyFeeInr : null, earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null } });
+      const r = await save({ data: { ...form, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, venueName: form.venueName || null, heroImageUrl: form.heroImageUrl || null, rules: form.rules || null, videoTeaserUrl: form.videoTeaserUrl || null, speakers: form.speakers.filter((s) => s.name.trim()).map((s) => ({ name: s.name, role: s.role, photo: s.photo ?? null })), schedule: form.schedule.filter((s) => s.time.trim() && s.title.trim()), partners: form.partners.filter((p) => p.name.trim()), feeTiers: form.feeTiers.filter((t) => t.name.trim()).map((t) => form.earlyBirdOn ? t : { ...t, earlyFee: null }), committee: form.committee.filter((g) => g.group.trim() || g.names.trim()), earlyFeeInr: form.earlyBirdOn && form.feeTiers.length === 0 ? form.earlyFeeInr : null, earlyBirdUntil: form.earlyBirdOn && form.earlyBirdUntil ? new Date(`${form.earlyBirdUntil}T23:59:59`).toISOString() : null, level: form.id ? null : wantLevel } });
       if (r.ok) { const isNew = !form.id;
-        if (isNew && papers.enabled) { try { await savePapers({ data: { eventId: r.id, enabled: true, deadline: new Date(`${papers.deadline}T23:59:59+05:30`).toISOString(), tracks: papers.tracks.split("\n").map((t) => t.trim().slice(0, 120)).filter(Boolean).slice(0, 30), wordLimit: Math.min(1000, Math.max(100, papers.wordLimit)), allowAiUpload: false } }); } catch { toast.error("The event is saved, but paper settings were not. Please set them again in Settings."); } }
+        if (isNew && paperCall) { try { await savePapers({ data: { eventId: r.id, enabled: true, deadline: new Date(`${papers.deadline}T23:59:59+05:30`).toISOString(), tracks: papers.tracks.split("\n").map((t) => t.trim().slice(0, 120)).filter(Boolean).slice(0, 30), wordLimit: Math.min(1000, Math.max(100, papers.wordLimit)), allowAiUpload: false } }); } catch { toast.error("The event is saved, but paper settings were not. Please set them again in Settings."); } }
         if (isNew) setPapers(noPapers);
         setPaperIntake(null); setMsg(r.feesUpdated ? `Saved. ${r.feesUpdated} unpaid attendee${r.feesUpdated === 1 ? "" : "s"} will now pay the new fee.` : "Saved."); void qc.invalidateQueries({ queryKey: ["roster"] }); void qc.invalidateQueries({ queryKey: ["event-report"] }); set("id", r.id); void qc.invalidateQueries({ queryKey: ["org-overview"] }); void qc.invalidateQueries({ queryKey: ["staff-events"] }); void qc.invalidateQueries({ queryKey: ["template", r.id], refetchType: "none" }); if (isNew && !embedded) { await qc.invalidateQueries({ queryKey: ["event-editor"] }); void navigate({ to: "/admin/hub/$eventId", params: { eventId: r.id } }); return; } await qc.invalidateQueries({ queryKey: ["event-editor"] }); } else setMsg(r.message);
     } catch (e) { setMsg(e instanceof Error && e.message.length < 200 ? "Please check the fields: dates, web address and links must be valid." : "Could not save."); } finally { setBusy(false); }
@@ -191,6 +194,14 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   }
 
   const currentOrg = data?.organizations.find((o) => o.id === form?.organizationId);
+  // What the next full event of this organization uses and unlocks (same rule the server applies on save).
+  const planNext = (wanted: EventLevel | null) => currentOrg ? planFullEvent(currentOrg.tier, (data?.events ?? []).filter((e) => e.organization_id === currentOrg.id && !e.certificate_only).length, { standard: currentOrg.standardPasses, conference: currentOrg.conferencePasses }, wanted) : null;
+  const nextFull = planNext(wantLevel);
+  const otherLevel: EventLevel = nextFull?.level === "conference_pro" ? "standard" : "conference_pro";
+  const other = planNext(otherLevel);
+  const canSwitchLevel = nextFull?.cost !== "included" && !!other && other.cost !== "blocked" && other.level === otherLevel;
+  // A new event may open its paper call only when it will be Conference Pro.
+  const paperCall = papers.enabled && nextFull?.level === "conference_pro";
   const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi"];
   const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
@@ -199,7 +210,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
 
   return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
     {!embedded && <h1 className="font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>}
-    {plans && currentOrg && <UpgradeDialog org={{ id: currentOrg.id, name: currentOrg.name, tier: currentOrg.tier }} onClose={() => { setPlans(false); void qc.invalidateQueries({ queryKey: ["event-editor"] }); }} />}
+    {plans && currentOrg && <UpgradeDialog prefer={form && !form.id && !form.certificateOnly && nextFull?.cost !== "blocked" ? "conference_pro_pass" : "pay_per_event"} org={{ id: currentOrg.id, name: currentOrg.name, tier: currentOrg.tier }} onClose={() => { setPlans(false); void qc.invalidateQueries({ queryKey: ["event-editor"] }); }} />}
     {form && !form.id && <div hidden={startComplete} className="mt-5">
         <EventStart key={form.organizationId} fullBlocked={currentOrg ? !currentOrg.fullEventAllowed : false} onUpgrade={() => setPlans(true)} onBatch={createBatch} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {
         applyFlyer(event);
@@ -260,7 +271,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
         </div>
       </Fold>
-      {!form.id && <Fold title="Paper submission" badge={papers.enabled ? (papers.deadline ? `Till ${new Date(`${papers.deadline}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "On") : "Off"}>
+      {!form.id && nextFull?.level === "conference_pro" && <Fold title="Paper submission" badge={papers.enabled ? (papers.deadline ? `Till ${new Date(`${papers.deadline}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "On") : "Off"}>
         <p className="text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event.</p>
         <div className="mt-4 space-y-3">
           <Toggle label="Accept abstracts for this event" checked={papers.enabled} onChange={(v) => setPapers((p) => ({ ...p, enabled: v }))} />
@@ -273,13 +284,18 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           </>}
         </div>
       </Fold>}
+      {!form.id && !form.certificateOnly && nextFull && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
+        <p className="min-w-0 flex-1"><span className="font-semibold">{LEVEL_LABEL[nextFull.level]} event</span><span className="text-muted-foreground"> · {nextFull.cost === "included" ? "Included in your plan, with papers and souvenir book." : nextFull.cost === "blocked" ? `You have no ${PASS_LABEL[nextFull.level]} left.` : `${nextFull.cost === "pilot" ? "Your free pilot event." : `Uses 1 ${PASS_LABEL[nextFull.level]}.`} ${nextFull.level === "conference_pro" ? "Papers and souvenir book included." : "Papers and souvenir book can be added later by upgrading."}`}</span></p>
+        {canSwitchLevel ? <Button type="button" variant="outline" size="sm" onClick={() => setWantLevel(otherLevel)}>Use {LEVEL_LABEL[otherLevel]}</Button>
+          : nextFull.cost !== "included" && (nextFull.level === "standard" || nextFull.cost === "blocked") && <Button type="button" variant="outline" size="sm" onClick={() => setPlans(true)}>{nextFull.cost === "blocked" ? "Buy pass" : "Need papers?"}</Button>}
+      </div>}
       {form.id ? (typeof extraSection === "function" ? extraSection(form.id) : extraSection) : null}
       <Fold title={form.certificateOnly ? "Status" : "Event status & controls"} badge={form.isCompleted ? "Completed" : form.certificateOnly ? "Private" : form.isPublished ? (form.isRegistrationOpen ? "Live · Open" : "Live · Closed") : "Draft"}>
         {form.certificateOnly ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 text-sm text-muted-foreground">Certificate Lite — there is no public page or sign-up.</p>
           {form.id && <Button type="button" variant="outline" size="sm" disabled={turning} onClick={() => currentOrg?.fullEventCost === "blocked" ? setPlans(true) : setTurnAsk(true)}>Turn into full event</Button>}
           <AlertDialog open={turnAsk} onOpenChange={(o) => { if (!turning) setTurnAsk(o); }}><AlertDialogContent>
             <AlertDialogHeader><AlertDialogTitle>Turn into a full event?</AlertDialogTitle>
-              <AlertDialogDescription>You get a public page, online sign-up, fees and the other event tools. Names and certificates already here stay as they are. It starts as a draft, and it cannot be changed back. {currentOrg?.fullEventCost === "pass" ? "This uses 1 Event Pass." : currentOrg?.fullEventCost === "pilot" ? "This uses your one free pilot event." : ""}</AlertDialogDescription></AlertDialogHeader>
+              <AlertDialogDescription>You get a public page, online sign-up, fees and the other event tools. Names and certificates already here stay as they are. It starts as a draft, and it cannot be changed back. {currentOrg?.fullEventCost === "pass" ? `This uses 1 ${PASS_LABEL[nextFull?.level ?? "standard"]}.` : currentOrg?.fullEventCost === "pilot" ? "This uses your one free pilot event (Standard)." : ""}</AlertDialogDescription></AlertDialogHeader>
             <AlertDialogFooter><AlertDialogCancel disabled={turning}>Keep as is</AlertDialogCancel><AlertDialogAction disabled={turning} onClick={(e) => { e.preventDefault(); void turnFull(); }}>{turning ? "Changing…" : "Turn into event"}</AlertDialogAction></AlertDialogFooter>
           </AlertDialogContent></AlertDialog></div> : <div className="grid gap-3 sm:grid-cols-2">
           <StatusToggle label="Visible to public" on={form.isPublished} onText="Anyone can see the event page" offText="Draft — only your team can see it" onChange={(v) => set("isPublished", v)} />

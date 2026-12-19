@@ -60,7 +60,7 @@ function Proposal() {
       <table className="mt-1 w-full border text-left break-inside-avoid"><thead className="bg-muted"><tr><th className="border p-2">Today (manual)</th><th className="border p-2">With CerGeMA</th></tr></thead>
         <tbody>{ROI.map(([a, b]) => <tr key={a}><td className="border p-2">{a}</td><td className="border p-2">{b}</td></tr>)}</tbody></table>
       <h2 className="mt-4 font-semibold">5. Recommendation</h2>
-      <p>We recommend using CerGeMA for our upcoming program. We can start on the Free plan, or choose Pay per event for our own logo, bilingual certificates and the souvenir book. Current prices are listed at cergema.mangalhands.com/pricing.</p>
+      <p>We recommend using CerGeMA for our upcoming program. We can start on the Free plan, or take a Standard Event Pass for our own logo and bilingual certificates, or a Conference Pro Pass when we also need papers and the souvenir book. Current prices are listed at cergema.mangalhands.com/pricing.</p>
       <div className="mt-8 grid grid-cols-3 gap-4 text-xs">
         {["Submitted by (name & role)", "Organization / Department", "Date & signature"].map((l) => <div key={l} className="border-t pt-1 text-muted-foreground">{l}</div>)}
       </div>
