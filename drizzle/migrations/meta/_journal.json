@@ -267,6 +267,13 @@
       "when": 1797142114602,
       "tag": "0037_optional_certificate_guardian",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797670271803,
+      "tag": "0038_standard_and_conference_pro_passes",
+      "breakpoints": true
     }
   ]
 }

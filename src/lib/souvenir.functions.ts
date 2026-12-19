@@ -227,6 +227,8 @@ export const compileSouvenir = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ eventId: z.string().uuid(), expectedCost: z.number().int().min(0) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const { levelHasPapers, PAPERS_LOCKED_MESSAGE } = await import("./event-level");
+    if (!levelHasPapers(event.event_level)) throw new Error(PAPERS_LOCKED_MESSAGE);
     const { s, items } = await loadState(db, data.eventId);
     const config = readConfig(s?.souvenir);
     const rate = await creditPrice(db, "souvenir_credits_per_abstract", 5);

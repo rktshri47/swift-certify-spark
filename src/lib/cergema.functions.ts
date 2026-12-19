@@ -110,7 +110,7 @@ export const verifyCertificate = createServerFn({ method: "GET" })
 /** Public, read-only plan limits set by the SuperAdmin (numbers only, no other settings). */
 export const getPublicPlanLimits = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.from("platform_settings").select("default_free_tier_monthly_quota, default_pay_per_event_quota, default_institutional_pro_quota, default_enterprise_quota, price_pay_per_event_inr, price_institutional_pro_inr").eq("id", "global_config").maybeSingle();
+  const { data } = await supabaseAdmin.from("platform_settings").select("default_free_tier_monthly_quota, default_pay_per_event_quota, default_institutional_pro_quota, default_enterprise_quota, price_pay_per_event_inr, price_conference_pro_inr, price_institutional_pro_inr").eq("id", "global_config").maybeSingle();
   return { free: data?.default_free_tier_monthly_quota ?? null, payPerEvent: data?.default_pay_per_event_quota ?? null, pro: data?.default_institutional_pro_quota ?? null, enterprise: data?.default_enterprise_quota ?? null,
-    pricePayPerEvent: data?.price_pay_per_event_inr ?? null, pricePro: data?.price_institutional_pro_inr ?? null };
+    pricePayPerEvent: data?.price_pay_per_event_inr ?? null, priceConferencePro: data?.price_conference_pro_inr ?? null, pricePro: data?.price_institutional_pro_inr ?? null };
 });

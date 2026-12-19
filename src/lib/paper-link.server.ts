@@ -2,6 +2,7 @@
 // One place, so every way of adding people creates the same linked paper and never a second one.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { levelHasPapers } from "./event-level";
 
 export type PersonPaper = {
   participantId: string; name: string; email: string; mobile: string; affiliation: string | null;
@@ -12,6 +13,9 @@ export type PersonPaper = {
 
 export async function createPapersForPeople(db: SupabaseClient<Database>, eventId: string, items: PersonPaper[]): Promise<number> {
   if (!items.length) return 0;
+  // A Standard event keeps the title on the person's certificate only; the paper list belongs to Conference Pro.
+  const { data: ev } = await db.from("events").select("event_level").eq("id", eventId).maybeSingle();
+  if (!levelHasPapers(ev?.event_level)) return 0;
   const { data: have } = await db.from("event_abstracts").select("author_email,participant_id").eq("event_id", eventId).limit(5000);
   const emails = new Set((have ?? []).map((h) => h.author_email.toLowerCase()).filter(Boolean));
   const linked = new Set((have ?? []).map((h) => h.participant_id).filter(Boolean));

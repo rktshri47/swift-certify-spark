@@ -165,7 +165,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(supabaseAdmin);
     const { planValidity } = await import("./plan-validity");
     const [{ data: orgs }, { data: events }] = await Promise.all([
-      supabaseAdmin.from("organizations").select("id,name,tier,paid_event_passes,plan_started_at,plan_expires_at,lapsed_tier").in("id", orgIds),
+      supabaseAdmin.from("organizations").select("id,name,tier,paid_event_passes,conference_passes,plan_started_at,plan_expires_at,lapsed_tier").in("id", orgIds),
       supabaseAdmin.from("events").select("id,organization_id,title,slug,start_date,end_date,is_published,is_completed,certificate_only")
         .in("organization_id", orgIds).order("start_date", { ascending: false }).limit(100),
     ]);
@@ -178,7 +178,7 @@ export const getMyHostedWorkspaces = createServerFn({ method: "GET" })
       for (const r of rows ?? []) counts.set(r.event_id, Number(r.registrations));
     }
     return (orgs ?? []).map((o) => ({
-      id: o.id, name: o.name, tier: o.tier, plan: planValidity(o), passes: o.paid_event_passes ?? 0,
+      id: o.id, name: o.name, tier: o.tier, plan: planValidity(o), passes: o.paid_event_passes ?? 0, conferencePasses: o.conference_passes ?? 0,
       canEdit: (roles ?? []).some((r) => r.role === "org_admin" && r.organization_id === o.id),
       events: (events ?? []).filter((e) => e.organization_id === o.id).map((e) => ({
         id: e.id, title: e.title, slug: e.slug, startDate: e.start_date, endDate: (e as any).end_date as string | null,
