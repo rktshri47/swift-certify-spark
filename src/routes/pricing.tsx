@@ -14,14 +14,14 @@ import { levelHasPapers, PILOT_LEVEL } from "@/lib/event-level";
 
 const n = (v: number | null, suffix: string) => (v == null ? "—" : `${v.toLocaleString("en-IN")} ${suffix}`);
 function compareRows(l: PlanLimits): { label: string; values: (string | boolean)[] }[] {
-  const lite = "Unlimited · no pass"; const pass = n(l.payPerEvent, "for the event");
+  const lite = "Unlimited · no pass"; const pass = n(l.payPerEvent, "total for the event"); const conference = n(l.conferencePro ?? null, "total for the event");
   return [
     { label: "Price", values: ["₹0", `${rupees(l.pricePayPerEvent)} per event`, `${rupees(l.priceConferencePro)} per event`, `${rupees(l.pricePro)} per year`, "Custom"] },
     { label: "Full events", values: ["One lifetime pilot", "1 pass = 1 event", "1 pass = 1 event", "Unlimited for one year", "Unlimited during plan"] },
     { label: "Certificate Lite batches", values: [lite, lite, lite, lite, lite] },
-    { label: "Certificate Lite free allowance", values: [n(l.free, "/ month"), n(l.free, "/ month"), n(l.free, "/ month"), n(l.pro, "/ month"), l.enterprise == null ? "Custom" : n(l.enterprise, "/ month")] },
+    { label: "Certificate Lite only · shared monthly allowance", values: [n(l.free, "/ month"), n(l.free, "/ month"), n(l.free, "/ month"), n(l.pro, "/ month"), l.enterprise == null ? "Custom" : n(l.enterprise, "/ month")] },
     { label: "Certificates beyond the allowance", values: ["Wallet credits", "Wallet credits", "Wallet credits", "Wallet credits", "Wallet credits"] },
-    { label: "Full event free certificates", values: [n(l.free, "/ month"), pass, pass, n(l.pro, "/ month"), l.enterprise == null ? "Custom" : `${n(l.enterprise, "+ / month")}`] },
+    { label: "Full event included certificates", values: [n(l.free, "/ month"), pass, conference, n(l.pro, "/ month"), l.enterprise == null ? "Custom" : `${n(l.enterprise, "+ / month")}`] },
     { label: "Public page, registration & online fees", values: ["Pilot event", true, true, true, true] },
     { label: "Phone-scan entry & attendance", values: [true, true, true, true, true] },
     { label: "Call for papers & review", values: [levelHasPapers(PILOT_LEVEL) ? "Pilot event" : false, false, true, true, true] },
@@ -48,7 +48,7 @@ const FAQ = [
   { q: "I bought Standard. Can I add papers and a souvenir later?", a: "Yes. Upgrade that event to Conference Pro and pay only the difference between the two passes. Everything already in the event stays as it is." },
   { q: "Do participants have to pay?", a: "Never. Registering for an event and downloading your certificate is always free." },
   { q: "Can I start free and upgrade later?", a: "Yes. You keep one account. Upgrade or raise your limit any time — your events and designs stay as they are." },
-  { q: "What happens if I reach my monthly limit?", a: "You can top up, pay for a single event, or move to a bigger plan. Nothing already issued is affected." },
+  { q: "What happens if I use all my included certificates?", a: "Standard and Conference Pro include a total number of certificates for that event, with no monthly reset. Certificate Lite and yearly plans use shared monthly allowances. Top up wallet credits for additional certificates. Nothing already issued is affected." },
   { q: "What are AI credits?", a: "Optional helpers that write certificate text or design borders. They use prepaid credits on any plan." },
   { q: "Do I need to be a college or institution?", a: "No. Anyone organizing an event — a teacher, a club, an NGO or a single person — can start free." },
   { q: "Are certificates still valid if I stop my plan?", a: "Yes. Every certificate already given stays genuine and can be checked online forever." },
@@ -56,7 +56,7 @@ const FAQ = [
 ];
 
 export const Route = createFileRoute("/pricing")({
-  loader: () => getPublicPlanLimits().catch(() => ({ free: null, payPerEvent: null, pro: null, enterprise: null })),
+  loader: () => getPublicPlanLimits().catch(() => ({ free: null, payPerEvent: null, conferencePro: null, pro: null, enterprise: null })),
   head: () => ({ meta: [{ title: "Certificate Lite & Event Pricing — CerGeMA" }, { name: "description", content: "Start free with Certificate Lite: monthly free certificates, then credits, no pass needed. Compare Standard and Conference Pro event passes and yearly plans." }, { property: "og:title", content: "Certificate Lite & Event Pricing — CerGeMA" }, { property: "og:description", content: "Just certificates? No Event Pass needed. Compare Certificate Lite, event passes and yearly plans." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://cergema.mangalhands.com/pricing" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://cergema.mangalhands.com/pricing" }] }),
   component: PricingPage,
 });
@@ -95,7 +95,7 @@ function PricingPage() {
           {r.values.map((v, i) => <td key={i} className="p-4 text-muted-foreground">{v === true ? <Check className="size-4 text-primary" aria-label="Included"/> : v === false ? <Minus className="size-4" aria-label="Not included"/> : v}</td>)}
         </tr>)}</tbody>
       </table></div>
-      <p className="mt-3 text-xs leading-5 text-muted-foreground">Monthly allowances are shared, not renewed for each batch. Certificate Lite is available on every plan; it is not a separate paid plan. A full event uses your lifetime pilot, one event pass or a running yearly plan. The pilot event is a Standard event.</p>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">Standard and Conference Pro each include a total certificate allowance for one event, not per month. Certificate Lite and yearly-plan monthly allowances are shared, not renewed for each batch. Certificate Lite is available on every plan; it is not a separate paid plan. A full event uses your lifetime pilot, one event pass or a running yearly plan. The pilot event is a Standard event.</p>
     </section>
     <section className="mt-16 max-w-3xl"><h2 className="font-display text-2xl font-semibold">Common questions</h2>
       <div className="mt-6 divide-y rounded-md border bg-card">{FAQ.map((f) => <div key={f.q} className="p-5"><h3 className="font-semibold">{f.q}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{f.a}</p></div>)}</div>

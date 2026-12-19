@@ -1011,6 +1011,7 @@ export type Database = {
           credit_recharge_packs: NonNullable<Json>
           credit_to_inr_rate: number
           credits_per_certificate: number
+          default_conference_pro_quota: number
           default_enterprise_quota: number
           default_free_tier_monthly_quota: number
           default_gateway_fee_percent: number
@@ -1034,6 +1035,7 @@ export type Database = {
           credit_recharge_packs?: NonNullable<Json>
           credit_to_inr_rate?: number
           credits_per_certificate?: number
+          default_conference_pro_quota?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_gateway_fee_percent?: number
@@ -1056,6 +1058,7 @@ export type Database = {
           credit_recharge_packs?: NonNullable<Json>
           credit_to_inr_rate?: number
           credits_per_certificate?: number
+          default_conference_pro_quota?: number
           default_enterprise_quota?: number
           default_free_tier_monthly_quota?: number
           default_gateway_fee_percent?: number

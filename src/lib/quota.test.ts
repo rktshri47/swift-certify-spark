@@ -46,3 +46,13 @@ describe("certificate batch allowance", () => {
   it("Free and Pro batches follow their own monthly plan", () => { expect(batchOnFreeAllowance("free_community", true)).toBe(false); expect(allowanceFor("institutional_pro", null, defaults, true)).toBe(1000); });
   it("50 free used, wallet of 150 credits at 5 each covers 30 more", () => expect(issuableNow(50, 50, 150, 5)).toBe(30));
 });
+
+describe("separate per-event pass allowances", () => {
+  const defaults = { ...d, pay_per_event: 500, conference_pro: 1000 };
+  it("Standard uses its configured total", () => expect(allowanceFor("pay_per_event", null, defaults, false, "standard")).toBe(500));
+  it("Conference Pro uses its own configured total", () => expect(allowanceFor("pay_per_event", null, defaults, false, "conference_pro")).toBe(1000));
+  it("a Conference Pro batch still uses the shared Free monthly allowance", () => expect(allowanceFor("pay_per_event", null, defaults, true, "conference_pro")).toBe(100));
+  it("special organization limits still win for a full event", () => expect(allowanceFor("pay_per_event", 700, defaults, false, "conference_pro")).toBe(700));
+  it("upgrading retains usage and only increases the event total", () => { expect(freeLeft(allowanceFor("pay_per_event", null, defaults, false, "conference_pro"), 450)).toBe(550); });
+  it("Institution Pro keeps its monthly allowance regardless of event level", () => expect(allowanceFor("institutional_pro", null, defaults, false, "conference_pro")).toBe(15000));
+});

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PASS_LABEL } from "@/lib/event-level";
 
-export type PlanLimits = { free: number | null; payPerEvent: number | null; pro: number | null; enterprise: number | null; pricePayPerEvent?: number | null; priceConferencePro?: number | null; pricePro?: number | null };
+export type PlanLimits = { free: number | null; payPerEvent: number | null; conferencePro?: number | null; pro: number | null; enterprise: number | null; pricePayPerEvent?: number | null; priceConferencePro?: number | null; pricePro?: number | null };
 const fmt = (n: number | null) => (n == null ? null : n.toLocaleString("en-IN"));
 export const rupees = (n: number | null | undefined) => (n == null ? "—" : `₹${n.toLocaleString("en-IN")}`);
 
@@ -13,13 +13,14 @@ const TIER_RANK: Record<string, number> = { free_community: 0, pay_per_event: 1,
 /** currentTier: the signed-in user's active organization plan; onUpgrade opens the in-app upgrade window. Both passes sit at rank 1: they are bought per event, never "the plan you are on". */
 export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limits: PlanLimits; suggested?: string | null; currentTier?: string | null; onUpgrade?: () => void }) {
   const current = currentTier ? TIER_RANK[currentTier] ?? 0 : null;
-  const passLimit = fmt(limits.payPerEvent) && `Up to ${fmt(limits.payPerEvent)} certificates for the event`;
+  const passLimit = fmt(limits.payPerEvent) && `Total ${fmt(limits.payPerEvent)} certificates for the event`;
+  const conferenceLimit = fmt(limits.conferencePro ?? null) && `Total ${fmt(limits.conferencePro ?? null)} certificates for the event`;
   const plans = [
     { name: "Free", rank: 0, price: "₹0", per: "forever", for: "Sports, awards, training & completed programmes", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
       items: ["Unlimited Certificate Lite batches · no pass", "Add names or upload a spreadsheet", "Free allowance first, then wallet credits", "One lifetime pilot full event", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
     { name: PASS_LABEL.standard, rank: 1, price: rupees(limits.pricePayPerEvent), per: "per event", for: "Workshops, training, fests & sports events", limit: passLimit,
       items: ["1 pass = 1 full event", "Public page & online registration", "Online fee collection", "Gate entry & attendance", "No CerGeMA mark · your logos", "Up to 3 signatures"], cta: "Plan event", highlight: false },
-    { name: PASS_LABEL.conference_pro, rank: 1, price: rupees(limits.priceConferencePro), per: "per event", for: "Seminars & conferences with research papers", limit: passLimit,
+    { name: PASS_LABEL.conference_pro, rank: 1, price: rupees(limits.priceConferencePro), per: "per event", for: "Seminars & conferences with research papers", limit: conferenceLimit,
       items: ["1 pass = 1 full event", "Everything in Standard", "Call for papers & review", "Print-ready souvenir book (credits)", "Upgrade a Standard event by paying only the difference"], cta: "Plan event", highlight: false },
     { name: "Institution Pro", rank: 2, price: rupees(limits.pricePro), per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,
       items: ["Unlimited events for one year", "Papers & souvenir in every event", "Team of coordinators", "Registration form on your own website", "Saved designs for every department", "Bonus AI credits"], cta: "Choose Pro", highlight: true },

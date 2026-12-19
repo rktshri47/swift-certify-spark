@@ -22,17 +22,18 @@ type StaffRoleRow = Database["public"]["Tables"]["user_roles"]["Row"];
 /** Certificate allowance status of one organization, from SuperAdmin plan settings + any special limit. Pay-per-event counts the given event for its whole life; other plans count this month. */
 async function orgQuotaStatus(db: SupabaseClient<Database>, orgId: string, eventId?: string, certificateOnly = false) {
   const { allowanceFor, countsPerEvent, quotaState } = await import("./quota");
-  const { certificatesUsed } = await import("./quota.server");
+  const { certificatesUsed, allowanceEvent } = await import("./quota.server");
   const [{ data: o }, { data: s }] = await Promise.all([
     db.from("organizations").select("tier,custom_certificate_quota,wallet_balance_credits").eq("id", orgId).maybeSingle(),
-    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
+    db.from("platform_settings").select("default_free_tier_monthly_quota,default_pay_per_event_quota,default_conference_pro_quota,default_institutional_pro_quota,default_enterprise_quota,credits_per_certificate").eq("id", "global_config").maybeSingle(),
   ]);
   const tier = (o?.tier ?? "free_community") as "free_community" | "pay_per_event" | "institutional_pro" | "enterprise";
+  const scopedEvent = await allowanceEvent(db, orgId, tier, eventId, certificateOnly);
   const quota = allowanceFor(tier, o?.custom_certificate_quota ?? null, {
-    free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0,
+    free_community: s?.default_free_tier_monthly_quota ?? 0, pay_per_event: s?.default_pay_per_event_quota ?? 0, conference_pro: s?.default_conference_pro_quota ?? 0,
     institutional_pro: s?.default_institutional_pro_quota ?? 0, enterprise: s?.default_enterprise_quota ?? 0,
-  }, certificateOnly);
-  const used = await certificatesUsed(db, orgId, tier, eventId, certificateOnly); const walletCredits = o?.wallet_balance_credits ?? 0;
+  }, certificateOnly, scopedEvent?.event_level);
+  const used = await certificatesUsed(db, orgId, tier, scopedEvent?.id ?? eventId, certificateOnly); const walletCredits = o?.wallet_balance_credits ?? 0;
   const certCost = Math.max(0, Number(s?.credits_per_certificate ?? 1));
   return { tier, quota, used, walletCredits, certCost, perEvent: countsPerEvent(tier, certificateOnly), state: quotaState(quota, used, walletCredits, certCost) };
 }
