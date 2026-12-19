@@ -5,6 +5,9 @@ export function invoiceItem(description: string | null) {
   const d = description ?? "";
   const credits = d.match(/(\d[\d,]*) credits/)?.[1];
   if (/^Plan upgrade: Pay per event/i.test(d)) return "CerGeMA Event Pass (Pay per event plan)";
+  if (/^Plan upgrade: Standard Event Pass/i.test(d)) return "CerGeMA Standard Event Pass (1 event)";
+  if (/^Plan upgrade: Conference Pro Pass/i.test(d)) return "CerGeMA Conference Pro Pass (1 event)";
+  if (/^Plan upgrade: Conference Pro upgrade/i.test(d)) return "CerGeMA Conference Pro upgrade (1 event)";
   if (/^Plan upgrade: Institution Pro/i.test(d)) return "CerGeMA Institution Pro plan";
   if (credits) return `CerGeMA Wallet Credits — ${credits} credits`;
   return "CerGeMA software service";

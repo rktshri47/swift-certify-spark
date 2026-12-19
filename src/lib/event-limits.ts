@@ -1,5 +1,6 @@
 // Event allowance: every organization gets one lifetime pilot event. After that,
-// Institutional Pro / Enterprise are uncapped; everyone else needs one Event Pass per new event.
+// Institutional Pro / Enterprise are uncapped; everyone else needs one pass (Standard or Conference Pro) per new event.
+// Which pass is used and what the event then unlocks is decided in event-level.ts; `passes` here is both kinds together.
 // A certificate batch ("Certificates only") is never counted here and never needs a pass:
 // callers pass the number of full events only (see fullEventCount).
 export const FREE_PILOT_EVENT_LIMIT = 1;
@@ -20,7 +21,7 @@ export function canCreateEvent(tier: string | null | undefined, existingEvents: 
   return !needsEventPass(tier, existingEvents) || passes >= 1;
 }
 
-export const FREE_EVENT_LIMIT_MESSAGE = "Your pilot event is already used. To run your next full event, buy an Event Pass or upgrade to Institutional Pro.";
+export const FREE_EVENT_LIMIT_MESSAGE = "Your pilot event is already used. To run your next full event, buy a Standard Event Pass or a Conference Pro Pass, or choose Institution Pro.";
 
 /** Full events only: certificate batches use neither the pilot nor an Event Pass. */
 export function fullEventCount(events: readonly { certificateOnly?: boolean | null }[]): number {

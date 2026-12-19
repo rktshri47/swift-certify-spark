@@ -9,6 +9,7 @@ import { abstractBadge, countWords } from "./abstract-rules";
 const managerRoles = ["platform_admin", "org_admin", "event_manager"];
 const BUCKET = "certificate-assets";
 
+import { levelHasPapers, PAPERS_LOCKED_MESSAGE, readLevel } from "./event-level";
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
@@ -18,7 +19,7 @@ export async function requirePaperManager(supabase: any, userId: string, eventId
   const [{ data: roles }, { data: contact }, { data: event }] = await Promise.all([
     supabase.from("user_roles").select("role,organization_id").eq("user_id", userId),
     supabase.from("staff_contacts").select("is_active").eq("user_id", userId).maybeSingle(),
-    supabaseAdmin.from("events").select("id,title,slug,organization_id,is_paid").eq("id", eventId).maybeSingle(),
+    supabaseAdmin.from("events").select("id,title,slug,organization_id,is_paid,event_level,organizations(name,tier)").eq("id", eventId).maybeSingle(),
   ]);
   const list = (roles ?? []) as { role: string; organization_id: string | null }[];
   const ok = event && contact?.is_active && list.some((r) => r.role === "platform_admin" || (r.organization_id === event.organization_id && managerRoles.includes(r.role)));
@@ -272,7 +273,7 @@ export const getEventPapers = createServerFn({ method: "GET" })
         participantId: r.participant_id as string | null, sourceLink: (r.source_link ?? null) as string | null, ...registeredAuthor({ participantId: r.participant_id, email: r.author_email }, people ?? []), createdAt: r.created_at as string };
       return { ...a, badge: abstractBadge({ ...a, wordLimit: settings.wordLimit }) };
     }));
-    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid }, settings, callOpen: callOpen(settings), abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
+    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid, level: readLevel(event.event_level), organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") }, papersAllowed: levelHasPapers(event.event_level), settings, callOpen: callOpen(settings), abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
   });
 
 export const savePaperSettings = createServerFn({ method: "POST" })
@@ -280,7 +281,9 @@ export const savePaperSettings = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ eventId: z.string().uuid(), enabled: z.boolean(), deadline: z.string().nullable(), tracks: z.array(z.string().trim().min(1).max(120)).max(30), wordLimit: z.number().int().min(100).max(1000), allowAiUpload: z.boolean() }).parse(i))
   .handler(async ({ data, context }) => {
     if (data.enabled && !data.deadline) throw new Error("Please choose the last date for abstracts.");
-    const { supabaseAdmin: db } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    // A Standard event has no paper call; turning one off is always allowed.
+    if (data.enabled && !levelHasPapers(event.event_level)) throw new Error(PAPERS_LOCKED_MESSAGE);
     const { error } = await db.from("event_paper_settings").upsert({ event_id: data.eventId, enabled: data.enabled, deadline: data.deadline || null, tracks: data.tracks, word_limit: data.wordLimit, allow_ai_upload: data.allowAiUpload });
     if (error) throw new Error("Settings could not be saved.");
     return { ok: true as const };
@@ -390,6 +393,7 @@ export const addPapersByStaff = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ eventId: z.string().uuid(), notify: z.boolean().default(false), rows: z.array(staffPaper).min(1).max(300) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
+    if (!levelHasPapers(event.event_level)) throw new Error(PAPERS_LOCKED_MESSAGE);
     const { data: have } = await db.from("event_abstracts").select("id,submission_no,author_email,title,abstract_text").eq("event_id", data.eventId).limit(5000);
     const { sortPapers } = await import("./abstract-import");
     const { fresh, fill, skipped } = sortPapers(data.rows, have ?? []);

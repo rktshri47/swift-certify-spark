@@ -76,7 +76,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
         <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>
       <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
     </div>
-    {limitReached && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-accent p-3 text-sm text-accent-foreground"><p className="min-w-0 flex-1">Certificate Lite is always open. A new full event needs an Event Pass or Institutional Pro.</p>
+    {limitReached && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-accent p-3 text-sm text-accent-foreground"><p className="min-w-0 flex-1">Certificate Lite is always open. A new full event needs one event pass or Institution Pro.</p>
       {roles.some((r) => r === "org_admin" || r === "event_manager" || r === "platform_admin") && <Button size="sm" variant="outline" onClick={() => setUpgrade(true)}>Upgrade</Button>}</div>}
     <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
       {(["all", "live", "upcoming", "completed", "draft"] as const).map((f) => <button key={f} type="button" onClick={() => setFilter(f)}

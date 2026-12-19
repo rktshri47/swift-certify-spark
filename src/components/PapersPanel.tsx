@@ -14,6 +14,10 @@ import { CoAuthorFields, type Co } from "@/components/CoAuthorFields";
 import { countWords, paperStage, STAGE_LABEL, type Stage } from "@/lib/abstract-rules";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { includeEventInPlan } from "@/lib/plan.functions";
+import { planIncludesConferencePro } from "@/lib/event-level";
+import { UpgradeDialog } from "@/components/OrgDialogs";
 import { SouvenirStudio } from "@/components/SouvenirStudio";
 import { AddPaper, ImportPapers } from "@/components/PaperIntake";
 import { PaperInviteItems } from "@/components/PaperInvite";
@@ -36,7 +40,28 @@ export function PaperSettingsSection({ eventId }: { eventId: string }) {
   const q = useQuery({ queryKey: key, queryFn: () => getEventPapers({ data: { eventId } }) });
   const qc = useQueryClient();
   if (q.isLoading || !q.data) return null;
+  if (!q.data.papersAllowed) return <PapersLocked event={q.data.event} />;
   return <SettingsCard key={JSON.stringify(q.data.settings)} eventId={eventId} s={q.data.settings} cost={q.data.autofillCredits} onSaved={() => { void qc.invalidateQueries({ queryKey: key }); }} />;
+}
+
+/** A Standard event: papers and the souvenir book open after an upgrade to Conference Pro (free when the yearly plan already includes it). */
+function PapersLocked({ event }: { event: Data["event"] }) {
+  const qc = useQueryClient(); const include = useServerFn(includeEventInPlan);
+  const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
+  const included = planIncludesConferencePro(event.tier);
+  async function addFree() {
+    setBusy(true);
+    try { const r = await include({ data: { eventId: event.id } }); if (!r.ok) { toast.error(r.message); return; } toast.success("Papers and the souvenir book are now open for this event."); await qc.invalidateQueries(); }
+    catch { toast.error("Could not upgrade this event. Please try again."); }
+    finally { setBusy(false); }
+  }
+  return <Fold title="Papers & souvenir book" badge="Conference Pro">
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="min-w-0 flex-1 text-sm text-muted-foreground">This is a Standard event. Upgrade it to Conference Pro to call for papers, review them and publish a souvenir book. {included ? "Your plan already includes it." : "You pay only the difference; everything already here stays as it is."}</p>
+      <Button type="button" size="sm" disabled={busy} onClick={() => included ? void addFree() : setOpen(true)}>{busy && <LoaderCircle className="animate-spin" />}{included ? "Turn on" : "Upgrade"}</Button>
+    </div>
+    {open && <UpgradeDialog event={{ id: event.id, title: event.title }} org={{ id: event.organizationId, name: event.organizationName, tier: event.tier }} onClose={() => setOpen(false)} />}
+  </Fold>;
 }
 
 export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOpenSettings?: () => void }) {

@@ -21,8 +21,9 @@ function suggest(w: Who, n: Need) {
   if (n === "certificates") return { plan: "Free · Certificate Lite", why: "Start with the Free plan. Certificate Lite is also included on every other plan. Create unlimited batches without an Event Pass. Your applicable monthly free certificate allowance is used first, then wallet credits; batches share the allowance." };
   if (w === "yearly") return { plan: "Institution Pro", why: "One yearly plan covers every department and event, with a team of coordinators, saved designs and bonus AI credits." };
   if (n === "basic" && w === "solo") return { plan: "Free", why: "Start today at no cost. Registration, phone-scan entry and verifiable certificates are all included." };
-  if (n === "basic") return { plan: "Free (upgrade any time)", why: "Begin free. When you want your own logo or a bigger event, buy a Full Event Pass." };
-  return { plan: "Full Event Pass", why: n === "papers" ? "Pay once for this event: your logo, bilingual certificates, online abstracts and a print-ready souvenir book (compilation uses credits)." : "Pay once for this event: your logo and partner logos, no watermark, and Hindi + English certificates." };
+  if (n === "basic") return { plan: "Free (upgrade any time)", why: "Begin free. When you want your own logo or a bigger event, buy a Standard Event Pass." };
+  if (n === "papers") return { plan: "Conference Pro Pass", why: "Pay once for this event: everything in Standard, plus online abstracts, review and a print-ready souvenir book (compilation uses credits)." };
+  return { plan: "Standard Event Pass", why: "Pay once for this event: your logo and partner logos, no watermark, and Hindi + English certificates." };
 }
 
 function Choice<T extends string>({ items, value, onChange }: { items: readonly { id: T; label: string; hint: string }[]; value: T | null; onChange: (v: T) => void }) {
