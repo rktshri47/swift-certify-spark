@@ -547,6 +547,9 @@ const eventSchema = z.object({
   level: z.enum(["standard", "conference_pro"]).nullable().optional(),
 });
 
+/** The unused-pass column of one kind, as an update. */
+const passCount = (col: "conference_passes" | "paid_event_passes", n: number) => col === "conference_passes" ? { conference_passes: n } : { paid_event_passes: n };
+
 /** One way only: a certificate batch becomes a full event (still a draft), using the pilot or one Event Pass exactly like a new full event. */
 export const turnIntoFullEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -568,12 +571,12 @@ export const turnIntoFullEvent = createServerFn({ method: "POST" })
     const col = level === "conference_pro" ? "conference_passes" : "paid_event_passes"; const passes = org?.[col] ?? 0;
     if (cost === "pass") {
       // The equality check stops two requests spending the same pass.
-      const used = await db.from("organizations").update({ [col]: passes - 1 }).eq("id", ev.organization_id).eq(col, passes).select("id");
+      const used = await db.from("organizations").update(passCount(col, passes - 1)).eq("id", ev.organization_id).eq(col, passes).select("id");
       if (!used.data?.length) return { ok: false as const, message: "Please try again." };
     }
     const turned = await db.from("events").update({ certificate_only: false, event_level: level }).eq("id", ev.id).eq("certificate_only", true).select("id");
     if (!turned.data?.length) {
-      if (cost === "pass") await db.from("organizations").update({ [col]: passes }).eq("id", ev.organization_id).eq(col, passes - 1);
+      if (cost === "pass") await db.from("organizations").update(passCount(col, passes)).eq("id", ev.organization_id).eq(col, passes - 1);
       return { ok: false as const, message: "Could not change this. Please try again." };
     }
     await db.from("audit_logs").insert({ organization_id: ev.organization_id, event_id: ev.id, action: "batch_turned_into_event", performed_by: context.userId, metadata: { title: ev.title, cost, level, ...(cost === "pass" ? { passesLeft: passes - 1 } : {}) } });
@@ -611,7 +614,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       if (plan.cost === "pass") {
         // Use up one pass of the chosen kind; the equality check stops two saves spending the same pass.
         const col = plan.level === "conference_pro" ? "conference_passes" : "paid_event_passes"; const passes = org?.[col] ?? 0;
-        const used = await scope.supabaseAdmin.from("organizations").update({ [col]: passes - 1 }).eq("id", data.organizationId).eq(col, passes).select("id");
+        const used = await scope.supabaseAdmin.from("organizations").update(passCount(col, passes - 1)).eq("id", data.organizationId).eq(col, passes).select("id");
         if (!used.data?.length) return { ok: false as const, message: "Please try again." };
         await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: data.organizationId, action: "event_pass_used", performed_by: context.userId, metadata: { passesLeft: passes - 1, level: plan.level, title: data.title } });
       }

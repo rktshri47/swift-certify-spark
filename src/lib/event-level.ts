@@ -27,8 +27,12 @@ export type Passes = { standard: number; conference: number };
 
 /** What one more full event uses up and which level it gets. One pass is used by one event; `wanted` is the organizer's choice when a pass is needed. */
 export function planFullEvent(tier: string | null | undefined, fullEvents: number, passes: Passes, wanted?: EventLevel | null): { cost: FullEventCost; level: EventLevel } {
-  if (!needsEventPass(tier, fullEvents)) return planIncludesConferencePro(tier) ? { cost: "included", level: "conference_pro" } : { cost: "pilot", level: PILOT_LEVEL };
   const has: Record<EventLevel, boolean> = { standard: passes.standard >= 1, conference_pro: passes.conference >= 1 };
+  if (!needsEventPass(tier, fullEvents)) {
+    if (planIncludesConferencePro(tier)) return { cost: "included", level: "conference_pro" };
+    // The pilot is kept for later when the organizer chooses a pass they hold for the other level.
+    return wanted && wanted !== PILOT_LEVEL && has[wanted] ? { cost: "pass", level: wanted } : { cost: "pilot", level: PILOT_LEVEL };
+  }
   if (wanted) return { cost: has[wanted] ? "pass" : "blocked", level: wanted };
   if (has.standard) return { cost: "pass", level: "standard" };
   if (has.conference_pro) return { cost: "pass", level: "conference_pro" };

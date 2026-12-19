@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 type Pack = { amount_inr: number; credits: number; bonus_label: string };
-type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; coverCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
+type S = { free: number; payPerEvent: number; pro: number; enterprise: number; pricePayPerEvent: number; priceConferencePro: number; pricePro: number; welcomeCredits: number; souvenirCredits: number; autofillCredits: number; coverCredits: number; rate: number; packs: Pack[]; languages: string[]; gatewayFee: number; serviceFee: number; certCredits: number };
 type Tab = "plans" | "credits" | "languages";
 
 const int = (v: string, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -83,13 +83,14 @@ function SettingsPage() {
         {tab === "plans" && <>
           <Section icon={WalletCards} title="Free certificates per month" desc="Beyond this, each certificate uses the credits set in Credits & recharge. Organizers see a warning at 80% and an upgrade message at the limit.">
             <QuotaRow label="Free Community" badge="Pilot plan" value={s.free} max={1000} step={10} onChange={(n) => set({ free: n })} />
-            <QuotaRow label="Pay per Event" badge="Per event pass" value={s.payPerEvent} max={5000} step={50} onChange={(n) => set({ payPerEvent: n })} />
+            <QuotaRow label="Event passes" badge="Per event · both passes" value={s.payPerEvent} max={5000} step={50} onChange={(n) => set({ payPerEvent: n })} />
             <QuotaRow label="Institutional Pro" badge="Yearly" value={s.pro} max={15000} step={100} onChange={(n) => set({ pro: n })} />
             <QuotaRow label="Enterprise" badge="Custom" value={s.enterprise} max={100000} step={500} onChange={(n) => set({ enterprise: n })} />
           </Section>
           <Section icon={IndianRupee} title="Plan prices" desc="Shown on the Pricing and home pages. Free is always ₹0; Enterprise is custom.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Pay per Event" prefix="₹" suffix="per event" value={s.pricePayPerEvent} onChange={(n) => set({ pricePayPerEvent: n })} />
+              <Field label="Standard Event Pass" prefix="₹" suffix="per event" value={s.pricePayPerEvent} onChange={(n) => set({ pricePayPerEvent: n })} />
+              <Field label="Conference Pro Pass" prefix="₹" suffix="per event" value={s.priceConferencePro} onChange={(n) => set({ priceConferencePro: n })} />
               <Field label="Institutional Pro" prefix="₹" suffix="per year" value={s.pricePro} onChange={(n) => set({ pricePro: n })} />
             </div>
           </Section>

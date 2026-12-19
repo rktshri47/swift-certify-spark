@@ -11,6 +11,7 @@ describe("which pass a new full event uses", () => {
   it("no pass left after the pilot means a pass must be bought", () => expect(planFullEvent("free_community", 1, none).cost).toBe("blocked"));
   it("every new event needs its own pass", () => expect(planFullEvent("pay_per_event", 2, none).cost).toBe("blocked"));
   it("Institution Pro covers every event in its year, with Conference Pro", () => expect(planFullEvent("institutional_pro", 40, none)).toEqual({ cost: "included", level: "conference_pro" }));
+  it("a held Conference Pro pass can be used while the pilot is still free", () => expect(planFullEvent("pay_per_event", 0, { standard: 0, conference: 1 }, "conference_pro")).toEqual({ cost: "pass", level: "conference_pro" }));
   it("the first full event is the free pilot, at Standard level", () => expect(planFullEvent("free_community", 0, none)).toEqual({ cost: "pilot", level: "standard" }));
 });
 
