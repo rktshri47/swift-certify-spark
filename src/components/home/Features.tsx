@@ -13,7 +13,7 @@ function CertificateArt() {
   </motion.div>)}</div>;
 }
 function LanguageArt() {
-  return <div className="flex w-60 flex-col gap-2 text-center text-lg font-medium">{["Ananya Sharma", "अनन्या शर्मा", "অনন্যা শর্মা"].map((t, i) => <motion.p key={t} {...pop(i)} className={`rounded-xl border px-4 py-2 ${i === 1 ? "scale-105 border-transparent bg-foreground text-background shadow-lg" : "bg-card"}`}>{t}</motion.p>)}</div>;
+  return <div className="flex w-60 flex-col gap-2 text-center text-lg font-medium">{["Participant name", "प्रतिभागी का नाम", "অংশগ্রহণকারীর নাম"].map((t, i) => <motion.p key={t} {...pop(i)} className={`rounded-xl border px-4 py-2 ${i === 1 ? "scale-105 border-transparent bg-foreground text-background shadow-lg" : "bg-card"}`}>{t}</motion.p>)}</div>;
 }
 function QrArt() {
   return <div className="relative rounded-2xl border bg-card p-4 shadow-lg"><QrCode className="size-28" weight="light"/><span aria-hidden className="absolute inset-x-2 h-0.5 rounded-full bg-ember shadow-[0_0_18px_4px_var(--ember)]" style={{ animation: "scan-beam 3s ease-in-out infinite" }}/></div>;
@@ -37,10 +37,10 @@ function FeesArt() {
   return <div className="flex h-36 w-60 items-end gap-2.5">{[42, 58, 36, 72, 54, 88, 100].map((h, i) => <span key={i} className="relative h-full flex-1 overflow-hidden rounded-full bg-border/60"><motion.span initial={{ height: "0%" }} whileInView={{ height: `${h}%` }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.25 + i * 0.07, ease }} className="absolute inset-x-0 bottom-0 rounded-full bg-linear-to-t from-placard-accent to-ember"/></span>)}</div>;
 }
 function CodeArt() {
-  return <div className="flex gap-2.5">{["4", "8", "2", "7"].map((d, i) => <span key={i} className="grid h-16 w-13 place-items-center rounded-xl border bg-card font-display text-2xl font-semibold shadow-sm"><motion.span {...pop(i * 2)}>{d}</motion.span></span>)}</div>;
+  return <div className="flex gap-2.5">{["•", "•", "•", "•"].map((d, i) => <span key={i} className="grid h-16 w-13 place-items-center rounded-xl border bg-card font-display text-2xl font-semibold shadow-sm"><motion.span {...pop(i * 2)}>{d}</motion.span></span>)}</div>;
 }
 function TeamArt() {
-  return <div className="flex w-60 flex-col gap-2">{[["R", "Coordinator", "bg-placard text-placard-foreground"], ["M", "Volunteer", "bg-mint text-ink"], ["S", "Volunteer", "bg-placard-soft text-ink"]].map(([l, r, c], i) => <motion.div key={i} {...pop(i)} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm"><span className={`grid size-8 place-items-center rounded-full font-semibold ${c}`}>{l}</span>{r}<span className="ml-auto size-2 rounded-full bg-ember"/></motion.div>)}</div>;
+  return <div className="flex w-60 flex-col gap-2">{[["C", "Coordinator", "bg-placard text-placard-foreground"], ["V", "Volunteer", "bg-mint text-ink"], ["V", "Volunteer", "bg-placard-soft text-ink"]].map(([l, r, c], i) => <motion.div key={i} {...pop(i)} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm"><span className={`grid size-8 place-items-center rounded-full font-semibold ${c}`}>{l}</span>{r}<span className="ml-auto size-2 rounded-full bg-ember"/></motion.div>)}</div>;
 }
 
 const FEATURES = [

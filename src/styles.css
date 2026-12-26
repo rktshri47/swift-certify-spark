@@ -292,3 +292,11 @@
 /* The suggested plan settles into place. */
 @keyframes placard-drop { from { opacity: 0; transform: translateY(-28px) rotate(-3deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { [style*="placard-drop"] { animation: none !important; } }
+
+/* Menus that can still scroll on a short screen, without a visible bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+/* Page scrollbar in the theme's own colours. */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent; }
