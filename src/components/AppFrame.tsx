@@ -16,7 +16,7 @@ export function AppFrame({ nav, left, right, onSignOut, children }: { nav: React
   return <div className="min-h-screen bg-frame text-frame-foreground">
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col md:flex">
       <Link to="/" aria-label="CerGeMA home" className="px-5 py-3.5"><BrandMark chip/></Link>
-      <nav aria-label="Workspace" className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">{nav}</nav>
+      <nav aria-label="Workspace" className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-color:color-mix(in_oklab,var(--frame-foreground)_25%,transparent)_transparent] [scrollbar-width:thin]">{nav}</nav>
       <div className="p-3"><button type="button" className={navRow} onClick={onSignOut}><SignOut className="size-5"/>Sign out</button></div>
     </aside>
     <div className="md:pl-64">
