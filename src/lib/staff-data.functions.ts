@@ -190,6 +190,43 @@ export const getOrgOverview = createServerFn({ method: "GET" })
   });
 
 
+/** Last 90 days of registrations, attendance and fees for one organization. Volunteers never receive money figures. */
+export const getOrgTrend = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ organizationId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!scope.platformAdmin && !scope.organizationIds.includes(data.organizationId)) throw new Error("Organization access is not permitted.");
+    const seesMoney = scope.platformAdmin || scope.roles.some((r) => r.organization_id === data.organizationId && r.role !== "volunteer");
+    const { buildTrend, istDay, trendStart } = await import("./org-trend");
+    const now = Date.now(); const since = trendStart(now); const db = scope.supabaseAdmin;
+    // The database returns at most 1,000 rows per request, so read page by page.
+    type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+    async function all<T>(page: (from: number, to: number) => Page<T>) {
+      const out: T[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data: rows, error } = await page(from, from + 999);
+        if (error || !rows) throw new Error("The activity chart could not be loaded.");
+        out.push(...rows);
+        if (rows.length < 1000) return out;
+      }
+    }
+    const org = data.organizationId;
+    const [registered, attended, paid] = await Promise.all([
+      all((a, b) => db.from("participants").select("created_at,events!inner(organization_id)").eq("events.organization_id", org).gte("created_at", since).order("id").range(a, b)),
+      all((a, b) => db.from("participants").select("checkin_timestamp,events!inner(organization_id)").eq("events.organization_id", org).eq("checkin_status", true).gte("checkin_timestamp", since).order("id").range(a, b)),
+      seesMoney ? all((a, b) => db.from("participants").select("payment_received_at,amount_paid_inr,events!inner(organization_id)").eq("events.organization_id", org).eq("payment_status", "paid").gte("payment_received_at", since).order("id").range(a, b)) : Promise.resolve([]),
+    ]);
+    return {
+      seesMoney,
+      points: buildTrend({
+        registeredAt: registered.map((r) => r.created_at),
+        checkedInAt: attended.flatMap((r) => (r.checkin_timestamp ? [r.checkin_timestamp] : [])),
+        payments: paid.flatMap((r) => (r.payment_received_at ? [{ at: r.payment_received_at, amount: Number(r.amount_paid_inr ?? 0) }] : [])),
+      }, istDay(now)),
+    };
+  });
+
 export const getStaffRoster = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ eventId: z.string().uuid() }).parse(input))

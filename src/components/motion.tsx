@@ -1,30 +1,59 @@
-import { useEffect, useRef, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** true while the element is on screen (turns false again when it scrolls away, so the entrance replays). */
-function useOnScreen<T extends Element>(repeat: boolean) {
+/** Turns true once the element has scrolled into view. */
+export function useSeen<T extends Element>(amount = 0.3) {
   const ref = useRef<T>(null);
-  const [on, setOn] = useState(false);
+  const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (typeof IntersectionObserver === "undefined" || reduced()) { setOn(true); return; }
-    const io = new IntersectionObserver(([e]) => {
-      if (!e) return;
-      if (e.isIntersecting) { setOn(true); if (!repeat) io.disconnect(); } else if (repeat) setOn(false);
-    }, { threshold: 0.2 });
+    document.documentElement.classList.add("motion-ready");
+    if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
+    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: amount });
     io.observe(el);
     return () => io.disconnect();
-  }, [repeat]);
-  return [ref, on] as const;
+  }, [amount]);
+  return [ref, seen] as const;
+}
+
+/** Text whose words sharpen out of a blur one by one. `accent` words follow in the italic face. `now` starts at first paint, without waiting for scripts. */
+export function BlurWords({ text, accent, accentClass = "", now = false, delay = 0 }: { text: string; accent?: string; accentClass?: string; now?: boolean; delay?: number }) {
+  const [ref, seen] = useSeen<HTMLSpanElement>();
+  const words = text.split(" ");
+  const word = (w: string, i: number) => <span key={i} className="blur-word" style={{ "--i": i } as CSSProperties}>{w}</span>;
+  const spaced = (list: string[], from: number) => list.flatMap((w, i) => [i ? " " : "", word(w, from + i)]);
+  return <span ref={ref} data-on={now || seen} style={{ "--d": `${delay}s` } as CSSProperties}>
+    {spaced(words, 0)}{accent && <>{" "}<span className={`font-accent ${accentClass}`}>{spaced(accent.split(" "), words.length)}</span></>}
+  </span>;
+}
+
+/** Lifts and sharpens a block when it scrolls into view. */
+export function Rise({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+  const [ref, seen] = useSeen<HTMLDivElement>(0.12);
+  return <div ref={ref} data-on={seen} className={`rise ${className}`} style={{ "--d": `${delay}s` } as CSSProperties}>{children}</div>;
+}
+
+/** Soft, weighted scrolling with a mouse wheel. Phones keep their native scroll. */
+export function SmoothScroll() {
+  useEffect(() => {
+    if (reduced() || !window.matchMedia("(pointer: fine)").matches) return;
+    let stop = () => {}; let gone = false;
+    void import("lenis").then(({ default: Lenis }) => {
+      if (gone) return;
+      const lenis = new Lenis({ autoRaf: true, lerp: 0.12, anchors: true });
+      stop = () => lenis.destroy();
+    });
+    return () => { gone = true; stop(); };
+  }, []);
+  return null;
 }
 
 /* Numbers that count up (or down to ₹0) once they scroll into view. */
 export function CountTo({ from, to, prefix = "", suffix = "" }: { from: number; to: number; prefix?: string; suffix?: string }) {
-  const [ref, seen] = useOnScreen<HTMLSpanElement>(false);
-  const [n, setN] = useState(from);
+  const [ref, seen] = useSeen<HTMLSpanElement>();
+  const [n, setN] = useState(to); // the page itself carries the real figure
   useEffect(() => {
     if (!seen) return;
     if (reduced()) { setN(to); return; }
@@ -33,37 +62,13 @@ export function CountTo({ from, to, prefix = "", suffix = "" }: { from: number; 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [seen, from, to]);
-  return <span ref={ref}>{prefix}{n}{suffix}</span>;
+  return <span ref={ref}>{prefix}{n.toLocaleString("en-IN")}{suffix}</span>;
 }
 
 /* A rolling ribbon of everything we offer. Pauses when you point at it. */
 export function OfferingsRibbon({ items }: { items: readonly string[] }) {
-  const row = <ul className="flex shrink-0 items-center gap-3 pr-3">{items.map((t) => <li key={t} className="whitespace-nowrap px-4 py-2 text-sm font-medium text-night-foreground/85 before:mr-7 before:text-ember before:content-['✦']">{t}</li>)}</ul>;
+  const row = <ul className="flex shrink-0 items-center">{items.map((t) => <li key={t} className="whitespace-nowrap border-l border-night-foreground/20 px-10 font-display text-lg font-medium text-night-foreground/80">{t}</li>)}</ul>;
   return <div className="group relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="What CerGeMA offers">
     <div className="flex w-max animate-[ribbon-roll_38s_linear_infinite] group-hover:[animation-play-state:paused]">{row}<div aria-hidden className="flex">{row}</div></div>
-  </div>;
-}
-
-export type PlacardItem = { icon: LucideIcon; title: string; text: string };
-
-/* Placards that hang from strings, fall in from above one after another, swing and settle.
-   They fall in again whenever you scroll back to them. Hover lifts a placard. */
-export function FallingPlacards({ items, numbered = false, dark = false, className = "" }: { items: readonly PlacardItem[]; numbered?: boolean; dark?: boolean; className?: string }) {
-  const [ref, on] = useOnScreen<HTMLDivElement>(true);
-  return <div ref={ref} className={`pt-8 ${className}`}>
-    <div aria-hidden className={`mb-0 h-1.5 w-full rounded-full ${dark ? "bg-background/25" : "bg-border"}`}/>
-    <ul className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">{items.map(({ icon: Icon, title, text }, i) =>
-      <li key={title} style={{ transformOrigin: "50% 0", animation: on ? `placard-fall .95s cubic-bezier(.2,.7,.3,1) ${i * 160}ms both` : undefined, opacity: on ? undefined : 0 }} className="relative">
-        <span aria-hidden className={`absolute -top-0 left-[22%] h-7 w-px -translate-y-full ${dark ? "bg-background/50" : "bg-muted-foreground/40"}`}/>
-        <span aria-hidden className={`absolute -top-0 right-[22%] h-7 w-px -translate-y-full ${dark ? "bg-background/50" : "bg-muted-foreground/40"}`}/>
-        <div className={`h-full rounded-md border p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:rotate-[0.6deg] hover:shadow-xl ${dark ? "border-background/15 bg-background/5" : "bg-card"}`}>
-          <div className="flex items-center gap-3">
-            {numbered && <span className="grid size-10 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">{i + 1}</span>}
-            <span className={`grid size-10 place-items-center rounded-md ${dark ? "bg-accent text-accent-foreground" : "bg-primary/10 text-primary"}`}><Icon className="size-5"/></span>
-          </div>
-          <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-          <p className={`mt-1 text-sm leading-6 ${dark ? "text-background/70" : "text-muted-foreground"}`}>{text}</p>
-        </div>
-      </li>)}</ul>
   </div>;
 }

@@ -72,6 +72,12 @@
   --color-ember: var(--ember);
   --color-mint: var(--mint);
   --color-placard-soft: var(--placard-soft);
+  --color-tile-violet: var(--tile-violet);
+  --color-tile-rose: var(--tile-rose);
+  --color-tile-orange: var(--tile-orange);
+  --color-tile-teal: var(--tile-teal);
+  --color-frame: var(--frame);
+  --color-frame-foreground: var(--frame-foreground);
   --color-placard: var(--placard);
   --color-placard-foreground: var(--placard-foreground);
   --color-placard-accent: var(--placard-accent);
@@ -90,6 +96,14 @@
   --ember: oklch(0.77 0.14 62);
   --mint: oklch(0.9 0.045 165);
   --placard-soft: oklch(0.86 0.06 70);
+  /* Signed-in workspace frame and its small tinted icons. */
+  --tile-violet: oklch(0.56 0.2 290);
+  --tile-rose: oklch(0.62 0.2 12);
+  --tile-orange: oklch(0.65 0.18 45);
+  --tile-teal: oklch(0.58 0.1 190);
+  --chart-sky: oklch(0.72 0.13 235);
+  --frame: oklch(0.42 0.2 262);
+  --frame-foreground: oklch(0.985 0.01 260);
   --placard: oklch(0.93 0.05 72);
   --placard-foreground: oklch(0.2 0.025 260);
   --placard-accent: oklch(0.5 0.15 42);
@@ -198,6 +212,51 @@
   --border: oklch(0.96 0.012 85 / 16%);
 }
 
+/* Signed-in workspace: royal blue frame around a cool white sheet. Set on <html> so dialogs and menus match. */
+html.app-skin {
+  --background: oklch(0.978 0.005 260);
+  --foreground: oklch(0.21 0.03 262);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.03 262);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.03 262);
+  --primary: oklch(0.45 0.21 262);
+  --primary-foreground: oklch(0.99 0.004 260);
+  --secondary: oklch(0.945 0.018 262);
+  --secondary-foreground: oklch(0.3 0.09 262);
+  --muted: oklch(0.955 0.008 260);
+  --muted-foreground: oklch(0.5 0.03 262);
+  --border: oklch(0.915 0.01 260);
+  --input: oklch(0.86 0.018 260);
+  --ring: oklch(0.55 0.2 262);
+  --radius: 0.7rem;
+}
+html.dark.app-skin {
+  --tile-violet: oklch(0.74 0.15 290);
+  --tile-rose: oklch(0.75 0.15 12);
+  --tile-orange: oklch(0.77 0.14 55);
+  --tile-teal: oklch(0.76 0.1 190);
+  --frame: oklch(0.25 0.1 264);
+  --background: oklch(0.175 0.025 264);
+  --foreground: oklch(0.96 0.008 260);
+  --card: oklch(0.215 0.03 264);
+  --card-foreground: oklch(0.96 0.008 260);
+  --popover: oklch(0.23 0.032 264);
+  --popover-foreground: oklch(0.96 0.008 260);
+  --primary: oklch(0.72 0.14 258);
+  --primary-foreground: oklch(0.18 0.04 264);
+  --secondary: oklch(0.29 0.045 264);
+  --secondary-foreground: oklch(0.96 0.008 260);
+  --muted: oklch(0.265 0.03 264);
+  --muted-foreground: oklch(0.73 0.025 260);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 18%);
+  --ring: oklch(0.72 0.14 258);
+}
+/* The printed souvenir keeps the typefaces its page breaks were made with. */
+.print-fonts, .print-fonts h1, .print-fonts h2, .print-fonts h3 { font-family: "Manrope", "Noto Sans Devanagari", sans-serif; letter-spacing: normal; }
+.print-fonts .font-display { font-family: "Newsreader", "Noto Sans Devanagari", serif; letter-spacing: normal; }
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -206,7 +265,7 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: "Manrope", "Noto Sans Devanagari", sans-serif;
+    font-family: "Instrument Sans", "Noto Sans Devanagari", sans-serif;
   }
 
   /* Taps answer at once on phones: no double-tap wait, no grey flash. Scrolling and pinch zoom stay. */
@@ -214,13 +273,16 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  h1, h2, h3 { font-family: "Schibsted Grotesk", "Noto Sans Devanagari", sans-serif; letter-spacing: -0.012em; }
+
   a, button, summary, label, select, input, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"] {
     touch-action: manipulation;
   }
 }
 
 @layer utilities {
-  .font-display { font-family: "Newsreader", "Noto Sans Devanagari", serif; }
+  .font-display { font-family: "Schibsted Grotesk", "Noto Sans Devanagari", sans-serif; letter-spacing: -0.012em; }
+  .font-accent { font-family: "Instrument Serif", "Noto Sans Devanagari", serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
   .bg-hero-scrim { background: linear-gradient(90deg, oklch(0.16 0.03 160 / .95), oklch(0.16 0.03 160 / .5) 62%, transparent), linear-gradient(0deg, oklch(0.16 0.03 160 / .82), transparent 60%); }
 }
 
@@ -246,8 +308,36 @@
   body.print-invoice #invoice-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+/* Words sharpen out of a blur, one after another. */
+.blur-word { display: inline-block; }
+/* Hidden only once scripts are running, so a slow connection still shows every word. */
+.motion-ready [data-on="false"] .blur-word, .motion-ready .rise[data-on="false"] { opacity: 0; }
+.rise[data-on="true"] { animation: rise-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0s); }
+@keyframes rise-in { from { opacity: 0; filter: blur(10px); transform: translateY(44px); } to { opacity: 1; filter: none; transform: none; } }
+[data-on="true"] > .blur-word, [data-on="true"] > * > .blur-word { animation: blur-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--d, 0s) + var(--i, 0) * 70ms); }
+@keyframes blur-in { from { opacity: 0; filter: blur(14px); transform: translateY(0.3em); } to { opacity: 1; filter: none; transform: none; } }
+.blur-block { animation: blur-in 1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* Warm light inside navy panels. */
+.ember-glow::before, .ember-glow::after { content: ""; position: absolute; border-radius: 9999px; pointer-events: none; filter: blur(70px); }
+.ember-glow::before { width: 46rem; height: 34rem; left: -14rem; bottom: -18rem; background: radial-gradient(closest-side, oklch(0.72 0.16 58 / 0.62), oklch(0.5 0.15 42 / 0.34) 55%, transparent); animation: glow-drift 14s ease-in-out infinite alternate; }
+.ember-glow::after { width: 30rem; height: 30rem; left: 6%; top: -16rem; background: radial-gradient(closest-side, oklch(0.5 0.15 42 / 0.5), transparent); animation: glow-drift 18s ease-in-out infinite alternate-reverse; }
+@keyframes glow-drift { to { transform: translate3d(7rem, -2.5rem, 0) scale(1.15); } }
+
+/* First visit in a session: the name appears, then lifts away. Clicks always pass through. */
+.intro { animation: intro-out 0.6s ease 1.15s both; }
+.intro-seen .intro { display: none; }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+
+.key-button { box-shadow: 0 1px 0 oklch(1 0 0 / 0.9) inset, 0 6px 14px -4px oklch(0.2 0.03 258 / 0.22), 0 1px 3px oklch(0.2 0.03 258 / 0.14); }
+.dark .key-button { box-shadow: 0 1px 0 oklch(1 0 0 / 0.12) inset, 0 6px 14px -4px oklch(0 0 0 / 0.6); }
+@keyframes scan-beam { 0%, 100% { top: 8%; } 50% { top: 88%; } }
 @keyframes demo-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes ribbon-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes placard-fall { 0% { opacity: 0; transform: translateY(-160px) rotate(-7deg); } 45% { opacity: 1; transform: translateY(10px) rotate(3.5deg); } 65% { transform: translateY(-4px) rotate(-2deg); } 82% { transform: translateY(1px) rotate(1deg); } 100% { opacity: 1; transform: translateY(0) rotate(0); } }
-@keyframes placard-drop { from { opacity: 0; transform: translateY(-28px) rotate(-3deg); } to { opacity: 1; transform: translateY(0) rotate(0); } }
-@media (prefers-reduced-motion: reduce) { [style*="demo-rise"], [style*="placard-drop"], [style*="placard-fall"] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .blur-word, .blur-block, .rise { opacity: 1 !important; filter: none; transform: none; animation: none !important; }
+  .ember-glow::before, .ember-glow::after, [style*="demo-rise"], [style*="scan-beam"], [style*="orbit-turn"], [class*="ribbon-roll"] { animation: none !important; }
+  .intro { display: none; }
+}
+@keyframes orbit-turn { to { transform: rotate(360deg); } }
+@keyframes orbit-back { to { transform: rotate(-360deg); } }

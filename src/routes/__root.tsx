@@ -85,7 +85,7 @@ function ErrorComponent({ error, reset }: any) {
   );
 }
 
-const TEXT_FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
+const TEXT_FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Schibsted+Grotesk:wght@400..800&family=Instrument+Serif:ital@1&family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

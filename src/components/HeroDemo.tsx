@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
-import { BadgeCheck, BookOpen, Check, FileCheck2, FileImage, FileText, QrCode } from "lucide-react";
+import { BookOpenText, Check, FileArrowUp, FileText, ImageSquare, QrCode, SealCheck } from "@phosphor-icons/react";
 
 const TABS = [
-  { id: "poster", label: "Poster", icon: FileImage },
-  { id: "papers", label: "Papers", icon: FileCheck2 },
-  { id: "souvenir", label: "Souvenir", icon: BookOpen },
-  { id: "certificate", label: "Certificate", icon: BadgeCheck },
+  { id: "poster", label: "Poster", icon: ImageSquare },
+  { id: "papers", label: "Papers", icon: FileArrowUp },
+  { id: "souvenir", label: "Souvenir", icon: BookOpenText },
+  { id: "certificate", label: "Certificate", icon: SealCheck },
 ] as const;
 
 const FIELDS = [["Event name", "Future of Learning Summit"], ["Dates", "14 – 15 March"], ["Venue", "Main Auditorium"], ["Topic", "Education & technology"]];
@@ -51,7 +51,7 @@ function Certificate() {
     <p style={enter(1)} className="mt-4 font-display text-3xl font-semibold">Ananya Sharma</p>
     <p style={enter(2)} className="mt-1 text-base">अनन्या शर्मा</p>
     <p className="mx-auto mt-3 max-w-[16rem] text-xs leading-5 text-ink-muted">presented “Learning in two languages” at the Future of Learning Summit</p>
-    <div style={enter(3)} className="mt-5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold"><BadgeCheck className="size-4"/>Verified online</span><QrCode className="size-9"/></div>
+    <div style={enter(3)} className="mt-5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold"><SealCheck weight="fill" className="size-4"/>Verified online</span><QrCode className="size-9"/></div>
   </div></div></div>;
 }
 
@@ -68,9 +68,9 @@ export function HeroDemo() {
     return () => clearTimeout(t);
   }, [auto, tab]);
   const stop = () => setAuto(false);
-  return <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabId)} onPointerEnter={stop} onPointerDown={stop} onFocusCapture={stop} className="overflow-hidden rounded-md bg-night text-night-foreground shadow-2xl">
+  return <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabId)} onPointerEnter={stop} onPointerDown={stop} onFocusCapture={stop} className="overflow-hidden rounded-2xl border border-night-foreground/20 bg-night/70 text-night-foreground shadow-2xl backdrop-blur-xl">
     <Tabs.List aria-label="See what CerGeMA does" className="grid grid-cols-4 border-b border-night-foreground/15">{TABS.map(({ id, label, icon: Icon }) =>
-      <Tabs.Trigger key={id} value={id} className="flex flex-col items-center gap-1.5 border-b-2 border-transparent px-1 py-4 text-xs font-medium text-night-foreground/65 outline-none transition-colors hover:text-night-foreground focus-visible:bg-night-foreground/10 data-[state=active]:border-ember data-[state=active]:text-ember sm:text-sm"><Icon className="size-5"/>{label}</Tabs.Trigger>)}</Tabs.List>
+      <Tabs.Trigger key={id} value={id} className="flex flex-col items-center gap-1.5 border-b-2 border-transparent px-1 py-4 text-xs font-medium text-night-foreground/65 outline-none transition-colors hover:text-night-foreground focus-visible:bg-night-foreground/10 data-[state=active]:border-ember data-[state=active]:text-ember sm:text-sm"><Icon weight="duotone" className="size-6"/>{label}</Tabs.Trigger>)}</Tabs.List>
     {TABS.map(({ id }) => { const Panel = PANELS[id]; return <Tabs.Content key={id} value={id} className="h-[22rem] p-5 outline-none sm:p-8"><Panel/></Tabs.Content>; })}
   </Tabs.Root>;
 }

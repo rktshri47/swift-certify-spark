@@ -1,12 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, Search, UserRound } from "lucide-react";
+import { MagnifyingGlass, SignOut, SquaresFour, UserCircle } from "@phosphor-icons/react";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { useSessionEmail, useSignOut } from "@/hooks/use-session";
 
+const NAV = [{ to: "/events", label: "Events" }, { to: "/download", label: "Certificates" }, { to: "/pricing", label: "Pricing" }, { to: "/about", label: "About" }] as const;
+
 export function PublicHeader() {
   const email = useSessionEmail();
   const signOut = useSignOut();
-  return <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:px-8"><Link to="/" aria-label="CerGeMA home"><BrandMark /></Link><nav className="hidden items-center gap-7 text-sm font-medium md:flex"><Link to="/events" activeProps={{ className: "text-primary" }}>Events</Link><Link to="/download" activeProps={{ className: "text-primary" }}>Certificates</Link><Link to="/pricing" activeProps={{ className: "text-primary" }}>Pricing</Link><Link to="/about" activeProps={{ className: "text-primary" }}>About</Link></nav><div className="flex items-center gap-1"><Button asChild variant="ghost" size="icon"><Link to="/download" aria-label="Find certificate"><Search /></Link></Button><ThemeToggle />{email ? <><Button asChild variant="outline" className="hidden sm:inline-flex"><Link to="/dashboard"><LayoutDashboard /> My account</Link></Button><Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void signOut()}><LogOut /></Button></> : <Button asChild variant="outline" className="hidden sm:inline-flex"><Link to="/auth"><UserRound /> Sign in</Link></Button>}</div></div></header>;
+  return <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl"><div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_1fr] md:px-8">
+    <Link to="/" aria-label="CerGeMA home" className="justify-self-start"><BrandMark /></Link>
+    <nav className="hidden items-center gap-1 rounded-full border bg-card/70 p-1 text-sm font-medium md:flex">{NAV.map(({ to, label }) => <Link key={to} to={to} className="rounded-full px-4 py-1.5 transition-colors hover:bg-foreground/5" activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary" }}>{label}</Link>)}</nav>
+    <div className="flex items-center gap-1 justify-self-end"><Button asChild variant="ghost" size="icon" className="rounded-full"><Link to="/download" aria-label="Find certificate"><MagnifyingGlass /></Link></Button><ThemeToggle />{email ? <><Button asChild variant="outline" className="hidden rounded-full sm:inline-flex"><Link to="/dashboard"><SquaresFour weight="duotone" /> My account</Link></Button><Button variant="ghost" size="icon" className="rounded-full" aria-label="Sign out" onClick={() => void signOut()}><SignOut /></Button></> : <Button asChild variant="outline" className="hidden rounded-full sm:inline-flex"><Link to="/auth"><UserCircle weight="duotone" /> Sign in</Link></Button>}</div>
+  </div></header>;
 }

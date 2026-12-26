@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -6,5 +6,5 @@ export function ThemeToggle() {
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
   function toggle() { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); localStorage.setItem("cergema-theme", next ? "dark" : "light"); }
-  return <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle color theme" title="Toggle color theme">{dark ? <Sun /> : <Moon />}</Button>;
+  return <Button variant="ghost" size="icon" className="rounded-full" onClick={toggle} aria-label="Toggle color theme" title="Toggle color theme">{dark ? <Sun /> : <Moon />}</Button>;
 }

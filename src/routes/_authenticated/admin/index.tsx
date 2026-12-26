@@ -6,10 +6,13 @@ import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { PlatformCockpit } from "@/components/PlatformCockpit";
 import { QuotaBanner } from "@/components/QuotaBanner";
-import { BadgeCheck, CalendarDays, ChevronRight, LayoutDashboard, MapPin, Plus, QrCode, UsersRound, WalletCards, Zap } from "lucide-react";
+import { CalendarDots, CaretRight, Certificate, CurrencyInr, Gauge, HandWaving, MapPin, Plus, Scan, SealCheck, Ticket, UsersThree, Wallet, Lightning } from "@phosphor-icons/react";
+import { StatTile } from "@/components/StatTile";
+import { TrendPanel } from "@/components/TrendPanel";
+import { trendTotals } from "@/lib/org-trend";
 import { Button } from "@/components/ui/button";
 import { useStaffAccess } from "@/components/StaffAccessGate";
-import { getOrgOverview } from "@/lib/staff-data.functions";
+import { getOrgOverview, getOrgTrend } from "@/lib/staff-data.functions";
 import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
@@ -30,45 +33,52 @@ function Dashboard() {
   const enabled = !isPlatform;
   const q = useQuery({ queryKey: ["org-overview", orgId], queryFn: () => getOrgOverview({ data: { organizationId: orgId } }), enabled });
   const d = q.data?.org;
-  if (isPlatform) return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+  const trendQ = useQuery({ queryKey: ["org-trend", d?.id], queryFn: () => getOrgTrend({ data: { organizationId: d?.id ?? "" } }), enabled: Boolean(d) });
+  const money = trendQ.data?.seesMoney ?? false;
+  if (isPlatform) return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <PlatformCockpit />
   </main>;
   const top = d?.recent.find((e) => e.status !== "completed") ?? d?.recent[0];
   const others = d?.recent.filter((e) => e.id !== top?.id).slice(0, 4) ?? [];
   const STATUS: Record<string, string> = { live: "Live", upcoming: "Upcoming", draft: "Draft", completed: "Completed" };
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex sm:items-end sm:justify-between">
-      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Organization</p>
-        <h1 className="mt-1 truncate font-display text-2xl font-semibold sm:text-3xl lg:text-4xl">{d?.name ?? "Overview"}</h1>
-        {d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><BadgeCheck className="size-3.5" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>
+      <div className="min-w-0"><h1 className="flex items-center gap-3 text-2xl font-semibold text-primary sm:text-3xl">Welcome back<HandWaving weight="duotone" className="size-8 shrink-0 text-tile-orange"/></h1>
+        {d && <p className="mt-1 truncate text-sm text-muted-foreground">{d.name}</p>}
+        {d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><SealCheck weight="duotone" className="size-4" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>
           {d.plan.state !== "none" && <span className={`text-xs ${d.plan.state === "active" ? "text-muted-foreground" : "font-medium text-destructive"}`}>{d.plan.state === "expired" ? `${TIER_LABEL[d.plan.plan ?? ""] ?? "Plan"} ended ${planDay(d.plan.validTill)}` : `Valid till ${planDay(d.plan.validTill)}`}</span>}
-          {canBuy && (d.tier === "institutional_pro" ? d.plan.state === "ending" : d.tier !== "enterprise") && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Zap />{d.plan.state === "none" ? "Upgrade" : "Renew"}</Button>}
+          {canBuy && (d.tier === "institutional_pro" ? d.plan.state === "ending" : d.tier !== "enterprise") && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Lightning weight="fill" />{d.plan.state === "none" ? "Upgrade" : "Renew"}</Button>}
           {canBuy && d.tier === "enterprise" && d.plan.state === "ending" && <Button asChild size="sm" variant="outline" className="h-7"><a href="/enterprise">Renew</a></Button>}</div>}
       </div>
       {!volunteer && <Button className="shrink-0" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
     </header>
     {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} validTill={d.plan.validTill} onClose={() => setUpgrade(false)} />}
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
-      {canWallet && <div className="mt-5"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>}
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:last-child:nth-child(odd)]:col-span-2 lg:[&>:last-child:nth-child(odd)]:col-span-1">
+        {money && trendQ.data && <StatTile icon={CurrencyInr} tint="violet" value={`₹${trendTotals(trendQ.data.points).collected.toLocaleString("en-IN")}`} label="Fees, last 90 days"/>}
+        <StatTile icon={UsersThree} tint="rose" value={d.registered.toLocaleString("en-IN")} label="Registered"/>
+        <StatTile icon={Ticket} tint="blue" value={d.checkedIn.toLocaleString("en-IN")} label="Attended"/>
+        <StatTile icon={Certificate} tint="orange" value={d.certificates.toLocaleString("en-IN")} label="Certificates"/>
+        {canWallet ? <StatTile icon={Wallet} tint="teal" value={d.walletCredits.toLocaleString("en-IN")} label="Wallet credits"/> : <StatTile icon={CalendarDots} tint="teal" value={d.totalEvents.toLocaleString("en-IN")} label="Events"/>}
+      </div>
+      <div className="mt-6">{trendQ.data ? <TrendPanel points={trendQ.data.points} money={money}/> : trendQ.isError ? <p role="alert" className="rounded-2xl border bg-card p-6 text-sm text-destructive">The activity chart could not be loaded.</p> : <div aria-label="Loading activity" className="h-[26rem] animate-pulse rounded-2xl border bg-card"/>}</div>
+      {canWallet && <div className="mt-6"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>}
       <div className="mt-5">
-        <section className="rounded-lg border bg-card p-5 shadow-sm">
+        <section className="rounded-2xl border bg-card p-5">
           {top ? <>
             <div className="flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${top.status === "live" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{STATUS[top.status]}</span><span className="text-xs text-muted-foreground">Your main event</span></div>
             <h2 className="mt-2 font-display text-xl font-semibold sm:text-2xl">{top.title}</h2>
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-4" />{top.startDate ? eventDateRange(top.startDate, top.endDate) : "Date not set"}</span>{top.venue && <span className="inline-flex items-center gap-1"><MapPin className="size-4" />{top.venue}</span>}<span className="inline-flex items-center gap-1"><UsersRound className="size-4" />{top.registered.toLocaleString()} registered</span></p>
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDots weight="duotone" className="size-4" />{top.startDate ? eventDateRange(top.startDate, top.endDate) : "Date not set"}</span>{top.venue && <span className="inline-flex items-center gap-1"><MapPin weight="duotone" className="size-4" />{top.venue}</span>}<span className="inline-flex items-center gap-1"><UsersThree weight="duotone" className="size-4" />{top.registered.toLocaleString()} registered</span></p>
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {!volunteer && <Button asChild><Link to="/admin/hub/$eventId" params={{ eventId: top.id }}><LayoutDashboard />Open event</Link></Button>}
-              <Button asChild variant="outline"><Link to="/admin/scan" search={{ eventId: top.id }}><QrCode />Gate scanner</Link></Button>
-              <Button asChild variant="outline"><Link to="/admin/roster" search={{ eventId: top.id }}><UsersRound />Attendee list</Link></Button>
+              {!volunteer && <Button asChild><Link to="/admin/hub/$eventId" params={{ eventId: top.id }}><Gauge weight="duotone" />Open event</Link></Button>}
+              <Button asChild variant="outline"><Link to="/admin/scan" search={{ eventId: top.id }}><Scan />Gate scanner</Link></Button>
+              <Button asChild variant="outline"><Link to="/admin/roster" search={{ eventId: top.id }}><UsersThree weight="duotone" />Attendee list</Link></Button>
             </div>
-          </> : <div className="py-6 text-center"><CalendarDays className="mx-auto size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-semibold">Create your first event</h2><p className="mt-1 text-sm text-muted-foreground">Set up registration, gate check-in and certificates in a few steps.</p>{!volunteer && <Button className="mt-4" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus />New event</Button>}</div>}
+          </> : <div className="py-6 text-center"><CalendarDots weight="duotone" className="mx-auto size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-semibold">Create your first event</h2><p className="mt-1 text-sm text-muted-foreground">Set up registration, gate check-in and certificates in a few steps.</p>{!volunteer && <Button className="mt-4" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus />New event</Button>}</div>}
         </section>
       </div>
-      <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[{ l: "Registered", v: d.registered, I: UsersRound }, { l: "Attended", v: d.checkedIn, I: QrCode }, { l: "Certificates", v: d.certificates, I: BadgeCheck }, ...(canWallet ? [{ l: "Wallet credits", v: d.walletCredits, I: WalletCards }] : [{ l: "Events", v: d.totalEvents, I: CalendarDays }])].map(({ l, v, I }) => <div key={l} className="rounded-lg border bg-card p-4"><I className="size-4 text-primary" /><p className="mt-2 text-2xl font-semibold">{v.toLocaleString()}</p><p className="text-xs text-muted-foreground">{l}</p></div>)}
-      </section>
-      {others.length > 0 && <section className="mt-4 rounded-lg border bg-card shadow-sm"><div className="flex items-center justify-between border-b px-5 py-3"><h2 className="text-sm font-semibold">Other events</h2>{!volunteer && <Link to="/admin/my-events" className="text-xs font-medium text-primary">See all</Link>}</div>
-        <ul className="divide-y">{others.map((e) => <li key={e.id}><Link to={volunteer ? "/admin/scan" : "/admin/hub/$eventId"} params={{ eventId: e.id } as never} className="flex items-center gap-3 px-5 py-3 hover:bg-muted/50"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{e.title}</p><p className="text-xs text-muted-foreground">{STATUS[e.status]} · {e.registered} registered</p></div><ChevronRight className="size-4 shrink-0 text-muted-foreground" /></Link></li>)}</ul></section>}
+      {others.length > 0 && <section className="mt-4 rounded-2xl border bg-card"><div className="flex items-center justify-between border-b px-5 py-3"><h2 className="text-sm font-semibold">Other events</h2>{!volunteer && <Link to="/admin/my-events" className="text-xs font-medium text-primary">See all</Link>}</div>
+        <ul className="divide-y">{others.map((e) => <li key={e.id}><Link to={volunteer ? "/admin/scan" : "/admin/hub/$eventId"} params={{ eventId: e.id } as never} className="flex items-center gap-3 px-5 py-3 hover:bg-muted/50"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{e.title}</p><p className="text-xs text-muted-foreground">{STATUS[e.status]} · {e.registered} registered</p></div><CaretRight className="size-4 shrink-0 text-muted-foreground" /></Link></li>)}</ul></section>}
     </>}
   </main>;
 }
