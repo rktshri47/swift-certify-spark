@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { FileText, IndianRupee, Info, MoreVertical, Zap, ArrowLeft, ArrowRight, Award, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
+import { JoinOnline } from "@/components/JoinOnline";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
@@ -93,6 +94,7 @@ function Dashboard() {
     </section> : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading your events…</p>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
       <Section id="upcoming" tone="upcoming" title="Upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
+        <JoinOnline reg={r} onJoined={() => void q.refetch()} />
         <Button size="sm" variant="soft" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         {r.paper && <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><FileText className="size-3.5" />Paper · {PAPER_STATUS[r.paper.status] ?? r.paper.status}</span>}
@@ -102,12 +104,14 @@ function Dashboard() {
         <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>
         <CancelItem reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />
-      <Section id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => r.checkedIn && r.feePending !== null && !r.issued
+      <Section id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => <>
+        {r.isCompleted && r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
+        {r.checkedIn && r.feePending !== null && !r.issued
         ? <span className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"><Clock3 className="size-3" />Fee pending{r.feePending ? `: ₹${r.feePending}` : ""} — contact the organizer</span>
         : r.checkedIn || r.issued
         ? <>{r.correctionUntil && <Button size="sm" variant="outline" onClick={() => setFix(r)}><Pencil />Fix name ({hoursLeft(r.correctionUntil)}h left)</Button>}
           <Button size="sm" disabled={!!busy} onClick={() => { if (r.correctionUntil && !window.confirm(`Your certificate will show "${r.name}". After you open it, the name is locked permanently. Continue?`)) return; void openCert(r.participantId); }}>{busy === r.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}{r.issued ? "Open certificate" : "Get certificate"}</Button></>
-        : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />Not checked in</span>} />
+        : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />Not checked in</span>}</>} />
     </>}
   </main>
   {startWs && <WorkspaceDialog onClose={() => setStartWs(false)} />}

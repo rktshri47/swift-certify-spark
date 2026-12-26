@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Award, Check, ChevronDown, FileCheck2, Copy, Info, Mail, MailCheck, MessageCircle, MoreVertical, Pencil, Send, Search, Ticket, UserCheck, UserRoundX } from "lucide-react";
+import { Award, Check, ChevronDown, FileCheck2, Copy, Info, Mail, MailCheck, MessageCircle, MoreVertical, Pencil, Send, Search, Ticket, UserCheck, UserRoundX, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,7 +17,8 @@ import { roleLabel } from "@/lib/participant-roles";
 import { feeBadge, matchesFeeFilter, FEE_FILTERS, type FeeFilter } from "@/lib/roster-fee";
 import { QuotaNote } from "@/components/QuotaNote";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
-import { manualCheckIn, markAllAttended, sendFeeReminders, completeEventAndNotify, getStaffEvents, getStaffRoster, resendCertificateReady } from "@/lib/staff-data.functions";
+import { isOnlineEvent } from "@/lib/online-join";
+import { manualCheckIn, undoOnlineAttendance, markAllAttended, sendFeeReminders, completeEventAndNotify, getStaffEvents, getStaffRoster, resendCertificateReady } from "@/lib/staff-data.functions";
 
 type FeePerson = { paymentStatus: string | null | undefined; paymentMode?: string | null; amountPaid?: number | null; feeDue?: number | null };
 
@@ -36,14 +37,15 @@ export function RosterPanel({eventId,embedded=false,initialFee="all"}:{eventId?:
   const eventsQuery=useQuery({queryKey:["staff-events"],queryFn:()=>getStaffEvents()});
   const events=eventsQuery.data??[];
   const[selectedEventId,setSelectedEventId]=useState(eventId??"");useEffect(()=>{if(eventId)setSelectedEventId(eventId)},[eventId]);
-  const[sendingIds,setSendingIds]=useState<string[]>([]);const[search,setSearch]=useState("");const resend=useServerFn(resendCertificateReady);const checkIn=useServerFn(manualCheckIn);const markAll=useServerFn(markAllAttended);const remind=useServerFn(sendFeeReminders);const[note,setNote]=useState("");const notifyAll=useServerFn(completeEventAndNotify);const[bulkBusy,setBulkBusy]=useState(false);const[picked,setPicked]=useState<string[]>([]);const toggle=(id:string)=>setPicked(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]);useEffect(()=>{setPicked([]);setEditingId(null);setDetailsId(null)},[selectedEventId]);
+  const[sendingIds,setSendingIds]=useState<string[]>([]);const[search,setSearch]=useState("");const resend=useServerFn(resendCertificateReady);const checkIn=useServerFn(manualCheckIn);const undoOnline=useServerFn(undoOnlineAttendance);const markAll=useServerFn(markAllAttended);const remind=useServerFn(sendFeeReminders);const[note,setNote]=useState("");const notifyAll=useServerFn(completeEventAndNotify);const[bulkBusy,setBulkBusy]=useState(false);const[picked,setPicked]=useState<string[]>([]);const toggle=(id:string)=>setPicked(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]);useEffect(()=>{setPicked([]);setEditingId(null);setDetailsId(null)},[selectedEventId]);
   async function sendAll(){if(!window.confirm(`Email the certificate download link to ${pending} eligible participants who have not received this email yet?${eventsCompleted ? "" : " This will also mark the event completed."}`))return;setBulkBusy(true);setNote("Emailing certificate download links…");try{const r=await notifyAll({data:{eventId:selectedEventId,origin:window.location.origin}});setNote(r.ok?`Certificate download link emailed to ${r.sent} participants.${r.failed?` ${r.failed} could not be sent.`:""}${r.sent===0&&!r.failed?" All eligible participants have already received this email.":""}`:r.message);void rosterQuery.refetch();void eventsQuery.refetch()}catch{setNote("Could not send. Please try again.")}finally{setBulkBusy(false)}}
   async function doRemind(){if(!window.confirm(`Email a fee reminder to the ${unpaid} attendee${unpaid===1?"":"s"} whose fee is unpaid? People who have paid or whose fee is waived will not get it.`))return;setBulkBusy(true);try{const r=await remind({data:{eventId:selectedEventId,origin:window.location.origin}});setNote(r.message)}catch{setNote("Could not send fee reminders.")}finally{setBulkBusy(false)}}
   async function doMarkAll(){if(!window.confirm(`Mark all ${notIn} attendees who are not checked in yet as attended? Anyone who registers later can be marked again with this same button.`))return;setBulkBusy(true);try{const r=await markAll({data:{eventId:selectedEventId}});setNote(r.message);void rosterQuery.refetch()}catch{setNote("Could not mark attendance.")}finally{setBulkBusy(false)}}
-  async function doCheckIn(id:string,name:string){if(!window.confirm(`Check in ${name} now?`))return;try{const r=await checkIn({data:{participantId:id}});setNote(r.message);void rosterQuery.refetch()}catch{setNote("Could not check in.")}}
+  async function doUndoOnline(id:string,name:string){if(!window.confirm(`Remove the online attendance of ${name}? Their certificate will not open until they are marked present again.`))return;try{const r=await undoOnline({data:{participantId:id}});setNote(r.message);void rosterQuery.refetch()}catch{setNote("Could not remove attendance.")}}
+  async function doCheckIn(id:string,name:string,online=false){if(!window.confirm(online?`Mark ${name} present online?`:`Check in ${name} now?`))return;try{const r=await checkIn({data:{participantId:id,online}});setNote(r.message);void rosterQuery.refetch()}catch{setNote("Could not check in.")}}
   const passWa=(p:{name:string;mobile:string;certificateId:string})=>{const d=p.mobile.replace(/\D/g,"").replace(/^0+/,"");const to=d.length===10?`91${d}`:d;const msg=`नमस्ते ${p.name}, "${eventTitle}" के लिए आपका एंट्री-पास:\n${window.location.origin}/pass/${p.certificateId}\nगेट पर यह पास (QR) दिखाएँ।`;return `https://wa.me/${to}?text=${encodeURIComponent(msg)}`};
   async function resendOne(id:string,name:string,alreadySent:boolean){if(sendingIds.includes(id))return;if(alreadySent&&!window.confirm(`Email the certificate download link to ${name} again? They may have already downloaded it.`))return;setSendingIds(ids=>[...ids,id]);try{const r=await resend({data:{participantId:id,origin:window.location.origin}});if(r.ok)toast.success(`Certificate link emailed to ${name}.`);else toast.error(r.message);void rosterQuery.refetch()}catch{toast.error("Could not send the email. Please try again.")}finally{setSendingIds(ids=>ids.filter(value=>value!==id))}}
-  const eventTitle=events.find(e=>e.id===selectedEventId)?.title??"";
+  const eventTitle=events.find(e=>e.id===selectedEventId)?.title??"";const eventType=events.find(e=>e.id===selectedEventId)?.eventType;
   const waLink=(p:{name:string;mobile:string;certificateId:string})=>{const d=p.mobile.replace(/\D/g,"").replace(/^0+/,"");const to=d.length===10?`91${d}`:d;const msg=`नमस्ते ${p.name}, "${eventTitle}" ${eventsCompleted ? "का आपका प्रमाणपत्र तैयार है।" : "के प्रमाणपत्र का डाउनलोड लिंक नीचे है। उपलब्ध होने पर यहाँ से डाउनलोड करें।"}\nRegistration ID: ${p.certificateId}\nयहाँ से डाउनलोड करें: ${window.location.origin}/download?id=${p.certificateId}`;return `https://wa.me/${to}?text=${encodeURIComponent(msg)}`};
   const payWaLink=(p:{name:string;mobile:string;certificateId:string})=>{const d=p.mobile.replace(/\D/g,"").replace(/^0+/,"");const to=d.length===10?`91${d}`:d;const msg=`नमस्ते ${p.name}, "${eventTitle}" के लिए आपकी फीस बाकी है। फीस जमा करने का लिंक:\n${window.location.origin}/pay/${encodeURIComponent(p.certificateId)}`;return `https://wa.me/${to}?text=${encodeURIComponent(msg)}`};
   async function copyNotice(){const msg=`"${eventTitle}" के सभी प्रतिभागियों के प्रमाणपत्र तैयार हैं।\nअपना प्रमाणपत्र यहाँ से डाउनलोड करें: ${window.location.origin}/download\nअपना पंजीकृत ईमेल या Registration ID डालें — आपके ईमेल और मोबाइल पर एक कोड आएगा।`;try{await navigator.clipboard.writeText(msg);setNote("Group message copied. Paste it in your event WhatsApp group.")}catch{setNote("Could not copy. Please try again.")}}
@@ -61,7 +63,7 @@ export function RosterPanel({eventId,embedded=false,initialFee="all"}:{eventId?:
     {participant.role!=="participant"&&<span className="rounded-sm bg-accent px-1.5 py-0.5 font-sans text-[10px] font-semibold text-accent-foreground">{participant.role==="presenter"?"Presenter":participant.role==="co_author"?"Co-author":roleLabel(participant.role)}</span>}
     <FeeChip p={participant}/>
     {!participant.email&&<span className="rounded-sm border px-1.5 py-0.5 font-sans text-[10px]" title="No email for self-download; organizer can print the certificate">Print only</span>}
-    <span className="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-sans text-[10px]">{participant.checkedIn&&<UserCheck className="size-3"/>}{participant.checkedIn?"Checked in":"Not checked in"}</span>
+    <span className="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-sans text-[10px]">{participant.attendedOnline?<Video className="size-3"/>:participant.checkedIn&&<UserCheck className="size-3"/>}{participant.attendedOnline?"Attended online":participant.checkedIn?"Checked in":eventType==="virtual"?"Not attended":"Not checked in"}</span>
   </div>
   <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground"><span className="break-all">{participant.mobile}</span><span className="break-all">{participant.email}</span></div></div></div><DropdownMenu>
   <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-9 shrink-0" aria-label={`More options for ${participant.name}`} title="More options"><MoreVertical className="size-4"/></Button></DropdownMenuTrigger>
@@ -75,7 +77,10 @@ export function RosterPanel({eventId,embedded=false,initialFee="all"}:{eventId?:
       {participant.mobile&&<DropdownMenuItem asChild><a href={passWa(participant)} target="_blank" rel="noopener noreferrer"><MessageCircle/>Send pass</a></DropdownMenuItem>}
       <DropdownMenuSeparator/>
       <DropdownMenuLabel>Attendance</DropdownMenuLabel>
-      <DropdownMenuItem disabled={participant.checkedIn} onSelect={()=>void doCheckIn(participant.id,participant.name)}><UserCheck/>{participant.checkedIn?"Checked in":"Check in"}</DropdownMenuItem>
+      {participant.attendedOnline
+        ?<DropdownMenuItem disabled={participant.certificateIssued} onSelect={()=>void doUndoOnline(participant.id,participant.name)}><UserRoundX/>Remove online</DropdownMenuItem>
+        :<>{(eventType!=="virtual"||participant.checkedIn)&&<DropdownMenuItem disabled={participant.checkedIn} onSelect={()=>void doCheckIn(participant.id,participant.name)}><UserCheck/>{participant.checkedIn?"Checked in":"Check in"}</DropdownMenuItem>}
+        {isOnlineEvent(eventType)&&!participant.checkedIn&&<DropdownMenuItem onSelect={()=>void doCheckIn(participant.id,participant.name,true)}><Video/>Present online</DropdownMenuItem>}</>}
     </>
     <RosterCommunication person={participant} completed={eventsCompleted} busy={sendingIds.includes(participant.id)} certificateUrl={waLink(participant)} paymentUrl={payWaLink(participant)} onEmail={()=>void resendOne(participant.id,participant.name,participant.readyNotified||participant.certificateDownloaded)}/>
   </DropdownMenuContent>

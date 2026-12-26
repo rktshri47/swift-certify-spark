@@ -5,6 +5,7 @@ export type ReportRow = {
   paymentStatus: string | null; paymentMode: string | null;
   feeDue: number; amountPaid: number; collectedBy: string | null; paidAt: string | null; reference: string | null;
   checkedIn: boolean; checkedInAt: string | null; registeredAt: string; certificateIssued: boolean;
+  attendedOnline?: boolean;
 };
 
 export type Bucket = { key: string; count: number; amount: number };
@@ -37,6 +38,7 @@ export function summarize(rows: ReportRow[]) {
   return {
     registered: rows.length,
     checkedIn: rows.filter((r) => r.checkedIn).length,
+    online: rows.filter((r) => r.attendedOnline).length,
     spot: rows.filter((r) => r.spot).length,
     certificates: rows.filter((r) => r.certificateIssued).length,
     paidCount: rows.filter(isPaid).length,
@@ -56,6 +58,6 @@ const esc = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\
 
 export function toCsv(rows: ReportRow[], collectorName: (id: string | null) => string) {
   const head = ["Name", "Mobile", "Email", "Registration ID", "Fee category", "Role", "Spot entry", "Fee status", "Payment mode", "Fee due (INR)", "Amount paid (INR)", "Collected by", "Paid at", "Reference", "Attended", "Check-in time", "Registered at", "Certificate issued"];
-  const lines = rows.map((r) => [r.name, r.mobile, r.email, r.certificateId, r.category ?? "General", r.role, r.spot ? "Yes" : "No", r.paymentStatus ?? "not_required", r.paymentMode, r.feeDue, r.amountPaid, collectorName(r.collectedBy), r.paidAt, r.reference, r.checkedIn ? "Yes" : "No", r.checkedInAt, r.registeredAt, r.certificateIssued ? "Yes" : "No"].map(esc).join(","));
+  const lines = rows.map((r) => [r.name, r.mobile, r.email, r.certificateId, r.category ?? "General", r.role, r.spot ? "Yes" : "No", r.paymentStatus ?? "not_required", r.paymentMode, r.feeDue, r.amountPaid, collectorName(r.collectedBy), r.paidAt, r.reference, r.attendedOnline ? "Yes (online)" : r.checkedIn ? "Yes" : "No", r.checkedInAt, r.registeredAt, r.certificateIssued ? "Yes" : "No"].map(esc).join(","));
   return "\uFEFF" + [head.join(","), ...lines].join("\n");
 }
