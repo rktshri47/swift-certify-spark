@@ -133,13 +133,13 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
   return <section className="mt-5 space-y-4">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatTile icon={UsersThree} tint="rose" label="Registered" value={s.registered.toLocaleString("en-IN")} sub={s.spot ? `${s.spot} at the spot` : undefined} />
-      <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout`} />
+      <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout${s.online ? ` · ${s.online} online` : ""}`} />
       <StatTile icon={Certificate} tint="orange" label="Certificates issued" value={s.certificates.toLocaleString("en-IN")} />
       {d.event.isPaid ? <button onClick={onAccounts} className="rounded-2xl text-left"><StatTile icon={CurrencyInr} tint="violet" label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <StatTile icon={CurrencyInr} tint="violet" label="Fee" value="Free event" />}
     </div>
     <TrendPanel points={trend} money={d.event.isPaid || s.collected > 0} />
     <QuotaBanner org={{ id: d.event.organizationId, name: d.event.organizationName }} q={d.quota} canManage />
-    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.</p></Card>
+    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have {s.online ? `attended, ${s.online} of them online` : "come in"}.</p></Card>
     <Card title="Who is coming">{s.byCategory.length === 0 ? <Empty /> : <Bars items={s.byCategory.map((b) => ({ label: b.key, value: b.count, note: String(b.count) }))} />}</Card>
     <Card title="Share registration link">
       <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs">{link}</code>

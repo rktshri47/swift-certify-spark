@@ -82,6 +82,7 @@ export {
   Printer,
   QrCode,
   Broadcast as Radio,
+  VideoCamera as Video,
   ArrowsClockwise as RefreshCw,
   ArrowCounterClockwise as RotateCcw,
   FloppyDisk as Save,
