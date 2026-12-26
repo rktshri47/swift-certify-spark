@@ -267,6 +267,7 @@ export type Database = {
           event_id: string
           join_note: string | null
           meeting_url: string | null
+          recording_url: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -275,6 +276,7 @@ export type Database = {
           event_id: string
           join_note?: string | null
           meeting_url?: string | null
+          recording_url?: string | null
           updated_at?: string
         }
         Update: {
@@ -282,6 +284,7 @@ export type Database = {
           event_id?: string
           join_note?: string | null
           meeting_url?: string | null
+          recording_url?: string | null
           updated_at?: string
         }
         Relationships: [

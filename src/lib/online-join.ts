@@ -32,3 +32,13 @@ export function joinState(f: JoinFacts, now: number = Date.now()): JoinState {
   if (!f.hasLink) return "waiting";
   return now < joinOpensAt(f.startDate) ? "early" : "open";
 }
+
+/** Recording access is independent of live attendance and meeting-link availability. */
+export type RecordingState = "none" | "early" | "fee" | "waiting" | "open";
+export function recordingState(f: JoinFacts, now: number = Date.now()): RecordingState {
+  if (!isOnlineEvent(f.eventType) || !f.published) return "none";
+  if (!f.completed && !(now >= new Date(f.endDate).getTime())) return "early";
+  if (f.paymentStatus === "pending") return "fee";
+  if (!f.hasLink) return "waiting";
+  return "open";
+}

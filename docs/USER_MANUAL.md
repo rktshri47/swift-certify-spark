@@ -109,9 +109,11 @@ Buttons next to each person change with their status:
 For many people at once, use Email certificates — it only reaches eligible people who have not been emailed yet.
 
 ## 5.6 Attendance for online and hybrid events
-**Joining link.** In Settings → Basic information, choose Online or Hybrid as the format and paste the meeting link (Zoom, Google Meet, Teams or YouTube Live). A short joining note, such as a passcode, is optional. The link never shows on the public page.
+**Joining link.** In Settings → Basic information, choose Online or Hybrid as the format. The separate **Online settings** section opens immediately below it; paste the meeting link there (Zoom, Google Meet, Teams or YouTube Live). A short joining note, such as a passcode, is optional. The link never shows on the public page. In-person events have no Online settings section.
 
 **Joining.** A registered person whose fee is clear sees **Join online** in My account. It opens 30 minutes before the start and closes when the event ends. Pressing it opens the meeting and marks the person present online.
+
+**Recording.** Add an optional **Recording link** in Online settings and save the event. After the event ends or is marked completed, **Watch recording** appears in My account for all registered people whose fee is clear, including those who missed the live session. Watching never marks attendance. The link is not shown on the public event page. CerGeMA controls release of the link; the recording host's sharing settings control who can open a forwarded link, so set those permissions appropriately.
 
 **Correcting attendance.** In People, open the three-dot menu of a person: **Present online** marks someone who joined another way, and **Remove online** takes it back until their certificate is issued. In a hybrid event, people at the venue are still checked in by scanning their pass.
 

@@ -288,6 +288,13 @@
       "when": 1798303415102,
       "tag": "0040_online_event_joining",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798304471739,
+      "tag": "0041_online_event_recording_link",
+      "breakpoints": true
     }
   ]
 }

@@ -488,7 +488,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes,conference_passes").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,event_online_settings(meeting_url,join_note)").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,event_online_settings(meeting_url,join_note,recording_url)").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -536,6 +536,7 @@ const eventSchema = z.object({
   /** Online and hybrid events only; kept apart from the event itself, which visitors can read. */
   meetingUrl: z.string().trim().max(500).refine((v) => !v || meetingLink(v) !== null, "Please check the meeting link.").nullable().optional(),
   joinNote: z.string().trim().max(300).nullable().optional(),
+  recordingUrl: z.string().trim().max(500).refine((v) => !v || meetingLink(v) !== null, "Please check the recording link.").nullable().optional(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
@@ -654,9 +655,9 @@ export const saveEvent = createServerFn({ method: "POST" })
     if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
     await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { title: data.title } });
     let linkFailed = false;
-    if (!certificateOnly && isOnlineEvent(data.eventType) && data.meetingUrl !== undefined) {
-      const online = await scope.supabaseAdmin.from("event_online_settings").upsert({ event_id: res.data.id, meeting_url: meetingLink(data.meetingUrl), join_note: data.joinNote || null });
-      if (online.error) { console.error("meeting link not saved", online.error); linkFailed = true; }
+    if (!certificateOnly && isOnlineEvent(data.eventType) && (data.meetingUrl !== undefined || data.joinNote !== undefined || data.recordingUrl !== undefined)) {
+      const online = await scope.supabaseAdmin.from("event_online_settings").upsert({ event_id: res.data.id, ...(data.meetingUrl !== undefined ? { meeting_url: meetingLink(data.meetingUrl) } : {}), ...(data.joinNote !== undefined ? { join_note: data.joinNote || null } : {}), ...(data.recordingUrl !== undefined ? { recording_url: meetingLink(data.recordingUrl) } : {}) });
+      if (online.error) { console.error("online settings not saved", online.error); linkFailed = true; }
     }
     let feesUpdated = 0;
     if (data.id) {

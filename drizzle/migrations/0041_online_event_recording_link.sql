@@ -1,0 +1,2 @@
+ALTER TABLE public.event_online_settings ADD COLUMN recording_url text;
+COMMENT ON COLUMN public.event_online_settings.recording_url IS 'Optional HTTPS recording link, released by authenticated server functions only to registered fee-cleared holders after the event ends; viewing does not mark attendance.';
