@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, ImageDown, LoaderCircle } from "lucide-react";
+import { Download, ImageDown, LoaderCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
 import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, printParts, type CertificateTemplate, type PrintOptions, signatureScale, signatureTextWidth } from "@/lib/certificate-template";

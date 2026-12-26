@@ -2,7 +2,7 @@ import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowRight, Building2, CalendarDays, MapPin, Plus, UsersRound } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, MapPin, Plus, UsersRound } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { usePlatformDirectory } from "@/components/PlatformDirectory";
@@ -48,9 +48,9 @@ function AllPlatformEvents() {
     </div>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p>
       : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Events could not be loaded.</p>
-      : shown.length === 0 ? <p className="mt-6 rounded-md border bg-card p-6 text-center text-sm text-muted-foreground">No events in this group.</p>
+      : shown.length === 0 ? <p className="mt-6 rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">No events in this group.</p>
       : <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((e) =>
-        <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className="group flex flex-col rounded-md border bg-card p-4 transition hover:border-primary">
+        <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className="group flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
           <p className="flex items-center gap-1.5 text-xs font-medium text-chart-3"><Building2 className="size-3.5" />{e.organizationName}</p>
           <div className="mt-1 flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{eventDateRange(e.startDate, e.endDate)}</p>
@@ -76,7 +76,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
         <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>
       <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
     </div>
-    {limitReached && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-accent p-3 text-sm text-accent-foreground"><p className="min-w-0 flex-1">Certificate Lite is always open. A new full event needs one event pass or Institution Pro.</p>
+    {limitReached && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-accent p-3 text-sm text-accent-foreground"><p className="min-w-0 flex-1">Certificate Lite is always open. A new full event needs one event pass or Institution Pro.</p>
       {roles.some((r) => r === "org_admin" || r === "event_manager" || r === "platform_admin") && <Button size="sm" variant="outline" onClick={() => setUpgrade(true)}>Upgrade</Button>}</div>}
     <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
       {(["all", "live", "upcoming", "completed", "draft"] as const).map((f) => <button key={f} type="button" onClick={() => setFilter(f)}
@@ -85,10 +85,10 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
     </div>
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p>
       : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Events could not be loaded.</p>
-      : shown.length === 0 ? <div className="mt-6 rounded-md border bg-card p-6 text-center"><p className="text-sm text-muted-foreground">{events.length === 0 ? "No events yet." : "No events in this group."}</p>
+      : shown.length === 0 ? <div className="mt-6 rounded-2xl border bg-card p-6 text-center"><p className="text-sm text-muted-foreground">{events.length === 0 ? "No events yet." : "No events in this group."}</p>
           {events.length === 0 && <Button asChild className="mt-3"><Link to="/admin/events" search={{ eventId: "new" }}><Plus />Create your first event</Link></Button>}</div>
       : <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((e) =>
-        <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className="group flex flex-col rounded-md border bg-card p-4 transition hover:border-primary">
+        <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className="group flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
           <div className="flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{e.title}</p><span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${statusStyle[e.status]}`}>{statusLabel[e.status]}</span></div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{eventDateRange(e.startDate, e.endDate)}</p>
           {e.venue && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{e.venue}</p>}

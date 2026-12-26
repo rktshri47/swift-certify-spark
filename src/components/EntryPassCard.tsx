@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, CheckCircle2, LoaderCircle, MapPin } from "lucide-react";
+import { CalendarDays, CheckCircle2, LoaderCircle, MapPin } from "@/components/icons";
 import { roleLabel } from "@/lib/participant-roles";
 
 export type PassPartner = { name: string; role: string; logo: string | null };

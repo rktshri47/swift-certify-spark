@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { BadgeCheck, LoaderCircle, Plus } from "lucide-react";
+import { BadgeCheck, LoaderCircle, Plus } from "@/components/icons";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,7 @@ function Enquiries() {
   const load = useServerFn(listEnterpriseEnquiries);
   const q = useQuery({ queryKey: ["enterprise-enquiries"], queryFn: () => load() });
   if (!q.data?.length) return null;
-  return <section className="mt-6 rounded-md border bg-card"><h2 className="border-b p-4 font-semibold">Enterprise enquiries ({q.data.length})</h2>
+  return <section className="mt-6 rounded-2xl border bg-card"><h2 className="border-b p-4 font-semibold">Enterprise enquiries ({q.data.length})</h2>
     <ul className="divide-y">{q.data.map((e) => <li key={e.id} className="p-4 text-sm"><p className="font-medium">{e.institution_name}{e.city ? ` · ${e.city}` : ""}</p>
       <p className="text-muted-foreground">{e.contact_name} · {e.email} · {e.mobile}</p>
       <p className="text-xs text-muted-foreground">{e.branches ? `${e.branches} branches · ` : ""}{e.yearly_certificates ? `${e.yearly_certificates.toLocaleString("en-IN")} certificates/year · ` : ""}{new Date(e.created_at).toLocaleString()}</p>
@@ -52,7 +52,7 @@ function NewOrg() {
       if (r.ok) { setMsg("Organization created."); setOpen(false); setSlug(""); await qc.invalidateQueries({ queryKey: ["admin-orgs"] }); } else setMsg(r.message); }
     catch { setMsg("Check the details. Mobile must look like +919876543210."); } finally { setBusy(false); } }
   if (!open) return <div className="mt-6"><Button onClick={() => setOpen(true)}><Plus />Add organization</Button>{msg && <p role="status" className="mt-2 text-sm text-muted-foreground">{msg}</p>}</div>;
-  return <form onSubmit={submit} className="mt-6 grid gap-3 rounded-md border bg-card p-5 sm:grid-cols-2"><h2 className="font-semibold sm:col-span-2">New organization</h2>
+  return <form onSubmit={submit} className="mt-6 grid gap-3 rounded-2xl border bg-card p-5 sm:grid-cols-2"><h2 className="font-semibold sm:col-span-2">New organization</h2>
     <label className="text-xs">Name<Input name="name" required minLength={2} className="mt-1" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60))} /></label>
     <label className="text-xs">Web address<Input value={slug} onChange={(e) => setSlug(e.target.value)} required className="mt-1" /></label>
     <label className="text-xs">Contact email<Input name="email" type="email" required className="mt-1" /></label>
@@ -73,12 +73,12 @@ function OrgCard({ org, ctx }: { org: Org; ctx: Ctx }) {
   const limit = effectiveQuota(org.tier, org.custom_certificate_quota, ctx.defaults, org.allowanceEvent?.event_level);
   const pct = limit > 0 ? Math.min(100, (org.usedThisMonth / limit) * 100) : 100;
   const preview = effectiveQuota(tier, quota === "" ? null : Number(quota), ctx.defaults, org.allowanceEvent?.event_level);
-  return <section className="rounded-md border bg-card p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="flex items-center gap-1.5 text-lg font-semibold">{org.name}{org.is_verified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}</h2><p className="text-xs text-muted-foreground">{org.primary_email}</p><label className="mt-2 flex items-center gap-2 text-xs"><Switch checked={org.is_verified} onCheckedChange={(v) => void verify({ data: { organizationId: org.id, verified: v } }).then(() => qc.invalidateQueries({ queryKey: ["admin-orgs"] }))} />Verified</label></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">{org.wallet_balance_credits.toLocaleString()}</strong> credits</p></div>
-    <div className="mt-4 rounded-md bg-muted/50 p-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span><strong>{org.usedThisMonth.toLocaleString("en-IN")}</strong> / {limit.toLocaleString("en-IN")} {org.tier === "pay_per_event" ? "certificates for the latest full event" : "free certificates this month"}</span>
+  return <section className="rounded-2xl border bg-card p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="flex items-center gap-1.5 text-lg font-semibold">{org.name}{org.is_verified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}</h2><p className="text-xs text-muted-foreground">{org.primary_email}</p><label className="mt-2 flex items-center gap-2 text-xs"><Switch checked={org.is_verified} onCheckedChange={(v) => void verify({ data: { organizationId: org.id, verified: v } }).then(() => qc.invalidateQueries({ queryKey: ["admin-orgs"] }))} />Verified</label></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">{org.wallet_balance_credits.toLocaleString()}</strong> credits</p></div>
+    <div className="mt-4 rounded-2xl bg-muted/50 p-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span><strong>{org.usedThisMonth.toLocaleString("en-IN")}</strong> / {limit.toLocaleString("en-IN")} {org.tier === "pay_per_event" ? "certificates for the latest full event" : "free certificates this month"}</span>
       <span className="flex gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${org.custom_certificate_quota != null ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}`}>{org.custom_certificate_quota != null ? "Special limit" : "Plan default"}</span>
         {org.custom_rate_per_credit != null && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">₹{org.custom_rate_per_credit} / credit</span>}</span></div>
       {org.allowanceEvent && <p className="mt-1 text-xs text-muted-foreground">{org.allowanceEvent.title} · {org.allowanceEvent.event_level === "conference_pro" ? "Conference Pro" : "Standard"}</p>}
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><div className={`h-full ${pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-accent" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><div className={`h-full ${pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-ember" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
       <p className="mt-1 text-xs text-muted-foreground">{Math.max(0, limit - org.usedThisMonth).toLocaleString("en-IN")} left · after that, each certificate uses 1 wallet credit</p></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-[1.3fr_1fr_1fr] sm:items-end"><label className="text-xs">Plan<select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm">{TIERS.map(([v, l]) => <option key={v} value={v}>{l} ({ctx.defaults[v].toLocaleString("en-IN")}{v === "pay_per_event" ? "/event · Standard" : "/mo"})</option>)}</select></label>
       <label className="text-xs">Special {tier === "pay_per_event" ? "per-event" : "monthly"} limit<Input type="number" min={0} value={quota} onChange={(e) => setQuota(e.target.value)} placeholder={`Plan default (${ctx.defaults[tier].toLocaleString("en-IN")})`} className="mt-1" /></label>

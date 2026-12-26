@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Download, LoaderCircle, Maximize2, Minimize2 } from "lucide-react";
+import { Download, LoaderCircle, Maximize2, Minimize2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { coverKind, dateRange, endInserts, frontInserts, frontPageCount, hasBackCover, messageFace, type CoverKind } from "@/lib/souvenir-rules";
 

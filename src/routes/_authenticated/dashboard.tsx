@@ -97,9 +97,9 @@ function Dashboard() {
     {data && !cert && <JumpChips hosted={isStaff} hostedCount={hostedQuery.data ? counts.hosted : null} upcoming={counts.upcoming} certs={counts.certificates} />}
     {data && isStaff && !cert && <HostedEvents onNewOrg={ownsWorkspace ? () => setStartWs(true) : undefined} />}
 
-    {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
+    {msg && <p role="alert" className="mt-4 rounded-2xl bg-muted p-3 text-sm">{msg}</p>}
 
-    {cert ? <section className="mt-6 space-y-4 rounded-md border bg-card p-5">
+    {cert ? <section className="mt-6 space-y-4 rounded-2xl border bg-card p-5">
       <Button variant="ghost" size="sm" onClick={() => setCert(null)}><ArrowLeft />Back</Button>
       <h2 className="text-xl font-semibold">{cert.c.eventTitle}</h2>
       <CertificateRenderer participant={cert.c} template={cert.t} />
@@ -143,7 +143,7 @@ function FixNameDialog({ reg, onClose, onSaved }: { reg: MyRegistration; onClose
     catch { setErr("Please enter a valid name and try again."); } finally { setSaving(false); }
   }
   return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-label="Fix name spelling">
-    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-md border bg-card p-5 shadow-lg">
+    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-5 shadow-lg">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Fix name spelling</h2>
         <p className="text-sm text-muted-foreground">{reg.eventTitle} · open for {hoursLeft(reg.correctionUntil!)} more hours, until you open the certificate.</p></div>
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close"><X /></Button></div>
@@ -165,7 +165,7 @@ const TONE: Record<Tone, { badge: string; bar: string; frame: string; text: stri
 function SectionHead({ tone, title, count, action }: { tone: Tone; title: string; count?: number; action?: React.ReactNode }) {
   const t = TONE[tone];
   return <div className={`flex items-center gap-3 rounded-md px-3 py-2 ${t.bar}`}>
-    <span className={`grid size-9 shrink-0 place-items-center rounded-md ${t.badge}`}><t.Icon weight="duotone" className="size-5" /></span>
+    <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${t.badge}`}><t.Icon weight="duotone" className="size-5" /></span>
     <h2 className="min-w-0 font-display text-lg font-semibold">{title}{count != null && <span className="ml-2 text-base font-normal text-muted-foreground">({count})</span>}</h2>
     {action && <div className="ml-auto shrink-0">{action}</div>}
   </div>;
@@ -180,7 +180,7 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
 function Section({ id, tone, title, empty, items, count, render, menu }: { id: string; tone: Tone; title: string; empty: string; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode; menu?: (r: MyRegistration) => React.ReactNode }) {
   return <section id={id} className="mt-6 scroll-mt-20">
     <SectionHead tone={tone} title={title} count={count ?? items.length} />
-    {items.length === 0 ? <p className="mt-3 rounded-md border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
+    {items.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
       <ul className={`mt-3 divide-y overflow-hidden rounded-2xl border bg-card ${TONE[tone].frame}`}>{items.map((r) => <li key={r.participantId} className="p-3 sm:p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
           <div className="min-w-0"><p title={r.eventTitle} className="line-clamp-2 break-words font-semibold">{r.eventTitle}</p>
@@ -206,7 +206,7 @@ function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void
   const [src, setSrc] = useState("");
   useEffect(() => { void import("qrcode").then((m) => m.default.toDataURL(reg.registrationId, { margin: 1, width: 480 })).then(setSrc); }, [reg.registrationId]);
   return <div role="dialog" aria-modal="true" aria-label="Entry pass" className="fixed inset-0 z-[60] grid place-items-center bg-background/80 p-4 backdrop-blur" onClick={onClose}>
-    <div className="w-full max-w-sm rounded-md border bg-card p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="w-full max-w-sm rounded-2xl border bg-card p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
       <div className="flex justify-end"><Button size="icon" variant="ghost" aria-label="Close" onClick={onClose}><X /></Button></div>
       <p className="text-sm font-semibold uppercase text-primary">Entry pass</p>
       <h3 className="mt-1 font-display text-xl font-semibold">{reg.eventTitle}</h3>
@@ -233,7 +233,7 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
       const canPlan = w.tier === "institutional_pro" ? w.plan.state === "ending" : w.tier !== "enterprise";
       const planWord = w.plan.state === "none" ? "Upgrade" : "Renew";
       const openPlan = () => setUpgrade({ id: w.id, name: w.name, tier: w.tier, validTill: w.plan.validTill });
-      return <div key={w.id} className="mt-3 overflow-hidden rounded-md border-2 border-tone-host/40 bg-card">
+      return <div key={w.id} className="mt-3 overflow-hidden rounded-2xl border-2 border-tone-host/40 bg-card">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-tone-host/30 bg-tone-host/10 p-3 sm:p-4">
         <div className="min-w-0"><p title={w.name} className="line-clamp-2 break-words font-display text-base font-semibold sm:text-lg">{w.name}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}<span>{w.events.length} events</span>{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Standard pass{w.passes > 1 ? "es" : ""} left</span>}{w.conferencePasses > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.conferencePasses} Conference Pro pass{w.conferencePasses > 1 ? "es" : ""} left</span>}</p></div>
@@ -251,7 +251,7 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
           <div className="min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} title={e.title} className="line-clamp-2 break-words font-medium hover:text-primary">{e.title}</Link>
             <p className="mt-0.5 flex items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground sm:text-sm"><span className="inline-flex min-w-0 items-center gap-1"><CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{eventDateRange(e.startDate, e.endDate)}</span></span><span className="inline-flex shrink-0 items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
           <div className="mt-2 flex items-center gap-2">
-            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent/30 text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
             <Button asChild size="sm" variant="soft"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open Event Hub: ${e.title}`}>Open Event Hub<ArrowRight /></Link></Button>
           </div>
         </li>)}</ul>}
@@ -263,7 +263,7 @@ function HostCard({ onStart }: { onStart: () => void }) {
   const limits = useServerFn(getPublicPlanLimits);
   const q = useQuery({ queryKey: ["public-plan-limits"], queryFn: () => limits() });
   const free = q.data?.free;
-  return <section className="mt-6 rounded-md border border-primary/30 bg-primary/5 p-5 sm:p-6">
+  return <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-5 sm:p-6">
     <p className="text-sm font-semibold text-primary">Host your own event</p>
     <h2 className="mt-1 font-display text-xl font-semibold">Give certificates to your own participants — free</h2>
     <p className="mt-2 text-sm text-muted-foreground">Create a free workspace for your school, college, club or group{free != null ? ` and issue up to ${free.toLocaleString("en-IN")} certificates every month at no cost` : ""}. It takes less than a minute.</p>
@@ -299,7 +299,7 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
     if (!cat) return; setBusy(true); setErr("");
     try { const r = await save({ data: { participantId: reg.participantId, category: cat } }); if (r.ok) onSaved(); else setErr(r.message); } finally { setBusy(false); }
   }
-  return <div className="w-full rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
+  return <div className="w-full rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
     <p className="flex items-center gap-1 font-semibold"><IndianRupee className="size-4" />Registration fee</p>
     {reg.feeTiers.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2">
       <select aria-label="I am registering as" value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">

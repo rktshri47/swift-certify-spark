@@ -8,7 +8,7 @@ const ease = [0.2, 0.7, 0.2, 1] as const;
 const pop = (i: number) => ({ initial: { opacity: 0, y: 16, filter: "blur(6px)" }, whileInView: { opacity: 1, y: 0, filter: "blur(0px)" }, viewport: { once: true }, transition: { duration: 0.6, delay: 0.25 + i * 0.12, ease } });
 
 function CertificateArt() {
-  return <div className="relative h-40 w-60">{[2, 1, 0].map((n) => <motion.div key={n} initial={{ rotate: 0, x: 0 }} whileInView={{ rotate: (n - 1) * 7, x: (n - 1) * 22 }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.3, ease }} className="absolute inset-x-6 inset-y-3 rounded-lg border border-placard-accent/30 bg-paper p-4 text-ink shadow-lg">
+  return <div className="relative h-40 w-60">{[2, 1, 0].map((n) => <motion.div key={n} initial={{ rotate: 0, x: 0 }} whileInView={{ rotate: (n - 1) * 7, x: (n - 1) * 22 }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.3, ease }} className="absolute inset-x-6 inset-y-3 rounded-2xl border border-placard-accent/30 bg-paper p-4 text-ink shadow-lg">
     <div className="mx-auto h-1.5 w-16 rounded-full bg-placard-accent/70"/><div className="mx-auto mt-4 h-2.5 w-28 rounded-full bg-ink/75"/><div className="mx-auto mt-3 h-1.5 w-32 rounded-full bg-ink/15"/><div className="mx-auto mt-1.5 h-1.5 w-20 rounded-full bg-ink/15"/><SealCheck weight="fill" className="absolute bottom-2.5 right-3 size-6 text-ember"/>
   </motion.div>)}</div>;
 }

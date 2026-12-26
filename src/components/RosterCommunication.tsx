@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, Send } from "lucide-react";
+import { Mail, MessageCircle, Send } from "@/components/icons";
 import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { rosterActions, type RosterActionPerson } from "@/lib/roster-actions";
 

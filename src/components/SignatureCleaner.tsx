@@ -50,7 +50,7 @@ export function SignatureCleaner({ file, onDone, onCancel }: { file: File | null
       <div className="rounded-md border bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-2"><canvas ref={canvas} className="mx-auto max-h-64 w-full object-contain" /></div>
       <div className="space-y-2"><Label>Background removal: {level}</Label><Slider min={10} max={95} step={1} value={[level]} onValueChange={(v) => setLevel(v[0] ?? 55)} /></div>
       <div className="flex gap-2">{(["original", "black", "navy"] as const).map((k) => <Button key={k} type="button" size="sm" variant={ink === k ? "default" : "outline"} onClick={() => setInk(k)}>{k === "original" ? "Original ink" : k === "black" ? "Black" : "Navy blue"}</Button>)}</div>
-      <div className="space-y-2 rounded-md border p-3">
+      <div className="space-y-2 rounded-2xl border p-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Trim empty space around the signature automatically</label>
         <p className="text-xs text-muted-foreground">Crop from each side:</p>
         <div className="grid grid-cols-2 gap-3">{([["t", "Top"], ["b", "Bottom"], ["l", "Left"], ["r", "Right"]] as const).map(([k, lab]) => <div key={k} className="space-y-1"><Label className="text-xs">{lab}: {crop[k]}%</Label><Slider min={0} max={45} step={1} value={[crop[k]]} onValueChange={(v) => setCrop((c) => ({ ...c, [k]: v[0] ?? 0 }))} /></div>)}</div>

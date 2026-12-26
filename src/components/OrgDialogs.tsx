@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
-import { BadgeCheck, LoaderCircle, X } from "lucide-react";
+import { BadgeCheck, LoaderCircle, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -43,13 +43,13 @@ export function UpgradeDialog({ org, onClose, validTill, event, prefer }: { org:
     setOrder(o); } catch (e) { setMsg(e instanceof Error ? e.message : "Could not start payment."); } finally { setBusy(false); } }
   async function pay() { if (!order) return; setBusy(true); try { await confirm({ data: { organizationId: org.id, plan, eventId, orderId: order.orderId } }); setDone(true); await qc.invalidateQueries(); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
   return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur" role="dialog" aria-modal="true">
-    <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-md border bg-card p-6 shadow-xl">
+    <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-card p-6 shadow-xl">
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-display text-xl font-semibold">{event ? "Upgrade event" : renew ? "Renew plan" : "Passes & plans"}</h2><p className="line-clamp-2 break-words text-sm text-muted-foreground">{event?.title ?? org.name}</p></div><Button size="icon" variant="ghost" aria-label="Close" onClick={onClose}><X /></Button></div>
       {done ? <div className="mt-5"><p className="flex items-center gap-2 font-semibold text-primary"><BadgeCheck />{event ? "This event is now Conference Pro!" : isPass ? "Your pass is ready!" : "Your plan is now active!"}</p><p className="mt-1 text-sm text-muted-foreground">{event ? "Papers and the souvenir book are now open for this event." : isPass ? `1 ${chosen?.name} added. It is used when you make your next full event.` : "Institution Pro is now active on this workspace."}</p><Button className="mt-4 w-full" onClick={onClose}>Done</Button></div>
       : order ? <div className="mt-5"><p className="text-sm">Pay <strong>₹{order.amountInr.toLocaleString("en-IN")}</strong> for {chosen?.name}.</p><div className="mt-4 flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => void pay()}>{busy && <LoaderCircle className="animate-spin" />}Pay (test)</Button><Button variant="outline" onClick={() => setOrder(null)}>Back</Button></div></div>
-      : <div className="mt-5 space-y-2">{!event && <div className="flex items-center gap-3 rounded-md border border-dashed bg-muted/40 p-3"><div className="mr-auto"><p className="font-medium">{TIER_LABEL[org.tier] ?? org.tier}</p><p className="text-xs text-muted-foreground">{renew && validTill ? `Valid till ${planDay(validTill)}` : "Your plan now"}</p></div><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Current plan</span></div>}
-        {!event && <p className="pt-1 text-xs font-semibold uppercase text-muted-foreground">{renew ? "Add 1 more year" : "Choose an option"}</p>}{options.map((o) => <label key={o.id} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 ${plan === o.id ? "border-primary ring-1 ring-primary" : ""}`}><input type="radio" name="plan" checked={plan === o.id} onChange={() => setPlan(o.id)} /><div className="mr-auto min-w-0"><p className="font-medium">{o.name}</p><p className="text-xs text-muted-foreground">{o.note}</p>{o.limit != null && <p className="text-xs text-muted-foreground">{o.id === "institutional_pro" ? `${o.limit.toLocaleString("en-IN")} certificates per month` : `Total ${o.limit.toLocaleString("en-IN")} certificates for the event`}</p>}</div><p className="shrink-0 text-right font-semibold">{o.price != null ? `₹${o.price.toLocaleString("en-IN")}` : "—"}<span className="block text-xs font-normal text-muted-foreground">{o.per}</span></p></label>)}
-        {!event && <a href="/enterprise" className="flex items-center gap-3 rounded-md border p-3 hover:border-primary"><div className="mr-auto"><p className="font-medium">Enterprise</p><p className="text-xs text-muted-foreground">Unlimited events and branches</p></div><span className="text-sm font-semibold text-primary">Talk to us</span></a>}
+      : <div className="mt-5 space-y-2">{!event && <div className="flex items-center gap-3 rounded-2xl border border-dashed bg-muted/40 p-3"><div className="mr-auto"><p className="font-medium">{TIER_LABEL[org.tier] ?? org.tier}</p><p className="text-xs text-muted-foreground">{renew && validTill ? `Valid till ${planDay(validTill)}` : "Your plan now"}</p></div><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Current plan</span></div>}
+        {!event && <p className="pt-1 text-xs font-semibold uppercase text-muted-foreground">{renew ? "Add 1 more year" : "Choose an option"}</p>}{options.map((o) => <label key={o.id} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 ${plan === o.id ? "border-primary ring-1 ring-primary" : ""}`}><input type="radio" name="plan" checked={plan === o.id} onChange={() => setPlan(o.id)} /><div className="mr-auto min-w-0"><p className="font-medium">{o.name}</p><p className="text-xs text-muted-foreground">{o.note}</p>{o.limit != null && <p className="text-xs text-muted-foreground">{o.id === "institutional_pro" ? `${o.limit.toLocaleString("en-IN")} certificates per month` : `Total ${o.limit.toLocaleString("en-IN")} certificates for the event`}</p>}</div><p className="shrink-0 text-right font-semibold">{o.price != null ? `₹${o.price.toLocaleString("en-IN")}` : "—"}<span className="block text-xs font-normal text-muted-foreground">{o.per}</span></p></label>)}
+        {!event && <a href="/enterprise" className="flex items-center gap-3 rounded-2xl border p-3 hover:border-primary"><div className="mr-auto"><p className="font-medium">Enterprise</p><p className="text-xs text-muted-foreground">Unlimited events and branches</p></div><span className="text-sm font-semibold text-primary">Talk to us</span></a>}
         <Button className="mt-3 w-full" disabled={busy} onClick={() => void go()}>{busy && <LoaderCircle className="animate-spin" />}{event ? "Upgrade" : isPass ? "Buy pass" : renew ? "Renew plan" : "Choose Pro"}</Button></div>}
       {msg && <p role="status" className="mt-3 text-sm text-destructive">{msg}</p>}
     </div></div>;
@@ -99,14 +99,14 @@ export function WorkspaceDialog({ onClose }: { onClose: () => void }) {
   }
 
   return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-label="Start your free workspace">
-    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-md border bg-card p-5 shadow-lg">
+    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-5 shadow-lg">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Start your free workspace</h2>
         <p className="text-sm text-muted-foreground">You can add your logo and team members later.</p></div>
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close"><X /></Button></div>
       <label className="block text-sm font-medium">Name of your school, college, club or group<Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} placeholder="e.g. Green Valley Public School" /></label>
 
       {cq.isLoading ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Checking your saved number…</p>
-      : !askNumber ? <div className="rounded-md border bg-muted/40 p-3 text-sm">
+      : !askNumber ? <div className="rounded-2xl border bg-muted/40 p-3 text-sm">
           <p className="flex items-center gap-2 font-medium"><BadgeCheck className="size-4 text-primary" />Contact number: +91 {saved}</p>
           <p className="mt-1 text-xs text-muted-foreground">Your saved number will be used. No code needed.</p>
           <button type="button" className="mt-2 text-xs font-medium text-primary" onClick={() => setUseNew(true)}>Use a different number for this workspace</button>

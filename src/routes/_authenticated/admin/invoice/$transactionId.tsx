@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, LoaderCircle, Printer } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Printer } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getInvoice, updateInvoiceBilling } from "@/lib/invoice.functions";

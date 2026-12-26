@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sparkles, FileText, Check, RotateCcw } from "lucide-react";
+import { Sparkles, FileText, Check, RotateCcw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 const WHO = [
@@ -33,7 +33,7 @@ function suggest(w: Who, n: Need, count = 0, freeLimit: number | null = null) {
 function Choice<T extends string>({ items, value, onChange }: { items: readonly { id: T; label: string; hint: string }[]; value: T | null; onChange: (v: T) => void }) {
   return <div className="mt-3 grid gap-2 md:grid-cols-2">{items.map((i) => (
     <Button variant="outline" key={i.id} type="button" onClick={() => onChange(i.id)} aria-pressed={value === i.id}
-      className={`h-auto flex-col items-start whitespace-normal rounded-md border p-4 text-left transition duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${value === i.id ? "border-primary bg-primary/10 shadow-md" : "bg-card hover:border-primary/50"}`}>
+      className={`h-auto flex-col items-start whitespace-normal rounded-2xl border p-5 text-left transition duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${value === i.id ? "border-primary bg-primary/10 shadow-md" : "bg-card hover:border-primary/50"}`}>
       <span className="block font-semibold">{i.label}</span>
       <span className="mt-1 block text-xs text-muted-foreground">{i.hint}</span>
     </Button>))}</div>;
@@ -54,9 +54,9 @@ export function PlanFinder({ onSuggest, freeLimit = null }: { onSuggest?: (plan:
   const s = who && need ? suggest(who, need, count, freeLimit) : null;
   const done = [who, need].filter(Boolean).length;
   const pct = freeLimit ? Math.min(100, (count / freeLimit) * 100) : 0;
-  return <section className="mt-10 border-y border-primary/30 py-6 md:py-8">
+  return <section className="mt-14 rounded-3xl border bg-card p-6 md:p-10">
     <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles className="size-4"/>Help me choose</p>
-    <h2 className="mt-1 font-display text-2xl font-semibold">Not sure which plan fits? Answer two quick questions.</h2>
+    <h2 className="mt-2 text-3xl font-semibold">Not sure which plan fits? Answer two quick questions.</h2>
     <p className="mt-1 text-sm text-muted-foreground">For free or paid events — for any person, institution, NGO or agency that gives certificates.</p>
     <div className="mt-5 flex items-center gap-2" role="progressbar" aria-valuemin={0} aria-valuemax={2} aria-valuenow={done} aria-label="Questions answered">
       {[0, 1].map((i) => <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={`block h-full rounded-full bg-primary transition-all duration-700 ease-out ${done > i ? "w-full" : "w-0"}`}/></span>)}
@@ -69,9 +69,9 @@ export function PlanFinder({ onSuggest, freeLimit = null }: { onSuggest?: (plan:
     <Choice items={NEED} value={need} onChange={setNeed}/>
     <h3 className="mt-6 text-sm font-semibold">3. About how many certificates? <span className="font-display text-base text-primary">{count.toLocaleString("en-IN")}</span></h3>
     <input type="range" min={20} max={5000} step={20} value={count} onChange={(e) => setCount(Number(e.target.value))} aria-label="Number of certificates" className="mt-3 w-full accent-[var(--primary)]"/>
-    {freeLimit != null && <div className="mt-2"><div className="h-2 overflow-hidden rounded-full bg-muted"><div style={{ width: `${pct}%` }} className={`h-full rounded-full transition-[width,background-color] duration-300 ${count > freeLimit ? "bg-accent" : "bg-primary"}`}/></div>
+    {freeLimit != null && <div className="mt-2"><div className="h-2 overflow-hidden rounded-full bg-muted"><div style={{ width: `${pct}%` }} className={`h-full rounded-full transition-[width,background-color] duration-300 ${count > freeLimit ? "bg-ember" : "bg-primary"}`}/></div>
       <p className="mt-1 text-xs text-muted-foreground">{count > freeLimit ? `${(count - freeLimit).toLocaleString("en-IN")} more than the free monthly allowance (${freeLimit.toLocaleString("en-IN")}).` : `Fits inside the free monthly allowance of ${freeLimit.toLocaleString("en-IN")}.`}</p></div>}
-    {s && <div key={s.plan} style={{ animation: "placard-drop .55s cubic-bezier(.34,1.56,.64,1) both" }} className="mt-6 rounded-md border-2 border-primary/40 bg-card p-5 shadow-lg" aria-live="polite">
+    {s && <div key={s.plan} style={{ animation: "placard-drop .55s cubic-bezier(.34,1.56,.64,1) both" }} className="mt-6 rounded-2xl border-2 border-primary/40 bg-card p-5 shadow-lg" aria-live="polite">
       <p className="text-xs uppercase text-muted-foreground">Our suggestion</p>
       <p className="mt-1 font-display text-xl font-semibold text-primary">{s.plan}</p>
       <p className="mt-1 text-sm">{s.why}</p>

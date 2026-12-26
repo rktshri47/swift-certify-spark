@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Share, X } from "lucide-react";
+import { Download, Share, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -32,7 +32,7 @@ export function InstallApp() {
   const dismiss = () => { localStorage.setItem("cergema-install-hide", "1"); setHidden(true); };
 
   return (
-    <div className="fixed inset-x-3 bottom-20 z-50 rounded-md border bg-card p-3 shadow-xl md:hidden">
+    <div className="fixed inset-x-3 bottom-20 z-50 rounded-2xl border bg-card p-3 shadow-xl md:hidden">
       <div className="flex items-center gap-3">
         <img src="/pwa-192.png" alt="" className="size-10 rounded-md" />
         <div className="min-w-0 flex-1">

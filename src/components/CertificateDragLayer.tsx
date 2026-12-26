@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Move } from "lucide-react";
+import { Move } from "@/components/icons";
 
 export type DragItem = { key: string; label: string; x: number; y: number; w: number; h: number; anchor: "center" | "baseline" };
 

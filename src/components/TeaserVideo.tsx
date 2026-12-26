@@ -4,7 +4,7 @@ export function TeaserPlayer({ url, title = "Event teaser video" }: { url: strin
   const v = parseVideoUrl(url);
   if (!v || v.kind === "invalid") return null;
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-md border bg-muted shadow-sm">
+    <div className="aspect-video w-full overflow-hidden rounded-2xl border bg-muted shadow-sm">
       {v.kind === "iframe" ? (
         <iframe src={v.src} title={title} className="size-full" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
       ) : (

@@ -6,9 +6,12 @@ import { UpgradeDialog } from "@/components/OrgDialogs";
 import { createFileRoute } from "@tanstack/react-router";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
+import { PageHero } from "@/components/PageHero";
+import { SiteFooter } from "@/components/home/SiteFooter";
+import { BlurWords } from "@/components/motion";
 import { MobileBar } from "@/components/MobileBar";
 import { PlanCards, rupees, type PlanLimits } from "@/components/PlanCards";
-import { Check, Minus } from "lucide-react";
+import { Check, Minus } from "@/components/icons";
 import { Faq } from "@/components/home/Faq";
 import { FAQ } from "@/lib/faq";
 import { PlanFinder } from "@/components/PlanFinder";
@@ -66,17 +69,14 @@ function PricingPage() {
     });
     return () => { live = false; };
   }, [activeOrg]);
-  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
-    <p className="text-sm font-semibold uppercase text-primary">Pricing</p>
-    <h1 className="mt-2 font-display text-4xl font-semibold">Start free. Grow when you need to.</h1>
-    <p className="mt-3 max-w-2xl text-muted-foreground">Just certificates? Start free with Certificate Lite — no Event Pass needed. For a full event, take a Standard Event Pass for registration and online fees, or a Conference Pro Pass when you also need papers and a souvenir book. One pass is for one event.</p>
+  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><PageHero eyebrow="Pricing" title="Start free." accent="Grow when you need to.">Just certificates? Start free with Certificate Lite — no Event Pass needed. For a full event, take a Standard Event Pass for registration and online fees, or a Conference Pro Pass when you also need papers and a souvenir book. One pass is for one event.</PageHero><main className="mx-auto max-w-7xl px-4 pb-16 md:px-8 md:pb-24">
     <div id="plans" className="mt-10 scroll-mt-24">{org && <p className="mb-4 text-sm text-muted-foreground"><span className="font-medium text-foreground">{org.name}</span> can use Certificate Lite on its current plan. Buy an event pass or choose a yearly plan when needed.</p>}
       <PlanCards limits={limits} suggested={suggested} currentTier={org?.tier ?? null} onUpgrade={() => setUpgrade(true)}/>
       {upgrade && org && <UpgradeDialog org={org} onClose={() => setUpgrade(false)} />}</div>
     <PlanFinder onSuggest={setSuggested} freeLimit={limits.free}/>
     <p className="mt-4 text-xs text-muted-foreground">Optional AI helpers (writing text, designing borders) use prepaid credits on any plan.</p>
-    <section className="mt-16"><h2 className="font-display text-2xl font-semibold">Compare plans in detail</h2>
-      <div className="mt-6 overflow-x-auto rounded-md border bg-card"><table className="w-full min-w-[860px] text-sm">
+    <section className="mt-16"><h2 className="text-3xl font-semibold md:text-4xl"><BlurWords text="Compare plans" accent="in detail" accentClass="text-primary"/></h2>
+      <div className="mt-6 overflow-x-auto rounded-2xl border bg-card"><table className="w-full min-w-[860px] text-sm">
         <thead><tr className="border-b bg-muted/50 text-left">{["", "Free · Certificate Lite", "Standard Event Pass", "Conference Pro Pass", "Institution Pro", "Enterprise"].map((h) => <th key={h} className="p-4 font-semibold">{h}</th>)}</tr></thead>
         <tbody>{compareRows(limits).map((r) => <tr key={r.label} className="border-b last:border-0">
           <td className="p-4 font-medium">{r.label}</td>
@@ -85,6 +85,6 @@ function PricingPage() {
       </table></div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">Standard and Conference Pro each include a total certificate allowance for one event, not per month. Certificate Lite and yearly-plan monthly allowances are shared, not renewed for each batch. Certificate Lite is available on every plan; it is not a separate paid plan. A full event uses your lifetime pilot, one event pass or a running yearly plan. The pilot event is a Standard event.</p>
     </section>
-    <div className="mt-20"><Faq items={FAQ}/></div>
-  </main><MobileBar/></div>;
+    <div className="mt-24"><Faq items={FAQ}/></div>
+  </main><div className="px-2 md:pb-2"><SiteFooter/></div><MobileBar/></div>;
 }

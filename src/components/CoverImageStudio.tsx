@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ImageOff, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
+import { ImageOff, LoaderCircle, Sparkles, Trash2, Upload } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,7 +39,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, o
   }
 
   return <section>
-    <div className=" aspect-[16/7] overflow-hidden rounded-md border bg-muted">
+    <div className=" aspect-[16/7] overflow-hidden rounded-2xl border bg-muted">
       {shown && !broken ? <img src={shown} alt="Cover preview" className="size-full object-cover" onError={() => setBroken(true)} />
         : <div className="grid size-full place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><ImageOff className="size-4" />{broken ? "This picture could not be loaded. Try uploading it instead." : "No cover picture yet — the default picture will be shown."}</span></div>}
     </div>
@@ -48,7 +48,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, o
       <TabsContent value="upload" className="pt-3">
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
         <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}
-          className="flex w-full flex-col items-center gap-2 rounded-md border-2 border-dashed p-6 text-sm text-muted-foreground hover:border-primary">
+          className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-6 text-sm text-muted-foreground hover:border-primary">
           <Upload className="size-5 text-primary" />Drop a picture here or click to choose (JPG, PNG, WebP, under 5 MB). Wide pictures look best.
         </button>
       </TabsContent>

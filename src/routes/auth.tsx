@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { LoaderCircle, LockKeyhole, X } from "lucide-react";
+import { LoaderCircle, LockKeyhole, X } from "@/components/icons";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
+import { STAGE, STAGE_CARD } from "@/components/PageHero";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -69,12 +70,12 @@ function AuthPage() {
   const title = mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";
 
   return (
-    <main className="grid min-h-screen place-items-center bg-muted/50 px-4 py-10">
-      <section className="relative w-full max-w-md rounded-md border bg-card p-7 shadow-xl">
-        <Link to="/" aria-label="Close and go back to the home page" className="absolute right-3 top-3 grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-5" /></Link>
+    <main className={STAGE}>
+      <section className={STAGE_CARD}>
+        <Link to="/" aria-label="Close and go back to the home page" className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-5" /></Link>
         <a href="/"><BrandMark /></a>
         <div className="mt-8">
-          <span className="grid size-11 place-items-center rounded-md bg-primary/10 text-primary"><LockKeyhole /></span>
+          <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><LockKeyhole /></span>
           <h1 className="mt-4 font-display text-3xl font-semibold">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {mode === "forgot" ? "Enter your email and we'll send you a reset link." : "Participants see their events and certificates; organizers also get the staff workspace."}
@@ -106,7 +107,7 @@ function AuthPage() {
               {mode === "signup" && <p className="mt-1 text-xs text-muted-foreground">At least 6 characters. Use the same password when you sign in.</p>}
             </div>
           )}
-          {message && <p className="rounded-md bg-muted p-3 text-sm">{message}</p>}
+          {message && <p className="rounded-2xl bg-muted p-3 text-sm">{message}</p>}
           <Button className="w-full" size="lg" disabled={busy}>
             {busy && <LoaderCircle className="animate-spin" />}
             {mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}

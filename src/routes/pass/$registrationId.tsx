@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, ImageDown, LoaderCircle, Printer, Share2 } from "lucide-react";
+import { ArrowLeft, ImageDown, LoaderCircle, Printer, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { getEntryPass } from "@/lib/pass.functions";
 import { EntryPassCard } from "@/components/EntryPassCard";
@@ -49,14 +49,14 @@ function PassPage() {
       const a = document.createElement("a"); a.href = url; a.download = `entry-pass-${data!.registrationId}.png`; a.click();
     } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
   }
-  return <main className="min-h-screen bg-muted/40 px-4 py-6">
-    <div className="mx-auto mb-3 max-w-[20rem] print:hidden"><Button size="sm" variant="ghost" onClick={() => void goBack()}><ArrowLeft />Back</Button></div>
+  return <main className="ember-glow relative isolate min-h-screen overflow-hidden bg-night px-4 py-8 print:bg-background [&>*]:relative [&>*]:z-10">
+    <div className="mx-auto mb-3 max-w-[20rem] print:hidden"><Button size="sm" variant="ghost" className="text-night-foreground" onClick={() => void goBack()}><ArrowLeft />Back</Button></div>
     <div className="mx-auto w-full max-w-[20rem]"><EntryPassCard ref={cardRef} pass={data} /></div>
     <div className="mx-auto mt-4 grid max-w-[20rem] grid-cols-3 gap-2 print:hidden">
       <Button size="sm" onClick={() => void savePng()} disabled={saving}>{saving ? <LoaderCircle className="animate-spin" /> : <ImageDown />}Save image</Button>
       <Button size="sm" variant="outline" onClick={() => window.print()}><Printer />Print</Button>
       <Button size="sm" variant="outline" onClick={() => void share()}><Share2 />Share</Button>
     </div>
-    <p className="mx-auto mt-3 max-w-[20rem] text-center text-xs text-muted-foreground print:hidden">Tip: save the image in your phone gallery. It works at the gate even without internet.</p>
+    <p className="mx-auto mt-3 max-w-[20rem] text-center text-xs text-night-foreground/70 print:hidden">Tip: save the image in your phone gallery. It works at the gate even without internet.</p>
   </main>;
 }

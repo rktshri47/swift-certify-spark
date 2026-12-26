@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, CheckCircle2, Download, IndianRupee, LoaderCircle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, Download, IndianRupee, LoaderCircle } from "@/components/icons";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ function PayPage() {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [done, setDone] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["pay", registrationId] });
 
-  const card = "mx-auto mt-8 max-w-md space-y-4 rounded-md border bg-card p-6 shadow-xl";
+  const card = "blur-block relative z-10 mx-auto max-w-md space-y-4 rounded-3xl border bg-card p-6 text-card-foreground shadow-2xl sm:p-8";
   if (!data) return <Shell><div className={card}><h1 className="font-display text-2xl font-semibold">Registration not found</h1><p className="text-sm text-muted-foreground">Please check the link or your Registration ID.</p></div></Shell>;
 
   async function pick(category: string) {
@@ -56,10 +56,10 @@ function PayPage() {
   return <Shell><div className={card}>
     <p className="text-sm font-semibold uppercase text-primary">{data.organizationName}</p>
     <h1 className="font-display text-2xl font-semibold">{data.eventTitle}</h1>
-    <div className="rounded-md bg-muted/60 p-3 text-sm"><p className="font-semibold">{data.name}</p><p className="font-mono text-xs text-muted-foreground">{data.registrationId}</p>
+    <div className="rounded-2xl bg-muted/60 p-3 text-sm"><p className="font-semibold">{data.name}</p><p className="font-mono text-xs text-muted-foreground">{data.registrationId}</p>
       {data.category && <p className="mt-1 text-xs text-muted-foreground">Category: {data.category}</p>}</div>
     {settled ? <div className="space-y-3">
-      <p className="flex items-center gap-2 rounded-md bg-primary/10 p-3 text-sm font-semibold text-primary"><CheckCircle2 className="size-5" />{done ? `Payment successful! (${done})` : data.status === "paid" ? `Fee paid${data.paid ? `: ₹${data.paid}` : ""}` : "No fee is due."}</p>
+      <p className="flex items-center gap-2 rounded-2xl bg-success/10 p-3 text-sm font-semibold text-success"><CheckCircle2 className="size-5" />{done ? `Payment successful! (${done})` : data.status === "paid" ? `Fee paid${data.paid ? `: ₹${data.paid}` : ""}` : "No fee is due."}</p>
       <p className="text-sm text-muted-foreground">Your certificate is unlocked. It can be downloaded once you have attended and the event has ended.</p>
       <Button asChild className="w-full"><Link to="/download" search={{ id: data.registrationId }}><Download />Download certificate</Link></Button>
     </div> : <>
@@ -74,5 +74,5 @@ function PayPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-4 py-8">{children}</main><MobileBar /></div>;
+  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24">{children}</div></main><MobileBar /></div>;
 }

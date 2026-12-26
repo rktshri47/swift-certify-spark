@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Award, CheckCircle2, ExternalLink, Eye, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, ExternalLink, Eye, ImagePlus, LoaderCircle, MailCheck, Plus, Save, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -205,7 +205,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   const langs = currentOrg?.languages ?? data?.platformLanguages ?? ["en", "hi"];
   const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
-  if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
+  if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
   if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
   return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
@@ -250,7 +250,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
       {!form.certificateOnly && <><ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time", "Session"]} unit="sessions" onChange={(v) => set("schedule", v as Slot[])} />
       <Fold title="Registration fee" badge={!form.isPaid ? "Free" : form.feeTiers.length ? `Paid · ${form.feeTiers.length} categories` : `₹${form.feeInr || 0}`}>
         <p className="text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
-        {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. If you change the fee, everyone who has not paid yet will be asked the new amount. People who already paid keep their record.</p>}
+        {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-2xl border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. If you change the fee, everyone who has not paid yet will be asked the new amount. People who already paid keep their record.</p>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Toggle label="This is a paid event" checked={form.isPaid} onChange={(v) => set("isPaid", v)} />
           {form.isPaid && form.feeTiers.length === 0 && <Field label="Fee per person (₹)"><Input type="number" min={0} max={100000} value={form.feeInr || ""} onChange={(e) => set("feeInr", Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>}
@@ -284,7 +284,7 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           </>}
         </div>
       </Fold>}
-      {!form.id && !form.certificateOnly && nextFull && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm">
+      {!form.id && !form.certificateOnly && nextFull && <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 text-sm">
         <p className="min-w-0 flex-1"><span className="font-semibold">{LEVEL_LABEL[nextFull.level]} event</span><span className="text-muted-foreground"> · {nextFull.cost === "included" ? "Included in your plan, with papers and souvenir book." : nextFull.cost === "blocked" ? `You have no ${PASS_LABEL[nextFull.level]} left.` : `${nextFull.cost === "pilot" ? "Your free pilot event." : `Uses 1 ${PASS_LABEL[nextFull.level]}.`} ${nextFull.level === "conference_pro" ? "Papers and souvenir book included." : "Papers and souvenir book can be added later by upgrading."}`}</span></p>
         {canSwitchLevel ? <Button type="button" variant="outline" size="sm" onClick={() => setWantLevel(otherLevel)}>Use {LEVEL_LABEL[otherLevel]}</Button>
           : nextFull.cost !== "included" && (nextFull.level === "standard" || nextFull.cost === "blocked") && <Button type="button" variant="outline" size="sm" onClick={() => setPlans(true)}>{nextFull.cost === "blocked" ? "Buy pass" : "Need papers?"}</Button>}
@@ -301,12 +301,12 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
           <StatusToggle label="Visible to public" on={form.isPublished} onText="Anyone can see the event page" offText="Draft — only your team can see it" onChange={(v) => set("isPublished", v)} />
           <StatusToggle label="Registration open" on={form.isRegistrationOpen && !form.isCompleted} disabled={form.isCompleted} onText="People can register now" offText={form.isCompleted ? "Closed because the event is completed" : "New registrations are closed"} onChange={(v) => set("isRegistrationOpen", v)} />
         </div>}
-        {form.id && <div className="mt-3 rounded-md border p-3 text-sm">
+        {form.id && <div className="mt-3 rounded-2xl border p-3 text-sm">
           {!form.isCompleted ? <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block font-medium">Complete event</span><span className="block text-xs text-muted-foreground">Closes registration and unlocks certificates.</span></span><Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmDone(true)}><CheckCircle2 />Complete event</Button></div>
           : <div className="flex flex-wrap items-center gap-2"><span className="mr-auto inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary"><CheckCircle2 className="size-4" />Event completed</span>
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void finish(true)}><MailCheck />Email remaining attendees</Button>
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { if (window.confirm("Reopen this event? Then press Save event.")) { setForm((f) => f && { ...f, isCompleted: false }); setMsg("Event reopened — press Save event to keep this."); } }}>Reopen</Button></div>}
-          {confirmDone && <div role="dialog" className="mt-3 space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+          {confirmDone && <div role="dialog" className="mt-3 space-y-2 rounded-2xl border border-primary/40 bg-primary/5 p-3">
             <p className="font-medium">Complete this event?</p>
             <p className="text-muted-foreground">Registration will close and certificates will unlock for attendees.</p>
             <label className="flex items-center gap-2"><Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} />Email checked-in attendees that their certificate is ready</label>
@@ -331,9 +331,9 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium"><span>{label}</span>{children}</label>; }
 export { Fold } from "@/components/Fold";
 function StatusToggle({ label, on, onText, offText, onChange, disabled }: { label: string; on: boolean; onText: string; offText: string; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return <label className={`flex items-start justify-between gap-3 rounded-md border p-3 text-sm ${on ? "border-primary/50 bg-primary/10" : "bg-muted/50"}`}><span><span className="block font-medium">{label}</span><span className={`mt-0.5 block text-xs ${on ? "text-primary" : "text-muted-foreground"}`}>{on ? onText : offText}</span></span><Switch checked={on} disabled={disabled} onCheckedChange={onChange} /></label>;
+  return <label className={`flex items-start justify-between gap-3 rounded-2xl border p-3 text-sm ${on ? "border-primary/50 bg-primary/10" : "bg-muted/50"}`}><span><span className="block font-medium">{label}</span><span className={`mt-0.5 block text-xs ${on ? "text-primary" : "text-muted-foreground"}`}>{on ? onText : offText}</span></span><Switch checked={on} disabled={disabled} onCheckedChange={onChange} /></label>;
 }
-function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm"><span>{label}</span><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} /></label>; }
+function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-3 text-sm"><span>{label}</span><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} /></label>; }
 function ListEditor({ title, items, keys, labels, onChange, unit }: { title: string; items: Record<string, string>[]; keys: [string, string]; labels: [string, string]; onChange: (v: Record<string, string>[]) => void; unit: string }) {
   const n = items.filter((x) => (x[keys[0]] ?? "").trim() || (x[keys[1]] ?? "").trim()).length;
   return <Fold title={title} badge={n ? `${n} ${unit}` : "None"}><div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, { [keys[0]]: "", [keys[1]]: "" }])}><Plus />Add</Button></div>
@@ -352,7 +352,7 @@ function OrgLanguages({ org, platformLanguages, canEdit }: { org: LangOrg | unde
     catch { setMsg("Languages could not be saved."); } finally { setBusy(false); } }
   return <div className="mt-2 text-xs text-muted-foreground"><span>Languages for {org.name}: {(org.languages ?? platformLanguages).map((c) => langInfo(c).name).join(", ")}{org.customLanguages ? "" : " (platform default)"}</span>
     {canEdit && !open && <Button type="button" variant="link" size="sm" className="h-auto px-2 text-xs" onClick={() => setOpen(true)}>Change</Button>}{msg && <span className="ml-2">{msg}</span>}
-    {open && <div className="mt-2 space-y-3 rounded-md border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
+    {open && <div className="mt-2 space-y-3 rounded-2xl border bg-muted/40 p-3"><label className="flex items-center gap-2 text-sm text-foreground"><Switch checked={useDefault} onCheckedChange={setUseDefault} />Use platform defaults ({platformLanguages.map((c) => langInfo(c).name).join(", ")})</label>
       {!useDefault && <LangPickers value={pick} onChange={setPick} />}
       <div className="flex gap-2"><Button type="button" size="sm" disabled={busy || (!useDefault && !pick.length)} onClick={() => void save()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Save languages</Button><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div></div>}</div>;
 }
@@ -407,7 +407,7 @@ function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { orga
       <Button type="button" variant="outline" size="sm" disabled={items.length >= 8} onClick={() => onChange([...items, { name: "", role: "Co-host", logoUrl: null }])}><Plus />Add</Button></div>
     <div className="mt-3 space-y-2">{items.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       {items.map((p, i) => <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
-        <label className="grid size-14 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-dashed bg-background" title="Upload logo">
+        <label className="grid size-14 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed bg-background" title="Upload logo">
           {busy === i ? <LoaderCircle className="size-4 animate-spin" /> : p.logoUrl && urls[p.logoUrl] ? <img src={urls[p.logoUrl]} alt={`${p.name} logo`} className="size-full object-contain" /> : <ImagePlus className="size-5 text-muted-foreground" />}
           <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(i, f); e.target.value = ""; }} /></label>
         <Input placeholder="Organization name" value={p.name} className="min-w-40 flex-1" onChange={(e) => update(i, { name: e.target.value })} />
@@ -421,7 +421,7 @@ function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { orga
 function FeeTiersEditor({ tiers, showEarly, onChange }: { tiers: FeeTier[]; showEarly: boolean; onChange: (v: FeeTier[]) => void }) {
   const up = (i: number, p: Partial<FeeTier>) => onChange(tiers.map((t, j) => (j === i ? { ...t, ...p } : t)));
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
-  return <div className="rounded-md bg-muted/50 p-3">
+  return <div className="rounded-2xl bg-muted/50 p-3">
     <div className="flex items-center"><div className="mr-auto"><p className="text-sm font-medium">Different fee for different people</p><p className="text-xs text-muted-foreground">For example Student ₹500, Faculty ₹1000. Leave empty for one fee for everyone.</p></div>
       <Button type="button" variant="outline" size="sm" disabled={tiers.length >= 10} onClick={() => onChange([...tiers, { name: "", fee: 0, earlyFee: null }])}><Plus />Add</Button></div>
     {tiers.length > 0 && <div className="mt-3 space-y-2">{tiers.map((t, i) => <div key={i} className="flex flex-wrap items-center gap-2">

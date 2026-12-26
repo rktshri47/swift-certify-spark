@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 
 /** A password box with a show/hide control, so people can check what they typed. */

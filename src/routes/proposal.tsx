@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Printer, ArrowLeft } from "lucide-react";
+import { Printer, ArrowLeft } from "@/components/icons";
 
 export const Route = createFileRoute("/proposal")({
   head: () => ({ meta: [

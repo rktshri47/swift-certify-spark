@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PASS_LABEL } from "@/lib/event-level";
@@ -27,8 +27,8 @@ export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limit
     { name: "Enterprise", rank: 3, price: "Custom", per: "yearly agreement", for: "Universities, government and large networks", limit: fmt(limits.enterprise) && `${fmt(limits.enterprise)}+ certificates every month`,
       items: ["Everything in Pro", "Your own web address", "Dedicated onboarding & support", "Custom limits"], cta: "Talk to us", highlight: false },
   ];
-  return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{plans.map((p) => <div key={p.name} id={p.name === "Free" ? "certificate-lite" : undefined} className={`flex scroll-mt-24 flex-col rounded-md border bg-card p-5 transition ${suggested === p.name ? "border-accent bg-accent/10 shadow-2xl ring-4 ring-accent scale-[1.02]" : p.highlight && !suggested ? "border-primary shadow-xl ring-1 ring-primary" : suggested ? "opacity-80" : ""}`}>
-    {current === p.rank && p.rank !== 1 ? <Badge className="mb-3 w-fit" variant="secondary">You are on this plan</Badge> : suggested === p.name ? <Badge className="mb-3 w-fit bg-accent text-accent-foreground">Suggested for you</Badge> : p.highlight && <Badge className="mb-3 w-fit">Most popular</Badge>}
+  return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{plans.map((p) => <div key={p.name} id={p.name === "Free" ? "certificate-lite" : undefined} className={`flex scroll-mt-24 flex-col rounded-3xl border bg-card p-6 transition ${suggested === p.name ? "border-ember bg-accent/40 shadow-2xl ring-4 ring-ember/50 scale-[1.02]" : p.highlight && !suggested ? "border-primary shadow-xl ring-1 ring-primary" : suggested ? "opacity-80" : ""}`}>
+    {current === p.rank && p.rank !== 1 ? <Badge className="mb-3 w-fit" variant="secondary">You are on this plan</Badge> : suggested === p.name ? <Badge className="mb-3 w-fit bg-ember text-night">Suggested for you</Badge> : p.highlight && <Badge className="mb-3 w-fit">Most popular</Badge>}
     <h3 className="text-lg font-semibold">{p.name === "Free" ? "Free · Certificate Lite" : p.name}</h3>
     <p className="mt-1 text-sm text-muted-foreground">{p.for}</p>
     <p className="mt-4"><span className="font-display text-3xl font-semibold">{p.price}</span> <span className="text-sm text-muted-foreground">{p.per}</span></p>

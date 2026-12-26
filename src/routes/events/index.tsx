@@ -1,10 +1,13 @@
 import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { CalendarDays, Globe, IndianRupee, MapPin, Search, SlidersHorizontal, Users, Wifi, X } from "lucide-react";
+import { CalendarDays, Globe, IndianRupee, MapPin, Search, SlidersHorizontal, Users, Wifi, X } from "@/components/icons";
 import type { PublicEvent } from "@/lib/cergema.types";
 import { listPublicEvents } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
+import { PageHero } from "@/components/PageHero";
+import { SiteFooter } from "@/components/home/SiteFooter";
+import { Rise } from "@/components/motion";
 import { MobileBar } from "@/components/MobileBar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -98,17 +101,15 @@ function EventsPage() {
       {f.when === "range" && <div className="flex w-full items-center gap-2 pt-1 text-sm"><Input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} aria-label="From date"/><span>to</span><Input type="date" value={f.to} min={f.from} onChange={(e) => set({ to: e.target.value })} aria-label="To date"/></div>}</Group>
   </div>;
 
-  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><main className="mx-auto max-w-7xl px-4 py-12 md:px-8">
-    <h1 className="font-display text-3xl font-semibold">All events</h1>
-    <p className="mt-1 text-sm text-muted-foreground">Filter by how it happens, what it costs, and when.</p>
+  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><PageHero title="All" accent="events">Filter by how it happens, what it costs, and when.</PageHero><main className="mx-auto max-w-7xl px-4 py-10 md:px-8">
     <div className="mt-6 flex flex-wrap items-center gap-3">
-      <div className="relative min-w-0 max-w-md flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by event, institution or place" className="pl-9"/></div>
-      <button type="button" onClick={() => setPanel((v) => !v)} aria-expanded={panel} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted lg:hidden"><SlidersHorizontal className="size-4"/>Filters{chips.length > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{chips.length}</span>}</button>
-      <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value as Filters["sort"] })} className="rounded-md border bg-card px-2 py-1.5 text-foreground"><option value="soon">Soonest first</option><option value="late">Latest first</option></select></label>
+      <div className="relative min-w-0 max-w-md flex-1 max-sm:max-w-none max-sm:basis-full"><Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by event, institution or place" className="h-11 rounded-full bg-card pl-10"/></div>
+      <button type="button" onClick={() => setPanel((v) => !v)} aria-expanded={panel} className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2.5 text-sm font-medium hover:bg-muted lg:hidden"><SlidersHorizontal className="size-4"/>Filters{chips.length > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{chips.length}</span>}</button>
+      <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value as Filters["sort"] })} className="h-11 rounded-full border bg-card px-4 text-foreground"><option value="soon">Soonest first</option><option value="late">Latest first</option></select></label>
     </div>
-    {panel && <div className="mt-4 rounded-md border bg-card p-4 lg:hidden">{filters}</div>}
+    {panel && <div className="mt-4 rounded-2xl border bg-card p-4 lg:hidden">{filters}</div>}
     <div className="mt-6 grid gap-8 lg:grid-cols-[280px_1fr]">
-      <aside className="hidden lg:block"><div className="sticky top-24 rounded-md border bg-card p-5">{filters}</div></aside>
+      <aside className="hidden lg:block"><div className="sticky top-24 rounded-2xl border bg-card p-5">{filters}</div></aside>
       <section>
         <div className="flex flex-wrap items-center gap-2" aria-live="polite">
           <span className="text-sm text-muted-foreground">{list.length} {list.length === 1 ? "event" : "events"}</span>
@@ -116,17 +117,17 @@ function EventsPage() {
           {(chips.length > 0 || f.q) && <button type="button" onClick={() => { setF(NONE); setShown(PAGE); }} className="text-xs font-medium text-muted-foreground underline">Clear all</button>}
         </div>
         {list.length === 0 ? <p className="mt-10 text-muted-foreground">No events match these filters. Try removing one.</p> :
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, shown).map((event) => { const st = statusOf(event, now), M = MODE_ICON[event.eventType]; return <Link key={event.id} to="/events/$slug" params={{ slug: event.slug }} className="group overflow-hidden rounded-md border bg-card transition hover:-translate-y-1 hover:shadow-xl">
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, shown).map((event) => { const st = statusOf(event, now), M = MODE_ICON[event.eventType]; return <Rise key={event.id} className="h-full"><Link to="/events/$slug" params={{ slug: event.slug }} className="group block h-full overflow-hidden rounded-2xl border bg-card transition hover:-translate-y-1 hover:shadow-xl">
           <div className="relative aspect-[16/8] overflow-hidden bg-muted"><img loading="lazy" src={event.heroImageUrl ?? summitHeroSmall.url} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(summitHeroSmall.url)) e.currentTarget.src = summitHeroSmall.url; }} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
             <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-semibold">{feeText(event)}</span></div>
           <div className="p-5"><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary"><M className="size-3"/>{MODE_LABEL[event.eventType]}</Badge>
-            {st === "done" ? <Badge variant="outline">Completed</Badge> : st === "live" ? <Badge className="bg-accent text-accent-foreground">Happening now</Badge> : event.registrationOpen && <Badge variant="outline" className="border-primary text-primary">Registration open</Badge>}</div>
+            {st === "done" ? <Badge variant="outline">Completed</Badge> : st === "live" ? <Badge className="bg-ember text-night">Happening now</Badge> : event.registrationOpen && <Badge variant="outline" className="border-primary text-primary">Registration open</Badge>}</div>
             <p className="mt-2 truncate text-xs text-muted-foreground">{event.organizationName}</p>
             <h2 className="mt-1 font-display text-xl font-semibold">{event.title}</h2>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-primary"/>{eventDateRange(event.startDate, event.endDate)}</span>{event.venueName && <span className="flex items-center gap-2"><MapPin className="size-4 text-primary"/>{event.venueName}</span>}</div></div>
-        </Link>; })}</div>}
-        {shown < list.length && <div className="mt-8 text-center"><button className="rounded-md border px-5 py-2 text-sm font-medium hover:bg-muted" onClick={() => setShown((n) => n + PAGE)}>Show more</button></div>}
+        </Link></Rise>; })}</div>}
+        {shown < list.length && <div className="mt-8 text-center"><button className="rounded-full border bg-card px-6 py-2.5 text-sm font-medium hover:bg-muted" onClick={() => setShown((n) => n + PAGE)}>Show more</button></div>}
       </section>
     </div>
-  </main><MobileBar/></div>;
+  </main><div className="px-2 md:pb-2"><SiteFooter/></div><MobileBar/></div>;
 }

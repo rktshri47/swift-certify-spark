@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Sparkles } from "lucide-react";
+import { BadgeCheck, Sparkles } from "@/components/icons";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { freeLeft, issuableNow } from "@/lib/quota";
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { LoaderCircle, Sparkles, Copy, FileScan, Pencil, ArrowRight, ArrowLeft, Award, CalendarDays } from "lucide-react";
+import { LoaderCircle, Sparkles, Copy, FileScan, Pencil, ArrowRight, ArrowLeft, Award, CalendarDays } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

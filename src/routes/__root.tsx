@@ -1,3 +1,4 @@
+import { IconContext } from "@phosphor-icons/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -100,7 +101,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Smart events and instant, verifiable certificates." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#17674f" },
+      { name: "theme-color", content: "#0b1626" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "CerGeMA" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -147,13 +148,15 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+const ICONS = { size: 24, color: "currentColor", weight: "regular", mirrored: false } as const;
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <IconContext.Provider value={ICONS}><Outlet /></IconContext.Provider>
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );

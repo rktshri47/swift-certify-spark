@@ -39,7 +39,7 @@ function Index() {
   const { events, limits } = Route.useLoaderData();
   const email = useSessionEmail();
 
-  return <MotionConfig reducedMotion="user"><div className="home-skin min-h-screen bg-background pb-20 text-foreground md:pb-2"><Intro/><SmoothScroll/><PublicHeader/><main className="space-y-2 px-2">
+  return <MotionConfig reducedMotion="user"><div className="min-h-screen bg-background pb-20 text-foreground md:pb-2"><Intro/><SmoothScroll/><PublicHeader/><main className="space-y-2 px-2">
     <section className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night text-night-foreground"><div className="relative z-10 mx-auto grid max-w-7xl gap-12 px-5 py-14 sm:px-8 md:py-20 lg:min-h-[calc(100svh-11.5rem)] lg:grid-cols-2 lg:items-center lg:gap-16">
       <div>
         <h1 className="text-5xl font-semibold leading-[1.02] sm:text-6xl xl:text-7xl"><BlurWords now text="Smart events. Instant" accent="certificates." accentClass="text-ember"/></h1>
