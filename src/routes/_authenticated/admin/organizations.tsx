@@ -13,7 +13,7 @@ import { isTimedTier, planDay, planDayInput, planValidity } from "@/lib/plan-val
 import { listEnterpriseEnquiries } from "@/lib/enterprise.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/organizations")({
-  head: () => ({ meta: [{ title: "Organizations | CerGeMA" }, { name: "description", content: "Manage organization plans, special deals and wallet credits." }, { property: "og:title", content: "CerGeMA Organizations" }, { property: "og:description", content: "Manage organization plans and credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Organizations | Utsara" }, { name: "description", content: "Manage organization plans, special deals and wallet credits." }, { property: "og:title", content: "Utsara Organizations" }, { property: "og:description", content: "Manage organization plans and credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: OrganizationsPage,
 });
 

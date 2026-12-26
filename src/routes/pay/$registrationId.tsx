@@ -13,9 +13,9 @@ const payQuery = (id: string) => queryOptions({ queryKey: ["pay", id], queryFn: 
 export const Route = createFileRoute("/pay/$registrationId")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(payQuery(params.registrationId)),
   head: () => ({ meta: [
-    { title: "Pay your fee — CerGeMA" },
+    { title: "Pay your fee — Utsara" },
     { name: "description", content: "Pay your event fee by UPI or card in one step. No sign-in needed." },
-    { property: "og:title", content: "Pay your event fee — CerGeMA" },
+    { property: "og:title", content: "Pay your event fee — Utsara" },
     { property: "og:description", content: "Pay by UPI or card and unlock your certificate." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex" },

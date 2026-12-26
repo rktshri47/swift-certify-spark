@@ -34,7 +34,7 @@ function compareRows(l: PlanLimits): { label: string; values: (string | boolean)
     { label: "Certificates anyone can check online", values: [true, true, true, true, true] },
     { label: "English + Indian language names", values: [true, true, true, true, true] },
     { label: "AI design helpers (with credits)", values: [true, true, true, true, true] },
-    { label: "Remove “Made with CerGeMA” mark", values: [false, true, true, true, true] },
+    { label: "Remove “Made with Utsara” mark", values: [false, true, true, true, true] },
     { label: "Your logo and partner logos", values: [false, true, true, true, true] },
     { label: "Team of coordinators", values: [false, false, false, true, true] },
     { label: "Registration form on your website", values: [false, false, false, true, true] },
@@ -48,7 +48,7 @@ function compareRows(l: PlanLimits): { label: string; values: (string | boolean)
 
 export const Route = createFileRoute("/pricing")({
   loader: () => getPublicPlanLimits().catch(() => ({ free: null, payPerEvent: null, conferencePro: null, pro: null, enterprise: null })),
-  head: () => ({ meta: [{ title: "Certificate Lite & Event Pricing — CerGeMA" }, { name: "description", content: "Start free with Certificate Lite: monthly free certificates, then credits, no pass needed. Compare Standard and Conference Pro event passes and yearly plans." }, { property: "og:title", content: "Certificate Lite & Event Pricing — CerGeMA" }, { property: "og:description", content: "Just certificates? No Event Pass needed. Compare Certificate Lite, event passes and yearly plans." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://cergema.mangalhands.com/pricing" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://cergema.mangalhands.com/pricing" }] }),
+  head: () => ({ meta: [{ title: "Certificate Lite & Event Pricing — Utsara" }, { name: "description", content: "Start free with Certificate Lite: monthly free certificates, then credits, no pass needed. Compare Standard and Conference Pro event passes and yearly plans." }, { property: "og:title", content: "Certificate Lite & Event Pricing — Utsara" }, { property: "og:description", content: "Just certificates? No Event Pass needed. Compare Certificate Lite, event passes and yearly plans." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://utsara.com/pricing" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://utsara.com/pricing" }] }),
   component: PricingPage,
 });
 

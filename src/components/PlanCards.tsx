@@ -17,9 +17,9 @@ export function PlanCards({ limits, suggested, currentTier, onUpgrade }: { limit
   const conferenceLimit = fmt(limits.conferencePro ?? null) && `Total ${fmt(limits.conferencePro ?? null)} certificates for the event`;
   const plans = [
     { name: "Free", rank: 0, price: "₹0", per: "forever", for: "Sports, awards, training & completed programmes", limit: fmt(limits.free) && `${fmt(limits.free)} certificates every month`,
-      items: ["Unlimited Certificate Lite batches · no pass", "Add names or upload a spreadsheet", "Free allowance first, then wallet credits", "One lifetime pilot full event", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with CerGeMA” mark"], cta: "Start free", highlight: false },
+      items: ["Unlimited Certificate Lite batches · no pass", "Add names or upload a spreadsheet", "Free allowance first, then wallet credits", "One lifetime pilot full event", "Easy certificate designer", "Gate entry with phone scan", "Small “Made with Utsara” mark"], cta: "Start free", highlight: false },
     { name: PASS_LABEL.standard, rank: 1, price: rupees(limits.pricePayPerEvent), per: "per event", for: "Workshops, training, fests & sports events", limit: passLimit,
-      items: ["1 pass = 1 full event", "Public page & online registration", "Online fee collection", "Gate entry & attendance", "No CerGeMA mark · your logos", "Up to 3 signatures"], cta: "Plan event", highlight: false },
+      items: ["1 pass = 1 full event", "Public page & online registration", "Online fee collection", "Gate entry & attendance", "No Utsara mark · your logos", "Up to 3 signatures"], cta: "Plan event", highlight: false },
     { name: PASS_LABEL.conference_pro, rank: 1, price: rupees(limits.priceConferencePro), per: "per event", for: "Seminars & conferences with research papers", limit: conferenceLimit,
       items: ["1 pass = 1 full event", "Everything in Standard", "Call for papers & review", "Print-ready souvenir book (credits)", "Upgrade a Standard event by paying only the difference"], cta: "Plan event", highlight: false },
     { name: "Institution Pro", rank: 2, price: rupees(limits.pricePro), per: "per year", for: "Colleges and schools running many events", limit: fmt(limits.pro) && `${fmt(limits.pro)} certificates every month`,

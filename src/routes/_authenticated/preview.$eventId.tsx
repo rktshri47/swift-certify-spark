@@ -8,9 +8,9 @@ import { getEventPreview } from "@/lib/staff-data.functions";
 
 export const Route = createFileRoute("/_authenticated/preview/$eventId")({
   head: () => ({ meta: [
-    { title: "Page preview | CerGeMA" },
+    { title: "Page preview | Utsara" },
     { name: "description", content: "See how your event page will look before you publish it." },
-    { property: "og:title", content: "Page preview | CerGeMA" },
+    { property: "og:title", content: "Page preview | Utsara" },
     { property: "og:description", content: "See how your event page will look before you publish it." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex" },

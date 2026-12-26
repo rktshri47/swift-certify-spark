@@ -13,10 +13,10 @@ import { confirmContactUpdate, startContactUpdate } from "@/lib/contact-update.f
 
 export const Route = createFileRoute("/update-contact")({
   head: () => ({ meta: [
-    { title: "Update your mobile number — CerGeMA" },
-    { name: "description", content: "Changed your phone number? Update it on your CerGeMA registration using your Registration ID and email." },
-    { property: "og:title", content: "Update your mobile number — CerGeMA" },
-    { property: "og:description", content: "Securely move your CerGeMA registration to a new mobile number." },
+    { title: "Update your mobile number — Utsara" },
+    { name: "description", content: "Changed your phone number? Update it on your Utsara registration using your Registration ID and email." },
+    { property: "og:title", content: "Update your mobile number — Utsara" },
+    { property: "og:description", content: "Securely move your Utsara registration to a new mobile number." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   component: UpdateContact,

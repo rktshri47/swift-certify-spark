@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { submitEnterpriseEnquiry, submitGuestEnterpriseEnquiry, getEnterprisePrefill } from "@/lib/enterprise.functions";
 
 export const Route = createFileRoute("/enterprise")({
-  head: () => ({ meta: [{ title: "Enterprise enquiry | CerGeMA" }, { name: "description", content: "Tell us about your institution and we will prepare an Enterprise plan for you." }, { property: "og:title", content: "CerGeMA Enterprise enquiry" }, { property: "og:description", content: "Enterprise plans for universities and large networks." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Enterprise enquiry | Utsara" }, { name: "description", content: "Tell us about your institution and we will prepare an Enterprise plan for you." }, { property: "og:title", content: "Utsara Enterprise enquiry" }, { property: "og:description", content: "Enterprise plans for universities and large networks." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: EnterprisePage,
 });
 

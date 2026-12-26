@@ -15,9 +15,9 @@ import { INVITE_ROLE_LABEL, INVITE_ROLES, type InviteRole } from "@/lib/team-rul
 
 export const Route = createFileRoute("/_authenticated/admin/team")({
   head: () => ({ meta: [
-    { title: "Team & coordinators | CerGeMA" },
+    { title: "Team & coordinators | Utsara" },
     { name: "description", content: "Invite coordinators and volunteers to help run your events." },
-    { property: "og:title", content: "Team & coordinators | CerGeMA" },
+    { property: "og:title", content: "Team & coordinators | Utsara" },
     { property: "og:description", content: "Invite coordinators and volunteers to help run your events." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -44,7 +44,7 @@ function TeamPage() {
     try {
       const r = await invite({ data: { orgId: orgId!, email, role } });
       if (!r.ok) { setMsg(r.message); return; }
-      setSent({ link: r.link, emailed: r.emailed, text: `Namaste! You are invited to join ${r.orgName} on CerGeMA as ${r.roleLabel}. Please open this link to accept: ${r.link}` });
+      setSent({ link: r.link, emailed: r.emailed, text: `Namaste! You are invited to join ${r.orgName} on Utsara as ${r.roleLabel}. Please open this link to accept: ${r.link}` });
       setEmail(""); void qc.invalidateQueries({ queryKey: ["team", orgId] });
     } catch (err) { setMsg(err instanceof Error ? err.message : "Could not send the invitation."); } finally { setBusy(false); }
   }

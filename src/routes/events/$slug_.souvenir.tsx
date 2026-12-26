@@ -12,7 +12,7 @@ export const Route = createFileRoute("/events/$slug_/souvenir")({
   loader: ({ params }) => getPublicSouvenir({ data: { slug: params.slug } }),
   head: ({ loaderData }) => {
     const ev = loaderData?.snapshot.event;
-    const t = ev ? `${loaderData.snapshot.config.title || "Souvenir"} · ${ev.title}` : "E-souvenir | CerGeMA";
+    const t = ev ? `${loaderData.snapshot.config.title || "Souvenir"} · ${ev.title}` : "E-souvenir | Utsara";
     const d = ev ? `Read the souvenir and book of abstracts of ${ev.title} by ${ev.organizationName}.` : "Read the event souvenir online.";
     return { meta: [{ title: t }, { name: "description", content: d }, { property: "og:title", content: t }, { property: "og:description", content: d }, { property: "og:type", content: "book" }, { name: "twitter:card", content: "summary" }] };
   },

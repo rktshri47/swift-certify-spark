@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const BASE_URL = "https://cergema.mangalhands.com";
+const BASE_URL = "https://utsara.com";
 const PATHS = ["/", "/about", "/pricing", "/events"];
 
 export const Route = createFileRoute("/sitemap.xml")({

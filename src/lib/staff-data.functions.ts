@@ -1012,7 +1012,7 @@ async function copyPageImage(admin: SupabaseClient<Database>, url: string, folde
     for (let hop = 0; hop < 3; hop++) {
       const checked = checkPageUrl(next);
       if (!checked.ok) return null;
-      const res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; CerGeMA event reader)", Accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" } });
+      const res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Utsara event reader)", Accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" } });
       if (res.status >= 300 && res.status < 400) { const loc = res.headers.get("location"); if (!loc) return null; next = new URL(loc, checked.url).toString(); continue; }
       if (!res.ok || Number(res.headers.get("content-length") ?? 0) > 2 * 1024 * 1024) return null;
       return await store(new Uint8Array(await res.arrayBuffer()));
@@ -1029,7 +1029,7 @@ async function fetchEventPage(input: string): Promise<{ ok: true; kind: "text"; 
     const checked = checkPageUrl(next);
     if (!checked.ok) return hop === 0 ? checked : fail;
     let res: Response;
-    try { res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; CerGeMA event reader)", Accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5" } }); } catch { return fail; }
+    try { res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Utsara event reader)", Accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5" } }); } catch { return fail; }
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get("location"); if (!loc) return fail;
       try { next = new URL(loc, checked.url).toString(); } catch { return fail; }

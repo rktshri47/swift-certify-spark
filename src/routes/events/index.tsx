@@ -15,7 +15,7 @@ import summitHeroSmall from "@/assets/summit-hero-small.webp.asset.json";
 
 export const Route = createFileRoute("/events/")({
   loader: () => listPublicEvents(),
-  head: () => ({ meta: [{ title: "All events — CerGeMA" }, { name: "description", content: "Browse seminars, workshops and fests running on CerGeMA and register in one click." }, { property: "og:title", content: "All events — CerGeMA" }, { property: "og:description", content: "Find an event and register in one click." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://cergema.mangalhands.com/events" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://cergema.mangalhands.com/events" }] }),
+  head: () => ({ meta: [{ title: "All events — Utsara" }, { name: "description", content: "Browse seminars, workshops and fests running on Utsara and register in one click." }, { property: "og:title", content: "All events — Utsara" }, { property: "og:description", content: "Find an event and register in one click." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://utsara.com/events" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://utsara.com/events" }] }),
   component: EventsPage,
 });
 

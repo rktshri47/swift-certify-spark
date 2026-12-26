@@ -71,7 +71,7 @@ export function HeroDemo() {
   }, [auto, tab]);
   const stop = () => setAuto(false);
   return <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabId)} onPointerEnter={stop} onPointerDown={stop} onFocusCapture={stop} className="overflow-hidden rounded-2xl border border-night-foreground/20 bg-night/70 text-night-foreground shadow-2xl backdrop-blur-xl">
-    <Tabs.List aria-label="See what CerGeMA does" className="grid grid-cols-4 border-b border-night-foreground/15">{TABS.map(({ id, label, icon: Icon }) =>
+    <Tabs.List aria-label="See what Utsara does" className="grid grid-cols-4 border-b border-night-foreground/15">{TABS.map(({ id, label, icon: Icon }) =>
       <Tabs.Trigger key={id} value={id} className="flex flex-col items-center gap-1.5 border-b-2 border-transparent px-1 py-4 text-xs font-medium text-night-foreground/65 outline-none transition-colors hover:text-night-foreground focus-visible:bg-night-foreground/10 data-[state=active]:border-ember data-[state=active]:text-ember sm:text-sm"><Icon weight="duotone" className="size-6"/>{label}</Tabs.Trigger>)}</Tabs.List>
     {TABS.map(({ id }) => { const Panel = PANELS[id]; return <Tabs.Content key={id} value={id} className="h-[22rem] p-5 outline-none sm:p-8"><Panel/></Tabs.Content>; })}
   </Tabs.Root>;

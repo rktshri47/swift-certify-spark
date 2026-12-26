@@ -1,8 +1,8 @@
-# CerGeMA User Manual
+# Utsara User Manual
 ## Version 6.0 — A Mangal Hands Initiative
 
 # 1. Introduction
-CerGeMA is a mobile-first platform for running events end to end: registration, fee collection, attendance, beautiful bilingual certificates, and instant public verification. It works in any modern browser and can be installed on a phone like an app.
+Utsara is a mobile-first platform for running events end to end: registration, fee collection, attendance, beautiful bilingual certificates, and instant public verification. It works in any modern browser and can be installed on a phone like an app.
 
 ## Key benefits
 - Certificates that cannot be faked: every certificate has a unique ID (for example CGM-2026-1G57226J1) issued and sealed by the server.
@@ -113,7 +113,7 @@ For many people at once, use Email certificates — it only reaches eligible peo
 
 **Joining.** A registered person whose fee is clear sees **Join online** in My account. It opens 30 minutes before the start and closes when the event ends. Pressing it opens the meeting and marks the person present online.
 
-**Recording.** Add an optional **Recording link** in Online settings and save the event. After the event ends or is marked completed, **Watch recording** appears in My account for all registered people whose fee is clear, including those who missed the live session. Watching never marks attendance. The link is not shown on the public event page. CerGeMA controls release of the link; the recording host's sharing settings control who can open a forwarded link, so set those permissions appropriately.
+**Recording.** Add an optional **Recording link** in Online settings and save the event. After the event ends or is marked completed, **Watch recording** appears in My account for all registered people whose fee is clear, including those who missed the live session. Watching never marks attendance. The link is not shown on the public event page. Utsara controls release of the link; the recording host's sharing settings control who can open a forwarded link, so set those permissions appropriately.
 
 **Correcting attendance.** In People, open the three-dot menu of a person: **Present online** marks someone who joined another way, and **Remove online** takes it back until their certificate is issued. In a hybrid event, people at the venue are still checked in by scanning their pass.
 
@@ -144,7 +144,7 @@ Reminder emails go only to people with pending fees and a valid email, and inclu
 - Place text fields such as name, Hindi name, role, event title, dates, certificate ID and QR code.
 - Add your organization logo and sponsor logos.
 - Preview with real participant data. The full certificate appears at once, sharp and print-quality.
-- Certificates on the free plan include a small "Powered by CerGeMA · A Mangal Hands Initiative" footer.
+- Certificates on the free plan include a small "Powered by Utsara · A Mangal Hands Initiative" footer.
 
 # 8. Issuing and Downloading Certificates
 ## 8.1 How participants get their certificate
@@ -213,4 +213,4 @@ Use **Preview book** any time (free). **Final Lock & Compile** publishes the boo
 **Who did what?** Important actions (bulk attendance, fee changes, edits) are kept in the activity log.
 
 # 12. Support
-For help contact your platform administrator. CerGeMA — A Mangal Hands Initiative. Website: cergema.mangalhands.com
+For help contact your platform administrator. Utsara — A Mangal Hands Initiative. Website: utsara.com

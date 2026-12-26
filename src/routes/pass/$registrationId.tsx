@@ -12,9 +12,9 @@ const passQuery = (id: string) => queryOptions({ queryKey: ["entry-pass", id], q
 export const Route = createFileRoute("/pass/$registrationId")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(passQuery(params.registrationId)),
   head: ({ loaderData }) => ({ meta: [
-    { title: loaderData ? `Entry pass — ${loaderData.eventTitle} | CerGeMA` : "Entry pass | CerGeMA" },
+    { title: loaderData ? `Entry pass — ${loaderData.eventTitle} | Utsara` : "Entry pass | Utsara" },
     { name: "description", content: "Your entry pass with QR code. Show it at the gate." },
-    { property: "og:title", content: loaderData ? `Entry pass — ${loaderData.eventTitle}` : "CerGeMA entry pass" },
+    { property: "og:title", content: loaderData ? `Entry pass — ${loaderData.eventTitle}` : "Utsara entry pass" },
     { property: "og:description", content: "Show this entry pass at the gate to check in." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex" },

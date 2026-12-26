@@ -31,9 +31,9 @@ const HUB_TOOLS = [RosterPanel, CertificateDesigner, EventEditor, SignatoryVault
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
-    { title: "Event hub | CerGeMA" },
+    { title: "Event hub | Utsara" },
     { name: "description", content: "One place for an event's overview, accounts, participants, gate, certificates and settings." },
-    { property: "og:title", content: "Event hub | CerGeMA" },
+    { property: "og:title", content: "Event hub | Utsara" },
     { property: "og:description", content: "Everything about one event in one place." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),

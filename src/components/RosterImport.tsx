@@ -113,7 +113,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
   }
   function template() {
     const csv = "Name,Mobile,Email,Organization,Designation,Father / Guardian name,Type,Fee Category,Payment Status,Paper Title,Paper File Link\nAarav Sharma,9876543210,aarav@example.com,Delhi Public School,Class 10,,student,Student,Paid,,\nPriya Verma,9876543211,priya@example.com,City College,Professor,,professional,Faculty,Pending,Indian Knowledge Tradition and Artificial Intelligence,\nRahul Singh,9876543212,rahul@example.com,City College,Guest,,delegate,,Exempt,,\n";
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-attendees-template.csv"; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "utsara-attendees-template.csv"; a.click();
   }
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>
     <DialogTrigger asChild><Button variant="outline" size="sm"><FileUp />Import</Button></DialogTrigger>

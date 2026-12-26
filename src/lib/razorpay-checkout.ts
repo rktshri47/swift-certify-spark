@@ -14,7 +14,7 @@ export async function openRazorpay(o: { keyId: string; orderId: string; amountPa
   await loadScript();
   return new Promise((resolve) => {
     const rzp = new (window as any).Razorpay({
-      key: o.keyId, order_id: o.orderId, amount: o.amountPaise, currency: "INR", name: "CerGeMA", description: o.description, prefill: o.prefill,
+      key: o.keyId, order_id: o.orderId, amount: o.amountPaise, currency: "INR", name: "Utsara", description: o.description, prefill: o.prefill,
       handler: (r: any) => resolve({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }),
       modal: { ondismiss: () => resolve(null) },
     });

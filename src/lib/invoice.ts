@@ -1,4 +1,4 @@
-/** Tax invoice rules for CerGeMA plan and wallet payments (prices are GST-inclusive). */
+/** Tax invoice rules for Utsara plan and wallet payments (prices are GST-inclusive). */
 export const SELLER = {
   legalName: "MANGAL HANDS (OPC) PRIVATE LIMITED",
   gstin: "09AAUCM1653J1ZW",
@@ -7,7 +7,7 @@ export const SELLER = {
   sac: "9983",
   registeredOffice: "T2/603, Bhagirathi Enclave, Saheed Path, Awadh Vihar Yojna, Lucknow, Uttar Pradesh – 226002",
   incubation: "Anveshan Foundation Incubation Center, Indira Gandhi Delhi Technical University for Women (IGDTUW), Kashmere Gate, Delhi – 110006",
-  website: "cergema.mangalhands.com",
+  website: "utsara.com",
   email: "cergema.support@gmail.com",
 } as const;
 

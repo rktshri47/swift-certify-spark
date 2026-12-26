@@ -57,7 +57,7 @@ async function emailBadge(email: string, name: string, eventTitle: string, certi
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": brevoKey },
     body: JSON.stringify({
-      sender: { name: "CerGeMA", email: "cergema.support@gmail.com" }, to: [{ email }],
+      sender: { name: "Utsara", email: "cergema.support@gmail.com" }, to: [{ email }],
       subject: `Your badge for ${eventTitle}`,
       htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">You're registered, ${esc(name)}</h1><p>Event: <b>${esc(eventTitle)}</b></p><p>Your Registration ID:</p><p style="font-size:26px;font-weight:700;letter-spacing:2px;font-family:monospace">${certificateId}</p><p>Show this QR code at the entry gate:</p><img alt="Badge QR" src="cid:badge.png" width="200" height="200"/><p style="color:#555;font-size:13px">After the event we will email you when your certificate is ready. You can then download it on the Certificates page using this Registration ID or this email address. Keep this email safe.</p></div>`,
       attachment: [{ name: "badge.png", content: qr.split(",")[1] }],
@@ -81,10 +81,10 @@ async function deliverCode(email: string, mobile: string, code: string) {
       method: "POST",
       headers,
       body: JSON.stringify({
-        sender: { name: "CerGeMA", email: "cergema.support@gmail.com" },
+        sender: { name: "Utsara", email: "cergema.support@gmail.com" },
         to: [{ email }],
-        subject: "Confirm your CerGeMA registration",
-        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Confirm your registration</h1><p>Use this code to confirm your CerGeMA event registration:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
+        subject: "Confirm your Utsara registration",
+        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Confirm your registration</h1><p>Use this code to confirm your Utsara event registration:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
       }),
     }),
     (await import("./sms.server")).sendOtpSms(mobile, code).then((ok) => ({ ok, status: ok ? 200 : 502 })),

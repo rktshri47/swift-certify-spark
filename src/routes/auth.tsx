@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Sign in — CerGeMA" }, { name: "description", content: "Sign in to see your CerGeMA events, entry passes and certificates." }, { property: "og:title", content: "Sign in — CerGeMA" }, { property: "og:description", content: "Your events, entry passes and certificates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Sign in — Utsara" }, { name: "description", content: "Sign in to see your Utsara events, entry passes and certificates." }, { property: "og:title", content: "Sign in — Utsara" }, { property: "og:description", content: "Your events, entry passes and certificates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AuthPage,
 });
 

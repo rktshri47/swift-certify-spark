@@ -5,9 +5,9 @@ const ScanPanel = lazyPanel(() => import("@/components/ScanPanel").then((m) => m
 
 export const Route = createFileRoute("/_authenticated/admin/scan")({
   head: () => ({ meta: [
-    { title: "Gate scanner | CerGeMA" },
+    { title: "Gate scanner | Utsara" },
     { name: "description", content: "Scan attendee badges and check them in, online or offline." },
-    { property: "og:title", content: "CerGeMA Gate Scanner" },
+    { property: "og:title", content: "Utsara Gate Scanner" },
     { property: "og:description", content: "Scan attendee badges and check them in, online or offline." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

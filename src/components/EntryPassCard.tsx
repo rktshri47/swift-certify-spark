@@ -68,7 +68,7 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
       <p>• Show this pass and a photo ID at the gate.</p>
       <p>• Valid for one person only. Not transferable.</p>
       <p>• Scan at the gate is needed to get your certificate.</p>
-      {pass.poweredBy && <p className="mt-1 border-t pt-1 text-center tracking-wide">Powered by CerGeMA · A Mangal Hands Initiative</p>}
+      {pass.poweredBy && <p className="mt-1 border-t pt-1 text-center tracking-wide">Powered by Utsara · A Mangal Hands Initiative</p>}
     </footer>
   </article>;
 });

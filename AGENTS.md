@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Keep all CerGeMA app-internal data operations in TanStack server functions; use raw server routes only for external HTTP contracts, because the deployed runtime is TanStack Start.
+- Keep all Utsara app-internal data operations in TanStack server functions; use raw server routes only for external HTTP contracts, because the deployed runtime is TanStack Start.
 - Keep public event and certificate pages outside the authenticated layout, while staff operations live under the integration-managed `_authenticated` layout, because public sharing and staff authorization have different caching and security needs.
 - Treat certificate integrity as server-issued: the browser renders stored hashes but never receives signing secrets, because client-visible secrets cannot prove authenticity.
 - Certificate publication access comes from src/lib/certificate-access.ts: issued credentials verify regardless of event visibility; verified holders may retrieve private issued copies, while unissued private rows stay hidden, because event publicity must not control credential validity.

@@ -26,9 +26,9 @@ import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
-    { title: "My account — CerGeMA" },
-    { name: "description", content: "Your CerGeMA role, upcoming events, entry passes and certificates in one place." },
-    { property: "og:title", content: "My account — CerGeMA" },
+    { title: "My account — Utsara" },
+    { name: "description", content: "Your Utsara role, upcoming events, entry passes and certificates in one place." },
+    { property: "og:title", content: "My account — Utsara" },
     { property: "og:description", content: "Your upcoming events, entry passes and certificates." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),

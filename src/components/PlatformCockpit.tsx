@@ -21,7 +21,7 @@ export function PlatformCockpit() {
     <header className="flex flex-wrap items-end gap-3">
       <div className="mr-auto"><p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary"><ShieldCheck className="size-3.5" />SuperAdmin</p>
         <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Platform cockpit</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Live health of every organization, event and certificate on CerGeMA.</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">Live health of every organization, event and certificate on Utsara.</p></div>
       <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium"><span className="size-2 animate-pulse rounded-full bg-primary" />Platform live</span>
     </header>
     {q.isLoading ? <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading platform summary…</p>

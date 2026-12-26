@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
     const [events, limits] = await Promise.all([listFeaturedEvents(), getPublicPlanLimits().catch(() => ({ free: null, payPerEvent: null, pro: null, enterprise: null }))]);
     return { events, limits };
   },
-  head: () => ({ meta: [{ title: "CerGeMA — Smart Events, Instant Certificates" }, { name: "description", content: "Run events and give every participant a beautiful, verifiable certificate. Start free, upgrade when you grow." }, { property: "og:title", content: "CerGeMA — Smart Events, Instant Certificates" }, { property: "og:description", content: "Registration, gate entry and verified certificates for colleges, NGOs and organizers. Start free." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, ...(summitHero.url.startsWith("https://") ? [{ property: "og:image", content: summitHero.url }, { name: "twitter:image", content: summitHero.url }] : [])] }),
+  head: () => ({ meta: [{ title: "Utsara — Smart Events, Instant Certificates" }, { name: "description", content: "Run events and give every participant a beautiful, verifiable certificate. Start free, upgrade when you grow." }, { property: "og:title", content: "Utsara — Smart Events, Instant Certificates" }, { property: "og:description", content: "Registration, gate entry and verified certificates for colleges, NGOs and organizers. Start free." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, ...(summitHero.url.startsWith("https://") ? [{ property: "og:image", content: summitHero.url }, { name: "twitter:image", content: summitHero.url }] : [])] }),
   component: Index,
   errorComponent: ({ reset }) => {
     const router = useRouter();
@@ -75,7 +75,7 @@ function Index() {
     </section>
 
     {events.length > 0 && <section className="rounded-3xl bg-card px-4 py-16 sm:px-8 md:py-24"><div className="mx-auto max-w-7xl">
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Live on CerGeMA</p><h2 className="mt-4 text-4xl font-semibold md:text-5xl"><BlurWords text="Featured" accent="events" accentClass="text-primary"/></h2></div>
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Live on Utsara</p><h2 className="mt-4 text-4xl font-semibold md:text-5xl"><BlurWords text="Featured" accent="events" accentClass="text-primary"/></h2></div>
         <Link to="/events" className="flex items-center gap-3 text-sm font-semibold">See all events <ArrowUpRight className="size-5 text-primary"/></Link></div>
       <div className="grid gap-6 lg:grid-cols-2">{events.map((event, i) => <Rise key={event.id} delay={(i % 2) * 0.1}><Link to="/events/$slug" params={{ slug: event.slug }} className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-background transition-colors hover:border-primary/60 sm:flex-row">
         <div className={`relative aspect-[16/7] shrink-0 overflow-hidden sm:aspect-auto sm:w-44 ${i % 2 ? "bg-mint" : "bg-placard"}`}><img loading="lazy" decoding="async" src={event.heroImageUrl ?? summitHeroSmall.url} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(summitHeroSmall.url)) e.currentTarget.src = summitHeroSmall.url; else e.currentTarget.hidden = true; }} className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-[1.03]"/></div>

@@ -15,12 +15,12 @@ export function NavGroup({ title, children }: { title: string; children: ReactNo
 export function AppFrame({ nav, left, right, onSignOut, children }: { nav: ReactNode; left?: ReactNode; right?: ReactNode; onSignOut: () => void; children: ReactNode }) {
   return <div className="min-h-screen bg-frame text-frame-foreground">
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col md:flex">
-      <Link to="/" aria-label="CerGeMA home" className="px-5 py-3.5"><BrandMark chip/></Link>
+      <Link to="/" aria-label="Utsara home" className="px-5 py-3.5"><BrandMark/></Link>
       <nav aria-label="Workspace" className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-4 no-scrollbar">{nav}</nav>
       <div className="p-3"><button type="button" className={navRow} onClick={onSignOut}><SignOut className="size-5"/>Sign out</button></div>
     </aside>
     <div className="md:pl-64">
-      <header className="flex h-16 items-center gap-3 px-4 md:pl-0 md:pr-5"><Link to="/" aria-label="CerGeMA home" className="shrink-0 md:hidden"><BrandMark compact chip/></Link><div className="flex min-w-0 items-center gap-2">{left}</div>
+      <header className="flex h-16 items-center gap-3 px-4 md:pl-0 md:pr-5"><Link to="/" aria-label="Utsara home" className="shrink-0 md:hidden"><BrandMark compact/></Link><div className="flex min-w-0 items-center gap-2">{left}</div>
         <div className="ml-auto flex shrink-0 items-center gap-1 [&_button]:text-frame-foreground [&_button:hover]:bg-frame-foreground/12 [&_button:hover]:text-frame-foreground">{right}<ThemeToggle/><button type="button" aria-label="Sign out" onClick={onSignOut} className="grid size-9 place-items-center rounded-full md:hidden"><SignOut className="size-5"/></button></div></header>
       <div className="min-h-[calc(100vh-4rem)] rounded-t-3xl bg-background text-foreground md:mr-3">{children}</div>
     </div>
