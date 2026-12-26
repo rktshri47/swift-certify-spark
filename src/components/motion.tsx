@@ -38,8 +38,8 @@ export function CountTo({ from, to, prefix = "", suffix = "" }: { from: number; 
 
 /* A rolling ribbon of everything we offer. Pauses when you point at it. */
 export function OfferingsRibbon({ items }: { items: readonly string[] }) {
-  const row = <ul className="flex shrink-0 items-center gap-3 pr-3">{items.map((t) => <li key={t} className="whitespace-nowrap rounded-full border border-accent/40 bg-accent/10 px-4 py-2 text-sm font-medium text-background">{t}</li>)}</ul>;
-  return <div className="group relative mt-10 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="What CerGeMA offers">
+  const row = <ul className="flex shrink-0 items-center gap-3 pr-3">{items.map((t) => <li key={t} className="whitespace-nowrap px-4 py-2 text-sm font-medium text-night-foreground/85 before:mr-7 before:text-ember before:content-['✦']">{t}</li>)}</ul>;
+  return <div className="group relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="What CerGeMA offers">
     <div className="flex w-max animate-[ribbon-roll_38s_linear_infinite] group-hover:[animation-play-state:paused]">{row}<div aria-hidden className="flex">{row}</div></div>
   </div>;
 }

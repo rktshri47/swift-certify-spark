@@ -67,6 +67,11 @@
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
+  --color-night: var(--night);
+  --color-night-foreground: var(--night-foreground);
+  --color-ember: var(--ember);
+  --color-mint: var(--mint);
+  --color-placard-soft: var(--placard-soft);
   --color-placard: var(--placard);
   --color-placard-foreground: var(--placard-foreground);
   --color-placard-accent: var(--placard-accent);
@@ -78,6 +83,13 @@
   --ink: oklch(0.18 0.01 160);
   --ink-muted: oklch(0.42 0.01 160);
   --radius: 0.4rem;
+  /* Marketing pages: navy panels stay navy in light and dark mode. */
+  --night: oklch(0.2 0.035 255);
+  --night-foreground: oklch(0.98 0.01 85);
+  --night-ring: oklch(0.98 0.01 85 / 3%);
+  --ember: oklch(0.77 0.14 62);
+  --mint: oklch(0.9 0.045 165);
+  --placard-soft: oklch(0.86 0.06 70);
   --placard: oklch(0.93 0.05 72);
   --placard-foreground: oklch(0.2 0.025 260);
   --placard-accent: oklch(0.5 0.15 42);
@@ -165,6 +177,27 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+/* Home page look: warm cream, navy ink and burnt orange. */
+.home-skin {
+  --background: oklch(0.985 0.012 85);
+  --foreground: oklch(0.2 0.03 258);
+  --card: oklch(0.995 0.005 85);
+  --card-foreground: oklch(0.2 0.03 258);
+  --muted-foreground: oklch(0.47 0.025 258);
+  --primary: oklch(0.5 0.15 42);
+  --border: oklch(0.87 0.02 75);
+}
+.dark .home-skin {
+  --background: oklch(0.165 0.025 257);
+  --foreground: oklch(0.96 0.012 85);
+  --card: oklch(0.215 0.03 257);
+  --card-foreground: oklch(0.96 0.012 85);
+  --muted-foreground: oklch(0.74 0.02 257);
+  --primary: oklch(0.77 0.14 62);
+  --primary-foreground: oklch(0.2 0.035 255);
+  --border: oklch(0.96 0.012 85 / 16%);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -213,7 +246,8 @@
   body.print-invoice #invoice-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+@keyframes demo-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes ribbon-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @keyframes placard-fall { 0% { opacity: 0; transform: translateY(-160px) rotate(-7deg); } 45% { opacity: 1; transform: translateY(10px) rotate(3.5deg); } 65% { transform: translateY(-4px) rotate(-2deg); } 82% { transform: translateY(1px) rotate(1deg); } 100% { opacity: 1; transform: translateY(0) rotate(0); } }
 @keyframes placard-drop { from { opacity: 0; transform: translateY(-28px) rotate(-3deg); } to { opacity: 1; transform: translateY(0) rotate(0); } }
-@media (prefers-reduced-motion: reduce) { [style*="placard-drop"], [style*="placard-fall"] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { [style*="demo-rise"], [style*="placard-drop"], [style*="placard-fall"] { animation: none !important; } }
