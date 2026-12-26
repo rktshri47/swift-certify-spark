@@ -1,6 +1,6 @@
 import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin, PenLine, QrCode, ScanLine, ShieldCheck, Smartphone, Sparkles, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Image as ImageIcon, MapPin, PenLine, QrCode, ScanLine, ShieldCheck, Smartphone, Sparkles, Users } from "lucide-react";
 import { getPublicPlanLimits, listFeaturedEvents } from "@/lib/cergema.functions";
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
@@ -76,10 +76,21 @@ function Index() {
         <div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div></div>)}</div>
     </div></section>
 
-    <section className="mx-auto max-w-7xl px-4 py-12 md:px-8"><div className="flex flex-col items-start justify-between gap-5 rounded-md border border-primary/30 bg-primary/5 p-6 md:flex-row md:items-center md:p-8">
-      <div><h2 className="font-display text-2xl font-semibold">Simple plans for colleges, schools and organizers</h2><p className="mt-1 text-sm text-muted-foreground">Start completely free{limits.free != null ? ` — ${limits.free.toLocaleString("en-IN")} certificates every month` : ""}. Upgrade only when you grow.</p></div>
-      <Button asChild size="lg"><Link to="/pricing">See plans & prices <ArrowRight/></Link></Button>
-    </div></section>
+    <section className="relative my-14 overflow-hidden bg-placard text-placard-foreground md:my-20">
+      <div aria-hidden className="pointer-events-none absolute -top-64 right-0 size-[30rem] translate-x-1/4 rounded-full border border-placard-accent/15 shadow-[0_0_0_2.25rem_var(--placard-ring),0_0_0_4.5rem_var(--placard-ring)]"/>
+      <div className="relative mx-auto flex max-w-7xl flex-col items-start gap-8 px-4 py-14 md:flex-row md:items-center md:gap-12 md:px-8 md:py-20">
+        <div aria-hidden className="grid size-32 shrink-0 place-items-center rounded-full border border-placard-accent/50 text-placard-accent md:size-36"><div className="-rotate-[8deg] text-center">
+          <p className="text-5xl font-semibold leading-none tracking-tighter">{limits.free != null ? limits.free.toLocaleString("en-IN") : "Free"}</p>
+          <p className="mt-2 text-[0.65rem] font-medium uppercase tracking-[0.15em]">Certificates</p>
+        </div></div>
+        <div className="flex-1">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-placard-accent">Simple plans for colleges, schools and organizers</p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-semibold leading-tight tracking-tight md:text-4xl">Start completely free{limits.free != null ? ` — ${limits.free.toLocaleString("en-IN")} certificates every month` : ""}.</h2>
+          <p className="mt-3 text-sm text-placard-foreground/75">Upgrade only when you grow.</p>
+        </div>
+        <Button asChild size="lg" className="h-14 shrink-0 bg-placard-foreground px-7 text-placard hover:bg-placard-foreground/90"><Link to="/pricing">See plans & prices <ArrowUpRight/></Link></Button>
+      </div>
+    </section>
 
     {events.length > 0 && <section className="border-t bg-muted/30"><div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
       <div className="mb-8 flex items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase text-primary">Live on CerGeMA</p><h2 className="mt-2 font-display text-3xl font-semibold">Featured events</h2></div>

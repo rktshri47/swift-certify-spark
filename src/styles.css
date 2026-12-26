@@ -67,6 +67,9 @@
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
+  --color-placard: var(--placard);
+  --color-placard-foreground: var(--placard-foreground);
+  --color-placard-accent: var(--placard-accent);
 }
 
 :root {
@@ -75,6 +78,10 @@
   --ink: oklch(0.18 0.01 160);
   --ink-muted: oklch(0.42 0.01 160);
   --radius: 0.4rem;
+  --placard: oklch(0.93 0.05 72);
+  --placard-foreground: oklch(0.2 0.025 260);
+  --placard-accent: oklch(0.5 0.15 42);
+  --placard-ring: oklch(0.7 0.09 60 / 14%);
   --background: oklch(0.982 0.009 88);
   --foreground: oklch(0.22 0.025 160);
   --card: oklch(0.993 0.006 88);
@@ -115,6 +122,10 @@
 }
 
 .dark {
+  --placard: oklch(0.29 0.045 60);
+  --placard-foreground: oklch(0.96 0.015 80);
+  --placard-accent: oklch(0.8 0.13 65);
+  --placard-ring: oklch(0.8 0.1 65 / 7%);
   --background: oklch(0.18 0.025 160);
   --foreground: oklch(0.95 0.012 88);
   --card: oklch(0.22 0.025 160);
