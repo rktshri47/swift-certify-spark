@@ -129,12 +129,12 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
   return <section className="mt-5 space-y-4">
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       <Stat label="Registered" value={String(s.registered)} sub={s.spot ? `${s.spot} at the spot` : undefined} />
-      <Stat label="Attended" value={String(s.checkedIn)} sub={`${pct}% turnout`} />
+      <Stat label="Attended" value={String(s.checkedIn)} sub={`${pct}% turnout${s.online ? ` · ${s.online} online` : ""}`} />
       <Stat label="Certificates issued" value={String(s.certificates)} />
       {d.event.isPaid ? <button onClick={onAccounts} className="text-left"><Stat label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <Stat label="Fee" value="Free event" />}
     </div>
     <QuotaBanner org={{ id: d.event.organizationId, name: d.event.organizationName }} q={d.quota} canManage />
-    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have come in.</p></Card>
+    <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have {s.online ? `attended, ${s.online} of them online` : "come in"}.</p></Card>
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title="Registrations by day">{s.byDay.length === 0 ? <Empty /> : <Columns items={s.byDay.slice(-14).map((b) => ({ label: new Date(b.key).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), value: b.count }))} />}</Card>
       <Card title="Who is coming">{s.byCategory.length === 0 ? <Empty /> : <Bars items={s.byCategory.map((b) => ({ label: b.key, value: b.count, note: String(b.count) }))} />}</Card>

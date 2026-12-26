@@ -261,6 +261,39 @@ export type Database = {
           },
         ]
       }
+      event_online_settings: {
+        Row: {
+          created_at: string
+          event_id: string
+          join_note: string | null
+          meeting_url: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          join_note?: string | null
+          meeting_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          join_note?: string | null
+          meeting_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_online_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_paper_settings: {
         Row: {
           allow_ai_upload: boolean
@@ -803,6 +836,7 @@ export type Database = {
         Row: {
           amount_paid_inr: number | null
           apaar_id: string | null
+          attendance_mode: string | null
           certificate_downloaded_at: string | null
           certificate_enabled: boolean
           certificate_hash_sha256: string | null
@@ -846,6 +880,7 @@ export type Database = {
         Insert: {
           amount_paid_inr?: number | null
           apaar_id?: string | null
+          attendance_mode?: string | null
           certificate_downloaded_at?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null
@@ -888,6 +923,7 @@ export type Database = {
         Update: {
           amount_paid_inr?: number | null
           apaar_id?: string | null
+          attendance_mode?: string | null
           certificate_downloaded_at?: string | null
           certificate_enabled?: boolean
           certificate_hash_sha256?: string | null

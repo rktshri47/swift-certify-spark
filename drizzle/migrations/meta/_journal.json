@@ -281,6 +281,13 @@
       "when": 1797686481456,
       "tag": "0039_separate_conference_certificate_allowance",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798303415102,
+      "tag": "0040_online_event_joining",
+      "breakpoints": true
     }
   ]
 }

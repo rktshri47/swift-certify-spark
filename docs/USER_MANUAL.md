@@ -109,7 +109,13 @@ Buttons next to each person change with their status:
 For many people at once, use Email certificates — it only reaches eligible people who have not been emailed yet.
 
 ## 5.6 Attendance for online and hybrid events
-Use Actions → Mark all attended for a whole group, or check in people one by one. Every bulk action is recorded in the activity log.
+**Joining link.** In Settings → Basic information, choose Online or Hybrid as the format and paste the meeting link (Zoom, Google Meet, Teams or YouTube Live). A short joining note, such as a passcode, is optional. The link never shows on the public page.
+
+**Joining.** A registered person whose fee is clear sees **Join online** in My account. It opens 30 minutes before the start and closes when the event ends. Pressing it opens the meeting and marks the person present online.
+
+**Correcting attendance.** In People, open the three-dot menu of a person: **Present online** marks someone who joined another way, and **Remove online** takes it back until their certificate is issued. In a hybrid event, people at the venue are still checked in by scanning their pass.
+
+Use Actions → Mark all attended for a whole group. Every action is recorded in the activity log.
 
 # 6. Fees and Accounts
 ## 6.1 Fee settings

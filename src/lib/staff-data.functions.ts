@@ -10,6 +10,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./event-fees";
 import type { PageImage } from "./event-intake";
 import { contactKeys, rosterEmail, rosterMobile } from "./roster-contact";
+import { isOnlineEvent, meetingLink } from "./online-join";
 import { certificateBatchSchema, readCertificateBatch } from "./certificate-batch";
 
 type StaffContext = {
@@ -81,7 +82,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     let query = scope.supabaseAdmin
       .from("events")
-      .select("id,title,start_date,end_date,is_completed,organization_id,venue_name,event_page_content,organizations(name)")
+      .select("id,title,event_type,start_date,end_date,is_completed,organization_id,venue_name,event_page_content,organizations(name)")
       .order("start_date", { ascending: false });
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return [];
@@ -94,6 +95,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
       return {
         id: event.id,
         title: event.title,
+        eventType: event.event_type,
         startDate: event.start_date,
         endDate: event.end_date,
         completed: event.is_completed,
@@ -199,7 +201,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,attendance_mode,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -216,6 +218,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       source: participant.registration_source as "web" | "excel" | "manual",
       checkedIn: participant.checkin_status,
       checkedInAt: participant.checkin_timestamp,
+      attendedOnline: participant.checkin_status && participant.attendance_mode === "online",
       certificateIssued: Boolean(participant.certificate_issued_at),
       certificateDownloaded: Boolean(participant.certificate_downloaded_at),
       readyNotified: Boolean(participant.certificate_ready_notified_at),
@@ -485,7 +488,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes,conference_passes").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,event_online_settings(meeting_url,join_note)").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -530,6 +533,9 @@ const eventSchema = z.object({
   earlyFeeInr: z.number().int().min(0).max(100000).nullable().default(null),
   committee: z.array(z.object({ group: z.string().trim().max(80), names: z.string().max(3000) })).max(15).default([]),
   venueName: z.string().trim().max(200).nullable(),
+  /** Online and hybrid events only; kept apart from the event itself, which visitors can read. */
+  meetingUrl: z.string().trim().max(500).refine((v) => !v || meetingLink(v) !== null, "Please check the meeting link.").nullable().optional(),
+  joinNote: z.string().trim().max(300).nullable().optional(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
@@ -647,6 +653,11 @@ export const saveEvent = createServerFn({ method: "POST" })
       : await scope.supabaseAdmin.from("events").insert({ ...row, event_level: newLevel }).select("id,slug").single();
     if (res.error) return { ok: false as const, message: res.error.code === "23505" ? "That web address is already used by another event." : "Could not save the event." };
     await scope.supabaseAdmin.from("audit_logs").insert({ action: data.id ? "event_updated" : "event_created", event_id: res.data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { title: data.title } });
+    let linkFailed = false;
+    if (!certificateOnly && isOnlineEvent(data.eventType) && data.meetingUrl !== undefined) {
+      const online = await scope.supabaseAdmin.from("event_online_settings").upsert({ event_id: res.data.id, meeting_url: meetingLink(data.meetingUrl), join_note: data.joinNote || null });
+      if (online.error) { console.error("meeting link not saved", online.error); linkFailed = true; }
+    }
     let feesUpdated = 0;
     if (data.id) {
       // Unpaid attendees follow the new event fee; paid and exempt records stay as they are.
@@ -662,7 +673,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       }
       if (feesUpdated) await scope.supabaseAdmin.from("audit_logs").insert({ action: "pending_fees_synced", event_id: data.id, organization_id: data.organizationId, performed_by: context.userId, metadata: { updated: feesUpdated } });
     }
-    return { ok: true as const, id: res.data.id, slug: res.data.slug, feesUpdated };
+    return { ok: true as const, id: res.data.id, slug: res.data.slug, feesUpdated, linkFailed };
   });
 
 async function notifyParticipants(scope: Awaited<ReturnType<typeof getScope>>, eventId: string, eventTitle: string, origin: string, participantId?: string) {
@@ -857,6 +868,7 @@ export const importParticipants = createServerFn({ method: "POST" })
     });
     const year = new Date().getUTCFullYear();
     const now = new Date().toISOString();
+    const mode = data.markAttended ? await bulkAttendanceMode(scope, data.eventId) : null;
     const records = fresh.map((r) => {
       const b = new Uint8Array(5); crypto.getRandomValues(b);
       const token = Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
@@ -865,7 +877,7 @@ export const importParticipants = createServerFn({ method: "POST" })
         const pf = paymentFieldsFor(r.fee.status, feeFor({ ...fees, category: r.fee.category }).amount);
         pay = { ...pf, fee_category: r.fee.category || null, ...(pf.payment_status === "paid" ? { payment_mode: "offline", payment_collected_by: context.userId, payment_received_at: now } : {}) };
       }
-      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, guardian_name: r.guardianName || null, user_type: r.userType, registration_source: data.source, participant_role: r.paper ? "presenter" : r.role ?? "participant", role_detail: r.paper ? (r.paper.titleAwaited ? null : r.paper.title.slice(0, 200)) : r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId } : {}) };
+      return { event_id: data.eventId, certificate_id: `CGM-${year}-${token}`, name_english: r.name, name_devanagari: r.nameLocal, mobile_number: r.mobile, email: r.email, organization_or_school: r.organization, designation_or_grade: r.designation, guardian_name: r.guardianName || null, user_type: r.userType, registration_source: data.source, participant_role: r.paper ? "presenter" : r.role ?? "participant", role_detail: r.paper ? (r.paper.titleAwaited ? null : r.paper.title.slice(0, 200)) : r.roleDetail || null, certificate_enabled: r.certificateEnabled ?? true, ...pay, ...(data.markAttended ? { checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId, attendance_mode: mode } : {}) };
     });
     let added = 0;
     for (let i = 0; i < records.length; i += 500) {
@@ -882,7 +894,7 @@ export const importParticipants = createServerFn({ method: "POST" })
     const paperCount = papers.length ? await (await import("./paper-link.server")).createPapersForPeople(scope.supabaseAdmin, data.eventId, papers) : 0;
     let markedExisting = 0;
     if (data.markAttended && toCheckIn.length) {
-      const { count } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId }, { count: "exact" }).in("id", toCheckIn);
+      const { count } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: now, checkin_operator_id: context.userId, attendance_mode: mode }, { count: "exact" }).in("id", toCheckIn);
       markedExisting = count ?? 0;
     }
     const skipped = data.rows.length - fresh.length;
@@ -1197,17 +1209,43 @@ export const removeParticipantPhoto = createServerFn({ method: "POST" })
 
 export const manualCheckIn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ participantId: z.string().uuid(), online: z.boolean().default(false) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,name_english,checkin_status,events!inner(event_type)").eq("id", data.participantId).maybeSingle();
+    if (!p) return { ok: false as const, message: "Participant not found." };
+    const event = await requireEventAccess(scope, p.event_id);
+    if (p.checkin_status) return { ok: false as const, message: `${p.name_english} is already ${data.online ? "marked as attended" : "checked in"}.` };
+    if (data.online && !isOnlineEvent(p.events.event_type)) return { ok: false as const, message: "This is not an online event." };
+    const { error } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId, attendance_mode: data.online ? "online" : null }).eq("id", p.id).eq("checkin_status", false);
+    if (error) return { ok: false as const, message: "Could not mark attendance. Please try again." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "manual_checkin", performed_by: context.userId, metadata: { participantId: p.id, online: data.online } });
+    return { ok: true as const, message: data.online ? `${p.name_english} marked present online.` : `${p.name_english} checked in.` };
+  });
+
+/** Organizer takes back an online attendance (someone who opened the link but did not attend), before a certificate is issued. */
+export const undoOnlineAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ participantId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
-    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,name_english,checkin_status").eq("id", data.participantId).maybeSingle();
+    const { data: p } = await scope.supabaseAdmin.from("participants").select("id,event_id,name_english,certificate_issued_at").eq("id", data.participantId).maybeSingle();
     if (!p) return { ok: false as const, message: "Participant not found." };
     const event = await requireEventAccess(scope, p.event_id);
-    if (p.checkin_status) return { ok: false as const, message: `${p.name_english} is already checked in.` };
-    await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }).eq("id", p.id);
-    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "manual_checkin", performed_by: context.userId, metadata: { participantId: p.id } });
-    return { ok: true as const, message: `${p.name_english} checked in.` };
+    if (!canManageOrg(scope, event.organization_id)) return { ok: false as const, message: "Only organizers can remove attendance." };
+    if (p.certificate_issued_at) return { ok: false as const, message: `The certificate of ${p.name_english} is already issued, so attendance cannot be removed.` };
+    const { data: undone, error } = await scope.supabaseAdmin.from("participants").update({ checkin_status: false, checkin_timestamp: null, checkin_operator_id: null, attendance_mode: null })
+      .eq("id", p.id).eq("attendance_mode", "online").is("certificate_issued_at", null).select("id");
+    if (error || !undone.length) return { ok: false as const, message: "Could not remove attendance. Please refresh and try again." };
+    await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: p.event_id, action: "online_attendance_removed", performed_by: context.userId, metadata: { participantId: p.id } });
+    return { ok: true as const, message: `Online attendance of ${p.name_english} removed.` };
   });
+
+/** People marked in bulk count as online only when the whole event is online; a hybrid event cannot tell. */
+async function bulkAttendanceMode(scope: Awaited<ReturnType<typeof getScope>>, eventId: string) {
+  const { data } = await scope.supabaseAdmin.from("events").select("event_type").eq("id", eventId).maybeSingle();
+  return data?.event_type === "virtual" ? "online" : null;
+}
 
 /** Mark every not-yet-checked-in attendee of an event as attended (online events). Safe to repeat: only new ones change. */
 export const markAllAttended = createServerFn({ method: "POST" })
@@ -1216,7 +1254,8 @@ export const markAllAttended = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     const event = await requireEventAccess(scope, data.eventId);
-    const { count, error } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId }, { count: "exact" }).eq("event_id", data.eventId).eq("checkin_status", false);
+    const mode = await bulkAttendanceMode(scope, data.eventId);
+    const { count, error } = await scope.supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), checkin_operator_id: context.userId, attendance_mode: mode }, { count: "exact" }).eq("event_id", data.eventId).eq("checkin_status", false);
     if (error) return { ok: false as const, message: "Could not mark attendance." };
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "bulk_checkin", performed_by: context.userId, metadata: { count: count ?? 0 } });
     return { ok: true as const, count: count ?? 0, message: count ? `${count} attendee${count === 1 ? "" : "s"} marked as attended.` : "Everyone is already marked as attended." };
@@ -1295,7 +1334,7 @@ export const getEventReport = createServerFn({ method: "GET" })
       .eq("id", data.eventId).maybeSingle();
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: ps, error } = await scope.supabaseAdmin.from("participants")
-      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,created_at,certificate_issued_at")
+      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,attendance_mode,created_at,certificate_issued_at")
       .eq("event_id", data.eventId).order("name_english");
     if (error) throw new Error("The report could not be loaded.");
     const rows = ps.map((p) => ({
@@ -1303,7 +1342,7 @@ export const getEventReport = createServerFn({ method: "GET" })
       category: p.fee_category, role: p.participant_role ?? "participant", spot: Boolean(p.is_spot_registration),
       paymentStatus: p.payment_status, paymentMode: p.payment_mode, feeDue: Number(p.fee_due_inr ?? 0), amountPaid: Number(p.amount_paid_inr ?? 0),
       collectedBy: p.payment_collected_by, paidAt: p.payment_received_at, reference: p.payment_reference,
-      checkedIn: Boolean(p.checkin_status), checkedInAt: p.checkin_timestamp, registeredAt: p.created_at, certificateIssued: Boolean(p.certificate_issued_at),
+      checkedIn: Boolean(p.checkin_status), checkedInAt: p.checkin_timestamp, attendedOnline: Boolean(p.checkin_status) && p.attendance_mode === "online", registeredAt: p.created_at, certificateIssued: Boolean(p.certificate_issued_at),
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};

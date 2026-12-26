@@ -139,3 +139,6 @@
 - [ ] Verify focused allowance rules and Pricing screen (deferred: owner chose code changes only; no automated tests, browser checks or test records).
 
 - [x] Set Conference Pro’s initial total to the owner-approved 1,000 certificates per event; Standard remains unchanged at 500.
+
+- [x] Online / Hybrid events, phase 1: private meeting link and joining note in event settings, Join online in My account (registered, fee clear, 30 minutes before start until the end), automatic online attendance, Present online / Remove online for organizers, online count in the hub and report. Not checked on screen or by tests (owner chose no checking).
+- [ ] Online / Hybrid events, phase 2 (when the owner asks): recording link after the event; Join button in confirmation and reminder emails.

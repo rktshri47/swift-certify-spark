@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { CertificateTemplate } from "./certificate-template";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasIssuedCertificate, holderCanSeeCertificate } from "./certificate-access";
+import { isOnlineEvent, joinState, meetingLink } from "./online-join";
 import { readCertificateBatch, type CertificateBatch } from "./certificate-batch";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -210,6 +211,8 @@ export type MyRegistration = {
   allowPapers: boolean; paper: { no: string; status: string } | null; role: string; roleDetail: string | null; feePending: number | null;
   isPaid: boolean; paymentStatus: string; feeCategory: string | null; amountPaid: number;
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null; flatEarlyFee: number | null;
+  /** The link itself is never listed; joinMyOnlineEvent gives it only while joining is allowed. */
+  eventType: string; hasMeetingLink: boolean; joinNote: string | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -228,7 +231,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { typoWindowUntil } = await import("./typo-window");
     // Roles and registrations do not depend on each other, so they are fetched together.
     const [{ data: roleRows }, { data }] = await Promise.all([rolesQuery, supabaseAdmin.from("participants")
-      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name))")
+      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,event_type,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name),event_online_settings(meeting_url,join_note))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
       .order("created_at", { ascending: false }).limit(200)]);
     const roles = toRoles(roleRows);
@@ -252,8 +255,38 @@ export const getMyAccount = createServerFn({ method: "GET" })
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
       isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0),
       feeTiers: (Array.isArray(p.events.fee_tiers) ? p.events.fee_tiers : []) as MyRegistration["feeTiers"], flatFee: Number(p.events.registration_fee_inr ?? 0), earlyBirdUntil: p.events.early_bird_until, flatEarlyFee: ((p.events.event_page_content ?? {}) as { early_fee_inr?: number | null }).early_fee_inr ?? null,
+      eventType: p.events.event_type, hasMeetingLink: Boolean(p.events.event_online_settings?.meeting_url),
+      // The note may hold a passcode, so it waits for the fee like the link does.
+      joinNote: isOnlineEvent(p.events.event_type) && p.events.is_published && p.payment_status !== "pending" ? p.events.event_online_settings?.join_note ?? null : null,
     }));
     return { email, roles, registrations };
+  });
+
+/** Attendee joins an online or hybrid event: gives the meeting link and records the attendance the first time. */
+export const joinMyOnlineEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ participantId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = claimEmail(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: p } = await supabaseAdmin.from("participants")
+      .select("id,email,event_id,checkin_status,payment_status,events!inner(organization_id,event_type,start_date,end_date,is_completed,is_published,event_online_settings(meeting_url))")
+      .eq("id", data.participantId).maybeSingle();
+    if (!p || !email || (p.email ?? "").toLowerCase() !== email || !p.events.is_published) return { ok: false as const, message: "Registration not found." };
+    const url = meetingLink(p.events.event_online_settings?.meeting_url);
+    const state = joinState({ eventType: p.events.event_type, published: p.events.is_published, completed: p.events.is_completed, startDate: p.events.start_date, endDate: p.events.end_date, paymentStatus: p.payment_status, hasLink: !!url });
+    if (state !== "open" || !url) return { ok: false as const, message: {
+      none: "This event has no online session.", waiting: "The organizer has not added the joining link yet.", fee: "Please pay the fee first. Then you can join.",
+      early: "Joining has not opened yet. Please come back closer to the start time.", ended: "The online session has ended.", open: "The organizer has not added the joining link yet." }[state] };
+    let attended = p.checkin_status;
+    if (!attended) {
+      // Someone already marked at the gate keeps that record; only a first attendance is written here.
+      const marked = await supabaseAdmin.from("participants").update({ checkin_status: true, checkin_timestamp: new Date().toISOString(), attendance_mode: "online" }).eq("id", p.id).eq("checkin_status", false).select("id");
+      attended = !marked.error;
+      if (marked.error) console.error("online attendance failed", marked.error);
+      else if (marked.data.length) await supabaseAdmin.from("audit_logs").insert({ action: "online_join", event_id: p.event_id, organization_id: p.events.organization_id, performed_by: context.userId, metadata: { participantId: p.id } });
+    }
+    return { ok: true as const, url, attended };
   });
 
 /** Attendee self-correction of their name during the 24-hour window, before issuance. */
