@@ -19,7 +19,7 @@ export default defineConfig({
       alias: [
         { find: "entities/lib/decode.js", replacement: `${entitiesPath}lib/decode.js` },
         { find: "entities/lib/encode.js", replacement: `${entitiesPath}lib/encode.js` },
-        { find: /^entities$/, replacement: entitiesPath },
+        { find: /^entities$/, replacement: fileURLToPath(new URL("./node_modules/entities", import.meta.url)) },
       ],
     },
     plugins: [VitePWA({
