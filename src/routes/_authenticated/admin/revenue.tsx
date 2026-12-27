@@ -7,7 +7,7 @@ import { getRevenueReport } from "@/lib/platform-admin.functions";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 
 export const Route = createFileRoute("/_authenticated/admin/revenue")({
-  head: () => ({ meta: [{ title: "Revenue | CerGeMA" }, { name: "description", content: "Platform earnings, month by month, with every payment and invoice." }, { property: "og:title", content: "CerGeMA Revenue" }, { property: "og:description", content: "Platform earnings month by month." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Revenue | Utsara" }, { name: "description", content: "Platform earnings, month by month, with every payment and invoice." }, { property: "og:title", content: "Utsara Revenue" }, { property: "og:description", content: "Platform earnings month by month." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: RevenuePage,
 });
 
@@ -23,7 +23,7 @@ function RevenuePage() {
   return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <p className="text-xs font-semibold uppercase tracking-wider text-primary">Platform</p>
     <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Revenue</h1>
-    <p className="mt-1 text-sm text-muted-foreground">Money coming to CerGeMA, after GST and payment charges.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Money coming to Utsara, after GST and payment charges.</p>
     {!allowed ? <p className="mt-8 text-sm text-muted-foreground">Only the platform SuperAdmin can see this page.</p>
       : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading…</p>
       : q.isError || !q.data ? <p role="alert" className="mt-8 text-sm text-destructive">Revenue could not be loaded.</p>

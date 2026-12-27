@@ -17,7 +17,7 @@ export const Route = createFileRoute("/events/$slug_/abstract")({
   validateSearch: (s: Record<string, unknown>): { rid?: string } => (typeof s["rid"] === "string" ? { rid: s["rid"].slice(0, 40) } : {}),
   loader: ({ params }) => getPaperCall({ data: { slug: params.slug } }),
   head: ({ loaderData }) => {
-    const t = loaderData ? `Submit abstract · ${loaderData.event.title}` : "Submit abstract | CerGeMA";
+    const t = loaderData ? `Submit abstract · ${loaderData.event.title}` : "Submit abstract | Utsara";
     const d = loaderData ? `Send your paper or poster abstract for ${loaderData.event.title} by ${loaderData.event.organizationName}.` : "Send your paper abstract.";
     return { meta: [{ title: t }, { name: "description", content: d }, { property: "og:title", content: t }, { property: "og:description", content: d }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] };
   },

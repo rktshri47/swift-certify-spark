@@ -52,7 +52,7 @@ export const sendWorkspaceOtp = createServerFn({ method: "POST" })
     let emailOk = false;
     if (email) {
       const { sendEmail } = await import("./mail.server");
-      emailOk = await sendEmail(email, "Your CerGeMA mobile verification code",
+      emailOk = await sendEmail(email, "Your Utsara mobile verification code",
         `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Confirm your mobile number</h1><p>Use this code to confirm the mobile number ending in ${data.mobile.slice(-2)} for your new workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`).catch(() => false);
     }
     if (!smsOk && !emailOk) {

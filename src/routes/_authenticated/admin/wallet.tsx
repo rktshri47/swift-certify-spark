@@ -13,7 +13,7 @@ import { confirmDemoPayment, confirmLiveRecharge, createRechargeOrder, getWallet
 import { PlatformAiStatus } from "@/components/PlatformAiStatus";
 
 export const Route = createFileRoute("/_authenticated/admin/wallet")({
-  head: () => ({ meta: [{ title: "Wallet | CerGeMA" }, { name: "description", content: "Recharge certificate credits for your organization." }, { property: "og:title", content: "CerGeMA Wallet" }, { property: "og:description", content: "Recharge certificate credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Wallet | Utsara" }, { name: "description", content: "Recharge certificate credits for your organization." }, { property: "og:title", content: "Utsara Wallet" }, { property: "og:description", content: "Recharge certificate credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: WalletPage,
 });
 

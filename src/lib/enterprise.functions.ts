@@ -34,7 +34,7 @@ async function saveEnquiry(data: EnquiryData, userId: string | null) {
     const rows = [["Institution", data.institutionName], ["City", data.city], ["Contact", data.contactName], ["Email", data.email], ["Mobile", data.mobile],
       ["Branches", data.branches?.toString()], ["Certificates / year", data.yearlyCertificates?.toLocaleString("en-IN")], ["Message", data.message], ["Signed in", userId ? "Yes" : "No (guest)"]]
       .filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#555">${k}</td><td style="padding:4px 0"><b>${h(String(v))}</b></td></tr>`).join("");
-    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px"><h1 style="font-size:20px">New Enterprise enquiry</h1><table>${rows}</table><p style="color:#555;font-size:13px;margin-top:16px">You can also see all enquiries on the Orgs page in CerGeMA.</p></div>`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px"><h1 style="font-size:20px">New Enterprise enquiry</h1><table>${rows}</table><p style="color:#555;font-size:13px;margin-top:16px">You can also see all enquiries on the Orgs page in Utsara.</p></div>`;
     for (const id of ids) {
       const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
       if (u.user?.email) await sendEmail(u.user.email, `New Enterprise enquiry: ${data.institutionName}`, html);

@@ -121,7 +121,7 @@ export function ImportPapers({ eventId, tracks, wordLimit, onDone, open, setOpen
   }
   function sample() {
     const csv = "Title,Author Name,Email,Mobile,Institution,Theme,Presentation,Abstract,File Link,Keywords\n\"Indian Knowledge Tradition and Artificial Intelligence\",Asha Rao,asha@example.com,9876543210,City College,,Oral,\"Paste the full abstract text here. It can run over several lines inside the quotes.\",,\"AI, Education\"\n";
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "cergema-papers-sample.csv"; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })); a.download = "utsara-papers-sample.csv"; a.click();
   }
 
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setMsg(""); } }}>

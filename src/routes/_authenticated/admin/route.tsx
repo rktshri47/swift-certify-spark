@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getOrgOverview } from "@/lib/staff-data.functions";
-import { ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UserCircle, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UserCircle, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppFrame, NavGroup, navRow, navRowOn } from "@/components/AppFrame";
 import { StaffAccessGate, useStaffAccess } from "@/components/StaffAccessGate";
@@ -31,7 +31,7 @@ function AdminShell() {
   const orgQ = useQuery({ queryKey: ["org-overview", activeOrg], queryFn: () => getOrgOverview({ data: { organizationId: activeOrg } }), enabled: !(canConfigure && inPlatform) });
   const showAll = canConfigure && inPlatform;
   const orgName = showAll ? undefined : orgQ.data?.org?.name;
-  const events = showAll || volunteerOnly ? [] : (orgQ.data?.org?.recent ?? []).filter((e) => e.id !== hubEventId).slice(0, 4);
+  const events = showAll || volunteerOnly ? [] : (orgQ.data?.org?.recent ?? []).slice(0, 4);
 
   const nav = [
     { to: "/admin" as const, label: "Overview", icon: Gauge, show: true },
@@ -64,11 +64,13 @@ function AdminShell() {
   const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm";
 
   return <AppFrame onSignOut={() => void signOut()}
-    nav={<>
+    nav={hubEventId && !volunteerOnly ? <>
+      <Link to="/admin/my-events" className={navRow}><ArrowLeft className="size-5 shrink-0"/>All events</Link>
+      <HubSideNav eventId={hubEventId} tab={hubTab}/>
+    </> : <>
       <NavGroup title="Overview">{main.map(row)}</NavGroup>
       {!volunteerOnly && <NavGroup title="Events">
         <Link to="/admin/my-events" className={navRow} activeProps={{ className: navRowOn }}><CalendarDots weight="duotone" className="size-5 shrink-0"/>All events</Link>
-        {hubEventId && <HubSideNav eventId={hubEventId} tab={hubTab}/>}
         {events.map((e) => <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className={navRow}><span aria-hidden className={`mx-1.5 size-2 shrink-0 rounded-full ${e.status === "live" ? "bg-ember" : "bg-frame-foreground/40"}`}/><span className="truncate">{e.title}</span></Link>)}
       </NavGroup>}
       <NavGroup title="Account">

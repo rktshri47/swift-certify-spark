@@ -13,7 +13,7 @@ import { LangPickers } from "@/components/LanguagePickers";
 import { PlatformAiStatus } from "@/components/PlatformAiStatus";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
-  head: () => ({ meta: [{ title: "Platform settings | CerGeMA" }, { name: "description", content: "Manage CerGeMA certificate quotas, credit rates and recharge packs." }, { property: "og:title", content: "CerGeMA Platform Settings" }, { property: "og:description", content: "Manage certificate quotas and credit rates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Platform settings | Utsara" }, { name: "description", content: "Manage Utsara certificate quotas, credit rates and recharge packs." }, { property: "og:title", content: "Utsara Platform Settings" }, { property: "og:description", content: "Manage certificate quotas and credit rates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: SettingsPage,
 });
 
@@ -111,7 +111,7 @@ function SettingsPage() {
           <Section icon={IndianRupee} title="Online fee charges" desc="Deducted from online registration fees before payout to organizers. Applies to every event unless changed for one event.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Pct label="Payment charges" hint="Gateway fee incl. GST (e.g. 2% + 18% GST = 2.36%)." value={s.gatewayFee} max={10} onChange={(n) => set({ gatewayFee: n })} />
-              <Pct label="Service fee" hint="CerGeMA's own charge. 0 for none." value={s.serviceFee} max={30} onChange={(n) => set({ serviceFee: n })} />
+              <Pct label="Service fee" hint="Utsara's own charge. 0 for none." value={s.serviceFee} max={30} onChange={(n) => set({ serviceFee: n })} />
             </div>
           </Section>
           <Section icon={Package} title="Recharge packs" desc="Packs organizers can buy to top up their wallet (up to 6).">

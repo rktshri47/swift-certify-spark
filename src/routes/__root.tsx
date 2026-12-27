@@ -86,24 +86,24 @@ function ErrorComponent({ error, reset }: any) {
   );
 }
 
-const TEXT_FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Schibsted+Grotesk:wght@400..800&family=Instrument+Serif:ital@1&family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
+const TEXT_FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Schibsted+Grotesk:wght@400..800&family=Sora:wght@700&family=Instrument+Serif:ital@1&family=Manrope:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "CerGeMA" },
+      { title: "Utsara" },
       { name: "description", content: "Smart events and instant, verifiable certificates." },
-      { name: "author", content: "CerGeMA" },
+      { name: "author", content: "Utsara" },
       { name: "google-site-verification", content: "Tx0Diy_GrAUnVanucg3AP5QowVjdSuNAIg5G2PYatvo" },
-      { property: "og:title", content: "CerGeMA" },
+      { property: "og:title", content: "Utsara" },
       { property: "og:description", content: "Smart events and instant, verifiable certificates." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "theme-color", content: "#0b1626" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "CerGeMA" },
+      { name: "apple-mobile-web-app-title", content: "Utsara" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     ],
     links: [

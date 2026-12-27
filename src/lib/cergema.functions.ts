@@ -21,7 +21,7 @@ function mapEvent(row: Database["public"]["Tables"]["events"]["Row"] & { organiz
     rules: row.rules_and_guidelines, content: content as EventContent,
     coHosts: asObjects(row.co_hosts), sponsors: asObjects(row.sponsors),
     registrationOpen: row.is_registration_open, completed: row.is_completed,
-    organizationName: row.organizations?.name ?? "CerGeMA Partner",
+    organizationName: row.organizations?.name ?? "Utsara Partner",
     fee: { isPaid: !!row.is_paid, flatFee: row.registration_fee_inr ?? 0,
       tiers: (Array.isArray(row.fee_tiers) ? row.fee_tiers : []) as PublicEvent["fee"]["tiers"],
       earlyBirdUntil: row.early_bird_until ?? null, flatEarlyFee: (content as EventContent).early_fee_inr ?? null },

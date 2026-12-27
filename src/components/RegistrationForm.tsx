@@ -105,7 +105,7 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
 
   return <form onSubmit={submit} className="space-y-4">
     <GoogleButton />
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm"><span>Already have a CerGeMA account?</span><Button type="button" size="sm" variant="outline" onClick={() => { setSignInEmail(""); setSignInMode(true); }}>Sign in with email</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm"><span>Already have a Utsara account?</span><Button type="button" size="sm" variant="outline" onClick={() => { setSignInEmail(""); setSignInMode(true); }}>Sign in with email</Button></div>
     <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or register with a code<span className="h-px flex-1 bg-border" /></div>
     <div><Label htmlFor="nameEnglish">Full name</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} className="mt-1.5 h-11" placeholder="As it should appear on your certificate" /></div>
     <div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="mobile">Mobile</Label><Input id="mobile" name="mobile" type="tel" required className="mt-1.5 h-11" placeholder="+91 98…" /></div><div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required className="mt-1.5 h-11" placeholder="you@example.com" /></div></div>

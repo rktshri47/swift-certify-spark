@@ -91,8 +91,8 @@ export const startCertificateDownload = createServerFn({ method: "POST" })
     });
     if (known && email) {
       const { sendEmail } = await import("./mail.server");
-      const sent = await sendEmail(email, "Your CerGeMA certificate code",
-        `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Open your certificates</h1><p>Use this code on the CerGeMA Certificates page:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`);
+      const sent = await sendEmail(email, "Your Utsara certificate code",
+        `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Open your certificates</h1><p>Use this code on the Utsara Certificates page:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`);
       if (!sent) { await supabaseAdmin.from("otp_challenges").delete().eq("id", challengeId);
         return { ok: false as const, message: "We could not email the code. Please try again shortly." }; }
       await supabaseAdmin.from("otp_challenges").update({ email_dispatched: true }).eq("id", challengeId);
@@ -176,8 +176,8 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
         const last = org.data?.low_balance_notified_at ? new Date(org.data.low_balance_notified_at).getTime() : 0;
         if (org.data?.primary_email && Date.now() - last > 6 * 3600 * 1000) {
           const { sendEmail, escapeHtml } = await import("./mail.server");
-          await sendEmail(org.data.primary_email, "CerGeMA: please recharge your wallet",
-            `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Wallet empty</h1><p>${escapeHtml(org.data.name)} has used all its included certificates and has no credits left. Attendees cannot open new certificates until you recharge in the CerGeMA Wallet.</p></div>`);
+          await sendEmail(org.data.primary_email, "Utsara: please recharge your wallet",
+            `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Wallet empty</h1><p>${escapeHtml(org.data.name)} has used all its included certificates and has no credits left. Attendees cannot open new certificates until you recharge in the Utsara Wallet.</p></div>`);
           await supabaseAdmin.from("organizations").update({ low_balance_notified_at: new Date().toISOString() }).eq("id", orgId);
         }
         return { ok: false, message: "Certificate temporarily unavailable. The organizer has been notified." };

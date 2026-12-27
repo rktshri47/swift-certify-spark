@@ -10,7 +10,7 @@ import { amountInWords, GST_RATE, INDIAN_STATES, SELLER } from "@/lib/invoice";
 import logo from "@/assets/mangal-hands-logo.webp.asset.json";
 
 export const Route = createFileRoute("/_authenticated/admin/invoice/$transactionId")({
-  head: () => ({ meta: [{ title: "Tax invoice | CerGeMA" }, { name: "description", content: "Download the GST tax invoice for your CerGeMA payment." }, { property: "og:title", content: "CerGeMA tax invoice" }, { property: "og:description", content: "GST tax invoice for a CerGeMA plan or wallet payment." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Tax invoice | Utsara" }, { name: "description", content: "Download the GST tax invoice for your Utsara payment." }, { property: "og:title", content: "Utsara tax invoice" }, { property: "og:description", content: "GST tax invoice for a Utsara plan or wallet payment." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: InvoicePage,
 });
 
@@ -51,7 +51,7 @@ function InvoicePage() {
           <div className="flex justify-between border-t pt-2 text-sm font-bold"><dt>Total (inclusive of GST)</dt><dd>{inr(inv.breakup.total)}</dd></div>
         </dl>
         <p className="mt-3 text-xs"><strong>Amount in words:</strong> {amountInWords(inv.breakup.total)}</p>
-        <footer className="mt-6 border-t pt-3 text-[11px] text-muted-foreground"><p>All prices are inclusive of GST. Tax is not payable on reverse charge basis.</p><p>CerGeMA — A Mangal Hands Initiative. This is a computer-generated invoice and does not need a signature.</p></footer>
+        <footer className="mt-6 border-t pt-3 text-[11px] text-muted-foreground"><p>All prices are inclusive of GST. Tax is not payable on reverse charge basis.</p><p>Utsara — A Mangal Hands Initiative. This is a computer-generated invoice and does not need a signature.</p></footer>
       </article></>}
   </main>;
 }

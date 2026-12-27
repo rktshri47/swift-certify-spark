@@ -1,6 +1,6 @@
-# CerGeMA Connect
+# Utsara Connect
 
-# MISSION: BUILD "CerGeMA" (Smart Events, Instant Certificates) - v6.0 Production Platform
+# MISSION: BUILD "Utsara" (Smart Events, Instant Certificates) - v6.0 Production Platform
 
 Build a high-performance, mobile-first Progressive Web App (PWA) with Trusted Web Activity (TWA) readiness for automated event registration, dual-channel OTP gate check-in, offline volunteer QR verification, and client-side bilingual certificate rendering.
 

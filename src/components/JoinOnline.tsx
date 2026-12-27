@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Clock3, ExternalLink, LoaderCircle, Video } from "lucide-react";
+import { Clock3, ExternalLink, LoaderCircle, Video } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { joinMyOnlineEvent, watchMyEventRecording, type MyRegistration } from "@/lib/certificate.functions";
 import { joinOpensAt, joinState, recordingState } from "@/lib/online-join";

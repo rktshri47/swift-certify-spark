@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "Set a new password — CerGeMA" }, { name: "description", content: "Choose a new password for your CerGeMA staff account." }, { property: "og:title", content: "Set a new password — CerGeMA" }, { property: "og:description", content: "Choose a new password for your CerGeMA staff account." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Set a new password — Utsara" }, { name: "description", content: "Choose a new password for your Utsara staff account." }, { property: "og:title", content: "Set a new password — Utsara" }, { property: "og:description", content: "Choose a new password for your Utsara staff account." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ResetPasswordPage,
 });
 

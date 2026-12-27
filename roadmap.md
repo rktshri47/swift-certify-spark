@@ -1,4 +1,4 @@
-# CerGeMA roadmap
+# Utsara roadmap
 
 - [x] Simplify voice entry: remove language selection, inset the mic in event ideas and Certificate Lite titles, show a concise typing/speaking hint and live listening text; use browser-default recognition without promising automatic multilingual detection. No additional libraries or changes to planning/saving.
 
@@ -94,7 +94,7 @@
   - [x] Souvenir front pages (messages, committee, AI polish) and Final Lock & Compile with one-time credit charge
   - [x] Print-ready A4 souvenir PDF + online e-souvenir on event page
 
-- [x] Free plan: "Powered by CerGeMA · A Mangal Hands Initiative" on certificates & passes (hidden on paid plans)
+- [x] Free plan: "Powered by Utsara · A Mangal Hands Initiative" on certificates & passes (hidden on paid plans)
 - [ ] Pro: copy embed code for college website
 - [x] Pro: team invitations (email + WhatsApp link) for coordinators and volunteers
 

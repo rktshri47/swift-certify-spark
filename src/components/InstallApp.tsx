@@ -36,7 +36,7 @@ export function InstallApp() {
       <div className="flex items-center gap-3">
         <img src="/pwa-192.png" alt="" className="size-10 rounded-md" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Install CerGeMA app</p>
+          <p className="text-sm font-semibold">Install Utsara app</p>
           <p className="text-xs text-muted-foreground">Open in one tap from your home screen.</p>
         </div>
         <Button size="sm" onClick={install}><Download />Install</Button>

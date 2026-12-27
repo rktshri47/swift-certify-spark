@@ -13,10 +13,10 @@ import { acceptInvitation, acceptInvitationNewUser, getInvitation } from "@/lib/
 
 export const Route = createFileRoute("/invite/$token")({
   head: () => ({ meta: [
-    { title: "Team invitation | CerGeMA" },
-    { name: "description", content: "Accept your invitation to join an event team on CerGeMA." },
-    { property: "og:title", content: "You're invited to an event team on CerGeMA" },
-    { property: "og:description", content: "Accept your invitation to help run events on CerGeMA." },
+    { title: "Team invitation | Utsara" },
+    { name: "description", content: "Accept your invitation to join an event team on Utsara." },
+    { property: "og:title", content: "You're invited to an event team on Utsara" },
+    { property: "og:description", content: "Accept your invitation to help run events on Utsara." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex" },
@@ -67,7 +67,7 @@ function InvitePage() {
         <p className="mt-2 text-sm text-muted-foreground">You are invited as <b className="text-foreground">{inv.roleLabel}</b>.</p>
         <p className="mt-4 rounded-md bg-muted px-3 py-2 text-sm">{inv.email}</p>
         <div className="mt-4 space-y-4">
-          {!signedInAsInvitee && <div><Label htmlFor="pw">{inv.hasAccount ? "Your CerGeMA password" : "Create a password"}</Label><div className="relative mt-1.5"><Input id="pw" type={show ? "text" : "password"} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-11" /><button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-3 top-3 text-muted-foreground">{show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}</button></div>{!inv.hasAccount && <p className="mt-1 text-xs text-muted-foreground">At least 6 characters.</p>}</div>}
+          {!signedInAsInvitee && <div><Label htmlFor="pw">{inv.hasAccount ? "Your Utsara password" : "Create a password"}</Label><div className="relative mt-1.5"><Input id="pw" type={show ? "text" : "password"} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-11" /><button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-3 top-3 text-muted-foreground">{show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}</button></div>{!inv.hasAccount && <p className="mt-1 text-xs text-muted-foreground">At least 6 characters.</p>}</div>}
           <div><Label htmlFor="mob">Mobile number</Label><Input id="mob" type="tel" inputMode="tel" required placeholder="9876543210" value={mobile} onChange={(e) => setMobile(e.target.value)} className="mt-1.5 h-11" /></div>
         </div>
         {signedInAsInvitee && <p className="mt-3 flex items-center gap-1.5 text-sm text-primary"><CheckCircle2 className="size-4" />You are signed in.</p>}

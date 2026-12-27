@@ -8,8 +8,8 @@ import { useEffect, useState } from "react";
 import { FileText, CurrencyInr as IndianRupee, Info, DotsThreeVertical as MoreVertical, Lightning as Zap, ArrowLeft, ArrowRight, Certificate as Award, SealCheck as BadgeCheck, Buildings as Building2, CalendarDots as CalendarDays, Clock as Clock3, DownloadSimple as Download, CircleNotch as LoaderCircle, SignOut as LogOut, MapPin, PencilSimple as Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X, Gauge } from "@phosphor-icons/react";
 import { AppFrame, NavGroup, navRow } from "@/components/AppFrame";
 import { StatTile } from "@/components/StatTile";
-import { useSignOut } from "@/hooks/use-session";
 import { JoinOnline } from "@/components/JoinOnline";
+import { useSignOut } from "@/hooks/use-session";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
@@ -26,9 +26,9 @@ import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
-    { title: "My account — CerGeMA" },
-    { name: "description", content: "Your CerGeMA role, upcoming events, entry passes and certificates in one place." },
-    { property: "og:title", content: "My account — CerGeMA" },
+    { title: "My account — Utsara" },
+    { name: "description", content: "Your Utsara role, upcoming events, entry passes and certificates in one place." },
+    { property: "og:title", content: "My account — Utsara" },
     { property: "og:description", content: "Your upcoming events, entry passes and certificates." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),

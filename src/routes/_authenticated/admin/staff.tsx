@@ -11,10 +11,10 @@ import { assignStaffRole, getStaffManagement, revokeStaffRole } from "@/lib/staf
 
 export const Route = createFileRoute("/_authenticated/admin/staff")({
   head: () => ({ meta: [
-    { title: "Staff access | CerGeMA" },
-    { name: "description", content: "Assign and manage CerGeMA staff access." },
-    { property: "og:title", content: "CerGeMA Staff Access" },
-    { property: "og:description", content: "Assign and manage CerGeMA staff access." },
+    { title: "Staff access | Utsara" },
+    { name: "description", content: "Assign and manage Utsara staff access." },
+    { property: "og:title", content: "Utsara Staff Access" },
+    { property: "og:description", content: "Assign and manage Utsara staff access." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

@@ -24,7 +24,7 @@ export function AiShowcase({ cta = true }: { cta?: boolean }) {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-placard-soft">Powered by AI</p>
           <h2 className="mt-6 text-4xl font-semibold leading-[1.05] sm:text-5xl xl:text-6xl"><BlurWords text="Weeks of typing, DTP and publishing —" accent="done in minutes." accentClass="text-ember"/></h2>
-          <p className="mt-7 max-w-md text-base leading-7 text-night-foreground/70">From the first poster to the last certificate, CerGeMA takes the headache away. You review and approve; AI does the rest.</p>
+          <p className="mt-7 max-w-md text-base leading-7 text-night-foreground/70">From the first poster to the last certificate, Utsara takes the headache away. You review and approve; AI does the rest.</p>
           <dl className="mt-10 grid grid-cols-3 gap-5 border-t border-night-foreground/20 pt-8">{SAVINGS.map((s) => <div key={s.label} className="flex flex-col">
             <dt className="order-2 mt-2 text-xs leading-5 text-night-foreground/65">{s.label}</dt>
             <dd className="text-2xl font-bold tracking-tight sm:text-3xl">{s.value}</dd>
@@ -42,7 +42,7 @@ export function AiShowcase({ cta = true }: { cta?: boolean }) {
         </li>)}</ol>
       </div>
       <div className="mt-14 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-        <p className="flex max-w-2xl items-start gap-3 text-sm leading-6 text-night-foreground/75"><ShieldCheck weight="duotone" className="mt-0.5 size-5 shrink-0 text-ember"/>Every name, logo and verification code is placed exactly right by CerGeMA itself — never guessed — so each certificate stays accurate and genuine.</p>
+        <p className="flex max-w-2xl items-start gap-3 text-sm leading-6 text-night-foreground/75"><ShieldCheck weight="duotone" className="mt-0.5 size-5 shrink-0 text-ember"/>Every name, logo and verification code is placed exactly right by Utsara itself — never guessed — so each certificate stays accurate and genuine.</p>
         {cta && <Button asChild size="lg" className="h-13 shrink-0 self-start rounded-full bg-ember px-7 text-night hover:bg-ember/90 md:self-auto"><Link to="/auth">TRY IT FOR FREE <ArrowRight/></Link></Button>}
       </div>
     </div>

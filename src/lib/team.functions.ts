@@ -84,8 +84,8 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
     const link = `${new URL(getRequest().url).origin}/invite/${t}`;
     const { sendEmail, escapeHtml } = await import("./mail.server");
     const label = INVITE_ROLE_LABEL[data.role as InviteRole];
-    const emailed = await sendEmail(data.email, `You're invited to join ${org.name} on CerGeMA`,
-      `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Join ${escapeHtml(org.name)}</h1><p>You have been invited as <b>${label}</b> to help run events on CerGeMA.</p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Accept invitation</a></p><p style="color:#555;font-size:13px">If you already use CerGeMA, just sign in. If not, you can create your account in one step. This link works for ${INVITE_DAYS} days.</p></div>`);
+    const emailed = await sendEmail(data.email, `You're invited to join ${org.name} on Utsara`,
+      `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Join ${escapeHtml(org.name)}</h1><p>You have been invited as <b>${label}</b> to help run events on Utsara.</p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Accept invitation</a></p><p style="color:#555;font-size:13px">If you already use Utsara, just sign in. If not, you can create your account in one step. This link works for ${INVITE_DAYS} days.</p></div>`);
     await db.from("audit_logs").insert({ organization_id: org.id, action: "staff_invited", performed_by: context.userId, metadata: { email: data.email, role: data.role } });
     return { ok: true as const, link, emailed, orgName: org.name, roleLabel: label };
   });

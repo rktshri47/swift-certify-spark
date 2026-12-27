@@ -32,7 +32,7 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
       <h2 className="mr-auto flex items-center gap-2 font-display text-lg font-semibold"><Banknote className="size-5 text-primary" />Payout to organizer</h2>
       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[s.status]}`}>{PAYOUT_STATUS_LABEL[s.status]}</span>
     </div>
-    <p className="text-xs text-muted-foreground">Only fees paid online come to CerGeMA and are sent to your bank. Cash or counter money stays with you.</p>
+    <p className="text-xs text-muted-foreground">Only fees paid online come to Utsara and are sent to your bank. Cash or counter money stays with you.</p>
     <dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-3">
       <Row k={`Paid online (${d.onlinePayments})`} v={inr(s.gross)} />
       <Row k={`Payment charges (${d.gatewayFeePercent}%)`} v={"− " + inr(s.gatewayFee)} />

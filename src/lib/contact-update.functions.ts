@@ -34,7 +34,7 @@ export const startContactUpdate = createServerFn({ method: "POST" })
     });
     if (known) {
       const { sendEmail } = await import("./mail.server");
-      const sent = await sendEmail(data.email, "Your CerGeMA contact update code",
+      const sent = await sendEmail(data.email, "Your Utsara contact update code",
         `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Update your mobile number</h1><p>Use this code to confirm the change for Registration ID <b>${data.registrationId}</b>:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not ask for this, ignore this email.</p></div>`);
       if (!sent) { await supabaseAdmin.from("otp_challenges").delete().eq("id", challengeId); return { ok: false as const, message: "We could not email the code. Please try again shortly." }; }
       await supabaseAdmin.from("otp_challenges").update({ email_dispatched: true }).eq("id", challengeId);

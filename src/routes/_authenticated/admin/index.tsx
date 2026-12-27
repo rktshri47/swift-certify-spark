@@ -16,7 +16,7 @@ import { getOrgOverview, getOrgTrend } from "@/lib/staff-data.functions";
 import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
-  head: () => ({ meta: [{ title: "Organization overview | CerGeMA" }, { name: "description", content: "All events, attendance, certificates and credits of your organization." }, { property: "og:title", content: "CerGeMA Organization Overview" }, { property: "og:description", content: "All events and totals of your organization at a glance." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Organization overview | Utsara" }, { name: "description", content: "All events, attendance, certificates and credits of your organization." }, { property: "og:title", content: "Utsara Organization Overview" }, { property: "og:description", content: "All events and totals of your organization at a glance." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Dashboard,
 });
 

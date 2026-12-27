@@ -12,7 +12,7 @@ import { canCreateEvent } from "@/lib/event-limits";
 import { UpgradeDialog } from "@/components/OrgDialogs";
 
 export const Route = createFileRoute("/_authenticated/admin/my-events")({
-  head: () => ({ meta: [{ title: "My events | CerGeMA" }, { name: "description", content: "All events of your organization in one list." }, { property: "og:title", content: "My events | CerGeMA" }, { property: "og:description", content: "Pick an event to open its hub." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My events | Utsara" }, { name: "description", content: "All events of your organization in one list." }, { property: "og:title", content: "My events | Utsara" }, { property: "og:description", content: "Pick an event to open its hub." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: MyEvents,
 });
 

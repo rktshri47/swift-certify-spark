@@ -68,7 +68,7 @@ export function CountTo({ from, to, prefix = "", suffix = "" }: { from: number; 
 /* A rolling ribbon of everything we offer. Pauses when you point at it. */
 export function OfferingsRibbon({ items }: { items: readonly string[] }) {
   const row = <ul className="flex shrink-0 items-center">{items.map((t) => <li key={t} className="whitespace-nowrap border-l border-night-foreground/20 px-10 font-display text-lg font-medium text-night-foreground/80">{t}</li>)}</ul>;
-  return <div className="group relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="What CerGeMA offers">
+  return <div className="group relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="What Utsara offers">
     <div className="flex w-max animate-[ribbon-roll_38s_linear_infinite] group-hover:[animation-play-state:paused]">{row}<div aria-hidden className="flex">{row}</div></div>
   </div>;
 }
