@@ -96,7 +96,7 @@ export const sendStaffOtp = createServerFn({ method: "POST" })
       headers,
       body: JSON.stringify({
         sender: { name: "Utsara", email: "cergema.support@gmail.com" },
-        replyTo: { email: "help@utsara.com", name: "Utsara" },
+        replyTo: { email: "help@mangalhands.com", name: "Utsara" },
         to: [{ email: identity.email }],
         subject: "Your Utsara staff verification code",
         htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Staff verification</h1><p>Use this code to access the Utsara staff workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,

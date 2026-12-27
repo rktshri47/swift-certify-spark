@@ -105,7 +105,7 @@ export async function sendTemplateEmail(
     const response = await sendLovableEmail(
       {
         to: recipient,
-        from: { name: SITE_NAME, address: `help@${FROM_DOMAIN}` },
+        from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
         sender_domain: SENDER_DOMAIN,
         subject,
         html,
@@ -113,7 +113,7 @@ export async function sendTemplateEmail(
         purpose: 'transactional',
         label: templateName,
         idempotency_key: options.idempotencyKey || crypto.randomUUID(),
-        reply_to: options.replyTo || `help@${FROM_DOMAIN}`,
+        reply_to: options.replyTo || "help@mangalhands.com",
         ...(options.attachments !== undefined ? { attachments: options.attachments } : {}),
         ...(sendAt !== undefined ? { send_at: sendAt } : {}),
         ...(options.essential ? { essential: true } : {}),

@@ -1,7 +1,8 @@
 # Utsara roadmap
 
 - [x] Add public Privacy Policy and Terms of Service pages, footer and sitemap links, help@utsara.com contact and invoice email, managed-email sender and default reply address. Preserve legacy Brevo senders pending verification there; their Reply-To is help@utsara.com. Purchase and sign-in eligibility unchanged. Automatic compilation passed; no browser tests, test mail or data created.
-- [ ] Create help@utsara.com receiving mailbox/forwarding through the owner’s existing email service (waiting for its name and setup access). Lovable managed email sends only; leave sending DNS unchanged. Legacy Brevo From-address change awaits sender verification there. No receiving mailbox or delivery verification yet.
+- [x] Change current support/legal/invoice contact and email default Reply-To to help@mangalhands.com; managed system sender Utsara <noreply@utsara.com>. Keep legacy Brevo sender and explicit reply overrides unchanged.
+- [ ] Verify incoming mail at help@mangalhands.com and actual email delivery (waiting for owner permission/access); no mailbox setup or test mail performed.
 
 - [x] Configure utsara.com email scaffolds, brand account email templates as Utsara, install managed email packages and keep signed/API-key protected email endpoints reachable. Existing Brevo app emails remain unchanged.
 - [ ] Activate utsara.com account email sending after domain verification and publishing; actual delivery/browser checks need owner permission.

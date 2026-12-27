@@ -9,7 +9,7 @@ export async function sendEmail(to: string, subject: string, htmlContent: string
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": brevoKey },
     // Keep the existing Brevo sender until the new address is verified there.
-    body: JSON.stringify({ sender: { name: "Utsara", email: "cergema.support@gmail.com" }, replyTo: { email: "help@utsara.com", name: "Utsara" }, to: [{ email: to }], subject, htmlContent }),
+    body: JSON.stringify({ sender: { name: "Utsara", email: "cergema.support@gmail.com" }, replyTo: { email: "help@mangalhands.com", name: "Utsara" }, to: [{ email: to }], subject, htmlContent }),
   });
   if (!res.ok) console.error("Email send failed", { status: res.status, subject });
   return res.ok;

@@ -8,7 +8,7 @@ export const SELLER = {
   registeredOffice: "T2/603, Bhagirathi Enclave, Saheed Path, Awadh Vihar Yojna, Lucknow, Uttar Pradesh – 226002",
   incubation: "Anveshan Foundation Incubation Center, Indira Gandhi Delhi Technical University for Women (IGDTUW), Kashmere Gate, Delhi – 110006",
   website: "utsara.com",
-  email: "help@utsara.com",
+  email: "help@mangalhands.com",
 } as const;
 
 export const GST_RATE = 18;
