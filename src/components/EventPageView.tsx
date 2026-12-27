@@ -1,3 +1,4 @@
+import { isOnlineEvent } from "@/lib/online-join";
 import { TeaserPlayer } from "@/components/TeaserVideo";
 import { normalizeCommittee } from "@/lib/committee";
 import { langInfo } from "@/lib/languages";

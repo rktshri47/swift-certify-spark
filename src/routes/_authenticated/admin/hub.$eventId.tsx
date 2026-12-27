@@ -133,7 +133,7 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
   return <section className="mt-5 space-y-4">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatTile icon={UsersThree} tint="rose" label="Registered" value={s.registered.toLocaleString("en-IN")} sub={s.spot ? `${s.spot} at the spot` : undefined} />
-      <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout`} />
+      <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout${s.online ? ` · ${s.online} online` : ""}`} />
       <StatTile icon={Certificate} tint="orange" label="Certificates issued" value={s.certificates.toLocaleString("en-IN")} />
       {d.event.isPaid ? <button onClick={onAccounts} className="rounded-2xl text-left"><StatTile icon={CurrencyInr} tint="violet" label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <StatTile icon={CurrencyInr} tint="violet" label="Fee" value="Free event" />}
     </div>
