@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Banknote } from "lucide-react";
+import { Banknote } from "@/components/icons";
 import { listSettlements } from "@/lib/payout.functions";
 import { PAYOUT_STATUS_LABEL, type PayoutStatus } from "@/lib/payout-ledger";
 
@@ -12,7 +12,7 @@ export function SettlementsPanel() {
   const q = useQuery({ queryKey: ["settlements"], queryFn: () => fetchIt() });
   const rows = q.data ?? [];
   const due = rows.reduce((s, r) => s + r.balance, 0), paid = rows.reduce((s, r) => s + r.disbursed, 0);
-  return <section className="mt-8 rounded-lg border bg-card p-4">
+  return <section className="mt-8 rounded-2xl border bg-card p-4">
     <div className="flex flex-wrap items-end gap-3"><h2 className="mr-auto flex items-center gap-2 font-display text-xl font-semibold"><Banknote className="size-5 text-primary" />Settlements & payouts</h2>
       <span className="text-sm">Paid out <b>{inr(paid)}</b> · Still due <b>{inr(due)}</b></span></div>
     {q.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No online fee collections yet.</p> :

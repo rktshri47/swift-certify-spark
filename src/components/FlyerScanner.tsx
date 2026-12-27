@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { FileScan, Link2, LoaderCircle } from "lucide-react";
+import { FileScan, Link2, LoaderCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { extractEventFromFlyer, applyIntakeLogo } from "@/lib/staff-data.functions";
@@ -49,7 +49,7 @@ export function FlyerScanner({ organizationId, onExtract, onComplete, onBusy, re
     <label
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f && !busy) void handle(f); }}
-      className={`flex cursor-pointer items-center gap-3 rounded-md border border-dashed p-4 text-sm transition-colors ${drag ? "border-primary bg-primary/5" : "bg-card"}`}>
+      className={`flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed p-4 text-sm transition-colors ${drag ? "border-primary bg-primary/5" : "bg-card"}`}>
       {busy === "file" ? <LoaderCircle className="size-6 shrink-0 animate-spin text-primary" /> : <FileScan className="size-6 shrink-0 text-primary" />}
       <span><strong>{busy === "file" ? "Reading your brochure…" : "Have a brochure or event web page?"}</strong><br /><span className="text-muted-foreground">Drop a PDF or poster picture here, or paste the link below. AI fills in dates, fees, committee, paper themes and more (5 credits). From a link it also brings speaker photos and logos.</span></span>
       <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void handle(f); e.target.value = ""; }} />
@@ -61,11 +61,11 @@ export function FlyerScanner({ organizationId, onExtract, onComplete, onBusy, re
     </div>
     </div>
     {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
-    {found && (found.chips.length > 0 || found.notes.length > 0) && <div className="rounded-md border bg-card p-3 text-sm">
+    {found && (found.chips.length > 0 || found.notes.length > 0) && <div className="rounded-2xl border bg-card p-3 text-sm">
       {found.chips.length > 0 && <><p className="font-medium">Found and filled in</p><ul className="mt-2 flex flex-wrap gap-1.5">{found.chips.map((c) => <li key={c} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{c}</li>)}</ul></>}
       {found.notes.length > 0 && <><p className={`font-medium ${found.chips.length ? "mt-3" : ""}`}>Not filled in — please add where needed</p><ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{found.notes.map((n) => <li key={n}>{n}</li>)}</ul></>}
     </div>}
-    {logo && <div className="flex items-center gap-3 rounded-md border bg-card p-3 text-sm">
+    {logo && <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm">
       <img src={logo.url} alt="Logo found on the page" className="size-12 shrink-0 rounded-md border bg-background object-contain" />
       <span className="mr-auto min-w-0"><span className="block font-medium">{logo.state === "saved" ? "Logo saved" : "Logo found"}</span><span className="block text-xs text-muted-foreground">{logo.state === "saved" ? "It is now your organization's logo." : "Use it as your organization's logo?"}</span></span>
       {logo.state !== "saved" && <Button type="button" size="sm" variant="outline" disabled={logo.state === "saving"} onClick={() => void keepLogo()}>{logo.state === "saving" ? <LoaderCircle className="animate-spin" /> : null}Use logo</Button>}

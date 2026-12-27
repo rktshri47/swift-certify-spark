@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, BookOpen, Camera, ChevronDown, ExternalLink, Eye, FileUp, LoaderCircle, Lock, MoreVertical, Plus, Printer, Save, Sparkles, Trash2, Unlock, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Camera, ChevronDown, ExternalLink, Eye, FileUp, LoaderCircle, Lock, MoreVertical, Plus, Printer, Save, Sparkles, Trash2, Unlock, UserRound } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -117,7 +117,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
   };
 
   return <div className="space-y-4">
-    <div className="rounded-md border bg-card p-4">
+    <div className="rounded-2xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><BookOpen className="size-4 text-primary" />Souvenir book</h3>
         {d.published && <a href={`/events/${d.slug}/souvenir`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">Open e-souvenir<ExternalLink className="size-3" /></a>}</div>
       <p className="mt-2 text-sm font-medium">Souvenir status: {ready} / {p.includedIds.length} abstracts ready{p.notReadyCount ? ` (${p.notReadyCount} need review)` : ""}</p>
@@ -143,7 +143,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
               <Button key={id} size="sm" variant={(cfg.coverMode ?? kind) === id ? "default" : "outline"} onClick={() => set({ coverMode: id })}>{label}</Button>)}</div>
           </div>
         </div>
-        {(cfg.coverMode ?? kind) === "art" && <div className="space-y-2 rounded-md border p-3">
+        {(cfg.coverMode ?? kind) === "art" && <div className="space-y-2 rounded-2xl border p-3">
           <div className="grid gap-2 sm:grid-cols-[160px_1fr]">
             <Select value={style} onValueChange={(v) => setStyle(v as CoverStyle)}><SelectTrigger aria-label="Cover style"><SelectValue /></SelectTrigger><SelectContent>{COVER_STYLES.map((x) => <SelectItem key={x.id} value={x.id}>{x.label}</SelectItem>)}</SelectContent></Select>
             <Input value={hint} maxLength={200} placeholder="Your wish (optional), e.g. college building, blue tones" onChange={(e) => setHint(e.target.value)} />

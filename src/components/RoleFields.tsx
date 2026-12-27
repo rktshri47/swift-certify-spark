@@ -6,7 +6,7 @@ export type RoleValue = { role: ParticipantRole; roleDetail: string; certificate
 
 export function RoleFields({ value, onChange, idPrefix }: { value: RoleValue; onChange: (v: RoleValue) => void; idPrefix: string }) {
   const def = PARTICIPANT_ROLES.find((r) => r.id === value.role);
-  return <div className="grid gap-3 rounded-md border p-3">
+  return <div className="grid gap-3 rounded-2xl border p-3">
     <div className="grid gap-1">
       <Label htmlFor={`${idPrefix}-role`}>Certificate as</Label>
       <select id={`${idPrefix}-role`} className="h-9 rounded-md border bg-background px-2 text-sm" value={value.role} onChange={(e) => onChange({ ...value, role: e.target.value as ParticipantRole })}>

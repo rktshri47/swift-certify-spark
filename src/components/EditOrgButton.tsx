@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { BadgeCheck, LoaderCircle, Pencil } from "lucide-react";
+import { BadgeCheck, LoaderCircle, Pencil } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,7 +32,7 @@ export function EditOrgDialog({ organizationId, onClose }: { organizationId: str
           try { await save({ data: { organizationId, name } }); toast.success("Organization details saved."); qc.invalidateQueries(); onClose(); }
           catch (x) { toast.error(x instanceof Error ? x.message : "Could not save."); } finally { setBusy(false); } }}>
           <label className="block text-sm">Organization name<Input required value={name} onChange={(e) => setF(e.target.value)} /></label>
-          <div className="rounded-md border bg-muted/40 p-3 text-sm">
+          <div className="rounded-2xl border bg-muted/40 p-3 text-sm">
             <p className="flex items-center gap-1 font-medium"><BadgeCheck className="size-4 text-primary" />Verified contact</p>
             <p className="mt-1 break-all text-muted-foreground">{d.email}</p>
             <p className="text-muted-foreground">{d.mobile}</p>

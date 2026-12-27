@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, MoreVertical, Trash2, Undo2, ExternalLink, FileUp, LoaderCircle, Mail, Mic, Paperclip, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Copy, MoreVertical, Trash2, Undo2, ExternalLink, FileUp, LoaderCircle, Mail, Mic, Paperclip, Pencil, Presentation, UserPlus, X, EyeOff, Eye, RotateCcw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,7 +110,7 @@ export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOp
         <button key={k} onClick={() => setFilter(k)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${filter === k ? "border-foreground bg-muted font-semibold" : "bg-card"}`}><span className={`size-2 rounded-full ${TONE[k].dot}`} />{STAGE_LABEL[k]} {n}</button>; })}
     </div>
 
-    {shown.length === 0 ? <p className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No papers yet. Papers from your People sheet appear here by themselves; use Add for a file you received by email."}</p>
+    {shown.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">{list.length ? "No abstracts match." : "No papers yet. Papers from your People sheet appear here by themselves; use Add for a file you received by email."}</p>
       : <ul className="space-y-3">{shown.map((a) => <AbstractCard key={a.id} a={a} eventId={eventId} isPaid={d.event.isPaid} wordLimit={d.settings.wordLimit} allowAi={intake.allowAi} callOpen={d.callOpen} onChange={refresh} />)}</ul>}
 
     <section className="space-y-3 border-t pt-5">
@@ -148,7 +148,7 @@ function SettingsCard({ eventId, s, cost, onSaved }: { eventId: string; s: Data[
   return <Fold title="Abstract & paper submission (optional)" badge={enabled ? "On" : "Off"}>
     <p className="text-sm text-muted-foreground">Turn on only if authors should send abstracts for this event. Saved together with "Save event" below.</p>
     <div className="mt-4 space-y-3">
-    <label className="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+    <label className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-3 text-sm">Accept abstracts for this event<Switch checked={enabled} onCheckedChange={setEnabled} /></label>
     {enabled && <>
     <div className="grid gap-3 sm:grid-cols-2">
       <div><Label>Last date *</Label><Input type="date" required value={deadline} onChange={(e) => setDeadline(e.target.value)} />{!deadline && <span className="mt-1 block text-xs text-destructive">Please choose the last date for abstracts.</span>}</div>
@@ -192,7 +192,7 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
   async function act(label: string, fn: () => Promise<unknown>, ok: string) { setBusy(label); try { await fn(); toast.success(ok); onChange(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } setBusy(null); }
   const setStatus = (status: "accepted_oral" | "accepted_poster" | "revision_needed" | "rejected" | "submitted", ok: string) => act(status, () => updateAbstract({ data: { eventId, id: a.id, status, notify: status !== "submitted" } }), ok);
   const startEdit = () => { setOpen(true); setEdit(true); };
-  return <li className="rounded-md border bg-card p-3">
+  return <li className="rounded-2xl border bg-card p-3">
     <div className="flex items-start gap-2">
       <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${tone.dot}`} title={label} />
       <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)}>

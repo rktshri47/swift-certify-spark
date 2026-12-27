@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Download, LoaderCircle, Maximize2, Minimize2 } from "lucide-react";
+import { Download, LoaderCircle, Maximize2, Minimize2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { coverKind, dateRange, endInserts, frontInserts, frontPageCount, hasBackCover, messageFace, type CoverKind } from "@/lib/souvenir-rules";
 
@@ -100,13 +100,13 @@ export function SouvenirBook({ snapshot, urls, fileName }: { snapshot: SouvenirS
     </div>
 
     {/* Hidden measuring column: same width and type sizes as the real page body. */}
-    <div ref={measureRef} aria-hidden style={{ position: "absolute", left: -10000, top: 0, width: W - 2 * PAD_X }} className="text-ink">
+    <div ref={measureRef} aria-hidden style={{ position: "absolute", left: -10000, top: 0, width: W - 2 * PAD_X }} className="print-fonts text-ink">
       {blocks.map((b, i) => <div key={i}>{b.kind === "track" ? <TrackHead name={b.name} /> : <AbstractBlock a={b.a} url={u(b.a.figureRef)} />}</div>)}
     </div>
 
     {!layout ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Arranging pages…</p> :
     <ScaleContext.Provider value={scale}>
-    <div ref={bookRef} className="space-y-4 overflow-x-auto pb-6 sm:space-y-6">
+    <div ref={bookRef} className="print-fonts space-y-4 overflow-x-auto pb-6 sm:space-y-6">
       {/* Cover */}
       <Page n={next()} cover><CoverFace config={cfg} event={s.event} urls={urls} /></Page>
 

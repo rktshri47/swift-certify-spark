@@ -2,14 +2,14 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Banknote, Clock, Download, LoaderCircle, Pencil, Plus, Send, ShieldCheck, Star, Trash2, XCircle } from "lucide-react";
+import { Banknote, Clock, Download, LoaderCircle, Pencil, Plus, Send, ShieldCheck, Star, Trash2, XCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { chooseEventBank, getEventPayout, manageBankAccount, recordPayout, requestPayout, reviewBankAccount, saveBankAccount, setPayoutFees } from "@/lib/payout.functions";
 import { BANK_STATUS_LABEL, PAYOUT_STATUS_LABEL, type BankStatus } from "@/lib/payout-ledger";
 
 const inr = (n: number) => "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const STATUS_CLS: Record<string, string> = { settled: "bg-primary/15 text-primary", partial: "bg-chart-4/20 text-foreground", pending: "bg-destructive/10 text-destructive", nothing_due: "bg-muted text-muted-foreground" };
+const STATUS_CLS: Record<string, string> = { settled: "bg-success/15 text-success", partial: "bg-chart-4/20 text-foreground", pending: "bg-destructive/10 text-destructive", nothing_due: "bg-muted text-muted-foreground" };
 const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong.");
 
 export function PayoutPanel({ eventId }: { eventId: string }) {
@@ -27,7 +27,7 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
       "", `Online collected,${s.gross}`, `Gateway fee (${d.gatewayFeePercent}%),${s.gatewayFee}`, `Platform fee (${d.platformFeePercent}%),${s.platformFee}`, `Net payable,${s.netPayable}`, `Paid so far,${s.disbursed}`, `Balance due,${s.balance}`];
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv" })); a.download = "payout-ledger.csv"; a.click();
   }
-  return <section className="space-y-4 rounded-lg border bg-card p-4">
+  return <section className="space-y-4 rounded-2xl border bg-card p-4">
     <div className="flex flex-wrap items-center gap-2">
       <h2 className="mr-auto flex items-center gap-2 font-display text-lg font-semibold"><Banknote className="size-5 text-primary" />Payout to organizer</h2>
       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[s.status]}`}>{PAYOUT_STATUS_LABEL[s.status]}</span>
@@ -66,7 +66,7 @@ function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return <div className="rounded-md border bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className={`tabular-nums ${strong ? "text-lg font-semibold" : "font-medium"}`}>{v}</dd></div>;
 }
 
-const BADGE: Record<string, string> = { verified: "bg-primary/15 text-primary", pending: "bg-chart-4/20 text-foreground", rejected: "bg-destructive/10 text-destructive" };
+const BADGE: Record<string, string> = { verified: "bg-success/15 text-success", pending: "bg-chart-4/20 text-foreground", rejected: "bg-destructive/10 text-destructive" };
 const EMPTY = { id: "", label: "", holder: "", account: "", ifsc: "", bankName: "", branch: "", upi: "" };
 
 function Bank({ d, onSaved }: { d: any; onSaved: () => void }) {
@@ -83,7 +83,7 @@ function Bank({ d, onSaved }: { d: any; onSaved: () => void }) {
     try { const r = await fetch(`https://ifsc.razorpay.com/${code}`); if (!r.ok) { setIfscInfo("IFSC not found — please check."); return; }
       const j = await r.json(); setIfscInfo(`${j.BANK}, ${j.BRANCH}`); setForm((f) => f && { ...f, bankName: f.bankName || j.BANK, branch: j.BRANCH ?? f.branch }); } catch { /* offline: skip */ }
   }
-  return <div className="space-y-2 rounded-md border border-dashed p-3 text-sm">
+  return <div className="space-y-2 rounded-2xl border border-dashed p-3 text-sm">
     <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">Bank account for this event</h3>
       {d.canEditBank && !form && <Button size="sm" variant="outline" onClick={() => { setIfscInfo(""); setForm({ ...EMPTY }); }}><Plus />Add another account</Button>}</div>
     {accounts.length === 0 && !form && <p className="text-muted-foreground">No bank account saved yet. Add one — it will be remembered for your next events.</p>}
@@ -106,7 +106,7 @@ function Bank({ d, onSaved }: { d: any; onSaved: () => void }) {
       </div>}
     </li>; })}</ul>
     {d.bank && d.bank.status !== "verified" && <p className="rounded-md bg-chart-4/15 p-2 text-xs">Money is sent only to a verified account. Our team checks the account name with the bank and verifies it, usually within 1–2 working days. To help, email a photo of a cancelled cheque or passbook first page to support.</p>}
-    {form && <form className="grid gap-2 rounded-md border bg-background p-3 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); const { id, ...rest } = form;
+    {form && <form className="grid gap-2 rounded-2xl border bg-background p-3 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); const { id, ...rest } = form;
       await run(() => save({ data: { organizationId: orgId, eventId: d.event.id, ...(id ? { id } : {}), ...rest } }), id ? "Bank details updated." : "Bank account saved."); setForm(null); }}>
       <p className="text-xs text-muted-foreground sm:col-span-2">{form.id ? "Changing the name, account number or IFSC needs verification again. Please type the full account number." : "Account holder name should match the bank records."}</p>
       <Input placeholder="Short name (e.g. Main account, Seminar fund)" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
@@ -126,7 +126,7 @@ function AdminTools({ eventId, balance, gateway, platform, requestedAt, onDone, 
   const [f, setF] = useState({ amount: "", method: "neft", utr: "", paidOn: today, note: "" });
   const [g, setG] = useState({ gateway: String(gateway), platform: String(platform) });
   const [busy, setBusy] = useState(false);
-  return <div className="space-y-3 rounded-md border-2 border-primary/30 bg-primary/5 p-3">
+  return <div className="space-y-3 rounded-2xl border-2 border-primary/30 bg-primary/5 p-3">
     <p className="text-sm font-semibold">SuperAdmin · record a payment {requestedAt && <span className="font-normal text-muted-foreground">(organizer asked on {new Date(requestedAt).toLocaleDateString("en-IN")})</span>}</p>
     {balance > 0 ? <form className="grid gap-2 sm:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true);
       try { await rec({ data: { eventId, amount: Number(f.amount), method: f.method as any, utr: f.utr, paidOn: f.paidOn, note: f.note } }); toast.success("Payment recorded."); setF({ ...f, amount: "", utr: "", note: "" }); onDone(); } catch (x) { err(x); } finally { setBusy(false); } }}>

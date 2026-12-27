@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSessionEmail } from "@/hooks/use-session";
-import { CheckCircle2, Eye, LayoutDashboard, EyeOff, LoaderCircle, MailCheck, Smartphone } from "lucide-react";
+import { CheckCircle2, Eye, LayoutDashboard, EyeOff, LoaderCircle, MailCheck, Smartphone } from "@/components/icons";
 import { expressRegister, getMyEventRegistration, resendRegistrationOtp, startRegistration, verifyRegistrationOtp } from "@/lib/registration.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ function SignedInRegistration({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [editing, setEditing] = useState(false);
   useEffect(() => { void load({ data: { eventId } }).then(setState).catch(() => setMessage("Could not check your registration.")); }, [eventId]);
   if (!state) return <div className="flex justify-center py-6 text-muted-foreground"><LoaderCircle className="animate-spin" /></div>;
-  if (state.registered) return <div className="rounded-md bg-primary/10 p-5 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h3 className="mt-3 font-semibold">You are already registered</h3><p className="mt-1 font-mono text-sm font-semibold">{state.registrationId}</p><p className="mt-2 text-sm text-muted-foreground">Your pass, fee and paper submission are in My account.</p><Button asChild className="mt-4 w-full"><Link to="/dashboard"><LayoutDashboard />Open My account</Link></Button></div>;
+  if (state.registered) return <div className="rounded-2xl bg-primary/10 p-5 text-center"><CheckCircle2 className="mx-auto size-10 text-success" /><h3 className="mt-3 font-semibold">You are already registered</h3><p className="mt-1 font-mono text-sm font-semibold">{state.registrationId}</p><p className="mt-2 text-sm text-muted-foreground">Your pass, fee and paper submission are in My account.</p><Button asChild className="mt-4 w-full"><Link to="/dashboard"><LayoutDashboard />Open My account</Link></Button></div>;
   const p = state.profile;
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMessage("");
@@ -38,12 +38,12 @@ function SignedInRegistration({ eventId }: { eventId: string }) {
   const complete = !!(p?.name && p.name.length >= 2 && p.mobile);
   const showFields = editing || !complete;
   return <form onSubmit={submit} className="space-y-4">
-    <p className="rounded-md bg-muted p-3 text-sm">Signed in as <strong>{p?.email}</strong>.</p>
+    <p className="rounded-2xl bg-muted p-3 text-sm">Signed in as <strong>{p?.email}</strong>.</p>
     {showFields ? <>
       <div><Label htmlFor="nameEnglish">Full name (as on certificate)</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} defaultValue={p?.name} className="mt-1.5 h-11" /></div>
       <div><Label htmlFor="mobile">Mobile (for entry pass)</Label><Input id="mobile" name="mobile" type="tel" required defaultValue={p?.mobile} className="mt-1.5 h-11" placeholder="+91 98…" /></div>
       <div><Label htmlFor="organization">School or organization <span className="text-muted-foreground">(optional)</span></Label><Input id="organization" name="organization" defaultValue={p?.organization} className="mt-1.5 h-11" /></div>
-    </> : <div className="rounded-md border bg-card p-4 text-sm">
+    </> : <div className="rounded-2xl border bg-card p-4 text-sm">
       <input type="hidden" name="nameEnglish" value={p!.name} /><input type="hidden" name="mobile" value={p!.mobile} /><input type="hidden" name="organization" value={p!.organization} />
       <dl className="space-y-2"><div><dt className="text-xs text-muted-foreground">Name on certificate</dt><dd className="font-semibold">{p!.name}</dd></div><div><dt className="text-xs text-muted-foreground">Mobile</dt><dd className="font-semibold">{p!.mobile}</dd></div>{p!.organization && <div><dt className="text-xs text-muted-foreground">Organization</dt><dd className="font-semibold">{p!.organization}</dd></div>}</dl>
       <button type="button" onClick={() => setEditing(true)} className="mt-3 text-sm text-primary underline-offset-4 hover:underline">Edit details</button>
@@ -97,15 +97,15 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
     setMessage(r.ok ? "A new code was sent to both contacts." : r.message); if (r.ok) { setCode(""); setCooldown(60); } setBusy(false);
   }
 
-  if (done) return <div className="rounded-md bg-primary/10 p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h3 className="mt-3 font-semibold">You're registered</h3><p className="mt-1 font-mono text-lg font-semibold">{done.id}</p><p className="mt-2 text-sm text-muted-foreground">{done.note}</p><Button asChild className="mt-4 w-full"><a href="/auth">Sign in to My account</a></Button></div>;
+  if (done) return <div className="rounded-2xl bg-primary/10 p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-success" /><h3 className="mt-3 font-semibold">You're registered</h3><p className="mt-1 font-mono text-lg font-semibold">{done.id}</p><p className="mt-2 text-sm text-muted-foreground">{done.note}</p><Button asChild className="mt-4 w-full"><a href="/auth">Sign in to My account</a></Button></div>;
 
-  if (pending) return <div><h3 className="font-semibold">Confirm your contacts</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the 4-digit code sent to your email and mobile. It expires in 10 minutes.</p><div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MailCheck className="size-4 text-primary" />{pending.emailHint}</p><p className="flex items-center gap-2"><Smartphone className="size-4 text-primary" />{pending.mobileHint}</p></div><InputOTP maxLength={4} value={code} onChange={setCode} inputMode="numeric" containerClassName="mt-6 justify-center"><InputOTPGroup>{[0, 1, 2, 3].map((i) => <InputOTPSlot key={i} index={i} className="size-12 text-lg" />)}</InputOTPGroup></InputOTP><Button type="button" size="lg" className="mt-5 w-full" disabled={busy || code.length !== 4} onClick={() => void confirm()}>{busy && <LoaderCircle className="animate-spin" />}Confirm registration</Button><Button type="button" variant="ghost" className="mt-2 w-full" disabled={busy || cooldown > 0} onClick={() => void sendAgain()}>{cooldown > 0 ? `Send again in ${cooldown}s` : "Send a new code"}</Button>{message && <p role="status" className="mt-3 rounded-md bg-muted p-3 text-sm">{message}</p>}</div>;
+  if (pending) return <div><h3 className="font-semibold">Confirm your contacts</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter the 4-digit code sent to your email and mobile. It expires in 10 minutes.</p><div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MailCheck className="size-4 text-primary" />{pending.emailHint}</p><p className="flex items-center gap-2"><Smartphone className="size-4 text-primary" />{pending.mobileHint}</p></div><InputOTP maxLength={4} value={code} onChange={setCode} inputMode="numeric" containerClassName="mt-6 justify-center"><InputOTPGroup>{[0, 1, 2, 3].map((i) => <InputOTPSlot key={i} index={i} className="size-12 text-lg" />)}</InputOTPGroup></InputOTP><Button type="button" size="lg" className="mt-5 w-full" disabled={busy || code.length !== 4} onClick={() => void confirm()}>{busy && <LoaderCircle className="animate-spin" />}Confirm registration</Button><Button type="button" variant="ghost" className="mt-2 w-full" disabled={busy || cooldown > 0} onClick={() => void sendAgain()}>{cooldown > 0 ? `Send again in ${cooldown}s` : "Send a new code"}</Button>{message && <p role="status" className="mt-3 rounded-2xl bg-muted p-3 text-sm">{message}</p>}</div>;
 
   if (signInMode) return <QuickSignIn initialEmail={signInEmail} onBack={() => setSignInMode(false)} />;
 
   return <form onSubmit={submit} className="space-y-4">
     <GoogleButton />
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span>Already have a CerGeMA account?</span><Button type="button" size="sm" variant="outline" onClick={() => { setSignInEmail(""); setSignInMode(true); }}>Sign in with email</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm"><span>Already have a CerGeMA account?</span><Button type="button" size="sm" variant="outline" onClick={() => { setSignInEmail(""); setSignInMode(true); }}>Sign in with email</Button></div>
     <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or register with a code<span className="h-px flex-1 bg-border" /></div>
     <div><Label htmlFor="nameEnglish">Full name</Label><Input id="nameEnglish" name="nameEnglish" required minLength={2} className="mt-1.5 h-11" placeholder="As it should appear on your certificate" /></div>
     <div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="mobile">Mobile</Label><Input id="mobile" name="mobile" type="tel" required className="mt-1.5 h-11" placeholder="+91 98…" /></div><div><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required className="mt-1.5 h-11" placeholder="you@example.com" /></div></div>
@@ -140,7 +140,7 @@ function QuickSignIn({ initialEmail, onBack }: { initialEmail: string; onBack: (
     <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
     <div><Label htmlFor="qs-email">Email</Label><Input id="qs-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5 h-11" autoComplete="email" /></div>
     <div><Label htmlFor="qs-pw">Password</Label><div className="relative mt-1.5"><Input id="qs-pw" type={show ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-11" autoComplete="current-password" /><button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>
-    {message && <p role="status" className="rounded-md bg-muted p-3 text-sm">{message}</p>}
+    {message && <p role="status" className="rounded-2xl bg-muted p-3 text-sm">{message}</p>}
     <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Sign in &amp; continue</Button>
     <div className="flex flex-wrap justify-between gap-2 text-sm"><button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => void forgot()}>Forgot password?</button><button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={onBack}>New here? Register with a code</button></div>
   </form>;

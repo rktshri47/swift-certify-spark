@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Check, ChevronDown, Globe, Plus } from "lucide-react";
+import { Building2, Check, ChevronDown, Globe, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { getOrgOverview } from "@/lib/staff-data.functions";
 import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";

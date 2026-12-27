@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { CheckCircle2, Eye, EyeOff, LoaderCircle, MailX, UsersRound } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, LoaderCircle, MailX, UsersRound } from "@/components/icons";
 import { PublicHeader } from "@/components/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,10 +59,10 @@ function InvitePage() {
   }
 
   return <div className="min-h-screen pb-20"><PublicHeader />
-    <main className="mx-auto max-w-md px-4 py-12">
-      {q.isLoading ? <LoaderCircle className="mx-auto size-7 animate-spin text-primary" /> : !ok ? <div className="rounded-md border bg-card p-7 text-center"><MailX className="mx-auto size-10 text-destructive" /><h1 className="mt-4 font-display text-2xl font-semibold">{inv?.found && inv.state === "accepted" ? "Invitation already accepted" : "This invitation is not valid"}</h1><p className="mt-2 text-sm text-muted-foreground">{inv?.found && inv.state === "accepted" ? "Sign in to open your team workspace." : "It may have expired or been cancelled. Ask your organizer to send a new one."}</p><Button asChild className="mt-5"><Link to="/auth">Sign in</Link></Button></div>
-      : <form onSubmit={submit} className="rounded-md border bg-card p-7 shadow-sm">
-        <span className="grid size-12 place-items-center rounded-md bg-primary/10 text-primary"><UsersRound /></span>
+    <main className="px-2"><div className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24"><div className="relative z-10 mx-auto max-w-md text-foreground">
+      {q.isLoading ? <LoaderCircle className="mx-auto size-7 animate-spin text-primary" /> : !ok ? <div className="rounded-2xl border bg-card p-7 text-center"><MailX className="mx-auto size-10 text-destructive" /><h1 className="mt-4 font-display text-2xl font-semibold">{inv?.found && inv.state === "accepted" ? "Invitation already accepted" : "This invitation is not valid"}</h1><p className="mt-2 text-sm text-muted-foreground">{inv?.found && inv.state === "accepted" ? "Sign in to open your team workspace." : "It may have expired or been cancelled. Ask your organizer to send a new one."}</p><Button asChild className="mt-5"><Link to="/auth">Sign in</Link></Button></div>
+      : <form onSubmit={submit} className="rounded-3xl border bg-card p-7 shadow-2xl">
+        <span className="grid size-12 place-items-center rounded-xl bg-primary/10 text-primary"><UsersRound /></span>
         <h1 className="mt-4 font-display text-2xl font-semibold">Join {inv.orgName}</h1>
         <p className="mt-2 text-sm text-muted-foreground">You are invited as <b className="text-foreground">{inv.roleLabel}</b>.</p>
         <p className="mt-4 rounded-md bg-muted px-3 py-2 text-sm">{inv.email}</p>
@@ -74,5 +74,5 @@ function InvitePage() {
         <Button className="mt-6 w-full" size="lg" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}{signedInAsInvitee ? "Accept & join team" : inv.hasAccount ? "Sign in & join team" : "Create account & join team"}</Button>
         {msg && <p role="alert" className="mt-3 text-sm text-destructive">{msg}</p>}
       </form>}
-    </main></div>;
+    </div></div></main></div>;
 }

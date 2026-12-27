@@ -2,8 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { BadgeCheck, LoaderCircle } from "lucide-react";
+import { BadgeCheck, LoaderCircle } from "@/components/icons";
 import { PublicHeader } from "@/components/PublicHeader";
+import { HERO_CARD, PageHero } from "@/components/PageHero";
+import { SiteFooter } from "@/components/home/SiteFooter";
 import { MobileBar } from "@/components/MobileBar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,14 +44,10 @@ function EnterprisePage() {
     } catch (err) { setMsg(err instanceof Error && err.message.startsWith("Too many") ? err.message : "Please check the details. Mobile should have 10 to 15 digits."); }
     finally { setBusy(false); }
   }
-  return <div className="min-h-screen pb-24"><PublicHeader />
-    <main className="mx-auto max-w-2xl px-4 py-10">
-      <p className="text-sm font-semibold uppercase text-primary">Enterprise plan</p>
-      <h1 className="mt-1 font-display text-3xl font-semibold">Tell us about your institution</h1>
-      {signedIn && <p className="mt-2 rounded-md bg-muted p-3 text-sm">We have filled in the details we already have. You can change anything before sending.</p>}
-      <p className="mt-2 text-muted-foreground">Share a few details. Our team will call you, understand your needs and send you a plan and price made for you.</p>
-      {done ? <div className="mt-8 rounded-md border bg-card p-6"><p className="flex items-center gap-2 font-semibold text-primary"><BadgeCheck />Thank you! Your enquiry is received.</p><p className="mt-2 text-sm text-muted-foreground">Our team will contact you soon on the email or mobile you shared.</p><Button asChild className="mt-4">{signedIn ? <Link to="/dashboard">Go to my account</Link> : <Link to="/">Back to home</Link>}</Button></div> :
-      <form key={ver} onSubmit={onSubmit} className="mt-8 grid gap-4 rounded-md border bg-card p-6 sm:grid-cols-2">
+  return <div className="min-h-screen pb-20 md:pb-0"><PublicHeader /><PageHero center overlap eyebrow="Enterprise plan" title="Tell us about" accent="your institution">Share a few details. Our team will call you, understand your needs and send you a plan and price made for you.{signedIn && <span className="mt-4 block text-sm text-night-foreground">We have filled in the details we already have. You can change anything before sending.</span>}</PageHero>
+    <main className="mx-auto max-w-2xl px-4 pb-16 md:pb-24">
+      {done ? <div className={`${HERO_CARD} p-6 sm:p-8`}><p className="flex items-center gap-2 font-semibold text-primary"><BadgeCheck />Thank you! Your enquiry is received.</p><p className="mt-2 text-sm text-muted-foreground">Our team will contact you soon on the email or mobile you shared.</p><Button asChild className="mt-4">{signedIn ? <Link to="/dashboard">Go to my account</Link> : <Link to="/">Back to home</Link>}</Button></div> :
+      <form key={ver} onSubmit={onSubmit} className={`${HERO_CARD} grid gap-4 p-6 sm:grid-cols-2 sm:p-8`}>
         <label className="text-sm sm:col-span-2">Institution name<Input name="institution" defaultValue={pre.institution ?? ""} required minLength={2} maxLength={160} className="mt-1" /></label>
         <label className="text-sm">Your name<Input name="name" defaultValue={pre.name ?? ""} required minLength={2} maxLength={100} className="mt-1" /></label>
         <label className="text-sm">City<Input name="city" defaultValue={pre.city ?? ""} maxLength={100} className="mt-1" /></label>
@@ -57,9 +55,9 @@ function EnterprisePage() {
         <label className="text-sm">Mobile<Input name="mobile" defaultValue={pre.mobile ?? ""} type="tel" required placeholder="+91…" className="mt-1" /></label>
         <label className="text-sm">Number of branches / colleges<Input name="branches" type="number" min={1} className="mt-1" /></label>
         <label className="text-sm">Certificates needed per year<Input name="yearly" type="number" min={1} className="mt-1" /></label>
-        <label className="text-sm sm:col-span-2">Anything else we should know?<textarea name="message" maxLength={1000} rows={4} className="mt-1 w-full rounded-md border bg-background p-3 text-sm" /></label>
+        <label className="text-sm sm:col-span-2">Anything else we should know?<textarea name="message" maxLength={1000} rows={4} className="mt-1 w-full rounded-2xl border bg-background p-3 text-sm" /></label>
         {msg && <p role="status" className="text-sm text-destructive sm:col-span-2">{msg}</p>}
         <Button type="submit" disabled={busy} className="sm:col-span-2">{busy && <LoaderCircle className="animate-spin" />}Send enquiry</Button>
       </form>}
-    </main><MobileBar /></div>;
+    </main><div className="px-2 md:pb-2"><SiteFooter/></div><MobileBar /></div>;
 }

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { getPlatformAiStatus } from "@/lib/platform-admin.functions";
 

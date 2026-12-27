@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "lucide-react";
+import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -172,9 +172,9 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
 
   const ready = Boolean(cached);
   return <div className={embedded ? "max-w-2xl" : "mx-auto max-w-2xl p-4 pb-24 md:p-8"}>
-    <div className="flex items-start justify-between gap-4">{embedded ? <p className="text-sm font-semibold">Gate check-in</p> : <div><p className="text-sm font-semibold uppercase text-primary">Gate check-in</p><h1 className="mt-1 font-display text-4xl font-semibold">Badge scanner</h1></div>}<span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-primary/10 text-primary" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
+    <div className="flex items-start justify-between gap-4">{embedded ? <p className="text-sm font-semibold">Gate check-in</p> : <div><p className="text-sm font-semibold uppercase text-primary">Gate check-in</p><h1 className="mt-1 font-display text-4xl font-semibold">Badge scanner</h1></div>}<span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-success/10 text-success" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
     {!embedded && <div className="mt-6">{eventsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading events…</p> : events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">No events are assigned to you.</p>}</div>}
-    {eventId && <section className="mt-4 rounded-md border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
+    {eventId && <section className="mt-4 rounded-2xl border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
     {eventId && <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} />}
     <div className="relative mt-4 grid aspect-square max-h-[420px] w-full place-items-center overflow-hidden rounded-md bg-foreground text-background">
       <video ref={videoRef} playsInline muted className={`absolute inset-0 size-full object-cover ${cameraOn ? "" : "hidden"}`} />
@@ -182,10 +182,10 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
     </div>
     <Button className="mt-3 w-full" size="lg" variant={cameraOn ? "outline" : "default"} disabled={!ready} onClick={() => { setCameraError(""); setCameraOn(!cameraOn); }}>{cameraOn ? <><CameraOff />Stop camera</> : <><Camera />Start camera</>}</Button>
     <form onSubmit={(e) => { e.preventDefault(); void check(token); setToken(""); }} className="mt-3 flex gap-2"><Input value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Or type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" disabled={!ready}>Check in</Button></form>
-    {result && <div role="status" aria-live="assertive" className={`mt-4 rounded-md border-2 p-4 ${result.success ? "border-primary bg-primary/10" : result.kind === "fee_due" ? "border-accent bg-accent/15" : "border-destructive bg-destructive/10"}`}>
-      <div className={`flex items-center gap-2 ${result.success ? "text-primary" : result.kind === "fee_due" ? "text-accent-foreground" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : result.kind === "fee_due" ? <IndianRupee className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
+    {result && <div role="status" aria-live="assertive" className={`mt-4 rounded-2xl border-2 p-4 ${result.success ? "border-success bg-success/10" : result.kind === "fee_due" ? "border-ember bg-ember/15" : "border-destructive bg-destructive/10"}`}>
+      <div className={`flex items-center gap-2 ${result.success ? "text-success" : result.kind === "fee_due" ? "text-accent-foreground" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : result.kind === "fee_due" ? <IndianRupee className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
       {result.person ? <div className="mt-3 flex items-center gap-4">
-        <div className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden rounded-md bg-muted ring-2 ring-border">{result.person.photoUrl ? <img src={result.person.photoUrl} alt={`Photo of ${result.person.name}`} className="size-full object-cover" /> : <span className="px-1 text-center text-xs text-muted-foreground">No photo on file</span>}</div>
+        <div className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted ring-2 ring-border">{result.person.photoUrl ? <img src={result.person.photoUrl} alt={`Photo of ${result.person.name}`} className="size-full object-cover" /> : <span className="px-1 text-center text-xs text-muted-foreground">No photo on file</span>}</div>
         <div className="min-w-0">
           <p className="text-2xl font-bold leading-tight">{result.person.name}</p>
           {result.person.organization && <p className="mt-1 text-sm text-muted-foreground">{result.person.organization}</p>}
@@ -203,6 +203,6 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
       {!result.person && <p className="mt-2 text-sm">Ask the attendee to show the pass from their registration, or check their name in the roster.</p>}
     </div>}
     <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} check-in{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
-    {note && <p className="mt-2 rounded-md bg-muted p-3 text-sm">{note}</p>}
+    {note && <p className="mt-2 rounded-2xl bg-muted p-3 text-sm">{note}</p>}
   </div>;
 }

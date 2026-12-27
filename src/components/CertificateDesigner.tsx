@@ -2,7 +2,7 @@ import { QuotaNote } from "@/components/QuotaNote";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, ImagePlus, LoaderCircle, Lock, LockOpen, Minus, Move, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
+import { AlignCenter, ImagePlus, LoaderCircle, Lock, LockOpen, Minus, Move, Plus, Save, Sparkles, Trash2, Upload } from "@/components/icons";
 import { CertificateDragLayer, type DragItem } from "@/components/CertificateDragLayer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -462,7 +462,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); setMsg("Main logo saved for all events of this organization."); }} /></label>} />
               {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
-              {newPartner ? <div className="space-y-2 rounded-md border border-dashed p-3">
+              {newPartner ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
                 <Input placeholder="Co-host or sponsor name" maxLength={120} value={newPartner.name} onChange={(e) => setNewPartner({ ...newPartner, name: e.target.value })} />
                 <Input placeholder="Role, e.g. Co-host or Sponsor" maxLength={80} value={newPartner.role} onChange={(e) => setNewPartner({ ...newPartner, role: e.target.value })} />
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Add logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ ...newPartner, file: f }); }} /></label>
@@ -476,7 +476,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {library.map((g) => <SigRow key={g.id} name={g.name} title={g.title} url={g.imageUrl ? signed[g.imageUrl] : undefined} checked={isPicked(g)} disabled={!isPicked(g) && layout.signatures.length >= 3} onToggle={(v) => togglePick(g, v)} />)}
               {layout.signatures.filter((s) => !library.some((g) => sigKey(g) === sigKey(s))).map((s) => <SigRow key={s.name} name={s.name} title={s.title} note="Only on this certificate" url={s.imageUrl ? signed[s.imageUrl] : undefined} checked onToggle={() => setLayout((l) => ({ ...l, signatures: l.signatures.filter((x) => sigKey(x) !== sigKey(s)) }))} />)}
               {library.length === 0 && layout.signatures.length === 0 && <p className="text-sm text-muted-foreground">No signatures saved yet.</p>}
-              {newSig ? <div className="space-y-2 rounded-md border border-dashed p-3">
+              {newSig ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
                 <Input placeholder="Name" maxLength={80} value={newSig.name} onChange={(e) => setNewSig({ ...newSig, name: e.target.value })} />
                 <Input placeholder="Designation, e.g. Director" maxLength={80} value={newSig.title} onChange={(e) => setNewSig({ ...newSig, title: e.target.value })} />
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newSig.file ? "Signature picture added · change" : "Add signature picture (optional)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingSig(f); }} /></label>
@@ -495,12 +495,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <p className="col-span-2 text-xs text-muted-foreground">Free and print-sharp. Also sets matching colours and fonts.</p>
               </TabsContent>
               <TabsContent value="upload" className="space-y-2">
-                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBackground(f); e.target.value = ""; }} /></label>
+                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm"><Upload className="size-6 text-primary" />{background && !background.startsWith(PRESET_PREFIX) ? "Replace picture" : "Upload a blank certificate (without names)"}<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBackground(f); e.target.value = ""; }} /></label>
                 <p className="text-xs text-muted-foreground">PNG, JPG or PDF (first page is used). Best size: 3508 × 2480 px (wide) or 2480 × 3508 (tall), under 3 MB.</p>
                 {background && <Button size="sm" variant="ghost" onClick={() => setBackground(null)}>Use the standard background</Button>}
               </TabsContent>
               <TabsContent value="ai">
-                <div className="mb-4 space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3">
+                <div className="mb-4 space-y-2 rounded-2xl border border-primary/40 bg-primary/5 p-3">
                   <p className="text-sm font-semibold">Design with AI</p>
                   <p className="text-xs text-muted-foreground">AI reads your event, wording, {(layout.logos ?? []).length} logo(s) and {layout.signatures.length} signature(s), then makes a matching border, colours and fonts and arranges everything. You can still change anything.</p>
                   <Button className="w-full" disabled={aiBusy || busy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{aiBusy ? "Designing… about 30 seconds" : "Design with AI · 5 credits"}</Button>
@@ -529,7 +529,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             {!locked && <CertificateDragLayer movable={movable} items={dragItems} selected={editing ? target : ""} onSelect={(k) => { setTarget(k as Target); setEditing(true); }} onMove={(...a: Parameters<typeof moveItem>) => { setEditing(true); moveItem(...a); }} onDeselect={() => setEditing(false)} />}
           </div>
           {editing && !locked ? <>
-            <div className="space-y-3 rounded-md border border-primary/40 bg-card p-3">
+            <div className="space-y-3 rounded-2xl border border-primary/40 bg-card p-3">
               <div className="flex items-center justify-between gap-1"><p className="mr-auto text-sm font-semibold">{selectedLabel}</p><Button size="sm" variant="ghost" onClick={centerSelected}><AlignCenter />Center</Button><Button size="icon" variant="ghost" className="size-8" aria-label="Close" onClick={() => setEditing(false)}>✕</Button></div>
               {target === "name" && <><SizeRow label={`Size: ${layout.name.size}`} min={16} max={120} step={1} value={layout.name.size} onChange={(v) => setLayout((l) => ({ ...l, name: { ...l.name, size: v } }))} />
                 <ColourRow label="Name colour" value={layout.name.color} onChange={(c) => setLayout((l) => ({ ...l, name: { ...l.name, color: c } }))} />
@@ -565,12 +565,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           {missingLocal > 0 && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">{missingLocal} {missingLocal === 1 ? "person has" : "people have"} no {nameLanguageName} name yet, so {missingLocal === 1 ? "that name" : "those names"} will print in English. Add {missingLocal === 1 ? "it" : "them"} in the People list.</p>}
           {eventId && !locked && <QuotaNote eventId={eventId} aiOnly />}
           {!locked && !editing && <p className="text-xs text-muted-foreground">The sample is free. Tap anything on the certificate to change its size, colour or font.</p>}
-        {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+        {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-2xl border border-primary/40 bg-primary/5 p-5">
           <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design protected</h2></div>
           <p className="text-sm text-muted-foreground">{issuedCount} certificates are already issued with this design, so it is protected from accidental changes.</p>
           <Button variant="outline" disabled={busy} onClick={allowChange}><LockOpen />Change it anyway</Button>
           {msg && <p className="text-sm text-muted-foreground" role="status">{msg}</p>}
-        </aside> : locked ? <aside className="space-y-4 rounded-md border border-primary/40 bg-primary/5 p-5">
+        </aside> : locked ? <aside className="space-y-4 rounded-2xl border border-primary/40 bg-primary/5 p-5">
           <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design locked</h2></div>
           <p className="text-sm text-muted-foreground">This is the final design. Certificates will use it exactly as shown. To make changes, unlock it first.</p>
           <Button variant="outline" disabled={busy} onClick={() => void setLock(false)}>{busy ? <LoaderCircle className="animate-spin" /> : <LockOpen />}Unlock design</Button>

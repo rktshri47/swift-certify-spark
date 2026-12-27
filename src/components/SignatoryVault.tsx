@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ImagePlus, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { ImagePlus, LoaderCircle, Plus, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
@@ -43,7 +43,7 @@ export function SignatoryVault({ eventId }: { eventId: string }) {
     {q.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : <div className="mt-3 space-y-2">
       {list.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       {list.map((g, i) => <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
-        <label className="grid h-14 w-24 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-dashed bg-background" title="Upload signature">
+        <label className="grid h-14 w-24 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed bg-background" title="Upload signature">
           {busy === i ? <LoaderCircle className="size-4 animate-spin" /> : g.imageUrl && signed[g.imageUrl] ? <img src={signed[g.imageUrl]} alt={`${g.name} signature`} className="size-full object-contain" /> : <ImagePlus className="size-5 text-muted-foreground" />}
           <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPending({ i, file: f }); }} /></label>
         <Input placeholder="Name" value={g.name} className="min-w-40 flex-1" onChange={(e) => update(i, { name: e.target.value })} />

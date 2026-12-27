@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, FileText, LoaderCircle, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, FileText, LoaderCircle, TrendingUp } from "@/components/icons";
 import { getRevenueReport } from "@/lib/platform-admin.functions";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 
@@ -38,7 +38,7 @@ function Body({ d }: { d: D }) {
   const max = Math.max(1, ...chart.map((m) => m.gross));
   const g = d.thisMonth.growth;
   return <>
-    <section className="mt-6 overflow-hidden rounded-lg border bg-card shadow-sm">
+    <section className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
         <div className="bg-card p-5 sm:col-span-2 lg:col-span-1"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Our earnings (net)</p>
           <p className="mt-2 font-display text-4xl font-semibold text-primary">{inr(d.totals.net)}</p><p className="mt-1 text-xs text-muted-foreground">Last 12 months, after GST & charges</p></div>
@@ -48,7 +48,7 @@ function Body({ d }: { d: D }) {
       </div>
     </section>
 
-    <section className="mt-4 rounded-lg border bg-card p-5 shadow-sm">
+    <section className="mt-4 rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex items-baseline justify-between"><h2 className="flex items-center gap-2 font-semibold"><TrendingUp className="size-4 text-primary" />Earnings trend</h2><span className="text-xs text-muted-foreground">Last 6 months · net in colour</span></div>
       <div className="mt-5 flex h-44 items-end gap-3">
         {chart.map((m) => <div key={m.key} className="flex flex-1 flex-col items-center gap-1.5">

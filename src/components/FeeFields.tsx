@@ -16,7 +16,7 @@ export function FeeFields({ eventId, value, onChange, idPrefix }: { eventId: str
     { id: "paid", label: "Already paid" },
     { id: "exempt", label: "Complimentary (no fee)" },
   ];
-  return <div className="grid gap-3 rounded-md border p-3">
+  return <div className="grid gap-3 rounded-2xl border p-3">
     {fees.tiers.length > 0 && <div className="grid gap-1">
       <Label htmlFor={`${idPrefix}-cat`}>Fee category</Label>
       <select id={`${idPrefix}-cat`} className="h-9 rounded-md border bg-background px-2 text-sm" value={value.category} onChange={(e) => onChange({ ...value, category: e.target.value })}>

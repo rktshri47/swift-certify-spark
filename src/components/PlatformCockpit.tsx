@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Activity, AlertTriangle, ArrowRight, Building2, CalendarDays, CheckCircle2, FileBadge, IndianRupee, LoaderCircle, ShieldCheck, Users } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, Building2, CalendarDays, CheckCircle2, FileBadge, IndianRupee, LoaderCircle, ShieldCheck, Users } from "@/components/icons";
 import { getPlatformOverview } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
 import { SettlementsPanel } from "@/components/SettlementsPanel";
@@ -47,7 +47,7 @@ function Body({ d }: { d: D }) {
   const alerts = d.lowBalance.length + d.leads.length;
   return <>
     <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {kpis.map((k) => <div key={k.l} className="relative overflow-hidden rounded-lg border bg-card p-5 shadow-sm">
+      {kpis.map((k) => <div key={k.l} className="relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
         <div className="absolute inset-x-0 top-0 h-1 bg-primary/70" />
         <div className="flex items-center justify-between"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{k.l}</p>
           <span className="grid size-8 place-items-center rounded-md bg-primary/10 text-primary"><k.i className="size-4" /></span></div>
@@ -57,7 +57,7 @@ function Body({ d }: { d: D }) {
     </section>
 
     <section className="mt-4 grid gap-4 lg:grid-cols-5">
-      <div className="rounded-lg border bg-card p-5 shadow-sm lg:col-span-3">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-3">
         <div className="flex items-baseline justify-between"><h2 className="font-semibold">Certificates issued</h2><span className="text-xs text-muted-foreground">Last 6 months</span></div>
         <div className="mt-5 flex h-40 items-end gap-3">
           {(d.trend ?? []).map((t) => <div key={t.label} className="flex flex-1 flex-col items-center gap-1.5">
@@ -67,7 +67,7 @@ function Body({ d }: { d: D }) {
           </div>)}
         </div>
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm lg:col-span-2">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
         <h2 className="font-semibold">Plan mix</h2><p className="text-xs text-muted-foreground">How organizations are spread across plans</p>
         <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted">
           {TIER_ORDER.map((t) => (d.tiers[t] ?? 0) > 0 && <div key={t} className={TIER_COLOR[t]} style={{ width: `${((d.tiers[t] ?? 0) / Math.max(1, d.orgCount)) * 100}%` }} />)}
@@ -79,7 +79,7 @@ function Body({ d }: { d: D }) {
     </section>
 
     <section className="mt-4 grid gap-4 lg:grid-cols-2">
-      <div className="rounded-lg border bg-card p-5 shadow-sm">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2"><AlertTriangle className="size-4 text-primary" /><h2 className="mr-auto font-semibold">Action center</h2>{alerts > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">{alerts}</span>}</div>
         {alerts === 0 ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="size-4 text-primary" />Nothing needs your attention right now.</p>
           : <ul className="mt-3 divide-y">
@@ -90,7 +90,7 @@ function Body({ d }: { d: D }) {
               <Link to="/admin/wallet" className="text-xs font-medium text-primary">Top up <ArrowRight className="inline size-3" /></Link></li>)}
           </ul>}
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm">
+      <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2"><Activity className="size-4 text-primary" /><h2 className="font-semibold">Recent activity</h2></div>
         {d.audit.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">No activity yet.</p>
           : <ol className="mt-3 space-y-3 border-l pl-4">{d.audit.map((a) => <li key={a.id} className="relative text-sm">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileUp, Languages, LoaderCircle } from "lucide-react";
+import { FileUp, Languages, LoaderCircle } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getEventTemplate } from "@/lib/template.functions";
@@ -122,7 +122,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
       <p className="text-sm text-muted-foreground">Name is required. Mobile, Email, Hindi name, Organization, Designation / Role, Father / Guardian name, Type, Fee Category and Payment Status (Paid / Pending / Exempt) are optional. Paid entries stay in the event accounts. Each person gets a Registration ID. No emails are sent.</p>
       <p className="text-sm text-muted-foreground">Does your Google Form sheet also ask about papers? Keep those columns (Paper title, Presenting yes/no, Theme, Co-authors, file link) — presenters are listed under Papers too, so you need not enter them again.</p>
       <div className="flex flex-wrap gap-2">
-        <div className="w-full space-y-2 rounded-md bg-muted/50 p-3 text-sm">
+        <div className="w-full space-y-2 rounded-2xl bg-muted/50 p-3 text-sm">
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={autoWrite} onChange={(e) => setAutoWrite(e.target.checked)} /><span>Write names in another language automatically <span className="block text-xs text-muted-foreground">Your file needs names in English only. {mode === "english_only" ? "This event's certificate currently prints English names only." : "Choose the language used on this event's certificate."}</span></span></label>
           {autoWrite && <div className="flex flex-wrap items-center gap-2"><Select value={lang} onValueChange={setLang}><SelectTrigger className="h-9 w-56" aria-label="Name language"><SelectValue /></SelectTrigger><SelectContent>{NAME_LANGUAGES.map((g) => <SelectItem key={g.code} value={g.code}>{g.name} · {g.native}</SelectItem>)}</SelectContent></Select>
             {rows.length > 0 && <Button type="button" size="sm" variant="outline" disabled={converting} onClick={async () => setRows(await convert(rows.map((r) => (r.fixes.includes("name auto-written") ? { ...r, nameLocal: null, fixes: r.fixes.filter((f) => f !== "name auto-written") } : r)), lang))}>{converting ? <LoaderCircle className="animate-spin" /> : <Languages />}Write names again</Button>}</div>}
@@ -132,7 +132,7 @@ export function RosterImport({ eventId, onDone }: { eventId: string; onDone: () 
       </div>
       {rows.length > 0 && <>
         <p className="text-sm"><strong className="text-primary">{good.length} ready</strong>{bad.length > 0 && <> · <strong className="text-destructive">{bad.length} need fixing</strong> (will be left out)</>}{papers > 0 && <> · {papers} with a paper</>}</p>
-        <div className="max-h-80 overflow-auto rounded-md border text-xs">
+        <div className="max-h-80 overflow-auto rounded-2xl border text-xs">
           {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
             <span className="text-muted-foreground">#{r.line}</span>
             <span className="min-w-0"><span className="block truncate">{r.name || "—"} · {r.mobile || "—"} · {r.email || "—"}</span>{r.paper && !r.problems.length && <span className="mt-1 block truncate text-primary">Paper: {r.paper.titleAwaited ? "title awaited" : r.paper.title}{r.paper.link ? " · file link" : ""}{r.paper.coAuthors.length ? ` · +${r.paper.coAuthors.length} co-author${r.paper.coAuthors.length === 1 ? "" : "s"}` : ""}</span>}{(r.feeCategory || r.payment) && <span className="mt-1 flex flex-wrap gap-1">{r.feeCategory && <span className="rounded bg-muted px-1.5 py-0.5">{r.feeCategory}</span>}{r.payment && <span className={`rounded px-1.5 py-0.5 ${r.payment === "paid" ? "bg-primary/15 text-primary" : r.payment === "exempt" ? "bg-secondary text-secondary-foreground" : "bg-destructive/10 text-destructive"}`}>{r.payment === "paid" ? "Paid" : r.payment === "exempt" ? "Exempt" : "Pending"}</span>}</span>}{!r.problems.length && autoWrite && <Input className="mt-1 h-7 text-xs" lang={lang} placeholder={`Name in ${langInfo(lang).name}`} value={r.nameLocal ?? ""} onChange={(e) => setLocal(r.line, e.target.value)} />}</span>

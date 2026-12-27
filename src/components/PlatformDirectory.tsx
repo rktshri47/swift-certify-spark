@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowRight, Building2, ChevronDown, LoaderCircle, Search } from "lucide-react";
+import { ArrowRight, Building2, ChevronDown, LoaderCircle, Search } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getPlatformDirectory } from "@/lib/platform-admin.functions";
@@ -28,12 +28,12 @@ export function PlatformDirectory() {
   if (q.isError || !q.data) return <p role="alert" className="mt-6 text-sm text-destructive">Organizations could not be loaded.</p>;
   const s = search.trim().toLowerCase();
   const list = q.data.orgs.filter((o) => !s || o.name.toLowerCase().includes(s) || (o.email ?? "").toLowerCase().includes(s));
-  return <section className="mt-6 rounded-lg border bg-card p-5 shadow-sm sm:p-6">
+  return <section className="mt-6 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
     <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><h2 className="font-display text-xl font-semibold">Organizations directory</h2>
       <p className="text-xs text-muted-foreground">{q.data.orgs.length} organizations · {q.data.events.length} events · tap a row to see its events</p></div>
       <div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or email" className="pl-9" aria-label="Search organizations" /></div>
     </div>
-    <div className="mt-4 space-y-3">{list.length === 0 ? <p className="text-sm text-muted-foreground">No organization matches.</p> : list.map((o) => <div key={o.id} className="overflow-hidden rounded-md border-2 border-chart-3/40">
+    <div className="mt-4 space-y-3">{list.length === 0 ? <p className="text-sm text-muted-foreground">No organization matches.</p> : list.map((o) => <div key={o.id} className="overflow-hidden rounded-2xl border-2 border-chart-3/40">
       <div className="flex flex-wrap items-center gap-2 bg-chart-3/15 p-3">
         <button type="button" onClick={() => setOpen(open === o.id ? null : o.id)} className="mr-auto flex min-w-0 items-center gap-3 text-left" aria-expanded={open === o.id}>
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-chart-3 text-primary-foreground"><Building2 className="size-4" /></span>

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Coins, IndianRupee, Languages, Layers, LoaderCircle, Package, Plus, Save, Settings2, Trash2, WalletCards } from "lucide-react";
+import { Coins, IndianRupee, Languages, Layers, LoaderCircle, Package, Plus, Save, Settings2, Trash2, WalletCards } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,8 +24,8 @@ type Tab = "plans" | "credits" | "languages";
 const int = (v: string, max = 1_000_000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
 
 function Section({ icon: Icon, title, desc, children }: { icon: typeof WalletCards; title: string; desc: string; children: React.ReactNode }) {
-  return <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
-    <header className="flex items-start gap-3 border-b bg-muted/40 px-5 py-4"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Icon className="size-5" /></span><div><h2 className="font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{desc}</p></div></header>
+  return <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <header className="flex items-start gap-3 border-b bg-muted/40 px-5 py-4"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span><div><h2 className="font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{desc}</p></div></header>
     <div className="p-5">{children}</div>
   </section>;
 }
@@ -99,7 +99,7 @@ function SettingsPage() {
         {tab === "credits" && <>
           <PlatformAiStatus />
           <Section icon={Coins} title="Credit value & usage" desc="How credits are priced and what AI tools cost. Taken from the organizer's wallet; authors never pay.">
-            <div className="rounded-md border bg-muted/30 p-4"><div className="flex items-center justify-between text-sm"><span className="font-medium">1 credit equals</span><strong className="font-display text-xl">₹{s.rate.toFixed(2)}</strong></div><Slider value={[s.rate]} onValueChange={(v) => set({ rate: v[0] ?? s.rate })} min={0.5} max={2} step={0.05} className="mt-3" /></div>
+            <div className="rounded-2xl border bg-muted/30 p-4"><div className="flex items-center justify-between text-sm"><span className="font-medium">1 credit equals</span><strong className="font-display text-xl">₹{s.rate.toFixed(2)}</strong></div><Slider value={[s.rate]} onValueChange={(v) => set({ rate: v[0] ?? s.rate })} min={0.5} max={2} step={0.05} className="mt-3" /></div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Each certificate (after free ones)" suffix="credits" max={100} hint="0 = no charge after free limit." value={s.certCredits} onChange={(n) => set({ certCredits: n })} />
               <Field label="Welcome credits" suffix="credits" max={1000} hint="First workspace only. 0 to stop." value={s.welcomeCredits} onChange={(n) => set({ welcomeCredits: n })} />
@@ -116,7 +116,7 @@ function SettingsPage() {
           </Section>
           <Section icon={Package} title="Recharge packs" desc="Packs organizers can buy to top up their wallet (up to 6).">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {s.packs.map((p, i) => <div key={i} className="relative rounded-lg border bg-background p-4">
+              {s.packs.map((p, i) => <div key={i} className="relative rounded-2xl border bg-background p-4">
                 <div className="flex items-start justify-between"><div><p className="font-display text-2xl font-semibold">₹{p.amount_inr.toLocaleString()}</p><p className="text-sm text-muted-foreground">{p.credits.toLocaleString()} credits{p.credits > 0 && ` · ₹${(p.amount_inr / p.credits).toFixed(2)}/credit`}</p></div><Button variant="ghost" size="icon" aria-label="Remove pack" disabled={s.packs.length <= 1} onClick={() => set({ packs: s.packs.filter((_, j) => j !== i) })}><Trash2 /></Button></div>
                 {p.bonus_label && <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{p.bonus_label}</span>}
                 <div className="mt-3 grid grid-cols-2 gap-2"><Field label="Price" prefix="₹" value={p.amount_inr} onChange={(n) => setPack(i, { amount_inr: n })} /><Field label="Credits" value={p.credits} onChange={(n) => setPack(i, { credits: n })} /></div>

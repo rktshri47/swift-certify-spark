@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, LoaderCircle, Share2, UserPlus } from "lucide-react";
+import { CheckCircle2, LoaderCircle, Share2, UserPlus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,7 +70,7 @@ export function SpotRegistration({ eventId, disabled, onDone }: { eventId: strin
         <div className="grid gap-1"><Label htmlFor="sp-mobile">Mobile</Label><Input id="sp-mobile" inputMode="tel" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="sp-email">Email (optional)</Label><Input id="sp-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
         <div className="grid gap-1"><Label htmlFor="sp-org">College / organization (optional)</Label><Input id="sp-org" value={f.organization} onChange={(e) => setF({ ...f, organization: e.target.value })} /></div>
-        {paid && <div className="grid gap-3 rounded-md border p-3">
+        {paid && <div className="grid gap-3 rounded-2xl border p-3">
           {fees!.tiers.length > 0 && <div className="grid gap-1"><Label htmlFor="sp-cat">Fee category</Label>
             <select id="sp-cat" className="h-10 rounded-md border bg-background px-2 text-sm" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
               <option value="">Choose…</option>

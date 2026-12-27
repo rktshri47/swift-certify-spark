@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/components/icons";
 import { EventPageView } from "@/components/EventPageView";
 import { Button } from "@/components/ui/button";
 import { getEventPreview } from "@/lib/staff-data.functions";

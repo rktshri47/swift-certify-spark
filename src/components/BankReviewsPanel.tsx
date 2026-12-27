@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Landmark, ShieldCheck, XCircle } from "lucide-react";
+import { Landmark, ShieldCheck, XCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { listBankReviews, reviewBankAccount } from "@/lib/payout.functions";
 import { BANK_STATUS_LABEL, type BankStatus } from "@/lib/payout-ledger";
@@ -20,7 +20,7 @@ export function BankReviewsPanel() {
     try { await review({ data: { id, status, note } }); toast.success(status === "verified" ? "Account verified." : "Marked as not accepted."); qc.invalidateQueries({ queryKey: ["bank-reviews"] }); qc.invalidateQueries({ queryKey: ["payout"] }); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not update."); }
   };
-  return <section className="mt-8 rounded-lg border bg-card p-4">
+  return <section className="mt-8 rounded-2xl border bg-card p-4">
     <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto flex items-center gap-2 font-display text-xl font-semibold"><Landmark className="size-5 text-primary" />Bank account checks</h2>
       <Button size="sm" variant="ghost" onClick={() => setShowAll(!showAll)}>{showAll ? "Show waiting only" : "Show all"}</Button></div>
     <p className="mt-1 text-xs text-muted-foreground">Match the holder name with the bank (cancelled cheque, passbook or a ₹1 test transfer) before verifying. Money can be sent only to verified accounts.</p>

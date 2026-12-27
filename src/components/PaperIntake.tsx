@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileUp, LoaderCircle, Plus } from "lucide-react";
+import { FileUp, LoaderCircle, Plus } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,7 +135,7 @@ export function ImportPapers({ eventId, tracks, wordLimit, onDone, open, setOpen
       </div>
       {rows.length > 0 && <>
         <p className="text-sm"><strong className="text-primary">{good.length} ready</strong>{bad.length > 0 && <> · <strong className="text-destructive">{bad.length} need fixing</strong> (will be left out)</>}{long > 0 && <> · {long} over {wordLimit} words (you can shorten them after import)</>}</p>
-        <div className="max-h-80 overflow-auto rounded-md border text-xs">
+        <div className="max-h-80 overflow-auto rounded-2xl border text-xs">
           {[...bad, ...good].map((r) => <div key={r.line} className="grid grid-cols-[40px_1fr_auto] gap-2 border-b p-2 last:border-b-0">
             <span className="text-muted-foreground">#{r.line}</span>
             <span className="min-w-0"><span className="block truncate font-medium">{r.title || "—"}</span><span className="block truncate text-muted-foreground">{r.authorName || "—"} · {r.authorEmail || "—"}</span></span>

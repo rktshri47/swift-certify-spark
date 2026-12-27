@@ -5,8 +5,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { FileText, IndianRupee, Info, MoreVertical, Zap, ArrowLeft, ArrowRight, Award, BadgeCheck, Building2, CalendarDays, Clock3, Download, LoaderCircle, LogOut, MapPin, Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X } from "lucide-react";
-import { PublicHeader } from "@/components/PublicHeader";
+import { FileText, CurrencyInr as IndianRupee, Info, DotsThreeVertical as MoreVertical, Lightning as Zap, ArrowLeft, ArrowRight, Certificate as Award, SealCheck as BadgeCheck, Buildings as Building2, CalendarDots as CalendarDays, Clock as Clock3, DownloadSimple as Download, CircleNotch as LoaderCircle, SignOut as LogOut, MapPin, PencilSimple as Pencil, Plus, QrCode, ShieldCheck, Ticket, Users, X, Gauge } from "@phosphor-icons/react";
+import { AppFrame, NavGroup, navRow } from "@/components/AppFrame";
+import { StatTile } from "@/components/StatTile";
+import { useSignOut } from "@/hooks/use-session";
 import { JoinOnline } from "@/components/JoinOnline";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
@@ -64,12 +66,24 @@ function Dashboard() {
   const ownsWorkspace = data?.roles.some((r) => r.role === "org_admin" || r.role === "platform_admin") ?? false;
   const [startWs, setStartWs] = useState(false);
 
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="mx-auto max-w-4xl px-4 py-5 md:py-8">
+  const signOut = useSignOut();
+  const jump = (id: string, label: string, Icon: typeof Ticket, n: number | null) => <a href={`#${id}`} className={navRow} onClick={() => setCert(null)}><Icon weight="duotone" className="size-5 shrink-0"/>{label}{n != null && <span className="ml-auto text-xs tabular-nums text-frame-foreground/65">{n}</span>}</a>;
+
+  return <><AppFrame onSignOut={() => void signOut()} left={<span className="text-sm font-medium">My account</span>} nav={<>
+    <NavGroup title="Overview">
+      {isStaff && jump("hosted", "My events", Building2, hostedQuery.data ? counts.hosted : null)}
+      {jump("upcoming", "Upcoming", Ticket, data ? counts.upcoming : null)}
+      {jump("certificates", "My certificates", Award, data ? counts.certificates : null)}
+    </NavGroup>
+    <NavGroup title="Events">
+      <Link to="/events" className={navRow}><CalendarDays weight="duotone" className="size-5 shrink-0"/>Browse events</Link>
+      {isStaff && <Link to="/admin" className={navRow}><Gauge weight="duotone" className="size-5 shrink-0"/>Organizer dashboard</Link>}
+    </NavGroup></>}><main className="mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-6 md:py-8">
     <section aria-label="Account profile" className="border-b pb-4">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
         <AccountPhoto />
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold">My account</h1>
+          <h1 className="text-2xl font-semibold text-primary">Welcome back</h1>
           <p className="mt-0.5 break-all text-sm text-muted-foreground">{data?.email ?? "Your account"}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {isStaff ? [...new Set((data?.roles ?? []).map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"><ShieldCheck className="size-3.5 shrink-0" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
@@ -84,9 +98,9 @@ function Dashboard() {
     {data && !cert && <JumpChips hosted={isStaff} hostedCount={hostedQuery.data ? counts.hosted : null} upcoming={counts.upcoming} certs={counts.certificates} />}
     {data && isStaff && !cert && <HostedEvents onNewOrg={ownsWorkspace ? () => setStartWs(true) : undefined} />}
 
-    {msg && <p role="alert" className="mt-4 rounded-md bg-muted p-3 text-sm">{msg}</p>}
+    {msg && <p role="alert" className="mt-4 rounded-2xl bg-muted p-3 text-sm">{msg}</p>}
 
-    {cert ? <section className="mt-6 space-y-4 rounded-md border bg-card p-5">
+    {cert ? <section className="mt-6 space-y-4 rounded-2xl border bg-card p-5">
       <Button variant="ghost" size="sm" onClick={() => setCert(null)}><ArrowLeft />Back</Button>
       <h2 className="text-xl font-semibold">{cert.c.eventTitle}</h2>
       <CertificateRenderer participant={cert.c} template={cert.t} />
@@ -113,11 +127,11 @@ function Dashboard() {
           <Button size="sm" disabled={!!busy} onClick={() => { if (r.correctionUntil && !window.confirm(`Your certificate will show "${r.name}". After you open it, the name is locked permanently. Continue?`)) return; void openCert(r.participantId); }}>{busy === r.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}{r.issued ? "Open certificate" : "Get certificate"}</Button></>
         : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />Not checked in</span>}</>} />
     </>}
-  </main>
+  </main></AppFrame>
   {startWs && <WorkspaceDialog onClose={() => setStartWs(false)} />}
   {pass && <PassDialog reg={pass} onClose={() => setPass(null)} />}
   {fix && <FixNameDialog reg={fix} onClose={() => setFix(null)} onSaved={() => { setFix(null); setMsg("Your name was corrected."); void q.refetch(); }} />}
-  <MobileBar /></div>;
+  <MobileBar /></>;
 }
 
 
@@ -133,7 +147,7 @@ function FixNameDialog({ reg, onClose, onSaved }: { reg: MyRegistration; onClose
     catch { setErr("Please enter a valid name and try again."); } finally { setSaving(false); }
   }
   return <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-label="Fix name spelling">
-    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-md border bg-card p-5 shadow-lg">
+    <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-5 shadow-lg">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Fix name spelling</h2>
         <p className="text-sm text-muted-foreground">{reg.eventTitle} · open for {hoursLeft(reg.correctionUntil!)} more hours, until you open the certificate.</p></div>
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close"><X /></Button></div>
@@ -155,7 +169,7 @@ const TONE: Record<Tone, { badge: string; bar: string; frame: string; text: stri
 function SectionHead({ tone, title, count, action }: { tone: Tone; title: string; count?: number; action?: React.ReactNode }) {
   const t = TONE[tone];
   return <div className={`flex items-center gap-3 rounded-md px-3 py-2 ${t.bar}`}>
-    <span className={`grid size-9 shrink-0 place-items-center rounded-md ${t.badge}`}><t.Icon className="size-4" /></span>
+    <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${t.badge}`}><t.Icon weight="duotone" className="size-5" /></span>
     <h2 className="min-w-0 font-display text-lg font-semibold">{title}{count != null && <span className="ml-2 text-base font-normal text-muted-foreground">({count})</span>}</h2>
     {action && <div className="ml-auto shrink-0">{action}</div>}
   </div>;
@@ -170,8 +184,8 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
 function Section({ id, tone, title, empty, items, count, render, menu }: { id: string; tone: Tone; title: string; empty: string; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode; menu?: (r: MyRegistration) => React.ReactNode }) {
   return <section id={id} className="mt-6 scroll-mt-20">
     <SectionHead tone={tone} title={title} count={count ?? items.length} />
-    {items.length === 0 ? <p className="mt-3 rounded-md border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
-      <ul className={`mt-3 divide-y overflow-hidden rounded-md border-2 bg-card ${TONE[tone].frame}`}>{items.map((r) => <li key={r.participantId} className="p-3 sm:p-4">
+    {items.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
+      <ul className={`mt-3 divide-y overflow-hidden rounded-2xl border bg-card ${TONE[tone].frame}`}>{items.map((r) => <li key={r.participantId} className="p-3 sm:p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
           <div className="min-w-0"><p title={r.eventTitle} className="line-clamp-2 break-words font-semibold">{r.eventTitle}</p>
             <p title={r.organizationName} className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{r.organizationName}</p>
@@ -184,25 +198,19 @@ function Section({ id, tone, title, empty, items, count, render, menu }: { id: s
 }
 
 function JumpChips({ hosted, hostedCount, upcoming, certs }: { hosted: boolean; hostedCount: number | null; upcoming: number; certs: number }) {
-  const chips: { id: string; tone: Tone; label: string; count: number | null }[] = [
-    ...(hosted ? [{ id: "hosted", tone: "host" as Tone, label: "My events", count: hostedCount }] : []),
-    { id: "upcoming", tone: "upcoming", label: "Upcoming", count: upcoming },
-    { id: "certificates", tone: "certs", label: "Certificates", count: certs },
-  ];
-  const [active, setActive] = useState(chips[0]?.id ?? "upcoming");
-  return <nav aria-label="Jump to section" className={`mt-4 grid gap-1 rounded-xl bg-muted p-1 ${hosted ? "grid-cols-3" : "grid-cols-2"}`}>{chips.map((c) => {
-    const t = TONE[c.tone]; const on = active === c.id;
-    return <a key={c.id} href={`#${c.id}`} aria-current={on ? "true" : undefined} onClick={() => setActive(c.id)}
-      className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-medium transition-colors sm:text-sm ${on ? `bg-card shadow-sm ${t.text}` : "text-muted-foreground hover:text-foreground"}`}>
-      <t.Icon className="hidden size-4 shrink-0 sm:block" /><span className="truncate">{c.label}</span>
-      <span className={`shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-5 ${on ? t.badge : "bg-background text-muted-foreground"}`}>{c.count ?? "…"}</span></a>; })}</nav>;
+  const tile = "rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return <nav aria-label="Jump to section" className={`mt-6 grid gap-3 ${hosted ? "grid-cols-2 sm:grid-cols-3 [&>:last-child]:col-span-2 sm:[&>:last-child]:col-span-1" : "grid-cols-2"}`}>
+    {hosted && <a href="#hosted" className={tile}><StatTile icon={Building2} tint="orange" value={hostedCount ?? "…"} label="My events"/></a>}
+    <a href="#upcoming" className={tile}><StatTile icon={Ticket} tint="blue" value={upcoming} label="Upcoming"/></a>
+    <a href="#certificates" className={tile}><StatTile icon={Award} tint="teal" value={certs} label="Certificates"/></a>
+  </nav>;
 }
 
 function PassDialog({ reg, onClose }: { reg: MyRegistration; onClose: () => void }) {
   const [src, setSrc] = useState("");
   useEffect(() => { void import("qrcode").then((m) => m.default.toDataURL(reg.registrationId, { margin: 1, width: 480 })).then(setSrc); }, [reg.registrationId]);
   return <div role="dialog" aria-modal="true" aria-label="Entry pass" className="fixed inset-0 z-[60] grid place-items-center bg-background/80 p-4 backdrop-blur" onClick={onClose}>
-    <div className="w-full max-w-sm rounded-md border bg-card p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="w-full max-w-sm rounded-2xl border bg-card p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
       <div className="flex justify-end"><Button size="icon" variant="ghost" aria-label="Close" onClick={onClose}><X /></Button></div>
       <p className="text-sm font-semibold uppercase text-primary">Entry pass</p>
       <h3 className="mt-1 font-display text-xl font-semibold">{reg.eventTitle}</h3>
@@ -229,7 +237,7 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
       const canPlan = w.tier === "institutional_pro" ? w.plan.state === "ending" : w.tier !== "enterprise";
       const planWord = w.plan.state === "none" ? "Upgrade" : "Renew";
       const openPlan = () => setUpgrade({ id: w.id, name: w.name, tier: w.tier, validTill: w.plan.validTill });
-      return <div key={w.id} className="mt-3 overflow-hidden rounded-md border-2 border-tone-host/40 bg-card">
+      return <div key={w.id} className="mt-3 overflow-hidden rounded-2xl border-2 border-tone-host/40 bg-card">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-tone-host/30 bg-tone-host/10 p-3 sm:p-4">
         <div className="min-w-0"><p title={w.name} className="line-clamp-2 break-words font-display text-base font-semibold sm:text-lg">{w.name}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{TIER_LABEL[w.tier] ?? w.tier} plan</span>{w.plan.state !== "none" && <span className={w.plan.state === "active" ? "" : "font-medium text-destructive"}>{w.plan.state === "expired" ? `${TIER_LABEL[w.plan.plan ?? ""] ?? "Plan"} ended ${planDay(w.plan.validTill)}` : `Valid till ${planDay(w.plan.validTill)}`}</span>}<span>{w.events.length} events</span>{w.passes > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.passes} Standard pass{w.passes > 1 ? "es" : ""} left</span>}{w.conferencePasses > 0 && <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{w.conferencePasses} Conference Pro pass{w.conferencePasses > 1 ? "es" : ""} left</span>}</p></div>
@@ -247,7 +255,7 @@ function HostedEvents({ onNewOrg }: { onNewOrg?: (() => void) | undefined }) {
           <div className="min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} title={e.title} className="line-clamp-2 break-words font-medium hover:text-primary">{e.title}</Link>
             <p className="mt-0.5 flex items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground sm:text-sm"><span className="inline-flex min-w-0 items-center gap-1"><CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{eventDateRange(e.startDate, e.endDate)}</span></span><span className="inline-flex shrink-0 items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
           <div className="mt-2 flex items-center gap-2">
-            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent/30 text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
             <Button asChild size="sm" variant="soft"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open Event Hub: ${e.title}`}>Open Event Hub<ArrowRight /></Link></Button>
           </div>
         </li>)}</ul>}
@@ -259,7 +267,7 @@ function HostCard({ onStart }: { onStart: () => void }) {
   const limits = useServerFn(getPublicPlanLimits);
   const q = useQuery({ queryKey: ["public-plan-limits"], queryFn: () => limits() });
   const free = q.data?.free;
-  return <section className="mt-6 rounded-md border border-primary/30 bg-primary/5 p-5 sm:p-6">
+  return <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-5 sm:p-6">
     <p className="text-sm font-semibold text-primary">Host your own event</p>
     <h2 className="mt-1 font-display text-xl font-semibold">Give certificates to your own participants — free</h2>
     <p className="mt-2 text-sm text-muted-foreground">Create a free workspace for your school, college, club or group{free != null ? ` and issue up to ${free.toLocaleString("en-IN")} certificates every month at no cost` : ""}. It takes less than a minute.</p>
@@ -295,7 +303,7 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
     if (!cat) return; setBusy(true); setErr("");
     try { const r = await save({ data: { participantId: reg.participantId, category: cat } }); if (r.ok) onSaved(); else setErr(r.message); } finally { setBusy(false); }
   }
-  return <div className="w-full rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
+  return <div className="w-full rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
     <p className="flex items-center gap-1 font-semibold"><IndianRupee className="size-4" />Registration fee</p>
     {reg.feeTiers.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2">
       <select aria-label="I am registering as" value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">

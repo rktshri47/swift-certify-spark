@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, LoaderCircle } from "lucide-react";
+import { Camera, LoaderCircle } from "@/components/icons";
 import { selfUploadPhoto } from "@/lib/pass.functions";
 import { shrinkPhoto } from "@/lib/photo-shrink";
 import { Button } from "@/components/ui/button";

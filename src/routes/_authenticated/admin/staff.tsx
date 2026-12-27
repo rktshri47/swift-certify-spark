@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { LoaderCircle, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { LoaderCircle, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,14 +83,14 @@ function StaffPage() {
     <p className="text-sm font-semibold uppercase text-primary">Access control</p>
     <h1 className="mt-1 font-display text-4xl font-semibold">Staff access</h1>
     <p className="mt-2 text-muted-foreground">Assign roles only after the staff member has created and confirmed their account.</p>
-    <form onSubmit={assign} className="mt-8 grid gap-5 rounded-md border bg-card p-5 md:grid-cols-2 md:p-6">
+    <form onSubmit={assign} className="mt-8 grid gap-5 rounded-2xl border bg-card p-5 md:grid-cols-2 md:p-6">
       <div><Label htmlFor="staff-email">Confirmed account email</Label><Input id="staff-email" name="email" type="email" required className="mt-1.5 h-11" /></div>
       <div><Label htmlFor="staff-mobile">OTP mobile number</Label><Input id="staff-mobile" name="mobile" type="tel" placeholder="+919876543210" pattern="^\+[1-9][0-9]{7,14}$" required className="mt-1.5 h-11" /></div>
       <div><Label>Role</Label><Select value={role} onValueChange={(value) => setRole(value as Role)}><SelectTrigger className="mt-1.5 h-11"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(roleLabels).map(([value,label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>Organization</Label><Select value={organizationId} onValueChange={setOrganizationId} disabled={role === "platform_admin"}><SelectTrigger className="mt-1.5 h-11"><SelectValue placeholder={role === "platform_admin" ? "All organizations" : "Choose organization"} /></SelectTrigger><SelectContent>{data?.organizations.map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="md:col-span-2"><Button disabled={busy || managementQuery.isLoading}>{busy ? <LoaderCircle className="animate-spin" /> : <UserPlus />}Assign access</Button></div>
     </form>
-    {message && <p role="status" className="mt-4 rounded-md bg-muted p-3 text-sm">{message}</p>}
+    {message && <p role="status" className="mt-4 rounded-2xl bg-muted p-3 text-sm">{message}</p>}
     <section className="mt-10"><div className="flex items-center gap-3"><ShieldCheck className="size-5 text-primary" /><h2 className="font-display text-2xl font-semibold">Current assignments</h2></div>
       {managementQuery.isLoading ? <p className="mt-5 text-sm text-muted-foreground">Loading staff…</p> : managementQuery.isError ? <p role="alert" className="mt-5 text-sm text-destructive">Staff assignments could not be loaded.</p> : data?.assignments.length ? <div className="mt-5 divide-y border-y">{data.assignments.map((assignment) => <div key={assignment.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="truncate font-medium">{assignment.email}</p><p className="mt-1 text-sm text-muted-foreground">{roleLabels[assignment.role]}{assignment.organizationName ? ` · ${assignment.organizationName}` : " · All organizations"}</p></div><Button type="button" variant="ghost" size="icon" title="Remove role" aria-label={`Remove ${roleLabels[assignment.role]} role from ${assignment.email}`} disabled={busy} onClick={() => void revoke(assignment.id)}><Trash2 /></Button></div>)}</div> : <p className="mt-5 text-sm text-muted-foreground">No staff roles are assigned yet.</p>}
     </section>

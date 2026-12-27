@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, LoaderCircle, Trash2, UserRound } from "lucide-react";
+import { Camera, LoaderCircle, Trash2, UserRound } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getMyPhoto, removeMyPhoto, setMyPhoto } from "@/lib/profile-photo.functions";

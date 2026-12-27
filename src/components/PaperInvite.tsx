@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Mail } from "lucide-react";
+import { Copy, Mail } from "@/components/icons";
 import { toast } from "sonner";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { getPaperInvite, sendPaperInvites } from "@/lib/abstract.functions";

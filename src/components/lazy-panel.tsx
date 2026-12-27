@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentProps, type ComponentType } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/components/icons";
 
 /** A heavy tool whose code is fetched only when it is first shown; `warm` fetches it ahead of time. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

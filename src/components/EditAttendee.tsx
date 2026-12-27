@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { LoaderCircle, Pencil } from "lucide-react";
+import { LoaderCircle, Pencil } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,7 +83,7 @@ function PhotoField({ participantId, hasPhoto, onDone }: { participantId: string
     try { const r = await upload({ data: { participantId, contentType: "image/jpeg", base64: await shrink(file) } }); setNote(r.ok ? "Photo saved. It now shows on the entry pass." : r.message); if (r.ok) onDone("Photo saved on the entry pass."); }
     catch { setNote("The photo could not be used. Try another picture."); } finally { setBusy(false); }
   }
-  return <div className="space-y-1 rounded-md border p-3">
+  return <div className="space-y-1 rounded-2xl border p-3">
     <Label htmlFor="ea-photo">Photo for entry pass (optional)</Label>
     <div className="flex flex-wrap items-center gap-2">
       <Input id="ea-photo" type="file" accept="image/*" capture="user" disabled={busy} onChange={(e) => void pick(e)} className="min-w-0 flex-1" />
