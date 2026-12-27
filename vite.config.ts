@@ -6,9 +6,22 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
+import { loadEnv } from "vite";
+import { fileURLToPath } from "node:url";
+
+// Server-only environment; never copy these values into client define entries.
+Object.assign(process.env, loadEnv(process.env["NODE_ENV"] ?? "development", process.cwd(), ""));
+const entitiesPath = fileURLToPath(new URL("./node_modules/entities/", import.meta.url));
 
 export default defineConfig({
   vite: {
+    resolve: {
+      alias: [
+        { find: "entities/lib/decode.js", replacement: `${entitiesPath}lib/decode.js` },
+        { find: "entities/lib/encode.js", replacement: `${entitiesPath}lib/encode.js` },
+        { find: /^entities$/, replacement: entitiesPath },
+      ],
+    },
     plugins: [VitePWA({
       strategies: "generateSW",
       filename: "sw.js",
