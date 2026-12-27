@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Certificate, CurrencyInr, FileText, Gauge, GearSix, Scan, UsersThree } from "@phosphor-icons/react";
-import { navRow, navRowOn } from "@/components/AppFrame";
+import { navRow, navRowOn, WorkspaceCard } from "@/components/AppFrame";
+import { LiveIcon } from "@/components/LiveIcon";
 import { getEventReport } from "@/lib/staff-data.functions";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { summarize } from "@/lib/event-report";
@@ -37,8 +38,8 @@ export function HubSideNav({ eventId, tab: asked }: { eventId: string; tab: HubT
   const { d, tabs, tools, batch, home } = useHubSections(eventId);
   const tab: HubTab = hubTabAllowed(batch, asked) ? asked : home;
   return <div>
-    <p className="line-clamp-2 px-3 pt-4 pb-2 text-sm font-medium text-frame-foreground">{d?.event.title ?? "Loading…"}</p>
+    <div className="mt-2 mb-4"><WorkspaceCard name={d?.event.title ?? "Loading…"} note={d?.event.organizationName}/></div>
     <ul className="space-y-0.5">{[...tabs, ...tools].map((t) => <li key={t.id}>
-      <Link to="/admin/hub/$eventId" params={{ eventId }} search={{ tab: t.id }} aria-current={tab === t.id ? "page" : undefined} className={`${navRow} ${tab === t.id ? navRowOn : ""}`}><t.icon weight="duotone" className="size-5 shrink-0"/>{t.label}</Link></li>)}</ul>
+      <Link to="/admin/hub/$eventId" params={{ eventId }} search={{ tab: t.id }} aria-current={tab === t.id ? "page" : undefined} className={`${navRow} ${tab === t.id ? navRowOn : ""}`}><LiveIcon icon={t.icon}/>{t.label}</Link></li>)}</ul>
   </div>;
 }

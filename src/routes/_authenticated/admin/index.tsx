@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { PlatformCockpit } from "@/components/PlatformCockpit";
 import { QuotaBanner } from "@/components/QuotaBanner";
 import { CalendarDots, CaretRight, Certificate, CurrencyInr, Gauge, HandWaving, MapPin, Plus, Scan, SealCheck, Ticket, UsersThree, Wallet, Lightning } from "@phosphor-icons/react";
+import { PanelSkeleton } from "@/components/PageEnter";
 import { StatTile } from "@/components/StatTile";
 import { TrendPanel } from "@/components/TrendPanel";
 import { trendTotals } from "@/lib/org-trend";
@@ -43,7 +45,7 @@ function Dashboard() {
   const STATUS: Record<string, string> = { live: "Live", upcoming: "Upcoming", draft: "Draft", completed: "Completed" };
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex sm:items-end sm:justify-between">
-      <div className="min-w-0"><h1 className="flex items-center gap-3 text-2xl font-semibold text-primary sm:text-3xl">Welcome back<HandWaving weight="duotone" className="size-8 shrink-0 text-tile-orange"/></h1>
+      <div className="min-w-0"><PageTitle after={<HandWaving weight="duotone" className="ml-3 inline-block size-8 shrink-0 align-[-0.15em] text-tile-orange"/>}>Welcome back</PageTitle>
         {d && <p className="mt-1 truncate text-sm text-muted-foreground">{d.name}</p>}
         {d && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><SealCheck weight="duotone" className="size-4" />{TIER_LABEL[d.tier] ?? d.tier} plan</span>
           {d.plan.state !== "none" && <span className={`text-xs ${d.plan.state === "active" ? "text-muted-foreground" : "font-medium text-destructive"}`}>{d.plan.state === "expired" ? `${TIER_LABEL[d.plan.plan ?? ""] ?? "Plan"} ended ${planDay(d.plan.validTill)}` : `Valid till ${planDay(d.plan.validTill)}`}</span>}
@@ -53,7 +55,7 @@ function Dashboard() {
       {!volunteer && <Button className="shrink-0" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
     </header>
     {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} validTill={d.plan.validTill} onClose={() => setUpgrade(false)} />}
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
+    {q.isLoading ? <PanelSkeleton/> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:last-child:nth-child(odd)]:col-span-2 lg:[&>:last-child:nth-child(odd)]:col-span-1">
         {money && trendQ.data && <StatTile icon={CurrencyInr} tint="violet" value={`₹${trendTotals(trendQ.data.points).collected.toLocaleString("en-IN")}`} label="Fees, last 90 days"/>}
         <StatTile icon={UsersThree} tint="rose" value={d.registered.toLocaleString("en-IN")} label="Registered"/>

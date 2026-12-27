@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { eventDateRange } from "@/lib/event-dates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -34,8 +35,8 @@ function AllPlatformEvents() {
   const all = q.data?.events ?? [];
   const byOrg = org === "all" ? all : all.filter((e) => e.organizationId === org);
   const shown = filter === "all" ? byOrg : byOrg.filter((e) => e.status === filter);
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <p className="text-sm font-semibold uppercase text-primary">SuperAdmin</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">All platform events</h1>
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+    <PageTitle eyebrow="SuperAdmin">All platform events</PageTitle>
     <p className="mt-2 text-sm text-muted-foreground">Every event from every organization. Pick an organization to narrow the list.</p>
     <div className="mt-5 flex flex-wrap gap-2">
       <select value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Organization" className="h-9 rounded-md border bg-card px-3 text-sm">
@@ -70,9 +71,9 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
   const shown = filter === "all" ? events : events.filter((e) => e.status === filter);
   const count = (f: Filter) => (f === "all" ? events.length : events.filter((e) => e.status === f).length);
 
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-sm font-semibold uppercase text-primary">Events</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">My events</h1>
+      <div><PageTitle eyebrow="Events">My events</PageTitle>
         <p className="mt-2 text-sm text-muted-foreground">{q.data?.org ? <><span className="font-medium text-foreground">{q.data.org.name}</span> · </> : null}Tap an event to open its hub. To work on another organization, go to My account.</p></div>
       <Button asChild><Link to="/admin/events" search={{ eventId: "new" }}><Plus />New event</Link></Button>
     </div>

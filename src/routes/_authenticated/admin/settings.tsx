@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -66,13 +67,13 @@ function SettingsPage() {
   const setPack = (i: number, patch: Partial<Pack>) => s && set({ packs: s.packs.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   async function submit() { if (!s) return; setSaving(true); try { await save({ data: s }); await qc.invalidateQueries({ queryKey: ["admin-settings"] }); toast.success("Settings saved"); } catch { toast.error("Settings could not be saved. Check the pack values."); } finally { setSaving(false); } }
 
-  if (!canConfigure) return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><p className="text-sm font-semibold uppercase text-destructive">Restricted</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform administrator required</h1></main>;
+  if (!canConfigure) return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageTitle eyebrow={<span className="text-destructive">Restricted</span>}>Platform administrator required</PageTitle></main>;
 
   const tabs: { id: Tab; label: string; icon: typeof WalletCards }[] = [{ id: "plans", label: "Plans & limits", icon: Layers }, { id: "credits", label: "Credits & recharge", icon: Coins }, { id: "languages", label: "Languages", icon: Languages }];
 
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:px-8 lg:pt-8">
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-32 sm:px-6 lg:px-8 lg:pt-8">
     <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
-      <div><p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary"><Settings2 className="size-3.5" />Platform governance</p><h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Platform settings</h1><p className="mt-1 text-sm text-muted-foreground">Plan limits, prices, credits and languages for the whole platform.</p></div>
+      <div><PageTitle eyebrow={<><Settings2 className="size-3.5" />Platform governance</>}>Platform settings</PageTitle><p className="mt-1 text-sm text-muted-foreground">Plan limits, prices, credits and languages for the whole platform.</p></div>
       <Button disabled={saving || !dirty} onClick={() => void submit()}>{saving ? <LoaderCircle className="animate-spin" /> : <Save />}Save changes</Button>
     </div>
     {!s ? <p className="mt-8 text-sm text-muted-foreground">{q.isError ? "Settings could not be loaded." : "Loading settings…"}</p> : <>

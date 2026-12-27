@@ -1,3 +1,5 @@
+import { PanelSkeleton } from "@/components/PageEnter";
+import { PageTitle } from "@/components/PageTitle";
 import { QuotaNote } from "@/components/QuotaNote";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -412,16 +414,16 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   return <main className={embedded ? "" : "mx-auto max-w-7xl p-4 pb-24 md:p-8"}>
     {embedded ? <p className="text-sm text-muted-foreground">Your certificate is made from the event details. Change anything you like, then save.</p> : <div className="flex flex-wrap items-end gap-3">
-      <div className="mr-auto"><h1 className="font-display text-3xl">Certificate design</h1>
+      <div className="mr-auto"><PageTitle>Certificate design</PageTitle>
         <p className="mt-1 text-sm text-muted-foreground">Each event has its own certificate, made from its details. Change anything you like, then save.</p></div>
       {events.length ? <div className="w-full sm:w-72"><StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /></div> : <p className="text-sm text-muted-foreground">{eventsQuery.isLoading ? "Loading events…" : "No events are assigned to you."}</p>}
     </div>}
     {tplQuery.isError && <p className="mt-4 text-sm text-destructive">You cannot manage certificates for this event.</p>}
-    {eventId && tplQuery.isLoading && <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>}
+    {eventId && tplQuery.isLoading && <PanelSkeleton/>}
     {eventId && tplQuery.data && <>
       <Tabs value={panel} onValueChange={setPanel} className="mt-4">
-        <div className="sticky top-0 z-30 -mx-2 flex flex-wrap items-center gap-2 bg-background/95 px-2 py-3 backdrop-blur">
-          {!locked && <TabsList className="h-10 bg-transparent p-0">{([["content", "Content"], ["design", "Design"]] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="h-9 rounded-full px-3.5 sm:px-5 data-[state=active]:bg-frame data-[state=active]:text-frame-foreground data-[state=active]:shadow-none">{label}</TabsTrigger>)}</TabsList>}
+        <div className="sticky top-16 z-30 -mx-2 flex flex-wrap items-center gap-2 bg-background/95 px-2 py-3 backdrop-blur">
+          {!locked && <TabsList className="h-10 bg-transparent p-0">{([["content", "Content"], ["design", "Design"]] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="h-9 rounded-full px-3.5 sm:px-5 data-[state=active]:bg-frame data-[state=active]:text-frame-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-secondary">{label}</TabsTrigger>)}</TabsList>}
           <div className="ml-auto flex items-center gap-2">
             {!locked && id && <Button variant="outline" disabled={busy} aria-label="Lock final" className="max-sm:size-9 max-sm:p-0" onClick={() => void setLock(true)}><Lock /><span className="hidden sm:inline">Lock final</span></Button>}
             <Button variant="outline" aria-label="Preview" className="max-sm:size-9 max-sm:p-0" onClick={() => setShowPreview(true)}><Eye /><span className="hidden sm:inline">Preview</span></Button>
@@ -429,7 +431,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           </div>
         </div>
       <div className={locked ? "mx-auto mt-3 max-w-3xl" : "mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"}>
-        <section id="cert-preview" className="min-w-0 scroll-mt-20 space-y-3 lg:sticky lg:top-20">
+        <section id="cert-preview" className="min-w-0 scroll-mt-36 space-y-3 lg:sticky lg:top-36">
           <div className="rounded-2xl border bg-card p-4 md:p-6">
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
               <h2 className="mr-auto font-semibold">Preview</h2>

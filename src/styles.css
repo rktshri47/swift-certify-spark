@@ -293,6 +293,32 @@
 @keyframes placard-drop { from { opacity: 0; transform: translateY(-28px) rotate(-3deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { [style*="placard-drop"] { animation: none !important; } }
 
+/* App-style icon tiles: --t is the tile colour, --on the drawing on it. */
+.icon-tile { color: var(--on, var(--primary-foreground)); background: linear-gradient(150deg, color-mix(in oklab, var(--t) 78%, white), var(--t) 62%); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.14), 0 8px 16px -8px color-mix(in oklab, var(--t) 75%, transparent); }
+
+/* Icons turn solid and make one small gesture when their link or card is pointed at; the open page keeps its solid icon. */
+.live-icon { display: inline-grid; flex-shrink: 0; }
+.live-icon > svg { grid-area: 1 / 1; width: 100%; height: 100%; transition: opacity 0.2s; }
+.live-icon > svg:last-child, :is(a, button, .live):hover > .live-icon > svg:first-child, .live:hover .live-icon > svg:first-child, [aria-current="page"] .live-icon > svg:first-child { opacity: 0; }
+:is(a, button, .live):hover > .live-icon > svg:last-child, .live:hover .live-icon > svg:last-child, [aria-current="page"] .live-icon > svg:last-child { opacity: 1; }
+:is(a, button, .live):hover > .live-icon, .live:hover .live-icon { animation: icon-hop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); }
+:is(a, button, .live):hover > .live-icon[data-move="turn"], .live:hover .live-icon[data-move="turn"] { animation-name: icon-turn; animation-duration: 0.7s; }
+:is(a, button, .live):hover > .live-icon[data-move="tilt"], .live:hover .live-icon[data-move="tilt"] { animation-name: icon-tilt; }
+:is(a, button, .live):hover > .live-icon[data-move="swing"], .live:hover .live-icon[data-move="swing"] { animation-name: icon-swing; animation-duration: 0.7s; transform-origin: 50% 0; }
+:is(a, button, .live):hover > .live-icon[data-move="focus"], .live:hover .live-icon[data-move="focus"] { animation-name: icon-focus; }
+:is(a, button, .live):hover > .live-icon[data-move="flip"], .live:hover .live-icon[data-move="flip"] { animation-name: icon-flip; }
+@keyframes icon-hop { 40% { transform: translateY(-3px) scale(1.08); } }
+@keyframes icon-turn { to { transform: rotate(120deg); } }
+@keyframes icon-tilt { 35% { transform: rotate(-14deg) scale(1.08); } 70% { transform: rotate(8deg); } }
+@keyframes icon-swing { 25% { transform: rotate(14deg); } 55% { transform: rotate(-9deg); } 80% { transform: rotate(4deg); } }
+@keyframes icon-focus { 45% { transform: scale(0.8); } 75% { transform: scale(1.1); } }
+@keyframes icon-flip { 50% { transform: rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) { .live-icon { animation: none !important; } }
+
+/* The signed-in top bar stays in view; the sheet keeps its round corners while it scrolls beneath. */
+.frame-top::after { content: ""; position: absolute; inset: 100% 0 auto 0; height: 1.5rem; pointer-events: none; background: radial-gradient(circle at 100% 100%, transparent calc(1.5rem - 0.5px), var(--frame) 1.5rem) 0 0 / 1.5rem 1.5rem no-repeat, radial-gradient(circle at 0 100%, transparent calc(1.5rem - 0.5px), var(--frame) 1.5rem) 100% 0 / 1.5rem 1.5rem no-repeat; }
+@media (width >= 48rem) { .frame-top::after { right: 0.75rem; } }
+
 /* Menus that can still scroll on a short screen, without a visible bar. */
 @utility no-scrollbar {
   scrollbar-width: none;

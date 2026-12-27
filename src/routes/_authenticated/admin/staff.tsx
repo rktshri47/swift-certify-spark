@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -77,11 +78,10 @@ function StaffPage() {
     }
   }
 
-  if (!canManage) return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><p className="text-sm font-semibold uppercase text-destructive">Restricted</p><h1 className="mt-1 font-display text-4xl font-semibold">Platform administrator required</h1><p className="mt-3 text-muted-foreground">Only a Platform SuperAdmin can assign staff access.</p></main>;
+  if (!canManage) return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageTitle eyebrow={<span className="text-destructive">Restricted</span>}>Platform administrator required</PageTitle><p className="mt-3 text-muted-foreground">Only a Platform SuperAdmin can assign staff access.</p></main>;
   const data = managementQuery.data;
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <p className="text-sm font-semibold uppercase text-primary">Access control</p>
-    <h1 className="mt-1 font-display text-4xl font-semibold">Staff access</h1>
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+    <PageTitle eyebrow="Access control">Staff access</PageTitle>
     <p className="mt-2 text-muted-foreground">Assign roles only after the staff member has created and confirmed their account.</p>
     <form onSubmit={assign} className="mt-8 grid gap-5 rounded-2xl border bg-card p-5 md:grid-cols-2 md:p-6">
       <div><Label htmlFor="staff-email">Confirmed account email</Label><Input id="staff-email" name="email" type="email" required className="mt-1.5 h-11" /></div>

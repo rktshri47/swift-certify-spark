@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { parseVideoUrl } from "@/lib/video-utils";
 import { TeaserVideoField } from "@/components/TeaserVideo";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -211,10 +212,10 @@ export function EventEditor({ eventId, embedded = false, extraSection, afterPart
   const canEditLangs = roles.includes("platform_admin") || roles.includes("org_admin");
   if (isLoading) return <div className="grid min-h-64 place-items-center"><LoaderCircle className="animate-spin text-primary" /></div>;
   if (embedded && eventId && eventId !== "new" && !form) return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">{refetched && data && !data.events.some((x) => x.id === eventId) ? "This event's settings could not be loaded. Please refresh the page." : "Loading event settings…"}</p>;
-  if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><h1 className="font-display text-3xl font-semibold">Events</h1><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
+  if (!data || data.organizations.length === 0) return <main className="p-6 md:p-8"><PageTitle>Events</PageTitle><p className="mt-3 text-muted-foreground">Only organization admins and event managers can edit events.</p></main>;
 
   return <main ref={pageRef} className={embedded ? "" : "mx-auto max-w-5xl overflow-x-clip p-4 pb-24 md:p-8"}>
-    {!embedded && <h1 className="font-display text-3xl font-semibold">{form?.id || startComplete ? "Event settings" : "Create event"}</h1>}
+    {!embedded && <PageTitle>{form?.id || startComplete ? "Event settings" : "Create event"}</PageTitle>}
     {plans && currentOrg && <UpgradeDialog prefer={form && !form.id && !form.certificateOnly && nextFull?.cost !== "blocked" ? "conference_pro_pass" : "pay_per_event"} org={{ id: currentOrg.id, name: currentOrg.name, tier: currentOrg.tier }} onClose={() => { setPlans(false); void qc.invalidateQueries({ queryKey: ["event-editor"] }); }} />}
     {form && !form.id && <div hidden={startComplete} className="mt-5">
         <EventStart key={form.organizationId} fullBlocked={currentOrg ? !currentOrg.fullEventAllowed : false} onUpgrade={() => setPlans(true)} onBatch={createBatch} completed={startComplete} onContinue={continueToSettings} organizationId={form.organizationId} events={data.events.filter((e) => e.organization_id === form.organizationId)} onExtract={applyFlyer} onBusy={setPlanning} onCopy={(id) => pick(id, true)} onPlan={(event, descriptions) => {

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,9 +21,8 @@ function RevenuePage() {
   const fetchIt = useServerFn(getRevenueReport);
   const allowed = roles.includes("platform_admin");
   const q = useQuery({ queryKey: ["revenue-report"], queryFn: () => fetchIt(), enabled: allowed });
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <p className="text-xs font-semibold uppercase tracking-wider text-primary">Platform</p>
-    <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Revenue</h1>
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+    <PageTitle eyebrow="Platform">Revenue</PageTitle>
     <p className="mt-1 text-sm text-muted-foreground">Money coming to Utsara, after GST and payment charges.</p>
     {!allowed ? <p className="mt-8 text-sm text-muted-foreground">Only the platform SuperAdmin can see this page.</p>
       : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading…</p>

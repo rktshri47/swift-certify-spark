@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -51,9 +52,8 @@ function TeamPage() {
   async function act(fn: () => Promise<unknown>) { setBusy(true); try { await fn(); await qc.invalidateQueries({ queryKey: ["team", orgId] }); } finally { setBusy(false); } }
 
   const d = q.data;
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <p className="text-sm font-semibold uppercase text-primary">{d?.org.name ?? "Organization"}</p>
-    <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Team & coordinators</h1>
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+    <PageTitle eyebrow={d?.org.name ?? "Organization"}>Team & coordinators</PageTitle>
     <p className="mt-2 text-muted-foreground">Co-admins have the same rights as the owner (plan, team, bank and payouts). Coordinators run events, certificates and papers, and can buy an Event Pass. Volunteers only scan entry passes.</p>
 
     {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading team…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">{q.error instanceof Error ? q.error.message : "The team could not be loaded."}</p> : d && <>
@@ -93,8 +93,8 @@ function TeamPage() {
 function OrgPicker() {
   const q = useQuery({ queryKey: ["org-overview", null], queryFn: () => getOrgOverview({ data: { organizationId: null } }) });
   const orgs = q.data?.orgs ?? [];
-  return <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    <h1 className="font-display text-3xl font-semibold">Team & coordinators</h1>
+  return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+    <PageTitle>Team & coordinators</PageTitle>
     <p className="mt-2 text-muted-foreground">Select an organization to view its coordinators and team.</p>
     {q.isLoading ? <p className="mt-6 text-sm text-muted-foreground">Loading…</p> : orgs.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">No organizations found.</p>
       : <div className="mt-5 divide-y rounded-2xl border bg-card">{orgs.map((o) => <button key={o.id} type="button" onClick={() => setActiveOrgId(o.id)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-muted">

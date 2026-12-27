@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,8 +20,7 @@ export function PlatformCockpit() {
   const q = useQuery({ queryKey: ["platform-overview"], queryFn: () => fetchIt() });
   return <>
     <header className="flex flex-wrap items-end gap-3">
-      <div className="mr-auto"><p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary"><ShieldCheck className="size-3.5" />SuperAdmin</p>
-        <h1 className="mt-1 font-display text-3xl font-semibold md:text-4xl">Platform cockpit</h1>
+      <div className="mr-auto"><PageTitle eyebrow={<><ShieldCheck className="size-3.5" />SuperAdmin</>}>Platform cockpit</PageTitle>
         <p className="mt-1 text-sm text-muted-foreground">Live health of every organization, event and certificate on Utsara.</p></div>
       <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium"><span className="size-2 animate-pulse rounded-full bg-primary" />Platform live</span>
     </header>

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/PageTitle";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -172,7 +173,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
 
   const ready = Boolean(cached);
   return <div className={embedded ? "max-w-2xl" : "mx-auto max-w-2xl p-4 pb-24 md:p-8"}>
-    <div className="flex items-start justify-between gap-4">{embedded ? <p className="text-sm font-semibold">Gate check-in</p> : <div><p className="text-sm font-semibold uppercase text-primary">Gate check-in</p><h1 className="mt-1 font-display text-4xl font-semibold">Badge scanner</h1></div>}<span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-success/10 text-success" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
+    <div className="flex items-start justify-between gap-4">{embedded ? <p className="text-sm font-semibold">Gate check-in</p> : <div><PageTitle eyebrow="Gate check-in">Badge scanner</PageTitle></div>}<span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-success/10 text-success" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
     {!embedded && <div className="mt-6">{eventsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading events…</p> : events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">No events are assigned to you.</p>}</div>}
     {eventId && <section className="mt-4 rounded-2xl border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
     {eventId && <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} />}

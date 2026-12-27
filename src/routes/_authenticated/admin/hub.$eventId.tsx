@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
-import { ArrowSquareOut, CalendarDots, CircleNotch, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, Ticket, UsersThree } from "@phosphor-icons/react";
+import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, Ticket, UsersThree } from "@phosphor-icons/react";
+import { LiveIcon } from "@/components/LiveIcon";
+import { PageEnter, PanelSkeleton } from "@/components/PageEnter";
 import { StatTile } from "@/components/StatTile";
 import { TrendPanel } from "@/components/TrendPanel";
 import { eventTrend } from "@/lib/org-trend";
@@ -71,16 +73,16 @@ function Hub() {
   }
 
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
-    {q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><CircleNotch className="size-4 animate-spin" />Loading event…</p>
+    {q.isLoading ? <PanelSkeleton/>
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
       <header>
-        <p className="text-sm font-semibold text-primary">{d.event.organizationName}</p>
-        <ClampTitle className="mt-1 font-display text-xl font-semibold sm:text-2xl md:text-3xl">{d.event.title}</ClampTitle>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><span className="font-medium">{d.event.organizationName}</span><CaretRight className="size-3.5" /><span className="font-medium text-foreground">{[...tabs, ...tools].find((t) => t.id === tab)?.label}</span></p>
+        <ClampTitle className="mt-2 font-display text-2xl font-semibold leading-[1.1] md:text-4xl">{d.event.title}</ClampTitle>
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1"><CalendarDots weight="duotone" className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
           {d.event.venue && !batch && <span className="inline-flex items-center gap-1"><MapPin weight="duotone" className="size-4" />{d.event.venue}</span>}
           {batch && <span>{s.registered} {s.registered === 1 ? "name" : "names"} · {s.certificates} issued</span>}
-          <span className="rounded-md bg-primary/10 px-2 text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
+          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>
       </header>
 
@@ -89,11 +91,11 @@ function Hub() {
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + tools.length}, minmax(0, 1fr))` }}>
           {[...tabs, ...tools].map((t) => <li key={t.id}>
             <button onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }} aria-current={tab === t.id ? "page" : undefined} className={`flex h-16 w-full flex-col items-center justify-center gap-1 text-[10px] transition-colors ${tab === t.id ? "font-semibold text-primary" : "text-muted-foreground"}`}>
-              <span className={`flex h-7 w-10 items-center justify-center rounded-full ${tab === t.id ? "bg-primary/10" : ""}`}><t.icon weight="duotone" className="size-5" /></span><span className="truncate">{t.label}</span>
+              <span className={`flex h-7 w-10 items-center justify-center rounded-full ${tab === t.id ? "bg-primary/10" : ""}`}><LiveIcon icon={t.icon}/></span><span className="truncate">{t.label}</span>
             </button></li>)}
         </ul>
       </nav>
-      <div className="min-w-0 flex-1 [&>section:first-child]:mt-0">
+      <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
       {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -116,7 +118,7 @@ function Hub() {
         {(d.event.isPaid || s.collected > 0) && <PayoutPanel eventId={eventId} />}
         <Button onClick={download}><DownloadSimple />Download full sheet (Excel / CSV)</Button>
       </section>}
-      </div>
+      </PageEnter>
       </div>
     </>}
   </main>;

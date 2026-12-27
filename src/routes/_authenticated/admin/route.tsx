@@ -3,9 +3,12 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getOrgOverview } from "@/lib/staff-data.functions";
-import { ArrowLeft, ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UserCircle, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
 import { supabase } from "@/integrations/supabase/client";
-import { AppFrame, NavGroup, navRow, navRowOn } from "@/components/AppFrame";
+import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn } from "@/components/AppFrame";
+import { LiveIcon } from "@/components/LiveIcon";
+import { WalletPill } from "@/components/WalletPill";
+import { TIER_LABEL } from "@/components/OrgDialogs";
 import { StaffAccessGate, useStaffAccess } from "@/components/StaffAccessGate";
 import { HubSideNav, HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
 
@@ -30,6 +33,7 @@ function AdminShell() {
   const inPlatform = !activeOrg || activeOrg === PLATFORM_SCOPE;
   const orgQ = useQuery({ queryKey: ["org-overview", activeOrg], queryFn: () => getOrgOverview({ data: { organizationId: activeOrg } }), enabled: !(canConfigure && inPlatform) });
   const showAll = canConfigure && inPlatform;
+  const plan = orgQ.data?.org?.tier;
   const orgName = showAll ? undefined : orgQ.data?.org?.name;
   const events = showAll || volunteerOnly ? [] : (orgQ.data?.org?.recent ?? []).slice(0, 4);
 
@@ -59,8 +63,10 @@ function AdminShell() {
   // Volunteers only do gate work, so they land straight on the scanner.
   useEffect(() => { if (volunteerOnly && pathname === "/admin") void navigate({ to: "/admin/scan", replace: true }); }, [volunteerOnly, pathname, navigate]);
 
+  const here = [...nav].reverse().find((n) => pathname.startsWith(n.to))?.label ?? "Overview";
+  const title = pathname.startsWith("/admin/events") ? "Events" : pathname.startsWith("/admin/certificates") ? "Designs" : pathname.startsWith("/admin/invoice") ? "Wallet" : here;
   const main = nav.filter((n) => n.to !== "/admin/my-events" && n.to !== "/admin/settings");
-  const row = ({ to, label, icon: Icon }: (typeof nav)[number]) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className={navRow} activeProps={{ className: navRowOn }}><Icon weight="duotone" className="size-5 shrink-0"/>{label}</Link>;
+  const row = ({ to, label, icon: Icon }: (typeof nav)[number]) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className={navRow} activeProps={{ className: navRowOn }}><LiveIcon icon={Icon}/>{label}</Link>;
   const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm";
 
   return <AppFrame onSignOut={() => void signOut()}
@@ -68,23 +74,21 @@ function AdminShell() {
       <Link to="/admin/my-events" className={navRow}><ArrowLeft className="size-5 shrink-0"/>All events</Link>
       <HubSideNav eventId={hubEventId} tab={hubTab}/>
     </> : <>
+      <div className="mb-5"><WorkspaceCard name={showAll ? "Platform" : orgName ?? "Organizational workspace"} note={showAll ? "SuperAdmin console" : plan ? `${TIER_LABEL[plan] ?? plan} plan` : undefined}/></div>
       <NavGroup title="Overview">{main.map(row)}</NavGroup>
       {!volunteerOnly && <NavGroup title="Events">
-        <Link to="/admin/my-events" className={navRow} activeProps={{ className: navRowOn }}><CalendarDots weight="duotone" className="size-5 shrink-0"/>All events</Link>
+        <Link to="/admin/my-events" className={navRow} activeProps={{ className: navRowOn }}><LiveIcon icon={CalendarDots}/>All events</Link>
         {events.map((e) => <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className={navRow}><span aria-hidden className={`mx-1.5 size-2 shrink-0 rounded-full ${e.status === "live" ? "bg-ember" : "bg-frame-foreground/40"}`}/><span className="truncate">{e.title}</span></Link>)}
       </NavGroup>}
-      <NavGroup title="Account">
-        <Link to="/dashboard" className={navRow}><UserCircle weight="duotone" className="size-5 shrink-0"/>My account</Link>
-        {canConfigure && row({ to: "/admin/settings", label: "Settings", icon: GearSix, show: true })}
-      </NavGroup>
+      {canConfigure && <NavGroup title="Account">{row({ to: "/admin/settings", label: "Settings", icon: GearSix, show: true })}</NavGroup>}
     </>}
-    left={hubEventId ? <EventStatus eventId={hubEventId} pill={pill}/> : <span className={`${pill} min-w-0`}>{showAll ? <ShieldCheck weight="duotone" className="size-4 shrink-0"/> : <Buildings weight="duotone" className="size-4 shrink-0"/>}<span className="truncate">{showAll ? "Platform SuperAdmin console" : orgName ?? "Organizational workspace"}</span></span>}
+    left={hubEventId ? <EventStatus eventId={hubEventId} pill={pill}/> : <FrameTitle>{title}</FrameTitle>}
     right={<>
       {canConfigure && !inPlatform && <button type="button" className="hidden h-9 items-center gap-2 rounded-full px-3 text-sm sm:flex" onClick={() => { setActiveOrgId(PLATFORM_SCOPE); void navigate({ to: "/admin" }); }}><ShieldCheck weight="duotone" className="size-4"/>SuperAdmin console</button>}
-      <Link to="/dashboard" aria-label="My account" className="grid size-9 place-items-center rounded-full hover:bg-frame-foreground/12"><UserCircle weight="duotone" className="size-6"/></Link></>}>
+      {!volunteerOnly && <WalletPill roles={roles} className="border-frame-foreground/20 bg-frame-foreground/8 hover:bg-frame-foreground/15"/>}</>}>
     <Outlet />
     {!inHub && <nav className="fixed inset-x-0 bottom-0 z-40 grid border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-      {nav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className="flex h-16 flex-col items-center justify-center gap-1 text-[10px] text-muted-foreground" activeProps={{ className: "text-primary font-semibold" }}><Icon weight="duotone" className="size-6" />{label}</Link>)}
+      {nav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className="flex h-16 flex-col items-center justify-center gap-1 text-[10px] text-muted-foreground" activeProps={{ className: "text-primary font-semibold" }}><LiveIcon icon={Icon} className="size-6"/>{label}</Link>)}
     </nav>}
   </AppFrame>;
 }
