@@ -1,16 +1,30 @@
 import { Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
+import { BrandMark } from "@/components/BrandMark";
 
-/** Closing panel: the page links and the name. */
+const LINK = "text-sm text-muted-foreground transition-colors hover:text-foreground";
+const LEGAL = `${LINK} underline underline-offset-[3px]`;
+
+/** Closing card with the page links; the name fades out beneath it. */
 export function SiteFooter() {
-  const link = "transition-colors hover:text-ember";
-  return <footer className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night text-night-foreground">
-    <div className="relative z-10 flex flex-wrap items-start justify-between gap-6 px-5 pt-7 sm:px-10 md:pt-9">
-      <p className="max-w-xs font-display text-xl font-medium leading-snug">Smart events. Instant certificates.</p>
-      <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm text-night-foreground/75 sm:gap-x-14"><Link to="/events" className={link}>Events</Link><Link to="/pricing" className={link}>Pricing</Link><Link to="/download" className={link}>Certificates</Link><Link to="/about" className={link}>About</Link><Link to="/privacy" className={link}>Privacy Policy</Link><Link to="/terms" className={link}>Terms of Service</Link><a href="mailto:help@mangalhands.com" className={`${link} col-span-2`}>help@mangalhands.com</a></nav>
+  return <footer className="relative isolate overflow-hidden px-2 pt-10 sm:px-6 md:pt-14">
+    <div className="relative z-10 mx-auto max-w-[76rem] rounded-[2rem] border border-foreground/8 bg-card px-6 py-9 text-card-foreground shadow-[0_24px_60px_-12px_rgb(20_25_45/0.14)] sm:px-10 md:rounded-[2.5rem] md:px-[3.75rem] md:pt-14 md:pb-12 dark:shadow-[0_24px_60px_-12px_rgb(0_0_0/0.6)]">
+      <div className="flex flex-col justify-between gap-10 md:flex-row">
+        <div>
+          <Link to="/" aria-label="Utsara home" className="inline-flex"><BrandMark/></Link>
+          <p className="mt-6 max-w-[25rem] text-sm leading-5 text-muted-foreground">Smart events. Instant certificates.</p>
+        </div>
+        <nav aria-label="Footer" className="grid grid-cols-[1fr_auto] gap-x-6 md:flex md:gap-x-20">
+          <div><h2 className="text-base font-semibold leading-6">Product</h2><ul className="mt-4 space-y-2.5"><li><Link to="/events" className={LINK}>Events</Link></li><li><Link to="/download" className={LINK}>Certificates</Link></li><li><Link to="/pricing" className={LINK}>Pricing</Link></li></ul></div>
+          <div><h2 className="text-base font-semibold leading-6">Company</h2><ul className="mt-4 space-y-2.5"><li><Link to="/about" className={LINK}>About</Link></li><li><a href="mailto:help@mangalhands.com" className={`${LINK} whitespace-nowrap`}>help@mangalhands.com</a></li></ul></div>
+        </nav>
+      </div>
+      <div className="mt-10 flex flex-col-reverse gap-4 border-t border-foreground/8 pt-7 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">&copy; {new Date().getFullYear()} Utsara. All rights reserved.</p>
+        <div className="flex gap-6"><Link to="/privacy" className={LEGAL}>Privacy Policy</Link><Link to="/terms" className={LEGAL}>Terms of Service</Link></div>
+      </div>
     </div>
-    <div aria-hidden className="relative z-10 mt-4 overflow-hidden px-5 [container-type:inline-size] sm:px-10 md:-mt-6">
-      <motion.p initial={{ y: "70%" }} whileInView={{ y: "6%" }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: 1.1, ease: [0.2, 0.7, 0.2, 1] }} className="select-none whitespace-nowrap bg-linear-to-b from-ember from-25% to-ember/5 bg-clip-text font-[Sora,sans-serif] text-[25cqw] md:text-[17cqw] font-bold leading-[1.1] -ml-[0.04em] tracking-[-0.025em] text-transparent">utsara</motion.p>
+    <div aria-hidden className="mx-auto max-w-[76rem] select-none overflow-hidden [container-type:inline-size] h-20 md:h-48">
+      <p className="-mt-[0.02em] -ml-[0.05em] whitespace-nowrap md:-mt-[0.06em] bg-linear-to-b from-foreground/14 from-15% to-foreground/0 to-55% bg-clip-text text-[35.5cqw] font-semibold leading-[0.9] tracking-[-0.045em] text-transparent">utsara</p>
     </div>
   </footer>;
 }
