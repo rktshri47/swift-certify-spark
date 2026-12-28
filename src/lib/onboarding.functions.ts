@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { codeEmail } from "@/lib/code-email";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { canCreateWorkspace, workspaceAllowance } from "./workspace-limits";
@@ -53,7 +54,7 @@ export const sendWorkspaceOtp = createServerFn({ method: "POST" })
     if (email) {
       const { sendEmail } = await import("./mail.server");
       emailOk = await sendEmail(email, "Your Utsara mobile verification code",
-        `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Confirm your mobile number</h1><p>Use this code to confirm the mobile number ending in ${data.mobile.slice(-2)} for your new workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`).catch(() => false);
+        codeEmail({ title: "Confirm your mobile number", line: `Use this code to confirm the mobile number ending in ${data.mobile.slice(-2)} for your new workspace:`, code })).catch(() => false);
     }
     if (!smsOk && !emailOk) {
       await supabaseAdmin.from("otp_challenges").delete().eq("id", challengeId);

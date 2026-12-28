@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /** Sentinel scope chosen in the switcher by platform admins: all organizations. */
 export const PLATFORM_SCOPE = "platform-all-orgs";
@@ -12,14 +12,14 @@ export function setActiveOrgId(id: string | null) {
   window.dispatchEvent(new Event(EVT));
 }
 
-/** The organization chosen in the staff header; shared by Overview, Wallet and the switcher. */
+const read = () => window.localStorage.getItem(KEY);
+function subscribe(onChange: () => void) {
+  window.addEventListener(EVT, onChange); window.addEventListener("storage", onChange);
+  return () => { window.removeEventListener(EVT, onChange); window.removeEventListener("storage", onChange); };
+}
+
+/** The organization chosen in the staff header; shared by Overview, Wallet and the switcher.
+ *  Known from the first render, so a page never loads once for "no organization" and again for the real one. */
 export function useActiveOrgId(): [string | null, (id: string | null) => void] {
-  const [id, setId] = useState<string | null>(null);
-  useEffect(() => {
-    const read = () => setId(window.localStorage.getItem(KEY));
-    read();
-    window.addEventListener(EVT, read); window.addEventListener("storage", read);
-    return () => { window.removeEventListener(EVT, read); window.removeEventListener("storage", read); };
-  }, []);
-  return [id, setActiveOrgId];
+  return [useSyncExternalStore(subscribe, read, () => null), setActiveOrgId];
 }

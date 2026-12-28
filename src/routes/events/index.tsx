@@ -1,5 +1,5 @@
 import { eventDateRange } from "@/lib/event-dates";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Await, createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { CalendarDays, Globe, IndianRupee, MapPin, Search, SlidersHorizontal, Users, Wifi, X } from "@/components/icons";
 import type { PublicEvent } from "@/lib/cergema.types";
@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import summitHeroSmall from "@/assets/summit-hero-small.webp.asset.json";
 
 export const Route = createFileRoute("/events/")({
-  loader: () => listPublicEvents(),
+  // Not awaited: the page opens at once and the list follows.
+  loader: () => ({ events: listPublicEvents() }),
   head: () => ({ meta: [{ title: "All events — Utsara" }, { name: "description", content: "Browse seminars, workshops and fests running on Utsara and register in one click." }, { property: "og:title", content: "All events — Utsara" }, { property: "og:description", content: "Find an event and register in one click." }, { property: "og:type", content: "website" }, { property: "og:url", content: "https://utsara.com/events" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "https://utsara.com/events" }] }),
   component: EventsPage,
 });
@@ -65,7 +66,16 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function EventsPage() {
-  const events = Route.useLoaderData();
+  const { events } = Route.useLoaderData();
+  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><PageHero title="All" accent="events">Filter by how it happens, what it costs, and when.</PageHero><Await promise={events} fallback={<EventsSkeleton/>}>{(list) => <EventList events={list}/>}</Await><div className="px-2 md:pb-2"><SiteFooter/></div><MobileBar/></div>;
+}
+
+function EventsSkeleton() {
+  const block = "animate-pulse rounded-2xl border bg-card motion-reduce:animate-none";
+  return <main role="status" aria-label="Loading events" className="mx-auto max-w-7xl px-4 py-10 md:px-8"><div className="mt-6 h-11 max-w-md animate-pulse rounded-full border bg-card motion-reduce:animate-none"/><div className="mt-6 grid gap-8 lg:grid-cols-[280px_1fr]"><div className={`hidden h-96 lg:block ${block}`}/><div className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={`h-80 ${block}`}/>)}</div></div></main>;
+}
+
+function EventList({ events }: { events: PublicEvent[] }) {
   const [f, setF] = useState<Filters>(NONE);
   const [shown, setShown] = useState(PAGE);
   const [panel, setPanel] = useState(false);
@@ -101,7 +111,7 @@ function EventsPage() {
       {f.when === "range" && <div className="flex w-full items-center gap-2 pt-1 text-sm"><Input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} aria-label="From date"/><span>to</span><Input type="date" value={f.to} min={f.from} onChange={(e) => set({ to: e.target.value })} aria-label="To date"/></div>}</Group>
   </div>;
 
-  return <div className="min-h-screen bg-background pb-20 md:pb-0"><PublicHeader/><PageHero title="All" accent="events">Filter by how it happens, what it costs, and when.</PageHero><main className="mx-auto max-w-7xl px-4 py-10 md:px-8">
+  return <main className="mx-auto max-w-7xl px-4 py-10 md:px-8">
     <div className="mt-6 flex flex-wrap items-center gap-3">
       <div className="relative min-w-0 max-w-md flex-1 max-sm:max-w-none max-sm:basis-full"><Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by event, institution or place" className="h-11 rounded-full bg-card pl-10"/></div>
       <button type="button" onClick={() => setPanel((v) => !v)} aria-expanded={panel} className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2.5 text-sm font-medium hover:bg-muted lg:hidden"><SlidersHorizontal className="size-4"/>Filters{chips.length > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{chips.length}</span>}</button>
@@ -129,5 +139,5 @@ function EventsPage() {
         {shown < list.length && <div className="mt-8 text-center"><button className="rounded-full border bg-card px-6 py-2.5 text-sm font-medium hover:bg-muted" onClick={() => setShown((n) => n + PAGE)}>Show more</button></div>}
       </section>
     </div>
-  </main><div className="px-2 md:pb-2"><SiteFooter/></div><MobileBar/></div>;
+  </main>;
 }

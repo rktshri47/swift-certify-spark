@@ -1,11 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { LoaderCircle, LockKeyhole, X } from "@/components/icons";
+import { AlertTriangle, LoaderCircle, X } from "@/components/icons";
+import { HeroDemo } from "@/components/HeroDemo";
+import { friendlyAuthError, readAuthReturn } from "@/lib/auth-return";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
-import { STAGE, STAGE_CARD } from "@/components/PageHero";
+import { STAGE } from "@/components/PageHero";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -17,38 +19,50 @@ export const Route = createFileRoute("/auth")({
 
 type Mode = "login" | "signup" | "forgot";
 
+// Runs before the first paint, so someone coming back from Google sees "Signing you in" and never the empty form.
+const RETURNING = `try{if(/access_token=/.test(location.hash)||/[?&](code|token_hash)=/.test(location.search))document.documentElement.classList.add("auth-return")}catch(e){}`;
+
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
+  const [failed, setFailed] = useState("");
+
   useEffect(() => {
-    // Email confirmation links land here with the session in the URL; once it is read, go to the dashboard.
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session) void navigate({ to: "/dashboard", replace: true });
-    });
+    // Google and email confirmation links land here with the session, or an error, in the URL. Read it before it is cleared.
+    const back = readAuthReturn(window.location.hash, window.location.search);
+    const showForm = () => document.documentElement.classList.remove("auth-return");
+    const enter = () => void navigate({ to: "/dashboard", replace: true });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => { if (event === "SIGNED_IN" && session) enter(); });
     void supabase.auth.getSession().then(({ data: s }) => {
-      if (s.session) void navigate({ to: "/dashboard", replace: true });
-      else if (window.location.search || window.location.hash) window.history.replaceState(null, "", "/auth");
-    });
-    return () => data.subscription.unsubscribe();
+      if (s.session) { enter(); return; }
+      if (back.kind === "failed") setFailed(back.message);
+      else if (back.kind === "signing-in") setFailed(friendlyAuthError("no_session", ""));
+      showForm();
+      if (window.location.search || window.location.hash) window.history.replaceState(null, "", "/auth");
+    }).catch(() => { setFailed(friendlyAuthError("no_session", "")); showForm(); });
+    // Pressing Back from Google restores this page as it was left; make the buttons usable again.
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", restored);
+    return () => { data.subscription.unsubscribe(); window.removeEventListener("pageshow", restored); showForm(); };
   }, [navigate]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    setMessage("");
+    setMessage(""); setFailed("");
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     const password = String(form.get("password") ?? "");
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setMessage(error.message === "Invalid login credentials" ? "Email or password is not correct." : error.message);
+      if (error) setFailed(error.message === "Invalid login credentials" ? "Email or password is not correct." : error.message);
       else void navigate({ to: "/dashboard" });
     } else if (mode === "signup") {
       const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth` } });
-      if (error) setMessage(error.message);
+      if (error) setFailed(error.message);
       else if (data.user && (data.user.identities?.length ?? 0) === 0) { setMode("login"); setMessage("This email is already registered. Please sign in with your password."); }
       else setMessage("Check your email and click the link to confirm your account.");
     } else {
@@ -59,28 +73,36 @@ function AuthPage() {
   }
 
   async function google() {
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setFailed("");
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/auth` });
-    if (r.error) { setMessage("Google sign-in could not be completed. Please try again."); setBusy(false); return; }
+    if (r.error) { setFailed("Google sign-in could not be completed. Please try again."); setBusy(false); return; }
     if (r.redirected) return;
     void navigate({ to: "/dashboard" });
   }
 
-  const switchTo = (m: Mode) => { setMode(m); setMessage(""); };
+  const switchTo = (m: Mode) => { setMode(m); setMessage(""); setFailed(""); };
   const title = mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";
 
   return (
     <main className={STAGE}>
-      <section className={STAGE_CARD}>
-        <Link to="/" aria-label="Close and go back to the home page" className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-5" /></Link>
-        <a href="/"><BrandMark /></a>
-        <div className="mt-8">
-          <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><LockKeyhole /></span>
-          <h1 className="mt-4 font-display text-3xl font-semibold">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+      <script dangerouslySetInnerHTML={{ __html: RETURNING }} />
+      <section className="blur-block relative z-10 grid w-full max-w-md overflow-hidden rounded-3xl border border-night-foreground/12 bg-card text-card-foreground shadow-2xl lg:max-w-6xl lg:grid-cols-[1.1fr_1fr]">
+        <aside className="hidden flex-col justify-between gap-10 border-r border-night-foreground/12 bg-night p-10 text-night-foreground lg:flex xl:p-12">
+          <h2 className="font-display text-4xl font-semibold leading-[1.06] xl:text-5xl">Smart events. Instant <em className="font-accent font-normal text-ember">certificates.</em></h2>
+          <HeroDemo />
+        </aside>
+        <div className="relative flex min-h-[38rem] flex-col justify-center p-7 sm:p-10 xl:px-14">
+        <Link to="/" aria-label="Close and go back to the home page" className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X className="size-5" /></Link>
+        <a href="/" className="self-start"><BrandMark /></a>
+        <div role="status" className="auth-wait flex-1 place-content-center place-items-center gap-4 py-20 text-center"><LoaderCircle className="size-8 animate-spin text-primary" /><p className="font-display text-xl font-semibold">Signing you in…</p></div>
+        <div className="auth-form">
+        <div className="mt-9">
+          <h1 className="font-display text-3xl font-semibold sm:text-4xl">{title}</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {mode === "forgot" ? "Enter your email and we'll send you a reset link." : "Participants see their events and certificates; organizers also get the staff workspace."}
           </p>
         </div>
+        {failed && <p role="alert" className="mt-5 flex gap-2.5 rounded-xl border border-destructive/25 bg-destructive/8 p-3 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />{failed}</p>}
         {mode !== "forgot" && (
           <>
             <Button type="button" variant="outline" size="lg" className="mt-7 w-full" disabled={busy} onClick={google}>
@@ -107,7 +129,7 @@ function AuthPage() {
               {mode === "signup" && <p className="mt-1 text-xs text-muted-foreground">At least 6 characters. Use the same password when you sign in.</p>}
             </div>
           )}
-          {message && <p className="rounded-2xl bg-muted p-3 text-sm">{message}</p>}
+          {message && <p role="status" className="rounded-xl bg-muted p-3 text-sm">{message}</p>}
           <Button className="w-full" size="lg" disabled={busy}>
             {busy && <LoaderCircle className="animate-spin" />}
             {mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
@@ -120,6 +142,8 @@ function AuthPage() {
             {mode === "login" ? "New here? Create an account" : "Already registered? Sign in"}
           </button>
         )}
+        </div>
+        </div>
       </section>
     </main>
   );

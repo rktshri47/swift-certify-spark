@@ -1,9 +1,10 @@
+import { RowsSkeleton } from "@/components/PageEnter";
 import { PageTitle } from "@/components/PageTitle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, FileText, LoaderCircle, TrendingUp } from "@/components/icons";
+import { ArrowDownRight, ArrowUpRight, FileText, TrendingUp } from "@/components/icons";
 import { getRevenueReport } from "@/lib/platform-admin.functions";
 import { useStaffAccess } from "@/components/StaffAccessGate";
 
@@ -25,7 +26,7 @@ function RevenuePage() {
     <PageTitle eyebrow="Platform">Revenue</PageTitle>
     <p className="mt-1 text-sm text-muted-foreground">Money coming to Utsara, after GST and payment charges.</p>
     {!allowed ? <p className="mt-8 text-sm text-muted-foreground">Only the platform SuperAdmin can see this page.</p>
-      : q.isLoading ? <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading…</p>
+      : q.isLoading ? <RowsSkeleton className="mt-8"/>
       : q.isError || !q.data ? <p role="alert" className="mt-8 text-sm text-destructive">Revenue could not be loaded.</p>
       : <Body d={q.data} />}
   </main>;

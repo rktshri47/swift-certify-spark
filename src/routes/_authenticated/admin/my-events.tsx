@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowRight, Building2, CalendarDays, MapPin, Plus, UsersRound } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
 import { usePlatformDirectory } from "@/components/PlatformDirectory";
@@ -47,7 +48,7 @@ function AllPlatformEvents() {
         className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${filter === f ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}>
         {f === "all" ? "All" : statusLabel[f]} ({f === "all" ? byOrg.length : byOrg.filter((e) => e.status === f).length})</button>)}
     </div>
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p>
+    {q.isLoading ? <RowsSkeleton className="mt-8"/>
       : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Events could not be loaded.</p>
       : shown.length === 0 ? <p className="mt-6 rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">No events in this group.</p>
       : <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((e) =>
@@ -84,7 +85,7 @@ function OrgEvents({ orgId }: { orgId: string | null }) {
         className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${filter === f ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}>
         {f === "all" ? "All" : statusLabel[f]} ({count(f)})</button>)}
     </div>
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p>
+    {q.isLoading ? <RowsSkeleton className="mt-8"/>
       : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Events could not be loaded.</p>
       : shown.length === 0 ? <div className="mt-6 rounded-2xl border bg-card p-6 text-center"><p className="text-sm text-muted-foreground">{events.length === 0 ? "No events yet." : "No events in this group."}</p>
           {events.length === 0 && <Button asChild className="mt-3"><Link to="/admin/events" search={{ eventId: "new" }}><Plus />Create your first event</Link></Button>}</div>

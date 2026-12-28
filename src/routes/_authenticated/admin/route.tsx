@@ -3,6 +3,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getOrgOverview } from "@/lib/staff-data.functions";
+import { getTeam } from "@/lib/team.functions";
 import { ArrowLeft, ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn } from "@/components/AppFrame";
@@ -15,6 +16,9 @@ import { HubSideNav, HUB_TABS, useHubSections, type HubTab } from "@/components/
 export const Route = createFileRoute("/_authenticated/admin")({ component: AdminAccess });
 
 function AdminAccess() {
+  const queryClient = useQueryClient(); const [activeOrg] = useActiveOrgId();
+  // Fetched alongside the access check rather than after it. The server checks access again before answering.
+  useEffect(() => { if (activeOrg && activeOrg !== PLATFORM_SCOPE) void queryClient.prefetchQuery({ queryKey: ["org-overview", activeOrg], queryFn: () => getOrgOverview({ data: { organizationId: activeOrg } }) }); }, [queryClient, activeOrg]);
   return <StaffAccessGate><AdminShell /></StaffAccessGate>;
 }
 
@@ -33,6 +37,9 @@ function AdminShell() {
   const inPlatform = !activeOrg || activeOrg === PLATFORM_SCOPE;
   const orgQ = useQuery({ queryKey: ["org-overview", activeOrg], queryFn: () => getOrgOverview({ data: { organizationId: activeOrg } }), enabled: !(canConfigure && inPlatform) });
   const showAll = canConfigure && inPlatform;
+  // The team list is ready before Team is opened.
+  const teamOrg = !volunteerOnly && !inPlatform && orgQ.data?.org ? activeOrg : null;
+  useEffect(() => { if (teamOrg) void queryClient.prefetchQuery({ queryKey: ["team", teamOrg], queryFn: () => getTeam({ data: { orgId: teamOrg } }) }); }, [queryClient, teamOrg]);
   const plan = orgQ.data?.org?.tier;
   const orgName = showAll ? undefined : orgQ.data?.org?.name;
   const events = showAll || volunteerOnly ? [] : (orgQ.data?.org?.recent ?? []).slice(0, 4);

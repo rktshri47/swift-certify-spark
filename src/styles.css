@@ -330,3 +330,16 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foregro
 /* Pricing cards: a warm light follows the pointer across the lit card. */
 .plan-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(22rem circle at var(--x, 15%) var(--y, 100%), oklch(0.72 0.16 58 / 0.34), transparent 70%); }
 .plan-card.dark::before { opacity: 1; }
+
+/* Behind a signed-in page the window itself is navy, so no cream strip shows when the page is pulled past its edge. */
+html:has(.frame-root) { background: var(--frame); }
+
+/* Coming back from Google: the sign-in card says so from its very first paint, before the app has started. */
+.auth-wait { display: none; }
+.auth-return .auth-wait { display: grid; }
+.auth-return .auth-form { display: none; }
+
+/* Thin line along the top while the next page is on its way. */
+@keyframes route-line { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
+.route-line { transform-origin: 0 50%; animation: route-line 6s cubic-bezier(0.1, 0.8, 0.2, 1) 0.12s both; }
+@media (prefers-reduced-motion: reduce) { .route-line { animation-duration: 0.01s; } }

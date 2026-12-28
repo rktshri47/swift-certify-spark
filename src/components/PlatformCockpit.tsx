@@ -1,8 +1,9 @@
+import { RowsSkeleton } from "@/components/PageEnter";
 import { PageTitle } from "@/components/PageTitle";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Activity, AlertTriangle, ArrowRight, Building2, CalendarDays, CheckCircle2, FileBadge, IndianRupee, LoaderCircle, ShieldCheck, Users } from "@/components/icons";
+import { Activity, AlertTriangle, ArrowRight, Building2, CalendarDays, CheckCircle2, FileBadge, IndianRupee, ShieldCheck, Users } from "@/components/icons";
 import { getPlatformOverview } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
 import { SettlementsPanel } from "@/components/SettlementsPanel";
@@ -24,7 +25,7 @@ export function PlatformCockpit() {
         <p className="mt-1 text-sm text-muted-foreground">Live health of every organization, event and certificate on Utsara.</p></div>
       <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium"><span className="size-2 animate-pulse rounded-full bg-primary" />Platform live</span>
     </header>
-    {q.isLoading ? <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading platform summary…</p>
+    {q.isLoading ? <RowsSkeleton/>
       : q.isError || !q.data ? <p role="alert" className="mt-6 text-sm text-destructive">Platform summary could not be loaded.</p>
       : <Body d={q.data} />}
     <BankReviewsPanel />

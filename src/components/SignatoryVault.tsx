@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ImagePlus, LoaderCircle, Plus, Trash2 } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
@@ -40,7 +41,7 @@ export function SignatoryVault({ eventId }: { eventId: string }) {
   return <Fold title="Certificate signatories" badge={n ? `${n} saved` : "None"}>
     <div className="flex items-center"><p className="mr-auto text-xs text-muted-foreground">Saved once for all events of this organization. In the certificate designer you just tick names.</p>
       <Button type="button" variant="outline" size="sm" disabled={list.length >= 12} onClick={() => setList((l) => [...l, { id: crypto.randomUUID(), name: "", title: "", imageUrl: null }])}><Plus />Add</Button></div>
-    {q.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : <div className="mt-3 space-y-2">
+    {q.isLoading ? <RowsSkeleton rows={2} className="mt-3"/> : <div className="mt-3 space-y-2">
       {list.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       {list.map((g, i) => <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
         <label className="grid h-14 w-24 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed bg-background" title="Upload signature">

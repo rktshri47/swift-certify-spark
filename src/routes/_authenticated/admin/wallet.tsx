@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { FileText, LoaderCircle, WalletCards } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLATFORM_SCOPE, useActiveOrgId } from "@/hooks/use-active-org";
@@ -33,11 +34,11 @@ function WalletPage() {
     setPending({ ...r, packIndex }); } catch (e) { setMsg(e instanceof Error ? e.message : "Could not start payment."); } finally { setBusy(false); } }
   async function pay() { if (!pending) return; setBusy(true); try { await confirm({ data: { organizationId: orgId, packIndex: pending.packIndex, orderId: pending.orderId } }); setMsg(`Test payment successful — ${pending.credits.toLocaleString()} credits added.`); setPending(null); await qc.invalidateQueries({ queryKey: ["wallet"] }); } catch { setMsg("Payment could not be confirmed."); } finally { setBusy(false); } }
   if (isPlatform) return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageTitle eyebrow="Platform">All wallets</PageTitle>
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Wallets could not be loaded.</p> : <PlatformWallet data={q.data} />}</main>;
+    {q.isLoading ? <RowsSkeleton className="mt-8"/> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Wallets could not be loaded.</p> : <PlatformWallet data={q.data} />}</main>;
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <PageTitle eyebrow="Organization">Wallet</PageTitle>
     {q.data?.demo && <p className="mt-4 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm">Demo mode — payments are simulated. No real money is charged.</p>}
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError ? <p className="mt-8 text-sm text-destructive">Wallet could not be loaded.</p> : !q.data?.orgs.length ? <p className="mt-8 text-sm text-muted-foreground">Only the organization admin or an event coordinator can recharge the wallet. See the Team page to contact them.</p> : <>
+    {q.isLoading ? <RowsSkeleton className="mt-8"/> : q.isError ? <p className="mt-8 text-sm text-destructive">Wallet could not be loaded.</p> : !q.data?.orgs.length ? <p className="mt-8 text-sm text-muted-foreground">Only the organization admin or an event coordinator can recharge the wallet. See the Team page to contact them.</p> : <>
       <section className="mt-6 rounded-2xl border bg-card p-6"><div className="flex flex-wrap items-center gap-4"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><WalletCards /></span><div className="flex-1"><p className="font-semibold">{org?.name}</p><p className="text-xs text-muted-foreground">{org ? `${TIER_LABEL[org.tier] ?? org.tier} plan` : ""}</p></div><div className="text-right"><p className="text-xs uppercase text-muted-foreground">Balance</p><p className="text-3xl font-semibold">{(org?.wallet_balance_credits ?? 0).toLocaleString()} <span className="text-base font-normal text-muted-foreground">credits</span></p><p className="mt-1 text-xs text-muted-foreground">{org?.tier === "pay_per_event" ? "Certificates left for the latest full event" : "Free certificates left this month"}: <strong>{(org?.freeLeft ?? 0).toLocaleString()}</strong> of {(org?.quota ?? 0).toLocaleString()}</p>{org?.allowanceEvent && <p className="mt-1 text-xs text-muted-foreground">{org.allowanceEvent.title} · {org.allowanceEvent.event_level === "conference_pro" ? "Conference Pro" : "Standard"}</p>}</div></div></section>
       {q.data.platformAdmin && org && (q.data.myOrgIds.includes(org.id)
         ? <p className="mt-4 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm"><strong>You are an admin of this organization.</strong> You can buy a pack below (for an official receipt), or add credits directly without payment using "Add / adjust".</p>

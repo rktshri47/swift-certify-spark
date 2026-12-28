@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Banknote, Clock, Download, LoaderCircle, Pencil, Plus, Send, ShieldCheck, Star, Trash2, XCircle } from "@/components/icons";
+import { Banknote, Clock, Download, Pencil, Plus, Send, ShieldCheck, Star, Trash2, XCircle } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { chooseEventBank, getEventPayout, manageBankAccount, recordPayout, requestPayout, reviewBankAccount, saveBankAccount, setPayoutFees } from "@/lib/payout.functions";
@@ -19,7 +20,7 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
   const refresh = () => { qc.invalidateQueries({ queryKey: ["payout", eventId] }); qc.invalidateQueries({ queryKey: ["settlements"] }); };
   const reqFn = useServerFn(requestPayout);
   const [busy, setBusy] = useState(false);
-  if (q.isLoading) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading payout…</p>;
+  if (q.isLoading) return <RowsSkeleton rows={2} className=""/>;
   if (q.isError || !q.data) return <p className="text-sm text-destructive">Payout details could not be loaded.</p>;
   const d = q.data, s = d.summary;
   function csv() {

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { codeEmail } from "@/lib/code-email";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -41,24 +42,26 @@ function maskMobile(mobile: string) {
 export const getStaffAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const identity = await getStaffIdentity(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - VERIFIED_SESSION_MS).toISOString();
+    const [identity, { data: verification }] = await Promise.all([
+      getStaffIdentity(context),
+      supabaseAdmin
+        .from("otp_challenges")
+        .select("id")
+        .eq("user_id", context.userId)
+        // A mobile code verified while creating a workspace also counts, so new organizers aren't asked twice.
+        .in("purpose", ["staff_auth", "workspace_mobile"])
+        .not("consumed_at", "is", null)
+        .gte("consumed_at", since)
+        .order("consumed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
     const roles = identity.roles.map((entry: { role: StaffRole }) => entry.role);
     if (!identity.contact?.is_active || roles.length === 0 || !identity.email) {
       return { authorized: false as const, verified: false as const, roles: [] as StaffRole[] };
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const since = new Date(Date.now() - VERIFIED_SESSION_MS).toISOString();
-    const { data: verification } = await supabaseAdmin
-      .from("otp_challenges")
-      .select("id")
-      .eq("user_id", context.userId)
-      // A mobile code verified while creating a workspace also counts, so new organizers aren't asked twice.
-      .in("purpose", ["staff_auth", "workspace_mobile"])
-      .not("consumed_at", "is", null)
-      .gte("consumed_at", since)
-      .order("consumed_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
     return {
       authorized: true as const,
       verified: Boolean(verification),
@@ -99,7 +102,7 @@ export const sendStaffOtp = createServerFn({ method: "POST" })
         replyTo: { email: "help@mangalhands.com", name: "Utsara" },
         to: [{ email: identity.email }],
         subject: "Your Utsara staff verification code",
-        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Staff verification</h1><p>Use this code to access the Utsara staff workspace:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
+        htmlContent: codeEmail({ title: "Staff verification", line: "Use this code to access the Utsara staff workspace:", code }),
       }),
     });
     const { sendOtpSms } = await import("./sms.server");

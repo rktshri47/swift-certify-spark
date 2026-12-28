@@ -48,23 +48,23 @@ const assignStaffSchema = z.object({
 });
 
 export async function requireVerifiedStaff(context: StaffContext) {
-  const [{ data: roles, error: rolesError }, { data: contact, error: contactError }] = await Promise.all([
-    context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId),
-    context.supabase.from("staff_contacts").select("is_active").eq("user_id", context.userId).maybeSingle(),
-  ]);
-  if (rolesError || contactError || !contact?.is_active || !roles?.length) throw new Error("Staff access is required.");
-
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: verification } = await supabaseAdmin
-    .from("otp_challenges")
-    .select("id")
-    .eq("user_id", context.userId)
-    .in("purpose", ["staff_auth", "workspace_mobile"])
-    .not("consumed_at", "is", null)
-    .gte("consumed_at", since)
-    .limit(1)
-    .maybeSingle();
+  // All three reads go out together: this check runs before every staff action.
+  const [{ data: roles, error: rolesError }, { data: contact, error: contactError }, { data: verification }] = await Promise.all([
+    context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId),
+    context.supabase.from("staff_contacts").select("is_active").eq("user_id", context.userId).maybeSingle(),
+    supabaseAdmin
+      .from("otp_challenges")
+      .select("id")
+      .eq("user_id", context.userId)
+      .in("purpose", ["staff_auth", "workspace_mobile"])
+      .not("consumed_at", "is", null)
+      .gte("consumed_at", since)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (rolesError || contactError || !contact?.is_active || !roles?.length) throw new Error("Staff access is required.");
   if (!verification) throw new Error("Staff verification is required.");
   return { roles: roles as Pick<StaffRoleRow, "role" | "organization_id">[], supabaseAdmin };
 }
@@ -174,7 +174,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
       return c ?? 0;
     };
     const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, draft: 2, completed: 3 } as const; return r[statusOf(a)] - r[statusOf(b)]; });
-    const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
+    const [registered, checkedIn, certificates, recentCounts, quota] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id]))), orgQuotaStatus(db, org.id)]);
     const statuses = events.map(statusOf);
     return {
       orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
@@ -185,7 +185,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
         upcoming: statuses.filter((s) => s === "upcoming").length,
         completed: statuses.filter((s) => s === "completed").length,
         draft: statuses.filter((s) => s === "draft").length,
-        registered, checkedIn, certificates, quota: await orgQuotaStatus(db, org.id),
+        registered, checkedIn, certificates, quota,
         recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name ?? "", status: statusOf(e), certificateOnly: Boolean(e.certificate_only), registered: recentCounts[i] ?? 0 })),
       },
     };

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { feeFor, type FeeTier } from "./event-fees";
 import { z } from "zod";
+import { codeEmail } from "@/lib/code-email";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -86,7 +87,7 @@ async function deliverCode(email: string, mobile: string, code: string) {
         replyTo: { email: "help@mangalhands.com", name: "Utsara" },
         to: [{ email }],
         subject: "Confirm your Utsara registration",
-        htmlContent: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:24px">Confirm your registration</h1><p>Use this code to confirm your Utsara event registration:</p><p style="font-size:36px;font-weight:700;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. Do not share it.</p></div>`,
+        htmlContent: codeEmail({ title: "Confirm your registration", line: "Use this code to confirm your Utsara event registration:", code }),
       }),
     }),
     (await import("./sms.server")).sendOtpSms(mobile, code).then((ok) => ({ ok, status: ok ? 200 : 502 })),

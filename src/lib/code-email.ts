@@ -1,0 +1,4 @@
+/** One look for every one-time code email. `line` must already be safe to place in HTML. */
+export function codeEmail({ title, line, code }: { title: string; line: string; code: string }) {
+  return `<div style="background:#fbf6ec;padding:32px 16px;font-family:Arial,sans-serif;color:#0b1626"><div style="max-width:480px;margin:auto;background:#ffffff;border:1px solid #eadfcd;border-radius:16px;padding:32px"><p style="margin:0 0 24px;font-size:20px;font-weight:700">utsara<span style="color:#2f3ff0">.</span>com</p><h1 style="margin:0 0 8px;font-size:22px">${title}</h1><p style="margin:0 0 20px;font-size:15px;line-height:1.6">${line}</p><p style="margin:0 0 20px;padding:16px;background:#fbf6ec;border-radius:12px;text-align:center;font-size:36px;font-weight:700;letter-spacing:10px">${code}</p><p style="margin:0;font-size:13px;line-height:1.6;color:#5b6472">This code expires in 10 minutes. Do not share it.</p></div></div>`;
+}
