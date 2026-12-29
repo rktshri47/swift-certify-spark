@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
 import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, printParts, type CertificateTemplate, type PrintOptions, signatureScale, signatureTextWidth } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
+import { safeArea } from "@/lib/certificate-safe-area";
 import { certificatePersonalEnabled, certificatePersonLines, roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
 import { drawFitWrapped } from "@/lib/canvas-text";
@@ -131,24 +132,26 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
     if (sig.title.trim()) drawFitWrapped(ctx, sig.title, { weight: "400", size: 18 * k * sc, min: Math.min(13 * k, 18 * k * sc), step: k, stack: FONT_CHOICES.sans.stack, maxW: sigW, maxLines: 2, x, y: nm.bottom + 26 * k * sc, lineHeight: 1.25 });
   }
   ctx.drawImage(qr, layout.qr.x * W - size / 2, layout.qr.y * H - size / 2, size, size);
-  // Footer: permanent ID + forensic micro-hash
+  // Footer: permanent ID + forensic micro-hash. Older designs print it at the paper edge, newer ones inside the frame.
+  const inside = layout.footer === "inside" ? safeArea(template?.backgroundUrl, portrait ? "portrait" : "landscape") : null;
+  const footL = inside ? inside.left * W : 90 * k, footR = inside ? inside.right * W : W - 90 * k, footY = inside ? inside.bottom * H - 4 * k : H - 22 * k;
   ctx.font = `600 ${15 * k}px monospace`; ctx.fillStyle = preset?.muted ?? "#55635c";
-  ctx.textAlign = "left"; ctx.fillText(`ID ${participant.certificateId}`, 90 * k, H - 22 * k);
+  ctx.textAlign = "left"; ctx.fillText(`ID ${participant.certificateId}`, footL, footY);
   ctx.textAlign = "right"; ctx.font = `${11 * k}px monospace`;
-  if (parts.background) ctx.fillText(`SHA-256 ${participant.hash}`, W - 90 * k, H - 22 * k);
+  if (parts.background) ctx.fillText(`SHA-256 ${participant.hash}`, footR, footY);
   if (participant.sample) {
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-Math.atan2(H, W)); ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.globalAlpha = 0.13; ctx.fillStyle = "#b42318"; ctx.font = `800 ${150 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("SAMPLE", 0, -60 * k);
     ctx.font = `700 ${46 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillText("केवल जाँच हेतु · For testing only", 0, 70 * k); ctx.restore();
   }
   if (participant.poweredBy && parts.background) {
-    // Sits on the footer strip outside every border; drops below the ID/hash line if they would collide
+    // Sits on the footer strip outside every border; moves to its own line if it would collide with the ID or hash
     const label = "Powered by Utsara · A Mangal Hands Initiative";
     ctx.textAlign = "center"; ctx.font = `600 ${13 * k}px ${FONT_CHOICES.sans.stack}`; ctx.fillStyle = preset?.ink ?? "#17211d";
     ctx.save(); ctx.font = `600 ${15 * k}px monospace`; const idW = ctx.measureText(`ID ${participant.certificateId}`).width; ctx.font = `${11 * k}px monospace`; const hashW = ctx.measureText(`SHA-256 ${participant.hash}`).width; ctx.restore();
     const half = ctx.measureText(label).width / 2, gap = 24 * k;
-    const fits = W / 2 - half > 90 * k + idW + gap && W / 2 + half < W - 90 * k - hashW - gap;
-    ctx.globalAlpha = 0.85; ctx.fillText(label, W / 2, fits ? H - 22 * k : H - 6 * k); ctx.globalAlpha = 1;
+    const fits = W / 2 - half > footL + idW + gap && W / 2 + half < footR - hashW - gap;
+    ctx.globalAlpha = 0.85; ctx.fillText(label, W / 2, fits ? footY : inside ? footY - 20 * k : H - 6 * k); ctx.globalAlpha = 1;
   }
 }
 

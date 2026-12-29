@@ -26,6 +26,7 @@ import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureScale, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { defaultQr, isQrInside, qrInside } from "@/lib/certificate-safe-area";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -130,7 +131,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const withPictures = t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; });
     // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
     const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true, footer: "inside" as const, qr: defaultQr(t.layout.qr, t.backgroundUrl, t.orientation) } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
     if (cleaned.removed) setMsg("Names that are not in your saved signatures were removed. Check the Signatures card, then save the design.");
     setEditing(false);
   }, [tplQuery.data]);
@@ -226,11 +227,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const portrait = orientation === "portrait";
       const row = (n: number, y: number, span: number) => Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0.5 : 0.5 - span / 2 + (span * i) / (n - 1), y }));
       const logoPos = row(logos.length, portrait ? 0.09 : 0.12, logos.length > 3 ? 0.7 : 0.5);
-      const sigPos = row(sigs.length, portrait ? 0.84 : 0.82, sigs.length === 3 ? 0.56 : 0.44);
+      const sigPos = sigs.map((_, i) => ({ x: signatureSpread(sigs.length, i, portrait), y: portrait ? 0.8 : 0.82 }));
       setLayout((l) => ({ ...l,
         name: { ...l.name, x: 0.5, y: portrait ? 0.47 : 0.5, color: r.ink, font: r.nameFont },
         secondary: { ...l.secondary, x: 0.5, y: portrait ? 0.55 : 0.59, color: r.muted, font: r.bodyFont },
-        qr: { ...l.qr, x: portrait ? 0.85 : 0.88, y: portrait ? 0.93 : 0.86 },
+        qr: qrInside({ ...l.qr, x: 1, y: 1 }, r.ref, orientation, l.footer === "inside"),
         logos: (l.logos ?? []).map((g, i) => ({ ...g, ...logoPos[i]!, size: logos.length > 3 ? 0.08 : 0.1 })),
         signatures: l.signatures.map((g, i) => ({ ...g, ...sigPos[i]! })),
       }));
@@ -242,7 +243,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   function applyPreset(pid: string) {
     const p = PRESET_THEMES.find((t) => t.id === pid); if (!p) return;
     setBackground(PRESET_PREFIX + pid);
-    setLayout((l) => ({ ...l, name: { ...l.name, color: p.ink, font: p.nameFont, y: 0.49 }, secondary: { ...l.secondary, color: p.muted, font: p.bodyFont, y: 0.57 } }));
+    setLayout((l) => ({ ...l, name: { ...l.name, color: p.ink, font: p.nameFont, y: 0.49 }, secondary: { ...l.secondary, color: p.muted, font: p.bodyFont, y: 0.57 }, ...(l.footer === "inside" ? { qr: qrInside(l.qr, PRESET_PREFIX + pid, orientation, true) } : {}) }));
+  }
+  /** New designs keep the QR inside the frame and off the signatures when the page is turned; older ones stay exactly as they were saved. */
+  function turnPage(o: "landscape" | "portrait") {
+    setOrientation(o);
+    setLayout((l) => (l.footer === "inside" ? { ...l, qr: defaultQr(l.qr, background, o), ...(l.signatures.length === 3 ? { signatures: l.signatures.map((s, i) => ({ ...s, x: signatureSpread(3, i, o === "portrait") })) } : {}) } : l));
   }
 
   const hasLogo = (ref: string) => (layout.logos ?? []).some((l) => l.imageUrl === ref);
@@ -272,7 +278,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       if (!on) return { ...l, signatures: l.signatures.filter((s) => sigKey(s) !== sigKey(g)) };
       if (l.signatures.length >= 3 || l.signatures.some((s) => sigKey(s) === sigKey(g))) return l;
       const next = [...l.signatures, { x: 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }];
-      return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i) })) };
+      return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i, orientation === "portrait") })) };
     });
   }
   async function persistLibrary(next: Signatory[], note: string) {
@@ -355,7 +361,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     if (!event || !eventInfo) return;
     setLayout((l) => {
       // Only the signatures saved in Settings sign a certificate; speakers are never added on their own.
-      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: signatureSpread(a.length, i), y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
+      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: signatureSpread(a.length, i, orientation === "portrait"), y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
       const inc = l.include ?? DEFAULT_INCLUDE;
       const t = buildCertificateText(eventInfo, inc, l.certLanguage);
       return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
@@ -477,6 +483,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Picture, name and designation change size together. Choose who signs in the Signatures section.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
             </div>
           </>}
+          {!locked && !isQrInside(layout.qr, background, orientation, layout.footer === "inside") && <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">
+            <p className="min-w-0 flex-1">{background?.startsWith(PRESET_PREFIX) ? "The QR code touches the border of this design." : "The QR code is close to the edge and may touch the border. If your picture has a box for it, you can leave it there."}</p>
+            <Button size="sm" variant="outline" onClick={() => setLayout((l) => ({ ...l, qr: qrInside(l.qr, background, orientation, l.footer === "inside") }))}>Move inside</Button></div>}
           {missingLocal > 0 && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">{missingLocal} {missingLocal === 1 ? "person has" : "people have"} no {nameLanguageName} name yet, so {missingLocal === 1 ? "that name" : "those names"} will print in English. Add {missingLocal === 1 ? "it" : "them"} in the People list.</p>}
         {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-2xl border border-primary/40 bg-primary/5 p-5">
           <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design protected</h2></div>
@@ -564,7 +573,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           </TabsContent>
           <TabsContent value="design" forceMount className="mt-0 divide-y data-[state=inactive]:hidden">
             <div className="p-5 md:p-6">
-            <div><h3 className="mb-4 font-semibold">Page direction</h3><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
+            <div><h3 className="mb-4 font-semibold">Page direction</h3><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => turnPage(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
             </div>
           <Section title="Background" badge={!background ? "Standard" : background.startsWith(PRESET_PREFIX) ? PRESET_THEMES.find((t) => PRESET_PREFIX + t.id === background)?.label ?? "Ready" : "Own picture"}><div className="min-w-0 space-y-3">
             <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
