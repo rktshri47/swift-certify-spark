@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSessionEmail } from "@/hooks/use-session";
+import { friendlyAuthError, readAuthReturn, withoutAuthReturn } from "@/lib/auth-return";
 import { CheckCircle2, Eye, LayoutDashboard, EyeOff, LoaderCircle, MailCheck, Smartphone } from "@/components/icons";
 import { expressRegister, getMyEventRegistration, resendRegistrationOtp, startRegistration, verifyRegistrationOtp } from "@/lib/registration.functions";
 import { Button } from "@/components/ui/button";
@@ -149,12 +150,34 @@ function QuickSignIn({ initialEmail, onBack }: { initialEmail: string; onBack: (
 /** Google sign-in that returns to this same event page; the form then shows the 1-click confirmation. */
 function GoogleButton() {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  useEffect(() => {
+    // Coming back from Google without being signed in: say why, then clean the address.
+    const back = readAuthReturn(window.location.hash, window.location.search);
+    let gone = false;
+    if (back.kind !== "none") {
+      if (back.kind === "signing-in") setBusy(true);
+      void import("@/integrations/supabase/client").then(({ supabase }) => supabase.auth.getSession()).then(({ data }) => Boolean(data.session)).catch(() => false).then((signedIn) => {
+        if (gone) return;
+        setBusy(false);
+        if (!signedIn) setErr(back.kind === "failed" ? back.message : friendlyAuthError("no_session", ""));
+        window.history.replaceState(window.history.state, "", withoutAuthReturn(window.location.pathname, window.location.search));
+      });
+    }
+    // Pressing Back from Google restores this page as it was left; make the button usable again.
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", restored);
+    return () => { gone = true; window.removeEventListener("pageshow", restored); };
+  }, []);
   async function go() {
     setBusy(true); setErr("");
-    const { lovable } = await import("@/integrations/lovable");
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + window.location.pathname });
-    if (r.error) { setErr("Google sign-in could not be completed. Please try again."); setBusy(false); return; }
-    if (!r.redirected) setBusy(false);
+    let leaving = false;
+    try {
+      const { lovable } = await import("@/integrations/lovable");
+      const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + window.location.pathname });
+      if (r.error) setErr("Google sign-in could not be completed. Please try again.");
+      else leaving = Boolean(r.redirected);
+    } catch { setErr("Google sign-in could not be completed. Please try again."); }
+    finally { if (!leaving) setBusy(false); }
   }
   return <div><Button type="button" size="lg" variant="outline" className="w-full" disabled={busy} onClick={() => void go()}>{busy ? <LoaderCircle className="animate-spin" /> : <svg viewBox="0 0 24 24" className="size-4" aria-hidden><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>}Continue with Google</Button>{err && <p role="status" className="mt-2 text-sm text-destructive">{err}</p>}</div>;
 }

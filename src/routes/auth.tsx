@@ -74,10 +74,15 @@ function AuthPage() {
 
   async function google() {
     setBusy(true); setMessage(""); setFailed("");
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/auth` });
-    if (r.error) { setFailed("Google sign-in could not be completed. Please try again."); setBusy(false); return; }
-    if (r.redirected) return;
-    void navigate({ to: "/dashboard" });
+    // The button stays busy only while the browser is really leaving for Google.
+    let leaving = false;
+    try {
+      const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/auth` });
+      if (r.error) { setFailed("Google sign-in could not be completed. Please try again."); return; }
+      leaving = Boolean(r.redirected);
+      if (!leaving) void navigate({ to: "/dashboard" });
+    } catch { setFailed("Google sign-in could not be completed. Please try again."); }
+    finally { if (!leaving) setBusy(false); }
   }
 
   const switchTo = (m: Mode) => { setMode(m); setMessage(""); setFailed(""); };
