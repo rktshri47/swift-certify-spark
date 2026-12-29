@@ -66,7 +66,7 @@ Registration is controlled only by the Registration open switch, not by the even
 Every event has one hub with these sections:
 - Overview — key numbers, quota and credit status.
 - Participants (People) — the single list of everyone in the event.
-- Accounts — fee collected, pending and exempt totals. Tap any card to open the matching participant list.
+- Finance — money in, money out and the balance, with bills and a report; participant fees are below it. Tap any fee card to open the matching participant list.
 - Papers — abstracts and souvenir book.
 - Certificate Studio — design the certificate.
 - Volunteer Desk — scanning and attendance.
@@ -119,7 +119,7 @@ For many people at once, use Email certificates — it only reaches eligible peo
 
 Use Actions → Mark all attended for a whole group. Every action is recorded in the activity log.
 
-# 6. Fees and Accounts
+# 6. Fees and Finance
 ## 6.1 Fee settings
 Set the fee for the event and any exempt categories. If you change the fee later, all unpaid participants are updated automatically; paid and exempt people are never changed.
 
@@ -136,8 +136,16 @@ Reminder emails go only to people with pending fees and a valid email, and inclu
 1. Organization Admin adds one or more bank accounts; one is marked primary.
 2. The account must be verified before any money can be requested.
 3. Each paid event chooses its payout account.
-4. The Accounts section shows total collected, the payment gateway fee (shown in the app), and net amount due.
+4. The Finance section shows total collected, the payment gateway fee (shown in the app), and net amount due.
 5. Payouts can be partial; each payout is recorded in the ledger.
+
+## 6.6 Income, expenses and the finance report
+1. Open the event, then **Finance**. Participant fees and online payment charges are already counted.
+2. **Add expense** for each bill: what it was for, amount, category and date. You can add who was paid, who handled it, and a photo or PDF of the bill.
+3. **Add income** for sponsors, a college grant, stalls or donations. Do not add participant fees again.
+4. **Report for accounts office (PDF)** opens a printable A4 statement. **Expense sheet** downloads only the expenses with their total, and **Full accounts** downloads everything; both open in Excel.
+
+Utsara credits used on the event are listed separately and are not taken from the balance, because they were paid for when the wallet was recharged. If the event paid for a recharge or an Event Pass, add it as an expense. AI used before an event is first saved cannot be linked to it. Only organization admins and event managers can see or change income, expenses and bills; volunteers cannot.
 
 # 7. Certificate Studio
 - Choose a background or template, portrait or landscape A4.

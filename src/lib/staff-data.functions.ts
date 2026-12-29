@@ -8,6 +8,7 @@ import { BIO_MAX, linkedinUrl, speakerDetails } from "@/lib/speaker-details";
 import { pictureFitSchema } from "@/lib/picture-fit";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { canManageMoney } from "./event-finance";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FALLBACK_LANGUAGES, LANGUAGE_CODES, MAX_LANGUAGES, langInfo, resolveLanguages } from "./languages";
@@ -511,6 +512,13 @@ function canManageOrg(scope: Awaited<ReturnType<typeof getScope>>, organizationI
   return scope.platformAdmin || scope.roles.some((r) => r.organization_id === organizationId && managerRoles.includes(r.role));
 }
 
+/** Names the event a credit was spent on, only when that event really belongs to the paying organization. */
+async function chargedEvent(scope: Awaited<ReturnType<typeof getScope>>, organizationId: string, eventId: string | undefined): Promise<{ _event?: string }> {
+  if (!eventId) return {};
+  const { data } = await scope.supabaseAdmin.from("events").select("id").eq("id", eventId).eq("organization_id", organizationId).maybeSingle();
+  return data ? { _event: data.id } : {};
+}
+
 /** The event page as it will look once published, for the event's own team only; visitors still get nothing until Publish. */
 export const getEventPreview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -772,6 +780,7 @@ const copySchema = z.object({
   eventTitle: z.string().max(200).default(""),
   audience: z.string().max(60).default(""),
   organizationId: z.string().uuid(),
+  eventId: z.string().uuid().optional(),
   languages: z.array(z.enum(LANGUAGE_CODES)).min(1).max(MAX_LANGUAGES).optional(),
 });
 const aiCost = { description: 5, rules: 3, invite: 3, citation: 3 } as const;
@@ -847,7 +856,7 @@ export const generateEventCopy = createServerFn({ method: "POST" })
       const descriptions: Record<string, string> = {};
       if (data.kind === "description") for (const c of langs) if (typeof parsed[c] === "string") descriptions[c] = parsed[c] as string;
       await (await import("./ai-service.server")).recordAiService("Event writing", "available");
-      const { data: balance, error: chargeError } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: `AI writing assistant: ${data.kind}` });
+      const { data: balance, error: chargeError } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -cost, _reason: `AI writing assistant: ${data.kind}`, ...(await chargedEvent(scope, data.organizationId, data.eventId)) });
       if (chargeError) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
       return { ok: true as const, cost, balance: balance as number, descriptions, text: typeof parsed["text"] === "string" ? parsed["text"] as string : "" };
     } catch { return { ok: false as const, message: "The assistant's answer was incomplete. Please try again." }; }
@@ -1163,7 +1172,7 @@ export const uploadEventCover = createServerFn({ method: "POST" })
 
 export const generateEventCover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), details: z.string().trim().min(3).max(1500) }).parse(i))
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), eventId: z.string().uuid().optional(), details: z.string().trim().min(3).max(1500) }).parse(i))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "Only event organizers can make banners." };
@@ -1191,7 +1200,7 @@ export const generateEventCover = createServerFn({ method: "POST" })
     await (await import("./ai-service.server")).recordAiService("Event cover", "available");
     const stored = await storeCover(scope, data.organizationId, Buffer.from(imageData, "base64"), type);
     if (!stored) return { ok: false as const, message: "The banner could not be saved." };
-    const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -coverCost, _reason: "AI cover banner" });
+    const { data: balance, error } = await scope.supabaseAdmin.rpc("adjust_wallet", { _org: data.organizationId, _credits: -coverCost, _reason: "AI cover banner", ...(await chargedEvent(scope, data.organizationId, data.eventId)) });
     if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
     return { ok: true as const, cost: coverCost, balance: balance as number, ...stored };
   });
@@ -1419,6 +1428,7 @@ export const getEventReport = createServerFn({ method: "GET" })
     for (const collector of collectorResult.data ?? []) collectors[collector.user_id] = collector.email ?? "Staff member";
     return {
       event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, certificateOnly: Boolean(event.certificate_only), level: event.event_level === "conference_pro" ? "conference_pro" as const : "standard" as const, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
+      canManageMoney: canManageMoney(scope.roles, event.organization_id),
       setup, virtual: event.event_type === "virtual", canInvite: canInviteTeam(event.organizations?.tier, scope.platformAdmin),
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota,

@@ -71,7 +71,7 @@ function AdminShell() {
   useEffect(() => { if (volunteerOnly && pathname === "/admin") void navigate({ to: "/admin/scan", replace: true }); }, [volunteerOnly, pathname, navigate]);
 
   const here = [...nav].reverse().find((n) => pathname.startsWith(n.to))?.label ?? "Overview";
-  const title = pathname.startsWith("/admin/events") ? "Events" : pathname.startsWith("/admin/certificates") ? "Designs" : pathname.startsWith("/admin/invoice") ? "Wallet" : here;
+  const title = pathname.startsWith("/admin/events") ? "Events" : pathname.startsWith("/admin/certificates") ? "Designs" : pathname.startsWith("/admin/finance") ? "Finance report" : pathname.startsWith("/admin/invoice") ? "Wallet" : here;
   const main = nav.filter((n) => n.to !== "/admin/my-events" && n.to !== "/admin/settings");
   const row = ({ to, label, icon: Icon }: (typeof nav)[number]) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className={navRow} activeProps={{ className: navRowOn }}><LiveIcon icon={Icon}/>{label}</Link>;
   const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm";

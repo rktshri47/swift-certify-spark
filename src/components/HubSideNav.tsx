@@ -18,10 +18,10 @@ export function useHubSections(eventId: string) {
   const d = q.data; const s = d ? summarize(d.rows) : null;
   const batch = Boolean(d?.event.certificateOnly); const home = hubHomeTab(batch);
   const showPapers = !batch && Boolean(papersQ.data?.settings.enabled || papersQ.data?.abstracts.length);
-  const showAccounts = !batch && Boolean(d && s && (d.event.isPaid || s.collected > 0 || s.pendingCount > 0));
+  const showAccounts = !batch && Boolean(d && s && (d.canManageMoney || d.event.isPaid || s.collected > 0 || s.pendingCount > 0));
   const tabs = [
     { id: "overview" as const, label: "Overview", icon: Gauge },
-    ...(showAccounts ? [{ id: "accounts" as const, label: "Accounts", icon: CurrencyInr }] : []),
+    ...(showAccounts ? [{ id: "accounts" as const, label: "Finance", icon: CurrencyInr }] : []),
     { id: "participants" as const, label: "People", icon: UsersThree },
     { id: "gate" as const, label: "Gate", icon: Scan },
   ].filter((t) => hubTabAllowed(batch, t.id));

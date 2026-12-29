@@ -197,7 +197,7 @@ export const aiCertificateBackground = createServerFn({ method: "POST" })
     const path = `${data.eventId}/background-ai-${crypto.randomUUID()}.${type.split("/")[1]}`;
     const up = await supabaseAdmin.storage.from("certificate-assets").upload(path, Buffer.from(imageData, "base64"), { contentType: type });
     if (up.error) return { ok: false as const, message: "The design could not be saved." };
-    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: data.mode === "clean" ? "AI certificate cleanup" : "AI certificate border" });
+    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: data.mode === "clean" ? "AI certificate cleanup" : "AI certificate border", _event: data.eventId });
     if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
     await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: data.mode } });
     const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
@@ -256,7 +256,7 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     const path = `${data.eventId}/background-ai-${crypto.randomUUID()}.${type.split("/")[1]}`;
     const up = await supabaseAdmin.storage.from("certificate-assets").upload(path, Buffer.from(imageData, "base64"), { contentType: type });
     if (up.error) return { ok: false as const, message: "The design could not be saved." };
-    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: "AI complete certificate design" });
+    const { data: balance, error } = await supabaseAdmin.rpc("adjust_wallet", { _org: orgId, _credits: -AI_BG_COST, _reason: "AI complete certificate design", _event: data.eventId });
     if (error) return { ok: false as const, message: "Not enough credits in the wallet. Please recharge." };
     await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: "complete" } });
     const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);

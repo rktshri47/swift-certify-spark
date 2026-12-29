@@ -238,7 +238,7 @@ export const extractAbstractFromFile = createServerFn({ method: "POST" })
     const raw = String(json?.choices?.[0]?.message?.content ?? "").replace(/^```(json)?|```$/g, "").trim();
     let parsed: any; try { parsed = JSON.parse(raw); } catch { return { ok: false as const, message: "We could not read this file. Please type your details below." }; }
     await (await import("./ai-service.server")).recordAiService("Paper auto-fill", "available");
-    if (AI_EXTRACT_COST > 0) await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill" });
+    if (AI_EXTRACT_COST > 0) await db.rpc("adjust_wallet", { _org: ev.organization_id, _credits: -AI_EXTRACT_COST, _reason: "AI abstract auto-fill", _event: data.eventId });
     const authors = (Array.isArray(parsed.authors) ? parsed.authors : []).map((a: any) => ({ name: String(a?.name ?? "").slice(0, 120), affiliation: String(a?.affiliation ?? "").slice(0, 200), email: String(a?.email ?? "").slice(0, 160) })).filter((a: any) => a.name);
     const fix = (v: unknown) => normalizeText(String(v ?? "")).text;
     return { ok: true as const, fields: {

@@ -261,6 +261,66 @@ export type Database = {
           },
         ]
       }
+      event_money_entries: {
+        Row: {
+          amount_inr: number
+          bill_ref: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          entry_date: string
+          event_id: string
+          handled_by: string | null
+          id: string
+          kind: string
+          party: string | null
+          payment_mode: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_inr: number
+          bill_ref?: string | null
+          category: string
+          created_at?: string
+          created_by?: string | null
+          entry_date: string
+          event_id: string
+          handled_by?: string | null
+          id?: string
+          kind: string
+          party?: string | null
+          payment_mode?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          amount_inr?: number
+          bill_ref?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          entry_date?: string
+          event_id?: string
+          handled_by?: string | null
+          id?: string
+          kind?: string
+          party?: string | null
+          payment_mode?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_money_entries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_online_settings: {
         Row: {
           created_at: string
@@ -1232,6 +1292,7 @@ export type Database = {
           credits: number
           currency: string | null
           description: string | null
+          event_id: string | null
           id: string
           invoice_buyer: Json | null
           invoice_number: string | null
@@ -1247,6 +1308,7 @@ export type Database = {
           credits: number
           currency?: string | null
           description?: string | null
+          event_id?: string | null
           id?: string
           invoice_buyer?: Json | null
           invoice_number?: string | null
@@ -1261,6 +1323,7 @@ export type Database = {
           credits?: number
           currency?: string | null
           description?: string | null
+          event_id?: string | null
           id?: string
           invoice_buyer?: Json | null
           invoice_number?: string | null
@@ -1270,6 +1333,13 @@ export type Database = {
           transaction_type?: Database["public"]["Enums"]["wallet_transaction_type"]
         }
         Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "wallet_transactions_organization_id_fkey"
             columns: ["organization_id"]
@@ -1285,7 +1355,7 @@ export type Database = {
     }
     Functions: {
       adjust_wallet: {
-        Args: { _credits: number; _org: string; _reason: string }
+        Args: { _credits: number; _event?: string; _org: string; _reason: string }
         Returns: number
       }
       event_participant_counts: {

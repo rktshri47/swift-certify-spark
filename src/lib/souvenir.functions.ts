@@ -179,7 +179,7 @@ export const designSouvenirCover = createServerFn({ method: "POST" })
     if (up.error) return { ok: false as const, message: "The cover could not be saved. Nothing was charged; please try again." };
     let balance = Number(wallet?.wallet_balance_credits ?? 0);
     if (cost > 0) {
-      const { data: left, error } = await db.rpc("adjust_wallet", { _org: event.organization_id, _credits: -cost, _reason: "Souvenir: AI cover design" });
+      const { data: left, error } = await db.rpc("adjust_wallet", { _org: event.organization_id, _credits: -cost, _reason: "Souvenir: AI cover design", _event: data.eventId });
       if (error) { await db.storage.from(BUCKET).remove([path]); return { ok: false as const, message: `This uses ${cost} credits. Please recharge the wallet.` }; }
       if (typeof left === "number") balance = left; else balance -= cost;
     }
@@ -236,7 +236,7 @@ export const compileSouvenir = createServerFn({ method: "POST" })
     if (!plan.canCompile) return { ok: false as const, message: plan.includedIds.length ? `${plan.notReadyCount} abstracts still need review.` : "No accepted abstracts to include yet." };
     if (plan.cost !== data.expectedCost) return { ok: false as const, message: "The number of abstracts changed. Please check the cost again." };
     if (plan.cost > 0) {
-      const { error } = await db.rpc("adjust_wallet", { _org: event.organization_id, _credits: -plan.cost, _reason: `Souvenir: ${plan.newIds.length} abstracts` });
+      const { error } = await db.rpc("adjust_wallet", { _org: event.organization_id, _credits: -plan.cost, _reason: `Souvenir: ${plan.newIds.length} abstracts`, _event: data.eventId });
       if (error) return { ok: false as const, message: `This needs ${plan.cost} credits. Please recharge the wallet.` };
     }
     const snapshot = await buildSnapshot(db, data.eventId, event.title, config, plan.includedIds, items);

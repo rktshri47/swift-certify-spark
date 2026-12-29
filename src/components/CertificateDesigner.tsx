@@ -551,7 +551,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">{label}</span><b className="break-words font-medium">{value}</b></span>
                 <Switch checked={include[k]} onCheckedChange={(on) => setInclude(k, on)} /></label>)}
             </div>}
-              <div className="space-y-1.5"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Body text (printed under the name)</Label><AiWriter kind="citation" label="AI citation" context={citationContext} eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
+              <div className="space-y-1.5"><div className="flex items-center justify-between"><Label htmlFor="tpl-sec">Body text (printed under the name)</Label><AiWriter kind="citation" label="AI citation" context={citationContext} eventTitle={event?.title ?? ""} organizationId={event?.organizationId ?? ""} eventId={event?.id} onApply={(r) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: r.text } }))} /></div>
                 <Textarea id="tpl-sec" rows={3} value={layout.secondary.text} onChange={(e) => setLayout((l) => ({ ...l, secondary: { ...l.secondary, text: e.target.value } }))} /></div>
               <p className="text-xs text-muted-foreground">{"{event}"} and {"{organization}"} are replaced automatically.</p>
           </div></Section>

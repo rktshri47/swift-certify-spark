@@ -9,9 +9,9 @@ import { PictureFitControls, usePictureSize } from "@/components/PictureFitContr
 import { CENTRED, coverStyle, pictureTooSmall, type PictureFit } from "@/lib/picture-fit";
 import { generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
 
-type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; fit: PictureFit | null; onFit: (v: PictureFit) => void; onChange: (ref: string, previewUrl: string) => void };
+type Props = { organizationId: string; eventId?: string | undefined; value: string; previewUrl?: string | undefined; details: string; fit: PictureFit | null; onFit: (v: PictureFit) => void; onChange: (ref: string, previewUrl: string) => void };
 
-export function CoverImageStudio({ organizationId, value, previewUrl, details, fit, onFit, onChange }: Props) {
+export function CoverImageStudio({ organizationId, eventId, value, previewUrl, details, fit, onFit, onChange }: Props) {
   const upload = useServerFn(uploadEventCover); const generate = useServerFn(generateEventCover);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [broken, setBroken] = useState(false);
   const [prompt, setPrompt] = useState(details); const [link, setLink] = useState(value.startsWith("asset:") ? "" : value);
@@ -36,7 +36,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
   async function onGenerate() {
     setBusy(true); setMsg("");
     try {
-      const r = await generate({ data: { organizationId, details: prompt } });
+      const r = await generate({ data: { organizationId, eventId, details: prompt } });
       if (r.ok) { onChange(r.ref, r.url); setMsg(`Banner ready. ${r.cost} credits used, ${r.balance} left. Remember to save the event.`); } else setMsg(r.message);
     } catch { setMsg("The banner could not be made. Please try again."); } finally { setBusy(false); }
   }

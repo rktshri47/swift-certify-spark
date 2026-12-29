@@ -24,6 +24,7 @@ import { lazyPanel } from "@/components/lazy-panel";
 
 // Heavy tools load only when their tab opens, so the hub itself opens light.
 const PayoutPanel = lazyPanel(() => import("@/components/PayoutPanel").then((m) => m.PayoutPanel));
+const FinancePanel = lazyPanel(() => import("@/components/FinancePanel").then((m) => m.FinancePanel));
 const RosterPanel = lazyPanel(() => import("@/components/RosterPanel").then((m) => m.RosterPanel));
 const ScanPanel = lazyPanel(() => import("@/components/ScanPanel").then((m) => m.ScanPanel));
 const CertificateDesigner = lazyPanel(() => import("@/components/CertificateDesigner").then((m) => m.CertificateDesigner));
@@ -31,7 +32,7 @@ const EventEditor = lazyPanel(() => import("@/components/EventEditor").then((m) 
 const SignatoryVault = lazyPanel(() => import("@/components/SignatoryVault").then((m) => m.SignatoryVault));
 const PapersPanel = lazyPanel(() => import("@/components/PapersPanel").then((m) => m.PapersPanel));
 const PaperSettingsSection = lazyPanel(() => import("@/components/PapersPanel").then((m) => m.PaperSettingsSection));
-const HUB_TOOLS = [RosterPanel, CertificateDesigner, EventEditor, SignatoryVault, PapersPanel, ScanPanel, PayoutPanel];
+const HUB_TOOLS = [RosterPanel, CertificateDesigner, EventEditor, SignatoryVault, PapersPanel, ScanPanel, PayoutPanel, FinancePanel];
 
 export const Route = createFileRoute("/_authenticated/admin/hub/$eventId")({
   head: () => ({ meta: [
@@ -110,7 +111,8 @@ function Hub() {
       </nav>
       <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
       {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
-        {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
+        {d.canManageMoney && <><FinancePanel eventId={eventId} /><h2 className="border-t pt-6 font-display text-xl font-semibold">Participant fees</h2></>}
+        {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no participant fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
             <button type="button" className="text-left" onClick={() => showPeople("paid")}><Stat label="Collected" value={inr(s.collected)} sub={`${s.paidCount} people · see list →`} /></button>

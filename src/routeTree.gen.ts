@@ -48,6 +48,7 @@ import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/publi
 import { Route as EmbedEventsSlugRouteImport } from './routes/embed/events/$slug'
 import { Route as EventsSlugAbstractRouteImport } from './routes/events/$slug_.abstract'
 import { Route as EventsSlugSouvenirRouteImport } from './routes/events/$slug_.souvenir'
+import { Route as AuthenticatedAdminFinanceEventIdRouteImport } from './routes/_authenticated/admin/finance/$eventId'
 import { Route as AuthenticatedAdminHubEventIdRouteImport } from './routes/_authenticated/admin/hub.$eventId'
 import { Route as AuthenticatedAdminInvoiceTransactionIdRouteImport } from './routes/_authenticated/admin/invoice/$transactionId'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
@@ -258,6 +259,12 @@ const EventsSlugSouvenirRoute = EventsSlugSouvenirRouteImport.update({
   path: '/events/$slug/souvenir',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminFinanceEventIdRoute =
+  AuthenticatedAdminFinanceEventIdRouteImport.update({
+    id: '/finance/$eventId',
+    path: '/finance/$eventId',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminHubEventIdRoute =
   AuthenticatedAdminHubEventIdRouteImport.update({
     id: '/hub/$eventId',
@@ -326,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
   '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/admin/finance/$eventId': typeof AuthenticatedAdminFinanceEventIdRoute
   '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
   '/admin/invoice/$transactionId': typeof AuthenticatedAdminInvoiceTransactionIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -370,6 +378,7 @@ export interface FileRoutesByTo {
   '/events/$slug/abstract': typeof EventsSlugAbstractRoute
   '/events/$slug/souvenir': typeof EventsSlugSouvenirRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/admin/finance/$eventId': typeof AuthenticatedAdminFinanceEventIdRoute
   '/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
   '/admin/invoice/$transactionId': typeof AuthenticatedAdminInvoiceTransactionIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -417,6 +426,7 @@ export interface FileRoutesById {
   '/events/$slug_/abstract': typeof EventsSlugAbstractRoute
   '/events/$slug_/souvenir': typeof EventsSlugSouvenirRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/admin/finance/$eventId': typeof AuthenticatedAdminFinanceEventIdRoute
   '/_authenticated/admin/hub/$eventId': typeof AuthenticatedAdminHubEventIdRoute
   '/_authenticated/admin/invoice/$transactionId': typeof AuthenticatedAdminInvoiceTransactionIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -464,6 +474,7 @@ export interface FileRouteTypes {
     | '/events/$slug/abstract'
     | '/events/$slug/souvenir'
     | '/admin/'
+    | '/admin/finance/$eventId'
     | '/admin/hub/$eventId'
     | '/admin/invoice/$transactionId'
     | '/lovable/email/auth/preview'
@@ -508,6 +519,7 @@ export interface FileRouteTypes {
     | '/events/$slug/abstract'
     | '/events/$slug/souvenir'
     | '/admin'
+    | '/admin/finance/$eventId'
     | '/admin/hub/$eventId'
     | '/admin/invoice/$transactionId'
     | '/lovable/email/auth/preview'
@@ -554,6 +566,7 @@ export interface FileRouteTypes {
     | '/events/$slug_/abstract'
     | '/events/$slug_/souvenir'
     | '/_authenticated/admin/'
+    | '/_authenticated/admin/finance/$eventId'
     | '/_authenticated/admin/hub/$eventId'
     | '/_authenticated/admin/invoice/$transactionId'
     | '/lovable/email/auth/preview'
@@ -866,6 +879,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsSlugSouvenirRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/finance/$eventId': {
+      id: '/_authenticated/admin/finance/$eventId'
+      path: '/finance/$eventId'
+      fullPath: '/admin/finance/$eventId'
+      preLoaderRoute: typeof AuthenticatedAdminFinanceEventIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/hub/$eventId': {
       id: '/_authenticated/admin/hub/$eventId'
       path: '/hub/$eventId'
@@ -917,6 +937,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminTeamRoute: typeof AuthenticatedAdminTeamRoute
   AuthenticatedAdminWalletRoute: typeof AuthenticatedAdminWalletRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminFinanceEventIdRoute: typeof AuthenticatedAdminFinanceEventIdRoute
   AuthenticatedAdminHubEventIdRoute: typeof AuthenticatedAdminHubEventIdRoute
   AuthenticatedAdminInvoiceTransactionIdRoute: typeof AuthenticatedAdminInvoiceTransactionIdRoute
 }
@@ -935,6 +956,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminTeamRoute: AuthenticatedAdminTeamRoute,
     AuthenticatedAdminWalletRoute: AuthenticatedAdminWalletRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+    AuthenticatedAdminFinanceEventIdRoute:
+      AuthenticatedAdminFinanceEventIdRoute,
     AuthenticatedAdminHubEventIdRoute: AuthenticatedAdminHubEventIdRoute,
     AuthenticatedAdminInvoiceTransactionIdRoute:
       AuthenticatedAdminInvoiceTransactionIdRoute,

@@ -1,5 +1,8 @@
 # Utsara roadmap
 
+- [x] Event Finance: income and expense entries with bills, balance, credits used per event, printable report, full sheet and expense sheet. Type check and unit tests pass; migration 0042 checked on a throwaway database, not on the live one.
+- [ ] Apply migration 0042 before publishing (AI charges need the new adjust_wallet), then check Finance on a real event.
+
 - [x] Add public Privacy Policy and Terms of Service pages, footer and sitemap links, help@utsara.com contact and invoice email, managed-email sender and default reply address. Preserve legacy Brevo senders pending verification there; their Reply-To is help@utsara.com. Purchase and sign-in eligibility unchanged. Automatic compilation passed; no browser tests, test mail or data created.
 - [x] Change current support/legal/invoice contact and email default Reply-To to help@mangalhands.com; managed system sender Utsara <noreply@utsara.com>. Keep legacy Brevo sender and explicit reply overrides unchanged.
 - [ ] Verify incoming mail at help@mangalhands.com and actual email delivery (waiting for owner permission/access); no mailbox setup or test mail performed.
