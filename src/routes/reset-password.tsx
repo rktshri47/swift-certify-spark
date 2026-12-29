@@ -37,7 +37,7 @@ function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) setMessage(error.message);
-    else { setMessage("Password updated. Taking you to the dashboard…"); setTimeout(() => void navigate({ to: "/admin" }), 1200); }
+    else { setMessage("Password updated. Taking you to the dashboard…"); setTimeout(() => void navigate({ to: "/dashboard" }), 1200); }
   }
 
   return (

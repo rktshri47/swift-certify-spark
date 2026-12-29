@@ -26,6 +26,9 @@ import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureScale, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { PictureFitControls, usePictureSize } from "@/components/PictureFitControls";
+import { CENTRED, pictureTooSmall } from "@/lib/picture-fit";
+import { defaultQr, isQrInside, qrInside } from "@/lib/certificate-safe-area";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
 function FontPick({ value, onChange, label }: { value: FontKey; onChange: (f: FontKey) => void; label: string }) {
@@ -115,7 +118,16 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [target, setTarget] = useState<Target>("name");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [note, setNote] = useState({ text: "", good: false });
+  const msg = note.text;
+  /** Problems stay until closed; good news closes by itself. */
+  const setMsg = (text: string) => setNote({ text, good: false });
+  const say = (text: string) => setNote({ text, good: true });
+  useEffect(() => {
+    if (!note.good || !note.text) return;
+    const timer = window.setTimeout(() => setNote({ text: "", good: false }), 7000);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   const [pendingSig, setPendingSig] = useState<File | null>(null);
   const [newSig, setNewSig] = useState<{ name: string; title: string; file: File | null } | null>(null);
   const fetchRoster = useServerFn(getStaffRoster);
@@ -130,7 +142,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const withPictures = t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; });
     // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
     const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true, footer: "inside" as const, qr: defaultQr(t.layout.qr, t.backgroundUrl, t.orientation) } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
     if (cleaned.removed) setMsg("Names that are not in your saved signatures were removed. Check the Signatures card, then save the design.");
     setEditing(false);
   }, [tplQuery.data]);
@@ -146,6 +158,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })), logos: (layout.logos ?? []).map((l) => ({ ...l, imageUrl: resolve(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) },
   }), [orientation, background, layout, signed]);
 
+  const ownPicture = background && !background.startsWith(PRESET_PREFIX) ? resolve(background) : null;
+  const pictureSize = usePictureSize(ownPicture);
+  /** A newly chosen picture fills the page by cropping. A picture saved earlier stays stretched until the organiser changes it. */
+  function putPicture(ref: string) { setBackground(ref); setLayout((l) => ({ ...l, backgroundFit: CENTRED })); }
   async function uploadImage(file: File, kind: "background" | "signature" | "logo", sigIndex?: number) {
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMsg("Use a PNG, JPG or WebP picture."); return null; }
     if (file.size > 3 * 1024 * 1024) { setMsg("Pictures must be under 3 MB."); return null; }
@@ -154,7 +170,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await upload({ data: { eventId, kind, contentType: file.type as "image/png", base64: await fileToBase64(file) } });
       if (!r.ok) { setMsg(r.message); return null; }
       setSigned((m) => ({ ...m, [r.ref]: r.url }));
-      if (kind === "background") setBackground(r.ref);
+      if (kind === "background") putPicture(r.ref);
       if (kind === "signature") setLayout((l) => ({ ...l, signatures: l.signatures.map((s, j) => (j === sigIndex ? { ...s, imageUrl: r.ref } : s)) }));
       return r.ref;
     } catch { setMsg("The picture could not be uploaded."); return null; } finally { setBusy(false); }
@@ -175,7 +191,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     setBusy(true); setMsg("");
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
-      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
+      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); say("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
@@ -183,7 +199,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const locked = !!layout.locked || protectedByIssue;
   function allowChange() {
     if (!window.confirm(`Careful: ${issuedCount} people already have this certificate. If you change the design or signatures, their certificate will also show the new design when opened or checked online. Change it anyway?`)) return;
-    setOverride(true); setMsg("You can now change the design. Saving will record this change.");
+    setOverride(true); say("You can now change the design. Saving will record this change.");
   }
   async function setLock(next: boolean) {
     if (next && !window.confirm("Lock this design as final? No one can change it until it is unlocked.")) return;
@@ -194,7 +210,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       if (!r.ok) return setMsg(r.message);
       setId(r.id); setLayout(nextLayout); setEditing(false);
       await syncSavedTemplate(r.id, nextLayout);
-      setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
+      say(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
     } catch { setMsg("Could not change the lock. Try again."); } finally { setBusy(false); }
   }
 
@@ -204,7 +220,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       try { const { pdfFirstPageToImage } = await import("@/lib/pdf-to-image"); file = await pdfFirstPageToImage(file); }
       catch { setMsg("Could not read this PDF. Please export it as PNG or JPG."); return; }
     }
-    const ref = await uploadImage(file, "background"); if (ref) setBackground(ref);
+    await uploadImage(file, "background");
   }
   const runComplete = useServerFn(aiCompleteCertificate);
   const [aiBusy, setAiBusy] = useState(false);
@@ -222,19 +238,19 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     try {
       const r = await runComplete({ data: { eventId, orientation, brief, logos: logos.length, signatures: sigs.length } });
       if (!r.ok) return setAiMsg(r.message);
-      setSigned((m) => ({ ...m, [r.ref]: r.url })); setBackground(r.ref);
+      setSigned((m) => ({ ...m, [r.ref]: r.url })); putPicture(r.ref);
       const portrait = orientation === "portrait";
       const row = (n: number, y: number, span: number) => Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0.5 : 0.5 - span / 2 + (span * i) / (n - 1), y }));
       const logoPos = row(logos.length, portrait ? 0.09 : 0.12, logos.length > 3 ? 0.7 : 0.5);
-      const sigPos = row(sigs.length, portrait ? 0.84 : 0.82, sigs.length === 3 ? 0.56 : 0.44);
+      const sigPos = sigs.map((_, i) => ({ x: signatureSpread(sigs.length, i, portrait), y: portrait ? 0.8 : 0.82 }));
       setLayout((l) => ({ ...l,
         name: { ...l.name, x: 0.5, y: portrait ? 0.47 : 0.5, color: r.ink, font: r.nameFont },
         secondary: { ...l.secondary, x: 0.5, y: portrait ? 0.55 : 0.59, color: r.muted, font: r.bodyFont },
-        qr: { ...l.qr, x: portrait ? 0.85 : 0.88, y: portrait ? 0.93 : 0.86 },
+        qr: qrInside({ ...l.qr, x: 1, y: 1 }, r.ref, orientation, l.footer === "inside"),
         logos: (l.logos ?? []).map((g, i) => ({ ...g, ...logoPos[i]!, size: logos.length > 3 ? 0.08 : 0.1 })),
         signatures: l.signatures.map((g, i) => ({ ...g, ...sigPos[i]! })),
       }));
-      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
+      say(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
       document.getElementById("cert-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); }
   }
@@ -242,7 +258,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   function applyPreset(pid: string) {
     const p = PRESET_THEMES.find((t) => t.id === pid); if (!p) return;
     setBackground(PRESET_PREFIX + pid);
-    setLayout((l) => ({ ...l, name: { ...l.name, color: p.ink, font: p.nameFont, y: 0.49 }, secondary: { ...l.secondary, color: p.muted, font: p.bodyFont, y: 0.57 } }));
+    setLayout((l) => ({ ...l, name: { ...l.name, color: p.ink, font: p.nameFont, y: 0.49 }, secondary: { ...l.secondary, color: p.muted, font: p.bodyFont, y: 0.57 }, ...(l.footer === "inside" ? { qr: qrInside(l.qr, PRESET_PREFIX + pid, orientation, true) } : {}) }));
+  }
+  /** New designs keep the QR inside the frame and off the signatures when the page is turned; older ones stay exactly as they were saved. */
+  function turnPage(o: "landscape" | "portrait") {
+    setOrientation(o);
+    setLayout((l) => (l.footer === "inside" ? { ...l, qr: defaultQr(l.qr, background, o), ...(l.signatures.length === 3 ? { signatures: l.signatures.map((s, i) => ({ ...s, x: signatureSpread(3, i, o === "portrait") })) } : {}) } : l));
   }
 
   const hasLogo = (ref: string) => (layout.logos ?? []).some((l) => l.imageUrl === ref);
@@ -261,7 +282,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       setAutoFilled(eventId); fillFromEvent(true); setTitle(`${event.title.slice(0, 100)} certificate`);
       if (!t.backgroundUrl) applyPreset(suggestPreset(event.title));
       setLayout((l) => ({ ...l, ...nameSettingsFor(l.certLanguage) }));
-      setMsg("Your certificate is ready from the event details. Pick another look or change anything, then save.");
+      say("Your certificate is ready from the event details. Pick another look or change anything, then save.");
     }
   });
 
@@ -272,12 +293,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       if (!on) return { ...l, signatures: l.signatures.filter((s) => sigKey(s) !== sigKey(g)) };
       if (l.signatures.length >= 3 || l.signatures.some((s) => sigKey(s) === sigKey(g))) return l;
       const next = [...l.signatures, { x: 0.5, y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl }];
-      return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i) })) };
+      return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i, orientation === "portrait") })) };
     });
   }
-  async function persistLibrary(next: Signatory[], note: string) {
+  async function persistLibrary(next: Signatory[], done: string) {
     setBusy(true);
-    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) { setMsg(r.message); return false; } setLibrary(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["signatories", eventId] }); return true; }
+    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) { setMsg(r.message); return false; } setLibrary(next); say(done); void qc.invalidateQueries({ queryKey: ["signatories", eventId] }); return true; }
     catch { setMsg("The signature could not be saved."); return false; } finally { setBusy(false); }
   }
   /** A signature added here joins the saved list in Settings and is ticked for this certificate. */
@@ -305,12 +326,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     } catch { setMsg("The logo could not be uploaded."); return null; } finally { setBusy(false); }
   }
   /** Co-hosts and sponsors changed here are saved to the event, so Settings shows the same list. */
-  async function persistPartners(next: Partner[], note: string) {
+  async function persistPartners(next: Partner[], done: string) {
     setBusy(true);
     try {
       const r = await savePartners({ data: { eventId, partners: next.filter((p) => p.name.trim()) } });
       if (!r.ok) { setMsg(r.message); return false; }
-      setPartners(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["event-editor"] }); return true;
+      setPartners(next); say(done); void qc.invalidateQueries({ queryKey: ["event-editor"] }); return true;
     } catch { setMsg("The co-host could not be saved."); return false; } finally { setBusy(false); }
   }
   async function addPartner() {
@@ -348,21 +369,21 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         ...(t ? { heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } } : {}),
         headingStyle: first !== "en" && l.headingStyle ? { ...l.headingStyle, font: "rozha" } : l.headingStyle };
     });
-    setMsg("Title, text, date and the name switched to the chosen language. You can still edit them.");
+    say("Title, text, date and the name switched to the chosen language. You can still edit them.");
   }
 
   function fillFromEvent(silent = false) {
     if (!event || !eventInfo) return;
     setLayout((l) => {
       // Only the signatures saved in Settings sign a certificate; speakers are never added on their own.
-      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: signatureSpread(a.length, i), y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
+      const sigs = library.length ? library.slice(0, 3).map((g, i, a) => ({ x: signatureSpread(a.length, i, orientation === "portrait"), y: 0.82, name: g.name, title: g.title, imageUrl: g.imageUrl })) : l.signatures;
       const inc = l.include ?? DEFAULT_INCLUDE;
       const t = buildCertificateText(eventInfo, inc, l.certLanguage);
       return { ...l, include: inc, smartCitation: true, heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body }, signatures: sigs };
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
-    setMsg(silent ? "We filled this in from your event details." : "Filled text, signatures and logos from the event.");
+    say(silent ? "We filled this in from your event details." : "Filled text, signatures and logos from the event.");
   }
 
   // Approximate on-page boxes (fractions of the page) for the drag handles.
@@ -429,9 +450,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             <Button variant="outline" aria-label="Preview" className="max-sm:size-9 max-sm:p-0" onClick={() => setShowPreview(true)}><Eye /><span className="hidden sm:inline">Preview</span></Button>
             {!locked && <Button aria-label="Save design" className="max-sm:px-3.5" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}<span>Save<span className="max-sm:hidden"> design</span></span></Button>}
           </div>
+          {msg && !locked && <DesignerMessage text={msg} onClose={() => setMsg("")} className="basis-full lg:hidden" />}
         </div>
       <div className={locked ? "mx-auto mt-3 max-w-3xl" : "mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"}>
         <section id="cert-preview" className="min-w-0 scroll-mt-36 space-y-3 lg:sticky lg:top-36">
+          {msg && !locked && <DesignerMessage text={msg} onClose={() => setMsg("")} className="hidden lg:flex" />}
           <div className="rounded-2xl border bg-card p-4 md:p-6">
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
               <h2 className="mr-auto font-semibold">Preview</h2>
@@ -477,6 +500,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {target.startsWith("sig") && <p className="text-xs text-muted-foreground">Picture, name and designation change size together. Choose who signs in the Signatures section.</p>}{target.startsWith("sig") && <Button size="sm" variant="ghost" onClick={() => { const i = Number(target.slice(3)); setTarget("name"); setLayout((l) => ({ ...l, signatures: l.signatures.filter((_, j) => j !== i) })); }}><Trash2 />Remove signature</Button>}
             </div>
           </>}
+          {!locked && !isQrInside(layout.qr, background, orientation, layout.footer === "inside") && <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">
+            <p className="min-w-0 flex-1">{background?.startsWith(PRESET_PREFIX) ? "The QR code touches the border of this design." : "The QR code is close to the edge and may touch the border. If your picture has a box for it, you can leave it there."}</p>
+            <Button size="sm" variant="outline" onClick={() => setLayout((l) => ({ ...l, qr: qrInside(l.qr, background, orientation, l.footer === "inside") }))}>Move inside</Button></div>}
           {missingLocal > 0 && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs" role="status">{missingLocal} {missingLocal === 1 ? "person has" : "people have"} no {nameLanguageName} name yet, so {missingLocal === 1 ? "that name" : "those names"} will print in English. Add {missingLocal === 1 ? "it" : "them"} in the People list.</p>}
         {protectedByIssue && !layout.locked ? <aside className="space-y-4 rounded-2xl border border-primary/40 bg-primary/5 p-5">
           <div className="flex items-center gap-2"><Lock className="size-5 text-primary" /><h2 className="font-semibold">Design protected</h2></div>
@@ -532,7 +558,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           <Section title="Logos" badge={`${(layout.logos ?? []).length} chosen`}><div className="min-w-0 space-y-3">
             <div className="space-y-2">
               <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
-                action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); setMsg("Main logo saved for all events of this organization."); }} /></label>} />
+                action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); say("Main logo saved for all events of this organization."); }} /></label>} />
               {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
               {newPartner ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
@@ -564,7 +590,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           </TabsContent>
           <TabsContent value="design" forceMount className="mt-0 divide-y data-[state=inactive]:hidden">
             <div className="p-5 md:p-6">
-            <div><h3 className="mb-4 font-semibold">Page direction</h3><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => setOrientation(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
+            <div><h3 className="mb-4 font-semibold">Page direction</h3><div className="flex gap-2">{(["landscape", "portrait"] as const).map((o) => <Button key={o} size="sm" variant={orientation === o ? "default" : "outline"} onClick={() => turnPage(o)}>{o === "landscape" ? "Wide" : "Tall"}</Button>)}</div></div>
             </div>
           <Section title="Background" badge={!background ? "Standard" : background.startsWith(PRESET_PREFIX) ? PRESET_THEMES.find((t) => PRESET_PREFIX + t.id === background)?.label ?? "Ready" : "Own picture"}><div className="min-w-0 space-y-3">
             <Tabs defaultValue={background && !background.startsWith(PRESET_PREFIX) ? "upload" : "preset"}>
@@ -590,9 +616,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 </div>
                 <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
                   suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme. Keep the centre empty for the name and this line: "${layout.secondary.text.slice(0, 160)}". Leave room at the top for ${(layout.logos ?? []).length || 1} logo(s) and at the bottom for ${layout.signatures.length || 1} signature(s). No text in the image.`}
-                  onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
+                  onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); putPicture(ref); }} />
               </TabsContent>
             </Tabs>
+            {ownPicture && (layout.backgroundFit ? <PictureFitControls value={layout.backgroundFit} onChange={(v) => setLayout((l) => ({ ...l, backgroundFit: v }))} />
+              : <div className="flex flex-wrap items-center gap-2 rounded-2xl border p-3 text-sm"><p className="min-w-0 flex-1 text-muted-foreground">This picture is stretched to fit the page.</p><Button size="sm" variant="outline" onClick={() => setLayout((l) => ({ ...l, backgroundFit: CENTRED }))}>Crop to fit instead</Button></div>)}
+            {ownPicture && pictureSize && pictureTooSmall(pictureSize, orientation === "portrait" ? 1240 / 1754 : 1754 / 1240, orientation === "portrait" ? 780 : 1100, layout.backgroundFit) && <p role="status" className="text-xs font-medium text-destructive">This picture is small ({pictureSize.width} × {pictureSize.height} px), so it may look blurry when printed. Use a bigger picture{layout.backgroundFit && layout.backgroundFit.zoom > 1 ? " or zoom out" : ""}.</p>}
           </div></Section>
           </TabsContent>
           {eventId && <div className="border-t p-5 md:px-6"><QuotaNote eventId={eventId} aiOnly /></div>}
@@ -610,13 +639,17 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           </div>
         </DialogContent>
       </Dialog>
-      {msg && !locked && <div className="fixed inset-x-4 bottom-20 z-50 flex animate-in items-start gap-3 rounded-2xl bg-frame px-4 py-3 text-sm text-frame-foreground shadow-xl fade-in slide-in-from-bottom-3 md:bottom-6 md:left-auto md:right-8 md:max-w-sm">
-        <p role="status" className="min-w-0 flex-1 leading-6">{msg}</p>
-        <button type="button" aria-label="Close message" onClick={() => setMsg("")} className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-frame-foreground/15"><X className="size-4" /></button>
-      </div>}
     </>}
     <SignatureCleaner file={pendingSig} onCancel={() => setPendingSig(null)} onDone={(f) => { setPendingSig(null); setNewSig((n) => (n ? { ...n, file: f } : n)); }} />
   </main>;
+}
+
+/** Sits in the page (the top bar on a phone, above the preview on a laptop), so it never covers a control. */
+function DesignerMessage({ text, onClose, className }: { text: string; onClose: () => void; className: string }) {
+  return <div className={`flex animate-in items-start gap-3 rounded-2xl bg-frame px-4 py-3 text-sm text-frame-foreground fade-in ${className}`}>
+    <p role="status" className="min-w-0 flex-1 leading-6">{text}</p>
+    <button type="button" aria-label="Close message" onClick={onClose} className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-frame-foreground/15"><X className="size-4" /></button>
+  </div>;
 }
 
 /** One block of the settings panel: title on the left, a short status on the right, always open. */

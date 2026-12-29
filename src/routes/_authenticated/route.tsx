@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { FrameSkeleton } from "@/components/AppFrame";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -10,5 +11,8 @@ export const Route = createFileRoute("/_authenticated")({
     if (error || !data.session?.user) throw redirect({ to: "/auth" });
     return { user: data.session.user };
   },
+  // Sent with the first response, so the page has its shape before the app has started.
+  pendingComponent: () => <FrameSkeleton label="Loading your workspace" />,
+  pendingMinMs: 0,
   component: () => <Outlet />,
 });

@@ -93,8 +93,9 @@ export function PapersPanel({ eventId, onOpenSettings }: { eventId: string; onOp
       </div>
       <ImportPapers {...intake} open={importOpen} setOpen={setImportOpen} />
       {d.settings.enabled ? <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm">
-          <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title="Link where authors send their papers">{link}</code>
-          <Button size="sm" variant="ghost" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy link</Button>
+          <code className={`min-w-0 flex-1 truncate text-xs text-muted-foreground ${d.event.published ? "" : "select-none opacity-50"}`} title="Link where authors send their papers">{link}</code>
+          {!d.event.published && <span className="shrink-0 text-xs text-muted-foreground">Works after you publish</span>}
+          <Button size="sm" variant="ghost" disabled={!d.event.published} onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy />Copy link</Button>
         </div>
         : <p className="rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">Authors cannot send papers online for this event (turned off in Rules). You can still add papers yourself, and papers from your People sheet are listed here.</p>}
     </div>

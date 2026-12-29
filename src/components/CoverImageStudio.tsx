@@ -5,16 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PictureFitControls, usePictureSize } from "@/components/PictureFitControls";
+import { CENTRED, coverStyle, pictureTooSmall, type PictureFit } from "@/lib/picture-fit";
 import { generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
 
-type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; onChange: (ref: string, previewUrl: string) => void };
+type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; fit: PictureFit | null; onFit: (v: PictureFit) => void; onChange: (ref: string, previewUrl: string) => void };
 
-export function CoverImageStudio({ organizationId, value, previewUrl, details, onChange }: Props) {
+export function CoverImageStudio({ organizationId, value, previewUrl, details, fit, onFit, onChange }: Props) {
   const upload = useServerFn(uploadEventCover); const generate = useServerFn(generateEventCover);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [broken, setBroken] = useState(false);
   const [prompt, setPrompt] = useState(details); const [link, setLink] = useState(value.startsWith("asset:") ? "" : value);
   const fileRef = useRef<HTMLInputElement>(null);
   const shown = value.startsWith("asset:") ? previewUrl ?? "" : value;
+  const size = usePictureSize(shown);
   useEffect(() => setBroken(false), [shown]);
   useEffect(() => setLink(value.startsWith("asset:") ? "" : value), [value]);
 
@@ -40,9 +43,11 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, o
 
   return <section>
     <div className=" aspect-[16/7] overflow-hidden rounded-2xl border bg-muted">
-      {shown && !broken ? <img src={shown} alt="Cover preview" className="size-full object-cover" onError={() => setBroken(true)} />
+      {shown && !broken ? <img src={shown} alt="Cover preview" className="size-full object-cover" style={coverStyle(fit)} onError={() => setBroken(true)} />
         : <div className="grid size-full place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><ImageOff className="size-4" />{broken ? "This picture could not be loaded. Try uploading it instead." : "No cover picture yet — the default picture will be shown."}</span></div>}
     </div>
+    {shown && !broken && <div className="mt-3"><PictureFitControls value={fit ?? CENTRED} onChange={onFit} /></div>}
+    {size && pictureTooSmall(size, 16 / 9, 1200, fit ?? CENTRED) && <p role="status" className="mt-2 text-xs font-medium text-destructive">This picture is small ({size.width} × {size.height} px), so it may look blurry as a banner. Use one at least 1600 px wide{fit && fit.zoom > 1 ? ", or zoom out" : ""}.</p>}
     <Tabs defaultValue="upload" className="mt-4">
       <TabsList><TabsTrigger value="upload">Upload</TabsTrigger><TabsTrigger value="ai">Make with AI</TabsTrigger><TabsTrigger value="link">Web link</TabsTrigger></TabsList>
       <TabsContent value="upload" className="pt-3">

@@ -1,6 +1,11 @@
 import { AI_UNAVAILABLE } from "./ai-service";
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import { isEventOver } from "@/lib/event-dates";
+import { detailsReady, type EventSetup } from "@/lib/event-checklist";
+import { canInviteTeam } from "@/lib/team-rules";
+import { BIO_MAX, linkedinUrl, speakerDetails } from "@/lib/speaker-details";
+import { pictureFitSchema } from "@/lib/picture-fit";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -48,23 +53,23 @@ const assignStaffSchema = z.object({
 });
 
 export async function requireVerifiedStaff(context: StaffContext) {
-  const [{ data: roles, error: rolesError }, { data: contact, error: contactError }] = await Promise.all([
-    context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId),
-    context.supabase.from("staff_contacts").select("is_active").eq("user_id", context.userId).maybeSingle(),
-  ]);
-  if (rolesError || contactError || !contact?.is_active || !roles?.length) throw new Error("Staff access is required.");
-
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: verification } = await supabaseAdmin
-    .from("otp_challenges")
-    .select("id")
-    .eq("user_id", context.userId)
-    .in("purpose", ["staff_auth", "workspace_mobile"])
-    .not("consumed_at", "is", null)
-    .gte("consumed_at", since)
-    .limit(1)
-    .maybeSingle();
+  // All three reads go out together: this check runs before every staff action.
+  const [{ data: roles, error: rolesError }, { data: contact, error: contactError }, { data: verification }] = await Promise.all([
+    context.supabase.from("user_roles").select("role,organization_id").eq("user_id", context.userId),
+    context.supabase.from("staff_contacts").select("is_active").eq("user_id", context.userId).maybeSingle(),
+    supabaseAdmin
+      .from("otp_challenges")
+      .select("id")
+      .eq("user_id", context.userId)
+      .in("purpose", ["staff_auth", "workspace_mobile"])
+      .not("consumed_at", "is", null)
+      .gte("consumed_at", since)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (rolesError || contactError || !contact?.is_active || !roles?.length) throw new Error("Staff access is required.");
   if (!verification) throw new Error("Staff verification is required.");
   return { roles: roles as Pick<StaffRoleRow, "role" | "organization_id">[], supabaseAdmin };
 }
@@ -82,7 +87,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     let query = scope.supabaseAdmin
       .from("events")
-      .select("id,title,event_type,start_date,end_date,is_completed,organization_id,venue_name,event_page_content,organizations(name)")
+      .select("id,title,event_type,start_date,end_date,is_completed,is_published,organization_id,venue_name,event_page_content,organizations(name)")
       .order("start_date", { ascending: false });
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return [];
@@ -99,6 +104,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         startDate: event.start_date,
         endDate: event.end_date,
         completed: event.is_completed,
+        published: event.is_published,
         organizationId: event.organization_id,
         organizationName: event.organizations?.name ?? "Organization",
         venueName: event.venue_name ?? "",
@@ -163,7 +169,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,is_published,venue_name,certificate_only").eq("organization_id", org.id).order("start_date", { ascending: false });
     if (error) throw new Error("Events could not be loaded.");
     const now = Date.now();
-    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" | "draft" => !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" | "draft" => !e.is_published && !e.is_completed ? "draft" : e.is_completed || isEventOver(e.start_date, e.end_date, now) ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
     const ids = events.map((e) => e.id);
     const count = async (f?: "checkin" | "cert", eventIds = ids) => {
       if (eventIds.length === 0) return 0;
@@ -174,7 +180,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
       return c ?? 0;
     };
     const recent = [...events].sort((a, b) => { const r = { live: 0, upcoming: 1, draft: 2, completed: 3 } as const; return r[statusOf(a)] - r[statusOf(b)]; });
-    const [registered, checkedIn, certificates, recentCounts] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id])))]);
+    const [registered, checkedIn, certificates, recentCounts, quota] = await Promise.all([count(), count("checkin"), count("cert"), Promise.all(recent.map((e) => count(undefined, [e.id]))), orgQuotaStatus(db, org.id)]);
     const statuses = events.map(statusOf);
     return {
       orgs: orgs.map((o) => ({ id: o.id, name: o.name, tier: o.tier })),
@@ -185,7 +191,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
         upcoming: statuses.filter((s) => s === "upcoming").length,
         completed: statuses.filter((s) => s === "completed").length,
         draft: statuses.filter((s) => s === "draft").length,
-        registered, checkedIn, certificates, quota: await orgQuotaStatus(db, org.id),
+        registered, checkedIn, certificates, quota,
         recent: recent.map((e, i) => ({ id: e.id, title: e.title, startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name ?? "", status: statusOf(e), certificateOnly: Boolean(e.certificate_only), registered: recentCounts[i] ?? 0 })),
       },
     };
@@ -575,9 +581,13 @@ const eventSchema = z.object({
   joinNote: z.string().trim().max(300).nullable().optional(),
   recordingUrl: z.string().trim().max(500).refine((v) => !v || meetingLink(v) !== null, "Please check the recording link.").nullable().optional(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
+  /** Which part of the cover picture is in view; kept with the page content. */
+  coverFit: pictureFitSchema.nullable().optional(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
-  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160), photo: z.string().regex(/^asset:speakers\/[\w\-./]+$/).max(300).nullable().default(null) })).max(50),
+  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160), photo: z.string().regex(/^asset:speakers\/[\w\-./]+$/).max(300).nullable().default(null),
+    organization: z.string().trim().max(160).optional(), bio: z.string().trim().max(BIO_MAX).optional(), session: z.string().trim().max(200).optional(),
+    linkedin: z.string().trim().max(300).refine((v) => !v || linkedinUrl(v) !== null, "Please paste a LinkedIn link that starts with https://www.linkedin.com/").optional() })).max(50),
   schedule: z.array(z.object({ time: z.string().trim().min(1).max(40), title: z.string().trim().min(1).max(200) })).max(80),
   videoTeaserUrl: z.string().trim().url().max(500).nullable(),
   partners: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(80), logoUrl: z.string().regex(/^asset:partners\/[\w\-./]+$/).max(300).nullable() })).max(8).default([]),
@@ -679,7 +689,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
+      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ name: sp.name, role: sp.role, ...speakerDetails(sp), photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, ...(data.heroImageUrl && data.coverFit ? { cover_fit: data.coverFit } : {}), early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,
@@ -937,7 +947,9 @@ export const importParticipants = createServerFn({ method: "POST" })
     }
     const skipped = data.rows.length - fresh.length;
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting, papers: paperCount } });
-    return { ok: true as const, added, skipped, markedExisting, papers: paperCount, skippedNames: skippedNames.slice(0, 50) };
+    return { ok: true as const, added, skipped, markedExisting, papers: paperCount, skippedNames: skippedNames.slice(0, 50),
+      /** Only when one person was added, so the organiser can open their pass straight away. */
+      certificateId: records.length === 1 && added === 1 ? records[0]?.certificate_id ?? null : null };
   });
 
 export const updateParticipantByStaff = createServerFn({ method: "POST" })
@@ -1159,11 +1171,11 @@ export const generateEventCover = createServerFn({ method: "POST" })
     if (!org || org.wallet_balance_credits < coverCost) return { ok: false as const, message: `This uses ${coverCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Event cover", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
-    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Atmospheric, modern, high quality, suitable as a website header with space for overlaid text. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
+    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Modern, high quality, suitable as a website header. The whole picture is in sharp focus and evenly detailed from edge to edge: no blurred, faded or empty side. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
     const res = await (await import("./ai-service.server")).observedAiFetch("Event cover", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"], image_config: { aspect_ratio: "16:9" } }),
     });
     if (!res.ok) {
       console.error("AI cover failed", res.status);
@@ -1368,11 +1380,11 @@ export const getEventReport = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin);
     const { data: event } = await scope.supabaseAdmin.from("events")
-      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,certificate_only,event_level,organization_id,organizations(name,tier)")
+      .select("id,title,slug,event_type,start_date,end_date,venue_name,description_bilingual,event_page_content,is_paid,is_published,is_registration_open,is_completed,certificate_only,event_level,organization_id,organizations(name,tier),event_online_settings(meeting_url)")
       .eq("id", data.eventId).maybeSingle();
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: ps, error } = await scope.supabaseAdmin.from("participants")
-      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,attendance_mode,created_at,certificate_issued_at")
+      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,registration_source,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,attendance_mode,created_at,certificate_issued_at")
       .eq("event_id", data.eventId).order("name_english");
     if (error) throw new Error("The report could not be loaded.");
     const rows = ps.map((p) => ({
@@ -1384,15 +1396,30 @@ export const getEventReport = createServerFn({ method: "GET" })
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};
-    const [collectorResult, quota] = await Promise.all([
+    const [collectorResult, quota, designs, team] = await Promise.all([
       ids.length ? scope.supabaseAdmin.rpc("event_report_collectors", { _event_id: event.id, _user_ids: ids }) : Promise.resolve({ data: [], error: null }),
       orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id, Boolean(event.certificate_only)),
+      scope.supabaseAdmin.from("certificate_templates").select("id").eq("event_id", event.id).limit(1),
+      scope.supabaseAdmin.from("user_roles").select("user_id").eq("organization_id", event.organization_id).limit(50),
     ]);
+    // Only the "What next" list uses these; if one fails to load, its step counts as done rather than nagging wrongly.
+    if (designs.error || team.error) console.error("Event setup could not be read", designs.error ?? team.error);
+    const page = (event.event_page_content ?? {}) as { schedule?: unknown; speakers?: unknown };
+    const filled = (v: unknown) => Array.isArray(v) && v.length > 0;
+    const setup: EventSetup = {
+      details: detailsReady({ descriptions: event.description_bilingual, venue: event.venue_name, meetingUrl: event.event_online_settings?.meeting_url ?? null, virtual: event.event_type === "virtual" }),
+      program: filled(page.schedule) || filled(page.speakers),
+      design: Boolean(designs.error) || designs.data!.length > 0,
+      names: ps.length > 0,
+      webRegistration: ps.some((p) => p.registration_source === "web"),
+      gateStaff: Boolean(team.error) || new Set(team.data!.map((r) => r.user_id)).size > 1,
+    };
     if (collectorResult.error) console.error("Report collectors could not be loaded", collectorResult.error);
     for (const id of ids) collectors[id] = "Staff member";
     for (const collector of collectorResult.data ?? []) collectors[collector.user_id] = collector.email ?? "Staff member";
     return {
       event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, certificateOnly: Boolean(event.certificate_only), level: event.event_level === "conference_pro" ? "conference_pro" as const : "standard" as const, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
+      setup, virtual: event.event_type === "virtual", canInvite: canInviteTeam(event.organizations?.tier, scope.platformAdmin),
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota,
       rows, collectors,

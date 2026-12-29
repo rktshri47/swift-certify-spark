@@ -1,5 +1,7 @@
 /** Reading an event brochure or web page: what the AI is asked for, and how its answer is cleaned before it touches the form. */
 
+import { isoToIst } from "./event-dates";
+
 export type IntakeEvent = {
   title: string; eventType: "in_person" | "virtual" | "hybrid" | null; startDate: string; endDate: string; venueName: string;
   description: string; rules: string; highlights: string;
@@ -18,7 +20,7 @@ Return ONLY one JSON object with these keys (use "", [] or null when not stated)
 {
  "title": string,
  "eventType": "in_person"|"virtual"|"hybrid",
- "startDate": "YYYY-MM-DDTHH:mm" local time or "",
+ "startDate": "YYYY-MM-DDTHH:mm" Indian time (IST) or "",
  "endDate": "YYYY-MM-DDTHH:mm" or "",
  "venueName": string,
  "description": string (80-150 words about the event, its theme and who should attend, in the source's own facts),
@@ -34,6 +36,7 @@ Return ONLY one JSON object with these keys (use "", [] or null when not stated)
  "notes": [string] (short lines for important things that fit none of the keys above: bank transfer details, fees in foreign currency, other deadlines such as full-paper date, accommodation)
 }
 Fees are in Indian rupees as plain numbers. One fee for everyone = one tier named "Registration". A fee in another currency goes to "notes", not "tiers". "earlyFee" is the lower early-bird amount for that category, else null.
+All times are Indian time (IST). A time marked UTC, GMT or "Z" (common in page data, e.g. 2027-01-10T10:30:00Z) must be converted by adding 5 hours 30 minutes, for the event and for every schedule row; when the page also shows the time to readers, use the time shown. Copy unmarked times as written.
 If only a date is given, use 10:00 for the start and 17:00 for the end on that date.`;
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+\n/g, "\n").trim().slice(0, max) : "");
@@ -44,7 +47,14 @@ const money = (v: unknown): number | null => {
   return Number.isFinite(n) && n > 0 && n <= 100000 ? Math.round(n) : null;
 };
 const day = (v: unknown) => { const s = str(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : ""; };
-const stamp = (v: unknown) => { const s = str(v, 16); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : ""; };
+/** A date-time that still names its own zone ("Z", "+00:00") becomes Indian time; anything else stays as written. */
+const toIst = (s: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(s) && !Number.isNaN(Date.parse(s)) ? isoToIst(s) : s;
+/** A schedule time as text: a full UTC stamp or "10:30 UTC" becomes Indian time. */
+const slotTime = (v: unknown) => {
+  const s = str(v, 40); const ist = toIst(s); if (ist !== s) return ist.slice(11);
+  return s.replace(/\b(\d{1,2}):(\d{2})\s*(?:UTC|GMT|Z)\b/g, (all, h: string, m: string) => Number(h) > 23 || Number(m) > 59 ? all : isoToIst(`2027-01-01T${h.padStart(2, "0")}:${m}:00Z`).slice(11));
+};
+const stamp = (v: unknown) => { const s = toIst(str(v, 40)).slice(0, 16); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : ""; };
 
 /** Turns whatever the AI returned into safe, size-limited form values. Anything malformed is dropped, never guessed. */
 export function normalizeIntake(raw: unknown): IntakeEvent {
@@ -71,7 +81,7 @@ export function normalizeIntake(raw: unknown): IntakeEvent {
     venueName: str(p["venueName"], 200),
     description: str(p["description"], 1500), rules: str(p["rules"], 4000), highlights: str(p["highlights"], 1500),
     speakers: list(p["speakers"], 50).map((s) => ({ name: str(rec(s)["name"], 120), role: str(rec(s)["role"], 160), photo: null })).filter((s) => s.name),
-    schedule: list(p["schedule"], 80).map((s) => ({ time: str(rec(s)["time"], 40), title: str(rec(s)["title"], 200) })).filter((s) => s.time && s.title),
+    schedule: list(p["schedule"], 80).map((s) => ({ time: slotTime(rec(s)["time"]), title: str(rec(s)["title"], 200) })).filter((s) => s.time && s.title),
     feeTiers, earlyBirdUntil: feeTiers.some((t) => t.earlyFee !== null) ? day(fees["earlyBirdUntil"]) : "",
     committee,
     partners: list(p["partners"], 8).map((s) => ({ name: str(rec(s)["name"], 120), role: str(rec(s)["role"], 80), logoUrl: null })).filter((s) => s.name),

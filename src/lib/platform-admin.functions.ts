@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { isEventOver } from "@/lib/event-dates";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { scopeFor } from "./wallet.functions";
@@ -164,7 +165,7 @@ export const getPlatformDirectory = createServerFn({ method: "GET" }).middleware
   for (const p of people.data ?? []) { reg.set(p.event_id, (reg.get(p.event_id) ?? 0) + 1); if (p.certificate_issued_at) certs.set(p.event_id, (certs.get(p.event_id) ?? 0) + 1); }
   const now = Date.now();
   const statusOf = (e: { is_published: boolean; is_completed: boolean; start_date: string; end_date: string }): "live" | "upcoming" | "completed" | "draft" =>
-    !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    !e.is_published && !e.is_completed ? "draft" : e.is_completed || isEventOver(e.start_date, e.end_date, now) ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
   const orgName = new Map((orgs.data ?? []).map((o) => [o.id, o.name]));
   const allEvents = (events.data ?? []).map((e) => ({ id: e.id, title: e.title, organizationId: e.organization_id, organizationName: orgName.get(e.organization_id) ?? "—",
     startDate: e.start_date, endDate: (e as any).end_date as string | null, venue: e.venue_name, status: statusOf(e), registered: reg.get(e.id) ?? 0, certificates: certs.get(e.id) ?? 0 }));

@@ -10,6 +10,8 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { RouteLine } from "@/components/RouteLine";
+
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
@@ -120,6 +122,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preload", as: "style", href: TEXT_FONTS },
     ],
     scripts: [
+      // The saved theme is applied before the first paint, so a dark page never flashes cream.
+      { children: `try{if(localStorage.getItem("cergema-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}` },
       { children: `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(TEXT_FONTS)};document.head.appendChild(l);})();` },
     ],
   }),
@@ -136,7 +140,7 @@ function RootShell({ children }: { children: ReactNode }) {
     void registerAppWorker();
   }, []);
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -156,6 +160,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <RouteLine />
       <IconContext.Provider value={ICONS}><Outlet /></IconContext.Provider>
       <Toaster richColors position="top-center" />
     </QueryClientProvider>

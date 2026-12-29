@@ -33,7 +33,7 @@ const sheet = "min-h-[calc(100vh-4rem)] rounded-t-3xl bg-background text-foregro
 export function AppFrame({ nav, left, right, onSignOut, children }: { nav: ReactNode; left?: ReactNode; right?: ReactNode; onSignOut: () => void; children: ReactNode }) {
   const email = useSessionEmail();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  return <div className="min-h-screen bg-frame text-frame-foreground">
+  return <div className="frame-root min-h-screen bg-frame text-frame-foreground">
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col md:flex">
       <Link to="/" aria-label="Utsara home" className="flex h-16 shrink-0 items-center px-5"><BrandMark/></Link>
       <nav aria-label="Workspace" className="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-4 no-scrollbar">{nav}</nav>
@@ -51,7 +51,7 @@ export function AppFrame({ nav, left, right, onSignOut, children }: { nav: React
 /** The empty frame, shown while access is being checked, so the page never flashes to a blank screen. */
 export function FrameSkeleton({ label }: { label: string }) {
   const bar = "animate-pulse bg-frame-foreground/8 motion-reduce:animate-none"; const card = "animate-pulse rounded-2xl border bg-card motion-reduce:animate-none";
-  return <div role="status" aria-label={label} className="min-h-screen bg-frame text-frame-foreground">
+  return <div role="status" aria-label={label} className="frame-root min-h-screen bg-frame text-frame-foreground">
     <aside className="fixed inset-y-0 left-0 hidden w-64 md:block"><div className="flex h-16 items-center px-5"><BrandMark/></div><div className="space-y-3 px-3 pt-2"><div className={`h-14 rounded-xl ${bar}`}/>{[0, 1, 2, 3].map((i) => <div key={i} className={`h-8 rounded-lg ${bar}`}/>)}</div></aside>
     <div className="md:pl-64"><div className="flex h-16 items-center px-4 md:px-8"><span className="md:hidden"><BrandMark compact/></span></div>
       <div className={`${sheet} px-4 pt-8 sm:px-6 lg:px-8`}><div className="h-10 w-64 max-w-full animate-pulse rounded-xl bg-muted motion-reduce:animate-none"/><div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className={`h-36 ${card}`}/>)}</div><div className={`mt-6 h-80 ${card}`}/></div></div>

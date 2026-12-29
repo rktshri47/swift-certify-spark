@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowRight, Building2, ChevronDown, LoaderCircle, Search } from "@/components/icons";
+import { ArrowRight, Building2, ChevronDown, Search } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getPlatformDirectory } from "@/lib/platform-admin.functions";
@@ -24,7 +25,7 @@ export function PlatformDirectory() {
   const q = usePlatformDirectory();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  if (q.isLoading) return <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading organizations…</p>;
+  if (q.isLoading) return <RowsSkeleton/>;
   if (q.isError || !q.data) return <p role="alert" className="mt-6 text-sm text-destructive">Organizations could not be loaded.</p>;
   const s = search.trim().toLowerCase();
   const list = q.data.orgs.filter((o) => !s || o.name.toLowerCase().includes(s) || (o.email ?? "").toLowerCase().includes(s));

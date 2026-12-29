@@ -1,15 +1,16 @@
-import { eventDateRange } from "@/lib/event-dates";
+import { eventDateRange, eventWhen, isEventOver } from "@/lib/event-dates";
 import { EditOrgDialog } from "@/components/EditOrgButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { FileText, CurrencyInr as IndianRupee, Info, DotsThreeVertical as MoreVertical, Lightning as Zap, ArrowLeft, ArrowRight, CaretRight, Certificate as Award, SealCheck as BadgeCheck, Buildings as Building2, CalendarDots as CalendarDays, Clock as Clock3, DownloadSimple as Download, CircleNotch as LoaderCircle, SignOut as LogOut, MapPin, PencilSimple as Pencil, Plus, QrCode, ShieldCheck, Ticket, SquaresFour, Users, X, Gauge } from "@phosphor-icons/react";
+import { FileText, CurrencyInr as IndianRupee, Info, DotsThreeVertical as MoreVertical, Lightning as Zap, ArrowLeft, ArrowRight, CaretRight, Certificate as Award, SealCheck as BadgeCheck, Buildings as Building2, CalendarDots as CalendarDays, Clock as Clock3, DownloadSimple as Download, CircleNotch as LoaderCircle, SignOut as LogOut, MapPin, PencilSimple as Pencil, Plus, QrCode, ShieldCheck, Ticket, SquaresFour, UserCircle, Users, X, Gauge } from "@phosphor-icons/react";
 import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn } from "@/components/AppFrame";
 import { LiveIcon } from "@/components/LiveIcon";
 import { ListSkeleton, PageEnter } from "@/components/PageEnter";
 import { PageTitle } from "@/components/PageTitle";
+import { ProfilePanel } from "@/components/ProfilePanel";
 import { WalletPill } from "@/components/WalletPill";
 import { StatTile } from "@/components/StatTile";
 import { JoinOnline } from "@/components/JoinOnline";
@@ -25,7 +26,7 @@ import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDial
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { AccountPhoto } from "@/components/AccountPhoto";
-import { accountCounts } from "@/lib/account-counts";
+import { accountCounts, isUpcoming } from "@/lib/account-counts";
 import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -41,11 +42,10 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 const PAPER_STATUS: Record<string, string> = { submitted: "Under review", accepted_oral: "Accepted (oral)", accepted_poster: "Accepted (poster)", revision_needed: "Correction needed", rejected: "Not selected" };
 const ROLE_LABEL: Record<string, string> = { platform_admin: "Platform admin", org_admin: "Organization admin", event_manager: "Event manager", volunteer: "Volunteer" };
-const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 /** The page shows everything, or one section on its own when the address ends in its name. */
-type View = "all" | "hosted" | "upcoming" | "certificates";
-const VIEWS: Record<Exclude<View, "all">, string> = { hosted: "My events", upcoming: "Upcoming", certificates: "My certificates" };
+type View = "all" | "hosted" | "upcoming" | "certificates" | "profile";
+const VIEWS: Record<Exclude<View, "all">, string> = { hosted: "My events", upcoming: "Upcoming", certificates: "My certificates", profile: "My profile" };
 
 function Dashboard() {
   const fetchAccount = useServerFn(getMyAccount);
@@ -66,7 +66,9 @@ function Dashboard() {
 
   const data = q.data;
   const regs = data?.registrations ?? [];
-  const upcoming = regs.filter((r) => !r.isCompleted && r.isPublished);
+  const upcoming = regs.filter((r) => isUpcoming(r));
+  // Ended, but not closed by the organiser yet, so there is no certificate to show.
+  const ended = regs.filter((r) => r.isPublished && !r.isCompleted && !r.issued && !isUpcoming(r));
   const past = regs.filter((r) => r.isCompleted || r.issued);
   const counts = accountCounts(regs, hostedQuery.data ?? []);
   const isStaff = (data?.roles.length ?? 0) > 0;
@@ -75,6 +77,8 @@ function Dashboard() {
   const [startWs, setStartWs] = useState(false);
 
   const signOut = useSignOut();
+  const { user } = Route.useRouteContext();
+  const profileName = [user?.user_metadata?.["full_name"], user?.user_metadata?.["name"]].find((v): v is string => typeof v === "string" && v.trim() !== "") ?? null;
   const hash = useRouterState({ select: (s) => s.location.hash });
   const view: View = hash in VIEWS ? (hash as View) : "all";
   const screen = cert ? `certificate-${cert.c.certificateId}` : view;
@@ -98,7 +102,8 @@ function Dashboard() {
     <NavGroup title="Events">
       <Link to="/events" className={navRow}><LiveIcon icon={CalendarDays}/>Browse events</Link>
       {isStaff && <Link to="/admin" className={navRow}><LiveIcon icon={Gauge}/>Organizer dashboard</Link>}
-    </NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
+    </NavGroup>
+    <NavGroup title="Account">{jump("profile", "My profile", UserCircle, null)}</NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
     {screen !== "all" && <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><Link to="/dashboard" hashScrollIntoView={false} activeOptions={{ includeHash: true }} onClick={() => setCert(null)} className="font-medium hover:text-foreground">My account</Link><CaretRight className="size-3.5" />{cert && view !== "all" ? <button type="button" onClick={() => setCert(null)} className="font-medium hover:text-foreground">{VIEWS[view]}</button> : cert ? null : view !== "all" && <span aria-current="page" className="font-medium text-foreground">{VIEWS[view]}</span>}{cert && <>{view !== "all" && <CaretRight className="size-3.5" />}<span aria-current="page" className="font-medium text-foreground">{cert.c.eventTitle}</span></>}</nav>}
     {screen === "all" && <section aria-label="Account profile" className="border-b pb-6">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
@@ -109,6 +114,7 @@ function Dashboard() {
           <div className="mt-2 flex flex-wrap gap-1.5">
             {isStaff ? [...new Set((data?.roles ?? []).map((r) => r.role))].map((role) => <span key={role} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"><ShieldCheck className="size-3.5 shrink-0" />{role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[role] ?? role}</span>)
               : <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium"><BadgeCheck className="size-3.5" />Participant</span>}
+            <Link to="/dashboard" hash="profile" hashScrollIntoView={false} activeOptions={{ includeHash: true }} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-primary underline-offset-4 hover:underline">View profile<CaretRight className="size-3" /></Link>
           </div>
         </div>
       </div>
@@ -126,9 +132,9 @@ function Dashboard() {
       <div className="mx-auto max-w-5xl space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
       <CertificateRenderer participant={cert.c} template={cert.t} />
       <Link to="/verify/$certificateId" params={{ certificateId: cert.c.certificateId }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">Public verification page <ArrowRight className="size-4" /></Link></div>
-    </section> : q.isLoading ? <div className="mt-6">{view === "all" && <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-2xl border bg-card motion-reduce:animate-none"/>)}</div>}<ListSkeleton rows={3}/></div>
+    </section> : view === "profile" ? <ProfilePanel name={profileName} email={data?.email ?? user?.email ?? null} roles={(data?.roles ?? []).map((r) => ({ label: r.role === "platform_admin" ? "SuperAdmin" : ROLE_LABEL[r.role] ?? r.role, organization: r.organization }))} onSignOut={() => void signOut()} /> : q.isLoading ? <div className="mt-6">{view === "all" && <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-2xl border bg-card motion-reduce:animate-none"/>)}</div>}<ListSkeleton rows={3}/></div>
     : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Your account details could not be loaded.</p> : <>
-      {(view === "all" || view === "upcoming") && <Section page={view === "upcoming"} id="upcoming" tone="upcoming" title="Upcoming" empty="You have no upcoming registrations." items={upcoming} render={(r) => <>
+      {(view === "all" || view === "upcoming") && <Section page={view === "upcoming"} id="upcoming" tone="upcoming" title="Upcoming" empty="You have no upcoming registrations." emptyAction={<Button asChild size="sm" variant="outline"><Link to="/events"><CalendarDays />Browse events</Link></Button>} items={upcoming} render={(r) => <>
         <JoinOnline reg={r} onJoined={() => void q.refetch()} />
         <Button size="sm" variant="soft" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
@@ -139,6 +145,11 @@ function Dashboard() {
         <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>
         <CancelItem reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />}
+      {(view === "all" || view === "upcoming") && ended.length > 0 && <Section page={false} id="past" tone="upcoming" title="Past" empty="" items={ended} render={(r) => <>
+        {r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
+        <FeeStep reg={r} onSaved={() => void q.refetch()} />
+        <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{r.checkedIn ? "Attended · certificate not ready yet" : "Not checked in"}</span>
+      </>} menu={(r) => <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>} />}
       {(view === "all" || view === "certificates") && <Section page={view === "certificates"} id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => <>
         {r.isCompleted && r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
         {r.checkedIn && r.feePending !== null && !r.issued
@@ -208,15 +219,15 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
     <DropdownMenuContent align="end" className="w-52">{children}</DropdownMenuContent></DropdownMenu>;
 }
 
-function Section({ id, tone, title, empty, items, count, render, menu, page }: { page: boolean; id: string; tone: Tone; title: string; empty: string; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode; menu?: (r: MyRegistration) => React.ReactNode }) {
+function Section({ id, tone, title, empty, emptyAction, items, count, render, menu, page }: { page: boolean; id: string; tone: Tone; title: string; empty: string; emptyAction?: React.ReactNode; items: MyRegistration[]; count?: number; render: (r: MyRegistration) => React.ReactNode; menu?: (r: MyRegistration) => React.ReactNode }) {
   return <section id={id} className={page ? "" : "mt-8 scroll-mt-20"}>
     <SectionHead page={page} tone={tone} title={title} count={count ?? items.length} />
-    {items.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground">{empty}</p> :
+    {items.length === 0 ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm text-muted-foreground"><p>{empty}</p>{emptyAction}</div> :
       <ul className={`mt-3 divide-y overflow-hidden rounded-2xl border bg-card ${TONE[tone].frame}`}>{items.map((r) => <li key={r.participantId} className="p-3 sm:p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
           <div className="min-w-0"><p title={r.eventTitle} className="line-clamp-2 break-words font-semibold">{r.eventTitle}</p>
             <p title={r.organizationName} className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{r.organizationName}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(r.startDate)}</span>{r.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{r.venue}</span></span>}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{eventWhen(r.startDate, r.endDate)}</span>{r.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{r.venue}</span></span>}</p>
             <p className="mt-1 truncate text-xs tabular-nums tracking-wide text-muted-foreground">{r.registrationId} · {r.name}</p></div>
           {menu && <RowMenu label={`More for ${r.eventTitle}`}>{menu(r)}</RowMenu>}
         </div>
@@ -282,7 +293,7 @@ function HostedEvents({ onNewOrg, page }: { page: boolean; onNewOrg?: (() => voi
           <div className="min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} title={e.title} className="line-clamp-2 break-words font-medium hover:text-primary">{e.title}</Link>
             <p className="mt-0.5 flex items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground sm:text-sm"><span className="inline-flex min-w-0 items-center gap-1"><CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{eventDateRange(e.startDate, e.endDate)}</span></span><span className="inline-flex shrink-0 items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
           <div className="mt-2 flex items-center gap-2">
-            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : !e.isPublished ? "Draft" : isEventOver(e.startDate, e.endDate) ? "Ended" : "Live"}</span>
             <Button asChild size="sm" variant="soft"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open Event Hub: ${e.title}`}>Open Event Hub<ArrowRight /></Link></Button>
           </div>
         </li>)}</ul>}

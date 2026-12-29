@@ -1,8 +1,10 @@
 import { ClampTitle } from "@/components/ClampTitle";
-import { eventDateRange } from "@/lib/event-dates";
+import { eventDateRange, isEventOver } from "@/lib/event-dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { EventChecklist } from "@/components/EventChecklist";
+import { checklist, type ChecklistStep } from "@/lib/event-checklist";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
 import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, Ticket, UsersThree } from "@phosphor-icons/react";
@@ -66,6 +68,17 @@ function Hub() {
   const tab: HubTab = search.tab && hubTabAllowed(batch, search.tab) ? search.tab : home;
   useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
   useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Go to publish setting" opens that card; an ordinary visit to Settings starts at the top.
+  const [openAt, setOpenAt] = useState<"status" | "program" | undefined>();
+  useEffect(() => { if (tab !== "settings") setOpenAt(undefined); }, [tab]);
+  const next = d ? checklist(d.setup, { certificateOnly: batch, published: d.event.published, over: d.event.completed || isEventOver(d.event.startDate, d.event.endDate), virtual: d.virtual, canInvite: d.canInvite }) : [];
+  function openStep(step: ChecklistStep) {
+    if (step === "staff") return void navigate({ to: "/admin/team" });
+    if (step === "share") return document.getElementById("share-link")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (step === "names") return setTab("participants");
+    if (step === "design") return setTab("certificates");
+    setOpenAt(step === "publish" ? "status" : step === "program" ? "program" : undefined); setTab("settings");
+  }
   function download() {
     if (!d) return;
     const blob = new Blob([toCsv(d.rows, (id) => (id ? d.collectors[id] ?? "Staff member" : ""))], { type: "text/csv;charset=utf-8" });
@@ -82,7 +95,7 @@ function Hub() {
           <span className="inline-flex items-center gap-1"><CalendarDots weight="duotone" className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
           {d.event.venue && !batch && <span className="inline-flex items-center gap-1"><MapPin weight="duotone" className="size-4" />{d.event.venue}</span>}
           {batch && <span>{s.registered} {s.registered === 1 ? "name" : "names"} · {s.certificates} issued</span>}
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
+          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (isEventOver(d.event.startDate, d.event.endDate) ? "Event over · registration closed" : d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>
       </header>
 
@@ -96,7 +109,7 @@ function Hub() {
         </ul>
       </nav>
       <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
@@ -127,12 +140,13 @@ function Hub() {
 type Summary = ReturnType<typeof summarize>;
 type Report = Awaited<ReturnType<typeof getEventReport>>;
 
-function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () => void }) {
+function Overview({ d, s, onAccounts, onPublish, checklist }: { d: Report; s: Summary; onAccounts: () => void; onPublish: () => void; checklist: ReactNode }) {
   const pct = s.registered ? Math.round((s.checkedIn / s.registered) * 100) : 0;
   const trend = useMemo(() => eventTrend(d.rows), [d.rows]);
   const [copied, setCopied] = useState(false);
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}` : "";
   return <section className="mt-5 space-y-4">
+    {checklist}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatTile icon={UsersThree} tint="rose" label="Registered" value={s.registered.toLocaleString("en-IN")} sub={s.spot ? `${s.spot} at the spot` : undefined} />
       <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout${s.online ? ` · ${s.online} online` : ""}`} />
@@ -144,14 +158,20 @@ function Overview({ d, s, onAccounts }: { d: Report; s: Summary; onAccounts: () 
     <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have {s.online ? `attended, ${s.online} of them online` : "come in"}.</p></Card>
     <Card title="Who is coming">{s.byCategory.length === 0 ? <Empty /> : <Bars items={s.byCategory.map((b) => ({ label: b.key, value: b.count, note: String(b.count) }))} />}</Card>
     <Card title="Share registration link">
-      <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs">{link}</code>
-        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy"}</Button></div>
+      <div id="share-link" className="flex flex-wrap items-center gap-2"><code className={`min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs ${d.event.published ? "" : "select-none opacity-50"}`}>{link}</code>
+        <Button size="sm" variant="outline" disabled={!d.event.published} onClick={() => { void navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy"}</Button></div>
+      {!d.event.published && <AfterPublish onPublish={onPublish} />}
     </Card>
-    <EmbedCard d={d} />
+    <EmbedCard d={d} onPublish={onPublish} />
   </section>;
 }
 
-function EmbedCard({ d }: { d: Report }) {
+/** Shown wherever a public link is on screen but the page behind it is not open yet. */
+function AfterPublish({ onPublish }: { onPublish: () => void }) {
+  return <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p className="min-w-0 flex-1">Works after you publish.</p><Button size="sm" onClick={onPublish}>Go to publish setting</Button></div>;
+}
+
+function EmbedCard({ d, onPublish }: { d: Report; onPublish: () => void }) {
   const [open, setOpen] = useState(false); const [copied, setCopied] = useState(false); const [upgrade, setUpgrade] = useState(false);
   const src = typeof window !== "undefined" ? `${window.location.origin}/embed/events/${d.event.slug}` : "";
   const code = `<iframe src="${src}" width="100%" height="800" style="border:none;max-width:100%;border-radius:8px" title="${d.event.title.replace(/"/g, "&quot;")} - Registration" loading="lazy"></iframe>`;
@@ -159,6 +179,7 @@ function EmbedCard({ d }: { d: Report }) {
     {!d.canEmbed ? <div className="space-y-2"><p className="text-sm text-muted-foreground"><Lock className="mr-1 inline size-4" />Show this event's registration form directly on your college website. This is part of the <b>Institutional Pro</b> plan.</p>
       <Button size="sm" onClick={() => setUpgrade(true)}>Upgrade to Pro</Button>
       {upgrade && <UpgradeDialog org={{ id: d.event.organizationId, name: d.event.organizationName, tier: d.event.tier }} onClose={() => setUpgrade(false)} />}</div>
+    : !d.event.published ? <div><p className="text-sm text-muted-foreground">Get a ready code your website team can paste into any page (WordPress, Google Sites or your own site).</p><Button size="sm" variant="outline" className="mt-2" disabled><Code />Get website code</Button><AfterPublish onPublish={onPublish} /></div>
     : !open ? <div className="space-y-2"><p className="text-sm text-muted-foreground">Get a ready code your website team can paste into any page (WordPress, Google Sites or your own site).</p><Button size="sm" variant="outline" onClick={() => setOpen(true)}><Code />Get website code</Button></div>
     : <div className="space-y-3"><textarea readOnly value={code} rows={4} className="w-full rounded-md border bg-muted p-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
       <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => { void navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy code"}</Button>

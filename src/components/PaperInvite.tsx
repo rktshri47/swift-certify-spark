@@ -11,6 +11,7 @@ export function PaperInviteItems({ eventId, showClosed = false }: { eventId: str
   const qc = useQueryClient();
   const info = q.data;
   if (!info?.open) return showClosed ? <DropdownMenuItem disabled>Paper submission is closed</DropdownMenuItem> : null;
+  if (!info.published) return <DropdownMenuItem disabled>Paper invite works after you publish</DropdownMenuItem>;
   const link = `${window.location.origin}/events/${info.slug}/abstract`;
   const last = info.deadline ? new Date(info.deadline).toLocaleDateString("en-IN", { dateStyle: "long" }) : "";
   async function copy() {

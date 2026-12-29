@@ -8,6 +8,7 @@ import { TIER_LABEL, UpgradeDialog } from "@/components/OrgDialogs";
 import { PlatformCockpit } from "@/components/PlatformCockpit";
 import { QuotaBanner } from "@/components/QuotaBanner";
 import { CalendarDots, CaretRight, Certificate, CurrencyInr, Gauge, HandWaving, MapPin, Plus, Scan, SealCheck, Ticket, UsersThree, Wallet, Lightning } from "@phosphor-icons/react";
+import { FirstEventGuide } from "@/components/FirstEventGuide";
 import { PanelSkeleton } from "@/components/PageEnter";
 import { StatTile } from "@/components/StatTile";
 import { TrendPanel } from "@/components/TrendPanel";
@@ -42,6 +43,8 @@ function Dashboard() {
   </main>;
   const top = d?.recent.find((e) => e.status !== "completed") ?? d?.recent[0];
   const others = d?.recent.filter((e) => e.id !== top?.id).slice(0, 4) ?? [];
+  const newEvent = () => void navigate({ to: "/admin/events", search: { eventId: "new" } });
+  const isNew = !volunteer && d?.totalEvents === 0;
   const STATUS: Record<string, string> = { live: "Live", upcoming: "Upcoming", draft: "Draft", completed: "Completed" };
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex sm:items-end sm:justify-between">
@@ -52,10 +55,11 @@ function Dashboard() {
           {canBuy && (d.tier === "institutional_pro" ? d.plan.state === "ending" : d.tier !== "enterprise") && <Button size="sm" variant="outline" className="h-7" onClick={() => setUpgrade(true)}><Lightning weight="fill" />{d.plan.state === "none" ? "Upgrade" : "Renew"}</Button>}
           {canBuy && d.tier === "enterprise" && d.plan.state === "ending" && <Button asChild size="sm" variant="outline" className="h-7"><a href="/enterprise">Renew</a></Button>}</div>}
       </div>
-      {!volunteer && <Button className="shrink-0" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
+      {!volunteer && !isNew && <Button className="shrink-0" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus /><span className="hidden sm:inline">New event</span><span className="sm:hidden">New</span></Button>}
     </header>
     {upgrade && d && <UpgradeDialog org={{ id: d.id, name: d.name, tier: d.tier }} validTill={d.plan.validTill} onClose={() => setUpgrade(false)} />}
     {q.isLoading ? <PanelSkeleton/> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">Overview could not be loaded.</p> : !d ? <p className="mt-8 text-sm text-muted-foreground">No organization is linked to your account.</p> : <>
+      {isNew && <FirstEventGuide onCreate={newEvent}/>}
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:last-child:nth-child(odd)]:col-span-2 lg:[&>:last-child:nth-child(odd)]:col-span-1">
         {money && trendQ.data && <StatTile icon={CurrencyInr} tint="violet" value={`₹${trendTotals(trendQ.data.points).collected.toLocaleString("en-IN")}`} label="Fees, last 90 days"/>}
         <StatTile icon={UsersThree} tint="rose" value={d.registered.toLocaleString("en-IN")} label="Registered"/>
@@ -63,9 +67,9 @@ function Dashboard() {
         <StatTile icon={Certificate} tint="orange" value={d.certificates.toLocaleString("en-IN")} label="Certificates"/>
         {canWallet ? <StatTile icon={Wallet} tint="teal" value={d.walletCredits.toLocaleString("en-IN")} label="Wallet credits"/> : <StatTile icon={CalendarDots} tint="teal" value={d.totalEvents.toLocaleString("en-IN")} label="Events"/>}
       </div>
-      <div className="mt-6">{trendQ.data ? <TrendPanel points={trendQ.data.points} money={money}/> : trendQ.isError ? <p role="alert" className="rounded-2xl border bg-card p-6 text-sm text-destructive">The activity chart could not be loaded.</p> : <div aria-label="Loading activity" className="h-[26rem] animate-pulse rounded-2xl border bg-card"/>}</div>
+      {!isNew && <div className="mt-6">{trendQ.data ? <TrendPanel points={trendQ.data.points} money={money}/> : trendQ.isError ? <p role="alert" className="rounded-2xl border bg-card p-6 text-sm text-destructive">The activity chart could not be loaded.</p> : <div aria-label="Loading activity" className="h-[26rem] animate-pulse rounded-2xl border bg-card"/>}</div>}
       {canWallet && <div className="mt-6"><QuotaBanner org={{ id: d.id, name: d.name }} q={d.quota} canManage={canWallet} /></div>}
-      <div className="mt-5">
+      {!isNew && <div className="mt-5">
         <section className="rounded-2xl border bg-card p-5">
           {top ? <>
             <div className="flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${top.status === "live" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{STATUS[top.status]}</span><span className="text-xs text-muted-foreground">Your main event</span></div>
@@ -78,7 +82,7 @@ function Dashboard() {
             </div>
           </> : <div className="py-6 text-center"><CalendarDots weight="duotone" className="mx-auto size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-semibold">Create your first event</h2><p className="mt-1 text-sm text-muted-foreground">Set up registration, gate check-in and certificates in a few steps.</p>{!volunteer && <Button className="mt-4" onClick={() => void navigate({ to: "/admin/events", search: { eventId: "new" } })}><Plus />New event</Button>}</div>}
         </section>
-      </div>
+      </div>}
       {others.length > 0 && <section className="mt-4 rounded-2xl border bg-card"><div className="flex items-center justify-between border-b px-5 py-3"><h2 className="text-sm font-semibold">Other events</h2>{!volunteer && <Link to="/admin/my-events" className="text-xs font-medium text-primary">See all</Link>}</div>
         <ul className="divide-y">{others.map((e) => <li key={e.id}><Link to={volunteer ? "/admin/scan" : "/admin/hub/$eventId"} params={{ eventId: e.id } as never} className="flex items-center gap-3 px-5 py-3 hover:bg-muted/50"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{e.title}</p><p className="text-xs text-muted-foreground">{STATUS[e.status]} · {e.registered} registered</p></div><CaretRight className="size-4 shrink-0 text-muted-foreground" /></Link></li>)}</ul></section>}
     </>}

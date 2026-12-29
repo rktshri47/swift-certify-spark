@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { BadgeCheck, LoaderCircle, Plus } from "@/components/icons";
 import { Switch } from "@/components/ui/switch";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStaffAccess } from "@/components/StaffAccessGate";
@@ -30,7 +31,7 @@ function OrganizationsPage() {
   const q = useQuery({ queryKey: ["admin-orgs"], queryFn: () => load(), enabled: ok });
   if (!ok) return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageTitle>Platform administrator required</PageTitle></main>;
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageTitle eyebrow="Platform">Organizations</PageTitle>
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Organizations could not be loaded.</p> :
+    {q.isLoading ? <RowsSkeleton className="mt-8"/> : q.isError || !q.data ? <p className="mt-8 text-sm text-destructive">Organizations could not be loaded.</p> :
       <><Enquiries /><NewOrg /><div className="mt-6 space-y-4">{(q.data.orgs as Org[]).map((o) => <OrgCard key={o.id} org={o} ctx={q.data} />)}</div></>}</main>;
 }
 

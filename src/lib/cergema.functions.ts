@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { readEventPartners } from "./event-rows";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { CertificateVerification, EventContent, PublicEvent } from "./cergema.types";
@@ -19,7 +20,7 @@ function mapEvent(row: Database["public"]["Tables"]["events"]["Row"] & { organiz
     startDate: row.start_date, endDate: row.end_date, venueName: row.venue_name,
     heroImageUrl: row.hero_image_url, description: description as PublicEvent["description"],
     rules: row.rules_and_guidelines, content: content as EventContent,
-    coHosts: asObjects(row.co_hosts), sponsors: asObjects(row.sponsors),
+    coHosts: asObjects(row.co_hosts), sponsors: readEventPartners(row.sponsors).map(({ name, role }) => ({ name, role, logoUrl: null })),
     registrationOpen: row.is_registration_open, completed: row.is_completed,
     organizationName: row.organizations?.name ?? "Utsara Partner",
     fee: { isPaid: !!row.is_paid, flatFee: row.registration_fee_inr ?? 0,
@@ -67,6 +68,12 @@ export async function buildEventPage(admin: any, row: EventRow): Promise<PublicE
     const { signRefsBatch } = await import("./template-assets.server");
     const urls = await signRefsBatch(admin, speakers.map((sp) => sp.photo), 60 * 60 * 24 * 7);
     event.content = { ...event.content, speakers: speakers.map((sp) => ({ ...sp, photoUrl: sp.photo ? urls[sp.photo] ?? null : null })) };
+  }
+  const partners = readEventPartners(row.sponsors);
+  if (partners.some((p) => p.logo)) {
+    const { signRefsBatch } = await import("./template-assets.server");
+    const urls = await signRefsBatch(admin, partners.map((p) => p.logo), 60 * 60 * 24 * 7);
+    event.sponsors = partners.map((p) => ({ name: p.name, role: p.role, logoUrl: p.logo ? urls[p.logo] ?? null : null }));
   }
   return signCover(admin, { ...event, papers });
 }

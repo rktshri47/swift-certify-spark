@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pictureFitSchema } from "./picture-fit";
 
 const point = { x: z.number().min(0).max(1), y: z.number().min(0).max(1) };
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -64,6 +65,10 @@ export const layoutSchema = z.object({
   /** Optional position/size/font overrides for title and subtitle (Stage 3). */
   headingStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
   subtitleStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
+  /** Where the ID line prints. Absent on older designs = at the paper edge, exactly as before. */
+  footer: z.literal("inside").optional(),
+  /** How an uploaded or AI picture fills the page. Absent on older designs = stretched to the page, exactly as before. */
+  backgroundFit: pictureFitSchema.optional(),
   /** Which saved event details the common certificate shows (Stage 1 ticks). */
   /** Final design is locked: no edits until unlocked. */
   locked: z.boolean().optional(),
@@ -167,10 +172,10 @@ export function signatureTextWidth(all: { x: number; y: number }[], i: number): 
   return Math.max(0.12, Math.min(0.5, edge, ...gaps));
 }
 
-/** Left-to-right places for one to three signatures. */
-export function signatureSpread(count: number, index: number): number {
+/** Left-to-right places for one to three signatures. On a wide page three stay left of the QR in the corner; on a tall page the QR is below them. */
+export function signatureSpread(count: number, index: number, tall = false): number {
   if (count <= 1) return 0.5;
-  return (count === 2 ? [0.3, 0.7] : [0.22, 0.5, 0.78])[index] ?? 0.5;
+  return (count === 2 ? [0.3, 0.7] : tall ? [0.22, 0.5, 0.78] : [0.2, 0.45, 0.7])[index] ?? 0.5;
 }
 
 /**

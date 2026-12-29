@@ -1,9 +1,11 @@
+import { UpgradeDialog } from "@/components/OrgDialogs";
 import { PageTitle } from "@/components/PageTitle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Building2, Copy, Lock, LoaderCircle, Mail, MessageCircle, Phone, Send, Trash2, UserPlus, UsersRound } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +37,7 @@ function TeamPage() {
   const fetchTeam = useServerFn(getTeam); const invite = useServerFn(inviteTeamMember); const revoke = useServerFn(revokeTeamInvite); const remove = useServerFn(removeTeamMember);
   const q = useQuery({ queryKey: ["team", orgId], queryFn: () => fetchTeam({ data: { orgId: orgId! } }), enabled: Boolean(orgId) });
   const [email, setEmail] = useState(""); const [role, setRole] = useState<InviteRole>("event_manager");
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [upgrade, setUpgrade] = useState(false);
   const [sent, setSent] = useState<{ link: string; emailed: boolean; text: string } | null>(null);
 
   if (!orgId) return <OrgPicker />;
@@ -53,15 +55,16 @@ function TeamPage() {
 
   const d = q.data;
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
+    {upgrade && d && <UpgradeDialog org={d.org} prefer="institutional_pro" onClose={() => setUpgrade(false)} />}
     <PageTitle eyebrow={d?.org.name ?? "Organization"}>Team & coordinators</PageTitle>
     <p className="mt-2 text-muted-foreground">Co-admins have the same rights as the owner (plan, team, bank and payouts). Coordinators run events, certificates and papers, and can buy an Event Pass. Volunteers only scan entry passes.</p>
 
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading team…</p> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">{q.error instanceof Error ? q.error.message : "The team could not be loaded."}</p> : d && <>
+    {q.isLoading ? <RowsSkeleton className="mt-8"/> : q.isError ? <p role="alert" className="mt-8 text-sm text-destructive">{q.error instanceof Error ? q.error.message : "The team could not be loaded."}</p> : d && <>
       {!d.canManage ? <p className="mt-6 rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Need a recharge, a plan change or bank details updated? Contact your Organization Admin below.</p> : d.canInvite ? <form onSubmit={send} className="mt-6 grid gap-4 rounded-2xl border bg-card p-5 md:grid-cols-[1fr_220px_auto] md:items-end">
         <div><Label htmlFor="inv-email">Email of the person</Label><Input id="inv-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="professor@college.edu" className="mt-1.5 h-11" /></div>
         <div><Label>Role</Label><Select value={role} onValueChange={(v) => setRole(v as InviteRole)}><SelectTrigger className="mt-1.5 h-11"><SelectValue /></SelectTrigger><SelectContent>{INVITE_ROLES.map((r) => <SelectItem key={r} value={r}>{INVITE_ROLE_LABEL[r]}</SelectItem>)}</SelectContent></Select></div>
         <Button className="h-11" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <UserPlus />}Send invitation</Button>
-      </form> : <div className="mt-6 rounded-2xl border border-dashed bg-card p-5"><p className="flex items-center gap-2 font-semibold"><Lock className="size-4 text-primary" />Team invitations are part of Institutional Pro</p><p className="mt-1 text-sm text-muted-foreground">Upgrade to invite coordinators and volunteers to help run your events.</p><Button asChild size="sm" className="mt-3"><Link to="/admin">Upgrade plan</Link></Button></div>}
+      </form> : <div className="mt-6 rounded-2xl border border-dashed bg-card p-5"><p className="flex items-center gap-2 font-semibold"><Lock className="size-4 text-primary" />Team invitations are part of Institutional Pro</p><p className="mt-1 text-sm text-muted-foreground">Upgrade to invite coordinators and volunteers to help run your events.</p><Button size="sm" className="mt-3" onClick={() => setUpgrade(true)}>Upgrade plan</Button></div>}
 
       {msg && <p role="alert" className="mt-3 rounded-2xl bg-muted p-3 text-sm">{msg}</p>}
       {sent && <div role="status" className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
@@ -96,7 +99,7 @@ function OrgPicker() {
   return <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8">
     <PageTitle>Team & coordinators</PageTitle>
     <p className="mt-2 text-muted-foreground">Select an organization to view its coordinators and team.</p>
-    {q.isLoading ? <p className="mt-6 text-sm text-muted-foreground">Loading…</p> : orgs.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">No organizations found.</p>
+    {q.isLoading ? <RowsSkeleton/> : orgs.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">No organizations found.</p>
       : <div className="mt-5 divide-y rounded-2xl border bg-card">{orgs.map((o) => <button key={o.id} type="button" onClick={() => setActiveOrgId(o.id)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-muted">
         <Building2 className="size-4 text-chart-3" /><span className="mr-auto font-medium">{o.name}</span><span className="text-xs text-muted-foreground">{TIER_LABEL[o.tier] ?? o.tier}</span></button>)}</div>}
   </main>;

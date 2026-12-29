@@ -1,9 +1,11 @@
 export type CommitteeGroup = { group: string; names: string };
+import type { SpeakerDetails } from "./speaker-details";
+import type { PictureFit } from "./picture-fit";
 import type { CertificateTemplate } from "./certificate-template";
 import type { CertificateBatch } from "./certificate-batch";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
-export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null };
+export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null } & SpeakerDetails;
 export type ScheduleItem = { time: string; title: string };
 
 export type EventContent = {
@@ -13,6 +15,8 @@ export type EventContent = {
   schedule?: ScheduleItem[];
   show_downloads?: boolean;
   video_teaser_url?: string;
+  /** Position and zoom of the cover picture; absent = centred. */
+  cover_fit?: PictureFit;
   committee?: CommitteeGroup[];
   early_fee_inr?: number | null;
 };
@@ -30,7 +34,8 @@ export type PublicEvent = {
   rules: string | null;
   content: EventContent;
   coHosts: { name: string }[];
-  sponsors: { name: string }[];
+  /** Co-hosts, sponsors and partners. The logo link is short-lived and only added on the event's own page. */
+  sponsors: { name: string; role: string; logoUrl: string | null }[];
   registrationOpen: boolean;
   completed: boolean;
   organizationName: string;

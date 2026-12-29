@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { ArrowLeft, LoaderCircle, Printer } from "@/components/icons";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getInvoice, updateInvoiceBilling } from "@/lib/invoice.functions";
@@ -27,7 +28,7 @@ function InvoicePage() {
     <div className="flex flex-wrap items-center gap-2"><Button asChild variant="ghost" size="sm"><Link to="/admin/wallet"><ArrowLeft />Wallet</Link></Button><span className="flex-1" />
       {inv && <Button onClick={() => window.print()}><Printer />Download / Print PDF</Button>}</div>
     {inv && <p className="mt-2 text-xs text-muted-foreground">In the print window choose “Save as PDF” to download.</p>}
-    {q.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading…</p> : q.isError || !inv ? <p className="mt-8 text-sm text-destructive">This invoice could not be found.</p> : <>
+    {q.isLoading ? <RowsSkeleton className="mt-8"/> : q.isError || !inv ? <p className="mt-8 text-sm text-destructive">This invoice could not be found.</p> : <>
       {inv.editable && <BillingForm inv={inv} />}
       <article id="invoice-sheet" className="mt-4 rounded-md border bg-card p-6 text-sm text-card-foreground sm:p-8">
         <header className="flex flex-wrap items-start gap-4 border-b pb-4">

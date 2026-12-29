@@ -14,12 +14,14 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
+const PUBLISH_FIRST = "Authors cannot open the paper link yet. Publish the event first, then send it.";
+
 export async function requirePaperManager(supabase: any, userId: string, eventId: string) {
   const supabaseAdmin = await admin();
   const [{ data: roles }, { data: contact }, { data: event }] = await Promise.all([
     supabase.from("user_roles").select("role,organization_id").eq("user_id", userId),
     supabase.from("staff_contacts").select("is_active").eq("user_id", userId).maybeSingle(),
-    supabaseAdmin.from("events").select("id,title,slug,organization_id,is_paid,event_level,organizations(name,tier)").eq("id", eventId).maybeSingle(),
+    supabaseAdmin.from("events").select("id,title,slug,is_published,organization_id,is_paid,event_level,organizations(name,tier)").eq("id", eventId).maybeSingle(),
   ]);
   const list = (roles ?? []) as { role: string; organization_id: string | null }[];
   const ok = event && contact?.is_active && list.some((r) => r.role === "platform_admin" || (r.organization_id === event.organization_id && managerRoles.includes(r.role)));
@@ -273,7 +275,7 @@ export const getEventPapers = createServerFn({ method: "GET" })
         participantId: r.participant_id as string | null, sourceLink: (r.source_link ?? null) as string | null, ...registeredAuthor({ participantId: r.participant_id, email: r.author_email }, people ?? []), createdAt: r.created_at as string };
       return { ...a, badge: abstractBadge({ ...a, wordLimit: settings.wordLimit }) };
     }));
-    return { event: { id: event.id, title: event.title, slug: event.slug, isPaid: event.is_paid, level: readLevel(event.event_level), organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") }, papersAllowed: levelHasPapers(event.event_level), settings, callOpen: callOpen(settings), abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
+    return { event: { id: event.id, title: event.title, slug: event.slug, published: event.is_published, isPaid: event.is_paid, level: readLevel(event.event_level), organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") }, papersAllowed: levelHasPapers(event.event_level), settings, callOpen: callOpen(settings), abstracts: list, autofillCredits: await creditPrice(db, "abstract_autofill_credits", 2) };
   });
 
 export const savePaperSettings = createServerFn({ method: "POST" })
@@ -479,7 +481,7 @@ export const getPaperInvite = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const t = await inviteTargets(db, data.eventId);
-    return { open: t.open, slug: event.slug, title: event.title, deadline: t.settings.deadline, pending: t.list.length };
+    return { open: t.open, published: event.is_published, slug: event.slug, title: event.title, deadline: t.settings.deadline, pending: t.list.length };
   });
 
 /** Emails the paper link to registered people who have not sent a paper yet. */
@@ -489,6 +491,7 @@ export const sendPaperInvites = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db, event } = await requirePaperManager(context.supabase, context.userId, data.eventId);
     const t = await inviteTargets(db, data.eventId);
+    if (!event.is_published) return { ok: false as const, message: PUBLISH_FIRST };
     if (!t.open) return { ok: false as const, message: "Paper submission is closed for this event." };
     if (!t.list.length) return { ok: true as const, message: "Everyone registered has already sent a paper — no email sent." };
     const origin = new URL(getRequest().url).origin;
@@ -516,6 +519,7 @@ export const requestPaperFile = createServerFn({ method: "POST" })
       db.from("event_paper_settings").select("*").eq("event_id", data.eventId).maybeSingle(),
     ]);
     if (!a) return { ok: false as const, message: "Paper not found." };
+    if (!event.is_published) return { ok: false as const, message: PUBLISH_FIRST };
     const settings = mapSettings(s);
     if (!callOpen(settings)) return { ok: false as const, message: "Online paper submission is off or its last date has passed. Open it in Rules, or attach the file yourself." };
     if (a.author_email.endsWith("@spot.cergema.local")) return { ok: false as const, message: "This author has no email address." };

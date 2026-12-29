@@ -53,3 +53,13 @@ describe("event intake", () => {
     expect(imageKind(b(0x3c, 0x68, 0x74, 0x6d))).toBeNull();
   });
 });
+describe("times read from a page are Indian time", () => {
+  it("converts stamps marked Z and leaves unmarked ones", () => {
+    const e = normalizeIntake({ startDate: "2027-01-10T10:30:00Z", endDate: "2027-01-10T19:30" });
+    expect(e.startDate).toBe("2027-01-10T16:00"); expect(e.endDate).toBe("2027-01-10T19:30");
+  });
+  it("converts schedule rows that say UTC", () => {
+    const e = normalizeIntake({ schedule: [{ time: "10:30 UTC", title: "A" }, { time: "2027-01-10T11:15:00.000Z", title: "B" }, { time: "Day 1, 10:30", title: "C" }] });
+    expect(e.schedule.map((s) => s.time)).toEqual(["16:00", "16:45", "Day 1, 10:30"]);
+  });
+});

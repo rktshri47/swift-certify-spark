@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LoaderCircle, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
 import { useStaffAccess } from "@/components/StaffAccessGate";
+import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,7 +93,7 @@ function StaffPage() {
     </form>
     {message && <p role="status" className="mt-4 rounded-2xl bg-muted p-3 text-sm">{message}</p>}
     <section className="mt-10"><div className="flex items-center gap-3"><ShieldCheck className="size-5 text-primary" /><h2 className="font-display text-2xl font-semibold">Current assignments</h2></div>
-      {managementQuery.isLoading ? <p className="mt-5 text-sm text-muted-foreground">Loading staff…</p> : managementQuery.isError ? <p role="alert" className="mt-5 text-sm text-destructive">Staff assignments could not be loaded.</p> : data?.assignments.length ? <div className="mt-5 divide-y border-y">{data.assignments.map((assignment) => <div key={assignment.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="truncate font-medium">{assignment.email}</p><p className="mt-1 text-sm text-muted-foreground">{roleLabels[assignment.role]}{assignment.organizationName ? ` · ${assignment.organizationName}` : " · All organizations"}</p></div><Button type="button" variant="ghost" size="icon" title="Remove role" aria-label={`Remove ${roleLabels[assignment.role]} role from ${assignment.email}`} disabled={busy} onClick={() => void revoke(assignment.id)}><Trash2 /></Button></div>)}</div> : <p className="mt-5 text-sm text-muted-foreground">No staff roles are assigned yet.</p>}
+      {managementQuery.isLoading ? <RowsSkeleton className="mt-5"/> : managementQuery.isError ? <p role="alert" className="mt-5 text-sm text-destructive">Staff assignments could not be loaded.</p> : data?.assignments.length ? <div className="mt-5 divide-y border-y">{data.assignments.map((assignment) => <div key={assignment.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="truncate font-medium">{assignment.email}</p><p className="mt-1 text-sm text-muted-foreground">{roleLabels[assignment.role]}{assignment.organizationName ? ` · ${assignment.organizationName}` : " · All organizations"}</p></div><Button type="button" variant="ghost" size="icon" title="Remove role" aria-label={`Remove ${roleLabels[assignment.role]} role from ${assignment.email}`} disabled={busy} onClick={() => void revoke(assignment.id)}><Trash2 /></Button></div>)}</div> : <p className="mt-5 text-sm text-muted-foreground">No staff roles are assigned yet.</p>}
     </section>
   </main>;
 }

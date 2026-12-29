@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { joinMyOnlineEvent, watchMyEventRecording, type MyRegistration } from "@/lib/certificate.functions";
 import { joinOpensAt, joinState, recordingState } from "@/lib/online-join";
 
-const when = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (ms: number) => `${new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST`;
 
 /** Join button of one online or hybrid registration. Joining also records the attendance. */
 export function JoinOnline({ reg, onJoined }: { reg: MyRegistration; onJoined: () => void }) {
