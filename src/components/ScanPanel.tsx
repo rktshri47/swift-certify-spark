@@ -1,9 +1,10 @@
 import { PageTitle } from "@/components/PageTitle";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, CameraOff, CheckCircle2, CloudOff, Download, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "@/components/icons";
+import { Camera, CameraOff, CheckCircle2, CloudOff, Download, Keyboard, UserCheck, LoaderCircle, RefreshCw, XCircle, IndianRupee } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import type { GateSource } from "@/lib/gate-rules";
 import { roleLabel } from "@/lib/participant-roles";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { SpotRegistration } from "@/components/SpotRegistration";
@@ -13,7 +14,7 @@ import {
   processGateCheckin, rosterStats, unsyncedCount, type CachedEvent,
 } from "@/lib/offlineScanner";
 
-type Result = { success: boolean; kind: "ok" | "duplicate" | "invalid" | "fee_due"; message: string; person?: { feeDue?: number; feeCategory?: string | undefined; name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string; photoUrl?: string | undefined } };
+type Result = { success: boolean; kind: "ok" | "duplicate" | "invalid" | "fee_due" | "confirm"; message: string; person?: { feeDue?: number; feeCategory?: string | undefined; name: string; organization?: string | undefined; role?: string | undefined; roleDetail?: string | undefined; certificateId: string; photoUrl?: string | undefined } };
 
 // Short audible cue so volunteers at a noisy gate know the result without reading.
 function playTone(ok: boolean) {
@@ -52,6 +53,11 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastScan = useRef({ token: "", at: 0 });
   const syncing = useRef(false);
+  const [typing, setTyping] = useState(false);
+  // While staff look at a person, the camera must not replace them with the next badge.
+  const confirming = useRef(false);
+  const inFlight = useRef(false);
+  useEffect(() => { confirming.current = result?.kind === "confirm"; }, [result]);
 
   useEffect(() => { if (!eventId && events[0]) setEventId(events[0].id); }, [events, eventId]);
 
@@ -116,15 +122,18 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
     } catch { setNote("Could not record the payment. Please try again."); }
     finally { setCollecting(false); }
   }
-  const check = useCallback(async (value: string) => {
-    if (!eventId || !value.trim()) return;
-    const response = await processGateCheckin(eventId, value);
+  const check = useCallback(async (value: string, source: GateSource) => {
+    if (!eventId || !value.trim() || inFlight.current) return;
+    inFlight.current = true;
+    let response: Result;
+    try { response = await processGateCheckin(eventId, value, source); } finally { inFlight.current = false; }
     setResult(response);
-    playTone(response.success);
-    if (navigator.vibrate) navigator.vibrate(response.success ? 80 : [60, 60, 60]);
+    const good = response.success || response.kind === "confirm";
+    if (response.kind !== "confirm") playTone(response.success);
+    if (navigator.vibrate) navigator.vibrate(good ? 80 : [60, 60, 60]);
     // Clear the result automatically so the next person in line can be scanned.
     window.clearTimeout(clearTimer.current);
-    if (response.kind !== "fee_due") clearTimer.current = window.setTimeout(() => setResult(null), response.success ? 3000 : 5000);
+    if (response.kind !== "fee_due" && response.kind !== "confirm") clearTimer.current = window.setTimeout(() => setResult(null), response.success ? 3000 : 5000);
     await refresh();
     if (response.success) void sync();
   }, [eventId, refresh, sync]);
@@ -158,15 +167,15 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
             }
             const t = normalizeBadgeToken(value);
             const now = Date.now();
-            if (t && (t !== lastScan.current.token || now - lastScan.current.at > 4000)) {
+            if (t && !confirming.current && (t !== lastScan.current.token || now - lastScan.current.at > 4000)) {
               lastScan.current = { token: t, at: now };
-              void check(t);
+              void check(t, "camera");
             }
           }
           frame = window.setTimeout(() => void tick(), 250);
         };
         void tick();
-      } catch { setCameraError("Camera unavailable. Allow camera access, or type the badge ID below."); setCameraOn(false); }
+      } catch { setCameraError("Camera unavailable. Allow camera access, or use Enter ID below."); setCameraOn(false); }
     })();
     return () => { stopped = true; window.clearTimeout(frame); stream?.getTracks().forEach((t) => t.stop()); };
   }, [cameraOn, check]);
@@ -175,16 +184,20 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
   return <div className={embedded ? "max-w-2xl" : "mx-auto max-w-2xl p-4 pb-24 md:p-8"}>
     <div className="flex items-start justify-between gap-4">{embedded ? <p className="text-sm font-semibold">Gate check-in</p> : <div><PageTitle eyebrow="Gate check-in">Badge scanner</PageTitle></div>}<span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${online ? "bg-success/10 text-success" : "bg-accent/20 text-accent-foreground"}`}>{online ? "Online" : <><CloudOff className="mr-1 inline size-3" />Offline</>}</span></div>
     {!embedded && <div className="mt-6">{eventsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading events…</p> : events.length ? <StaffEventSelect events={events} value={eventId} onValueChange={setEventId} /> : <p className="text-sm text-muted-foreground">No events are assigned to you.</p>}</div>}
-    {eventId && <section className="mt-4 rounded-2xl border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}</div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
-    {eventId && <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} />}
+    {eventId && <section className="mt-4 rounded-2xl border bg-card p-4"><div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm">{ready ? <><p className="font-medium">{stats.checkedIn} of {stats.total} checked in</p><p className="text-muted-foreground">Guest list saved {new Date(cached!.downloadedAt).toLocaleString()}</p></> : <p className="text-muted-foreground">Download the guest list before scanning so the gate works without signal.</p>}<p className="mt-1 text-xs text-muted-foreground">Saved on this device only. Download it again on each phone you use at the gate.</p></div><Button variant={ready ? "outline" : "default"} disabled={!!busy || !online} onClick={() => void download()}>{busy === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}{ready ? "Refresh list" : "Download guest list"}</Button></div></section>}
     <div className="relative mt-4 grid aspect-square max-h-[420px] w-full place-items-center overflow-hidden rounded-md bg-foreground text-background">
       <video ref={videoRef} playsInline muted className={`absolute inset-0 size-full object-cover ${cameraOn ? "" : "hidden"}`} />
       {cameraOn ? <div className="pointer-events-none relative size-3/5 rounded-md border-4 border-background/80" /> : <div className="px-6 text-center"><Camera className="mx-auto size-14 opacity-70" /><p className="mt-3 text-sm text-background/70">{cameraError || "Point the camera at the attendee's badge QR code."}</p></div>}
     </div>
     <Button className="mt-3 w-full" size="lg" variant={cameraOn ? "outline" : "default"} disabled={!ready} onClick={() => { setCameraError(""); setCameraOn(!cameraOn); }}>{cameraOn ? <><CameraOff />Stop camera</> : <><Camera />Start camera</>}</Button>
-    <form onSubmit={(e) => { e.preventDefault(); void check(token); setToken(""); }} className="mt-3 flex gap-2"><Input value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Or type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" disabled={!ready}>Check in</Button></form>
-    {result && <div role="status" aria-live="assertive" className={`mt-4 rounded-2xl border-2 p-4 ${result.success ? "border-success bg-success/10" : result.kind === "fee_due" ? "border-ember bg-ember/15" : "border-destructive bg-destructive/10"}`}>
-      <div className={`flex items-center gap-2 ${result.success ? "text-success" : result.kind === "fee_due" ? "text-accent-foreground" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : result.kind === "fee_due" ? <IndianRupee className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
+    {eventId && <div className="mt-3 grid grid-cols-2 gap-3">
+      <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} className="h-14 w-full text-base" />
+      <Button size="lg" variant="secondary" className="h-14 w-full text-base" disabled={!ready} aria-expanded={typing} onClick={() => setTyping(!typing)}><Keyboard />Enter ID</Button>
+    </div>}
+    {typing && <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void check(token, "typed"); setToken(""); }} className="mt-3 flex gap-2"><Input autoFocus value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" className="h-12" disabled={!ready || !token.trim()}>Find</Button></form>}
+    {/* Pinned to the screen, above the phone's menu bar, so nobody has to scroll to see it. */}
+    {result && <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[75dvh] max-w-xl overflow-y-auto rounded-2xl bg-card shadow-xl md:bottom-6"><div role="status" aria-live="assertive" className={`rounded-2xl border-2 p-4 ${result.success ? "border-success bg-success/10" : result.kind === "confirm" ? "border-primary bg-primary/10" : result.kind === "fee_due" ? "border-ember bg-ember/15" : "border-destructive bg-destructive/10"}`}>
+      <div className={`flex items-center gap-2 ${result.success ? "text-success" : result.kind === "confirm" ? "text-primary" : result.kind === "fee_due" ? "text-accent-foreground" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : result.kind === "confirm" ? <UserCheck className="size-7 shrink-0" /> : result.kind === "fee_due" ? <IndianRupee className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
       {result.person ? <div className="mt-3 flex items-center gap-4">
         <div className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted ring-2 ring-border">{result.person.photoUrl ? <img src={result.person.photoUrl} alt={`Photo of ${result.person.name}`} className="size-full object-cover" /> : <span className="px-1 text-center text-xs text-muted-foreground">No photo on file</span>}</div>
         <div className="min-w-0">
@@ -192,9 +205,13 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
           {result.person.organization && <p className="mt-1 text-sm text-muted-foreground">{result.person.organization}</p>}
           {result.person.role && <span className="mt-2 inline-block rounded-md bg-accent px-2 py-0.5 text-sm font-semibold text-accent-foreground">{roleLabel(result.person.role)}{result.person.roleDetail ? ` · ${result.person.roleDetail}` : ""}</span>}
           <p className="mt-2 font-mono text-xs text-muted-foreground">{result.person.certificateId}</p>
-          {result.person.photoUrl && result.success && <p className="mt-1 text-xs font-medium">Match the face with the photo before letting them in.</p>}
+          {result.person.photoUrl && (result.success || result.kind === "confirm") && <p className="mt-1 text-xs font-medium">Match the face with the photo before letting them in.</p>}
         </div>
       </div> : null}
+      {result.kind === "confirm" && result.person && <div className="mt-4 grid grid-cols-2 gap-3">
+        <Button size="lg" variant="outline" onClick={() => setResult(null)}>Cancel</Button>
+        <Button size="lg" onClick={() => void check(result.person!.certificateId, "confirmed")}><CheckCircle2 />Confirm entry</Button>
+      </div>}
       {result.kind === "fee_due" && result.person && <div className="mt-4 space-y-2">
         <p className="text-sm">{result.person.feeCategory ? `Category: ${result.person.feeCategory}. ` : ""}Collect the fee, then tap below to let them in.</p>
         <Button size="lg" className="w-full" disabled={collecting} onClick={() => void collect("cash")}>{collecting ? <LoaderCircle className="animate-spin" /> : <IndianRupee />}Cash received — mark paid &amp; allow entry</Button>
@@ -202,7 +219,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
         <Button variant="ghost" className="w-full" onClick={() => setResult(null)}>Cancel</Button>
       </div>}
       {!result.person && <p className="mt-2 text-sm">Ask the attendee to show the pass from their registration, or check their name in the roster.</p>}
-    </div>}
+    </div></div>}
     <div className="mt-5 flex items-center justify-between gap-3 text-sm text-muted-foreground"><span>{pending} check-in{pending === 1 ? "" : "s"} waiting to sync</span>{pending > 0 && <Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => void sync()}>{busy === "sync" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}Sync now</Button>}</div>
     {note && <p className="mt-2 rounded-2xl bg-muted p-3 text-sm">{note}</p>}
   </div>;

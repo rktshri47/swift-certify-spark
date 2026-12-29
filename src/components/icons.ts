@@ -50,6 +50,7 @@ export {
   Image as ImagePlus,
   CurrencyInr as IndianRupee,
   Info,
+  Keyboard,
   Key as KeyRound,
   Bank as Landmark,
   Translate as Languages,

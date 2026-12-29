@@ -21,7 +21,7 @@ function normMobile(v: string) {
 const empty = { name: "", mobile: "", email: "", organization: "", category: "" };
 
 /** Counter desk: register a walk-in in a few seconds, take the fee and let them in. */
-export function SpotRegistration({ eventId, disabled, onDone }: { eventId: string; disabled?: boolean; onDone: () => void }) {
+export function SpotRegistration({ eventId, disabled, onDone, className = "" }: { eventId: string; disabled?: boolean; onDone: () => void; className?: string }) {
   const run = useServerFn(spotRegister);
   const fees = useQuery({ queryKey: ["event-fee-options", eventId], queryFn: () => getEventFeeOptions({ data: { eventId } }), enabled: !!eventId }).data;
   const [open, setOpen] = useState(false);
@@ -56,7 +56,7 @@ export function SpotRegistration({ eventId, disabled, onDone }: { eventId: strin
   const wa = done ? `https://wa.me/${done.mobile.replace("+", "")}?text=${encodeURIComponent(`Hello ${done.name}, your entry pass: ${passUrl}`)}` : "";
 
   return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setMsg(""); setDone(null); } }}>
-    <DialogTrigger asChild><Button size="lg" variant="secondary" className="mt-4 w-full" disabled={disabled}><UserPlus />Spot registration (walk-in)</Button></DialogTrigger>
+    <DialogTrigger asChild><Button size="lg" variant="secondary" className={className} disabled={disabled}><UserPlus />Walk-in</Button></DialogTrigger>
     <DialogContent className="max-w-md">
       <DialogHeader><DialogTitle>Walk-in registration</DialogTitle></DialogHeader>
       {done ? <div className="grid gap-3">

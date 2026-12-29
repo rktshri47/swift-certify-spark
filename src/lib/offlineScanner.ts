@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { gateDecision, type GateSource } from "./gate-rules";
 
 export interface CachedParticipant {
   id: string;
@@ -57,13 +58,15 @@ export function normalizeBadgeToken(scanned: string) {
   return scanned.trim().split(/[/?#]/).filter(Boolean).pop()?.toUpperCase() ?? "";
 }
 
-export async function processGateCheckin(eventId: string, scannedToken: string) {
+export async function processGateCheckin(eventId: string, scannedToken: string, source: GateSource = "camera") {
   const token = normalizeBadgeToken(scannedToken);
   const record = token ? await db.participants.get(token) : undefined;
   if (!record || record.eventId !== eventId) return { success: false, kind: "invalid" as const, message: "Invalid pass — not registered for this event" };
   const person = { name: record.name, organization: record.organization, role: record.role, roleDetail: record.roleDetail, certificateId: record.certificateId, photoUrl: record.photoUrl, feeDue: record.feeDue ?? 0, feeCategory: record.feeCategory };
-  if (record.checkinStatus) return { success: false, kind: "duplicate" as const, message: `Already checked in${record.checkedInAt ? ` at ${new Date(record.checkedInAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}`, person };
-  if ((record.feeDue ?? 0) > 0) return { success: false, kind: "fee_due" as const, message: `Fee pending: ₹${record.feeDue}`, person };
+  const decision = gateDecision(record, source);
+  if (decision === "duplicate") return { success: false, kind: "duplicate" as const, message: `Already checked in${record.checkedInAt ? ` at ${new Date(record.checkedInAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}`, person };
+  if (decision === "fee_due") return { success: false, kind: "fee_due" as const, message: `Fee pending: ₹${record.feeDue}`, person };
+  if (decision === "confirm") return { success: false, kind: "confirm" as const, message: record.complimentary ? "Complimentary guest: check before entry" : "Check the person before entry", person };
   await db.participants.update(token, { checkinStatus: true, synced: 0, checkedInAt: new Date().toISOString() });
   return { success: true, kind: "ok" as const, message: record.complimentary ? "Entry approved • Complimentary" : "Entry approved", person };
 }
