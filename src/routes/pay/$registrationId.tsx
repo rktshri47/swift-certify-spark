@@ -74,5 +74,5 @@ function PayPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24">{children}</div></main><MobileBar /></div>;
+  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24">{children}</div></main><MobileBar /></div>;
 }

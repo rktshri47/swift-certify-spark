@@ -42,12 +42,12 @@ function Index() {
   const email = useSessionEmail();
 
   return <MotionConfig reducedMotion="user"><div className="min-h-screen bg-background pb-20 text-foreground md:pb-2"><Intro/><SmoothScroll/><PublicHeader/><main className="space-y-2 px-2">
-    <section className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night text-night-foreground"><div className="relative z-10 mx-auto grid max-w-7xl gap-12 px-5 py-14 sm:px-8 md:py-20 lg:min-h-[calc(100svh-11.5rem)] lg:grid-cols-2 lg:items-center lg:gap-16">
+    <section className="relative isolate overflow-hidden rounded-3xl bg-night text-night-foreground"><div className="relative z-10 mx-auto grid max-w-7xl gap-12 px-5 py-14 sm:px-8 md:py-20 lg:min-h-[calc(100svh-11.5rem)] lg:grid-cols-2 lg:items-center lg:gap-16">
       <div>
-        <h1 className="text-5xl font-semibold leading-[1.02] sm:text-6xl xl:text-7xl"><BlurWords now text="Smart events. Instant" accent="certificates." accentClass="text-ember"/></h1>
+        <h1 className="text-5xl font-semibold leading-[1.02] sm:text-6xl xl:text-7xl"><BlurWords now text="Smart events. Instant" accent="certificates." accentClass="text-primary"/></h1>
         <p className="blur-block mt-7 max-w-xl text-base leading-7 text-night-foreground/75 [animation-delay:.35s] md:text-lg md:leading-8">Take registrations, check people in at the gate and let AI design a beautiful certificate for everyone — verifiable anytime, in English and their own language.</p>
         <div className="blur-block mt-9 flex flex-wrap gap-3 [animation-delay:.5s]">
-          <Button asChild size="lg" className="h-13 rounded-full bg-ember px-7 text-night hover:bg-ember/90">{email ? <Link to="/dashboard">Go to my account <ArrowRight weight="bold"/></Link> : <Link to="/auth">Start free <ArrowRight weight="bold"/></Link>}</Button>
+          <Button asChild size="lg" className="h-13 rounded-full bg-ember px-7 text-ember-foreground hover:bg-ember/90">{email ? <Link to="/dashboard">Go to my account <ArrowRight weight="bold"/></Link> : <Link to="/auth">Start free <ArrowRight weight="bold"/></Link>}</Button>
           <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-night-foreground/25 bg-night-foreground/5 px-7 text-night-foreground hover:bg-night-foreground/15 hover:text-night-foreground"><Link to="/download"><QrCode/>Find my certificate</Link></Button>
         </div>
       </div>
@@ -89,7 +89,7 @@ function FreePlacard({ free }: { free: number | null }) {
 
 function Featured({ events }: { events: Awaited<ReturnType<typeof listFeaturedEvents>> }) {
   if (events.length === 0) return null;
-  return <section className="rounded-3xl bg-card px-4 py-16 sm:px-8 md:py-24"><div className="mx-auto max-w-7xl">
+  return <section className="bg-background px-4 py-16 sm:px-8 md:py-24"><div className="mx-auto max-w-7xl">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Live on Utsara</p><h2 className="mt-4 text-4xl font-semibold md:text-5xl"><BlurWords text="Featured" accent="events" accentClass="text-primary"/></h2></div>
         <Link to="/events" className="flex items-center gap-3 text-sm font-semibold">See all events <ArrowUpRight className="size-5 text-primary"/></Link></div>
       <div className="grid gap-6 lg:grid-cols-2">{events.map((event, i) => <Rise key={event.id} delay={(i % 2) * 0.1}><Link to="/events/$slug" params={{ slug: event.slug }} className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-background transition-colors hover:border-primary/60 sm:flex-row">
@@ -102,5 +102,5 @@ function Featured({ events }: { events: Awaited<ReturnType<typeof listFeaturedEv
 }
 
 function FeaturedSkeleton() {
-  return <section role="status" aria-label="Loading events" className="rounded-3xl bg-card px-4 py-16 sm:px-8 md:py-24"><div className="mx-auto max-w-7xl"><div className="h-12 w-72 max-w-full animate-pulse rounded-xl bg-muted motion-reduce:animate-none"/><div className="mt-10 grid gap-6 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-64 animate-pulse rounded-2xl border bg-background motion-reduce:animate-none"/>)}</div></div></section>;
+  return <section role="status" aria-label="Loading events" className="bg-background px-4 py-16 sm:px-8 md:py-24"><div className="mx-auto max-w-7xl"><div className="h-12 w-72 max-w-full animate-pulse rounded-xl bg-muted motion-reduce:animate-none"/><div className="mt-10 grid gap-6 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-64 animate-pulse rounded-2xl border bg-background motion-reduce:animate-none"/>)}</div></div></section>;
 }

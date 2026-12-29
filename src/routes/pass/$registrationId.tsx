@@ -51,7 +51,7 @@ function PassPage() {
       const a = document.createElement("a"); a.href = url; a.download = `entry-pass-${pass.registrationId}.png`; a.click();
     } catch { toast.error("Could not save the image. Please take a screenshot instead."); } finally { setSaving(false); }
   }
-  return <main className="ember-glow relative isolate min-h-screen overflow-hidden bg-night px-4 py-8 print:bg-background [&>*]:relative [&>*]:z-10">
+  return <main className="relative isolate min-h-screen overflow-hidden bg-night px-4 py-8 print:bg-background [&>*]:relative [&>*]:z-10">
     <div className="mx-auto mb-3 max-w-[20rem] print:hidden"><Button size="sm" variant="ghost" className="text-night-foreground" onClick={() => void goBack()}><ArrowLeft />Back</Button></div>
     <div className="mx-auto w-full max-w-[20rem]"><EntryPassCard ref={cardRef} pass={pass} /></div>
     <div className="mx-auto mt-4 grid max-w-[20rem] grid-cols-3 gap-2 print:hidden">
