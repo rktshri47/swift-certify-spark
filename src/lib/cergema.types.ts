@@ -1,4 +1,5 @@
 export type CommitteeGroup = { group: string; names: string };
+import type { PictureFit } from "./picture-fit";
 import type { CertificateTemplate } from "./certificate-template";
 import type { CertificateBatch } from "./certificate-batch";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
@@ -13,6 +14,8 @@ export type EventContent = {
   schedule?: ScheduleItem[];
   show_downloads?: boolean;
   video_teaser_url?: string;
+  /** Position and zoom of the cover picture; absent = centred. */
+  cover_fit?: PictureFit;
   committee?: CommitteeGroup[];
   early_fee_inr?: number | null;
 };

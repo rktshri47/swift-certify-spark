@@ -2,6 +2,7 @@ import { AI_UNAVAILABLE } from "./ai-service";
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { isEventOver } from "@/lib/event-dates";
+import { pictureFitSchema } from "@/lib/picture-fit";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -577,6 +578,8 @@ const eventSchema = z.object({
   joinNote: z.string().trim().max(300).nullable().optional(),
   recordingUrl: z.string().trim().max(500).refine((v) => !v || meetingLink(v) !== null, "Please check the recording link.").nullable().optional(),
   heroImageUrl: z.union([z.string().trim().url().max(500), z.string().regex(/^asset:covers\/[\w\-./]+$/).max(300)]).nullable(),
+  /** Which part of the cover picture is in view; kept with the page content. */
+  coverFit: pictureFitSchema.nullable().optional(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
   speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160), photo: z.string().regex(/^asset:speakers\/[\w\-./]+$/).max(300).nullable().default(null) })).max(50),
@@ -681,7 +684,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
+      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, ...(data.heroImageUrl && data.coverFit ? { cover_fit: data.coverFit } : {}), early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,
@@ -1161,11 +1164,11 @@ export const generateEventCover = createServerFn({ method: "POST" })
     if (!org || org.wallet_balance_credits < coverCost) return { ok: false as const, message: `This uses ${coverCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Event cover", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
-    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Atmospheric, modern, high quality, suitable as a website header with space for overlaid text. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
+    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Modern, high quality, suitable as a website header. The whole picture is in sharp focus and evenly detailed from edge to edge: no blurred, faded or empty side. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
     const res = await (await import("./ai-service.server")).observedAiFetch("Event cover", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"], image_config: { aspect_ratio: "16:9" } }),
     });
     if (!res.ok) {
       console.error("AI cover failed", res.status);

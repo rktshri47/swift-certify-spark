@@ -154,6 +154,8 @@ export const uploadTemplateImage = createServerFn({ method: "POST" })
   });
 
 const AI_BG_COST = 5;
+/** The shapes nearest to A4 that the picture service offers. */
+const PAGE_RATIO = { landscape: "3:2", portrait: "2:3" } as const;
 
 // AI background tools: "clean" wipes old names/dates/signatures from an uploaded certificate; "border" designs a new blank frame.
 export const aiCertificateBackground = createServerFn({ method: "POST" })
@@ -179,7 +181,7 @@ export const aiCertificateBackground = createServerFn({ method: "POST" })
       : `Design a blank, elegant, print-quality certificate background, ${shape}. Decorative border and ornaments around the edges only; the large centre area must be plain and empty for text. Do NOT write any words, letters, names, numbers, logos or watermarks. Style: ${data.prompt}`;
     const res = await (await import("./ai-service.server")).observedAiFetch("Certificate cleanup", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content }], modalities: ["image", "text"] }),
+      body: JSON.stringify({ model: "google/gemini-2.5-flash-image", messages: [{ role: "user", content }], modalities: ["image", "text"], image_config: { aspect_ratio: PAGE_RATIO[data.orientation] } }),
     });
     if (!res.ok) {
       console.error("AI certificate background failed", res.status);
@@ -241,7 +243,7 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     const prompt = `A completely blank, empty certificate background sheet, ${shape}, printable artwork only. Style: ${style}. The decorative frame, ornaments and any illustrations stay only along the outer edges and in the four corners. Everything inside the frame is clean, smooth, plain light paper with nothing on it, so other content can be placed later. Perfectly symmetrical, elegant, premium, minimal. Absolutely no text of any kind: no words, no letters, no numbers, no percentages, no labels, no placeholder text, no titles, no names, no signatures, no signature lines, no logos, no emblems, no seals, no badges, no QR codes, no watermarks, no ribbons with writing, no rulers or guide marks.`;
     const res = await (await import("./ai-service.server")).observedAiFetch("Certificate background", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers,
-      body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"] }),
+      body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"], image_config: { aspect_ratio: PAGE_RATIO[data.orientation] } }),
     });
     if (!res.ok) { console.error("AI complete certificate failed", res.status); return fail(res.status); }
     const json = await res.json().catch(() => null) as any;

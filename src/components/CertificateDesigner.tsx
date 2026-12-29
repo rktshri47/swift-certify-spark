@@ -26,6 +26,8 @@ import { langInfo } from "@/lib/languages";
 import { PHRASE_LANGUAGES } from "@/lib/certificate-phrases";
 import { getEventTemplate, saveEventPartners, saveEventTemplate, saveOrgSignatories, setOrganizationLogo, uploadTemplateImage, type Partner, type Signatory } from "@/lib/template.functions";
 import { defaultLayout, FONT_CHOICES, keepSavedSignatures, nameSettingsFor, signatureScale, signatureSpread, PRESET_PREFIX, PRESET_THEMES, sampleLocalName, suggestPreset, type FontKey, type LogoItem, type TemplateLayout } from "@/lib/certificate-template";
+import { PictureFitControls, usePictureSize } from "@/components/PictureFitControls";
+import { CENTRED, pictureTooSmall } from "@/lib/picture-fit";
 import { defaultQr, isQrInside, qrInside } from "@/lib/certificate-safe-area";
 import { buildCertificateText, DEFAULT_INCLUDE, eventDateText, type CertInclude } from "@/lib/certificate-content";
 
@@ -156,6 +158,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     layout: { ...layout, signatures: layout.signatures.map((s) => ({ ...s, imageUrl: resolve(s.imageUrl) })), logos: (layout.logos ?? []).map((l) => ({ ...l, imageUrl: resolve(l.imageUrl) ?? "" })).filter((l) => l.imageUrl) },
   }), [orientation, background, layout, signed]);
 
+  const ownPicture = background && !background.startsWith(PRESET_PREFIX) ? resolve(background) : null;
+  const pictureSize = usePictureSize(ownPicture);
+  /** A newly chosen picture fills the page by cropping. A picture saved earlier stays stretched until the organiser changes it. */
+  function putPicture(ref: string) { setBackground(ref); setLayout((l) => ({ ...l, backgroundFit: CENTRED })); }
   async function uploadImage(file: File, kind: "background" | "signature" | "logo", sigIndex?: number) {
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMsg("Use a PNG, JPG or WebP picture."); return null; }
     if (file.size > 3 * 1024 * 1024) { setMsg("Pictures must be under 3 MB."); return null; }
@@ -164,7 +170,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       const r = await upload({ data: { eventId, kind, contentType: file.type as "image/png", base64: await fileToBase64(file) } });
       if (!r.ok) { setMsg(r.message); return null; }
       setSigned((m) => ({ ...m, [r.ref]: r.url }));
-      if (kind === "background") setBackground(r.ref);
+      if (kind === "background") putPicture(r.ref);
       if (kind === "signature") setLayout((l) => ({ ...l, signatures: l.signatures.map((s, j) => (j === sigIndex ? { ...s, imageUrl: r.ref } : s)) }));
       return r.ref;
     } catch { setMsg("The picture could not be uploaded."); return null; } finally { setBusy(false); }
@@ -214,7 +220,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       try { const { pdfFirstPageToImage } = await import("@/lib/pdf-to-image"); file = await pdfFirstPageToImage(file); }
       catch { setMsg("Could not read this PDF. Please export it as PNG or JPG."); return; }
     }
-    const ref = await uploadImage(file, "background"); if (ref) setBackground(ref);
+    await uploadImage(file, "background");
   }
   const runComplete = useServerFn(aiCompleteCertificate);
   const [aiBusy, setAiBusy] = useState(false);
@@ -232,7 +238,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     try {
       const r = await runComplete({ data: { eventId, orientation, brief, logos: logos.length, signatures: sigs.length } });
       if (!r.ok) return setAiMsg(r.message);
-      setSigned((m) => ({ ...m, [r.ref]: r.url })); setBackground(r.ref);
+      setSigned((m) => ({ ...m, [r.ref]: r.url })); putPicture(r.ref);
       const portrait = orientation === "portrait";
       const row = (n: number, y: number, span: number) => Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0.5 : 0.5 - span / 2 + (span * i) / (n - 1), y }));
       const logoPos = row(logos.length, portrait ? 0.09 : 0.12, logos.length > 3 ? 0.7 : 0.5);
@@ -610,9 +616,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 </div>
                 <AiBackgroundStudio key={eventId} eventId={eventId} orientation={orientation}
                   suggestion={`Elegant certificate border for "${event?.title ?? "an event"}" by ${event?.organizationName ?? "the organizer"}; tasteful colours and ornaments suited to the theme. Keep the centre empty for the name and this line: "${layout.secondary.text.slice(0, 160)}". Leave room at the top for ${(layout.logos ?? []).length || 1} logo(s) and at the bottom for ${layout.signatures.length || 1} signature(s). No text in the image.`}
-                  onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setBackground(ref); }} />
+                  onDone={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); putPicture(ref); }} />
               </TabsContent>
             </Tabs>
+            {ownPicture && (layout.backgroundFit ? <PictureFitControls value={layout.backgroundFit} onChange={(v) => setLayout((l) => ({ ...l, backgroundFit: v }))} />
+              : <div className="flex flex-wrap items-center gap-2 rounded-2xl border p-3 text-sm"><p className="min-w-0 flex-1 text-muted-foreground">This picture is stretched to fit the page.</p><Button size="sm" variant="outline" onClick={() => setLayout((l) => ({ ...l, backgroundFit: CENTRED }))}>Crop to fit instead</Button></div>)}
+            {ownPicture && pictureSize && pictureTooSmall(pictureSize, orientation === "portrait" ? 1240 / 1754 : 1754 / 1240, orientation === "portrait" ? 780 : 1100, layout.backgroundFit) && <p role="status" className="text-xs font-medium text-destructive">This picture is small ({pictureSize.width} × {pictureSize.height} px), so it may look blurry when printed. Use a bigger picture{layout.backgroundFit && layout.backgroundFit.zoom > 1 ? " or zoom out" : ""}.</p>}
           </div></Section>
           </TabsContent>
           {eventId && <div className="border-t p-5 md:px-6"><QuotaNote eventId={eventId} aiOnly /></div>}

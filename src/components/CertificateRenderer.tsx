@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import certificateBackground from "@/assets/certificate-bg.jpg.asset.json";
 import { certificateName, defaultLayout, FONT_CHOICES, presetFromRef, printParts, type CertificateTemplate, type PrintOptions, signatureScale, signatureTextWidth } from "@/lib/certificate-template";
 import { drawPreset } from "@/lib/certificate-presets";
+import { coverRect } from "@/lib/picture-fit";
 import { safeArea } from "@/lib/certificate-safe-area";
 import { certificatePersonalEnabled, certificatePersonLines, roleCitation } from "@/lib/participant-roles";
 import { wrapLines } from "@/lib/canvas-text";
@@ -53,7 +54,11 @@ export async function drawCertificate(canvas: HTMLCanvasElement, participant: Pa
   if (!parts.background) { /* pre-printed paper: the sheet already carries the design */ }
   else if (preset) drawPreset(ctx, preset, W, H, k, { organizationName: participant.organizationName, heading: fill(layout.heading), subtitle: fill(layout.subtitle), headingStyle: layout.headingStyle, subtitleStyle: layout.subtitleStyle });
   else {
-    try { ctx.drawImage(await loadImage(template?.backgroundUrl || certificateBackground.url), 0, 0, W, H); } catch { /* plain background */ }
+    try {
+      const picture = await loadImage(template?.backgroundUrl || certificateBackground.url);
+      const at = template?.backgroundUrl && layout.backgroundFit ? coverRect(picture, { width: W, height: H }, layout.backgroundFit) : { x: 0, y: 0, width: W, height: H };
+      ctx.drawImage(picture, at.x, at.y, at.width, at.height);
+    } catch { /* plain background */ }
     ctx.textAlign = "center";
     let subY = H * 0.36;
     if (layout.heading?.trim()) {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pictureFitSchema } from "./picture-fit";
 
 const point = { x: z.number().min(0).max(1), y: z.number().min(0).max(1) };
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -66,6 +67,8 @@ export const layoutSchema = z.object({
   subtitleStyle: z.object({ ...point, scale: z.number().min(0.4).max(1.6), font: fontKey.optional() }).optional(),
   /** Where the ID line prints. Absent on older designs = at the paper edge, exactly as before. */
   footer: z.literal("inside").optional(),
+  /** How an uploaded or AI picture fills the page. Absent on older designs = stretched to the page, exactly as before. */
+  backgroundFit: pictureFitSchema.optional(),
   /** Which saved event details the common certificate shows (Stage 1 ticks). */
   /** Final design is locked: no edits until unlocked. */
   locked: z.boolean().optional(),
