@@ -75,7 +75,7 @@ export function DownloadAllCertificates({ eventId, eventTitle, people, onClose, 
       </div>}
       {state === "working" && <div className="space-y-2"><Progress value={total ? (ready / total) * 100 : 0} /><p role="status" className="text-sm text-muted-foreground">{stopping ? "Finishing the certificates already issued…" : `${ready} of ${total} ready`}</p></div>}
       {state !== "working" && skipped.length > 0 && <details open={state === "done"} className="rounded-2xl border p-3 text-sm"><summary className="cursor-pointer font-medium">{skipped.length} {skipped.length === 1 ? "person" : "people"} left out</summary>
-        <ul className="mt-2 max-h-48 divide-y overflow-y-auto">{skipped.map((s) => <li key={s.certificateId} className="py-1.5"><span className="font-medium">{s.name}</span> <span className="font-mono text-xs text-muted-foreground">{s.certificateId}</span><span className="block text-xs text-muted-foreground">{s.reason}</span></li>)}</ul></details>}
+        <ul className="mt-2 max-h-48 divide-y overflow-y-auto">{skipped.map((s) => <li key={s.certificateId} className="py-1.5"><span className="font-medium">{s.name}</span> <span className="text-xs text-muted-foreground">{s.certificateId}</span><span className="block text-xs text-muted-foreground">{s.reason}</span></li>)}</ul></details>}
       <DialogFooter className="gap-2">
         {state === "ask" && <><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!total} onClick={() => void run()}><Download />{plan.toIssue ? `Issue ${plan.toIssue} and download` : "Download"}</Button></>}
         {state === "working" && <Button variant="outline" disabled={stopping} onClick={() => { stop.current = true; setStopping(true); }}>{stopping ? "Stopping…" : "Cancel"}</Button>}

@@ -23,7 +23,7 @@ function DesignerArt() {
   const piece = "absolute cursor-grab touch-none rounded-lg border-2 border-dashed border-ember bg-card shadow-md active:cursor-grabbing";
   return <div ref={box} className="relative h-44 w-full max-w-sm overflow-hidden rounded-xl border bg-paper [background-image:radial-gradient(oklch(0.2_0.03_258/0.13)_1px,transparent_1px)] [background-size:16px_16px]">
     <motion.div drag dragConstraints={box} dragMomentum={false} initial={{ x: 0, y: 0 }} whileInView={{ x: [0, 22, 0], y: [0, 10, 0] }} viewport={{ once: true }} transition={{ duration: 1.6, delay: 0.5 }} className={`${piece} left-6 top-5 p-2`}><BrandIcon className="size-9"/></motion.div>
-    <motion.div drag dragConstraints={box} dragMomentum={false} className={`${piece} bottom-5 right-6 px-5 py-2`}><span className="pointer-events-none font-accent text-2xl text-foreground">Signature</span></motion.div>
+    <motion.div drag dragConstraints={box} dragMomentum={false} className={`${piece} bottom-5 right-6 px-5 py-2`}><span className="pointer-events-none text-2xl text-foreground">Signature</span></motion.div>
     <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center"><div className="mx-auto h-2.5 w-32 rounded-full bg-ink/70"/><div className="mx-auto mt-2.5 h-1.5 w-24 rounded-full bg-ink/20"/></div>
   </div>;
 }

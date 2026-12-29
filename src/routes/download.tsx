@@ -78,7 +78,7 @@ function DownloadPage() {
         <ul className="divide-y rounded-2xl border">{items.map(i => <li key={i.participantId} className="flex flex-wrap items-center gap-3 p-4">
           <div className="mr-auto min-w-0"><p className="font-semibold">{i.eventTitle}</p>
             <p className="text-sm text-muted-foreground">{i.organizationName} · {eventDateRange(i.eventDate, i.eventEndDate)}</p>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">{i.registrationId} · {i.name}</p></div>
+            <p className="mt-1 text-xs text-muted-foreground">{i.registrationId} · {i.name}</p></div>
           {i.status === "fee_pending" ? <Button asChild size="sm"><Link to="/pay/$registrationId" params={{ registrationId: i.registrationId }}>Pay{i.feeDue ? ` ₹${i.feeDue}` : ""} to unlock</Link></Button>
             : i.status === "ready" ? <Button size="sm" disabled={!!busy} onClick={() => void open(i.participantId)}>{busy === i.participantId ? <LoaderCircle className="animate-spin" /> : <Download />}Open certificate</Button>
             : <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{i.status === "event_not_completed" ? "Available after the event ends" : "Not checked in"}</span>}
@@ -88,7 +88,7 @@ function DownloadPage() {
       <Tabs value={mode} onValueChange={(v) => { setMode(v as Mode); setValue(""); setMsg(""); }}>
         <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="email">Registered email</TabsTrigger><TabsTrigger value="id">Registration ID</TabsTrigger></TabsList></Tabs>
       <div><label htmlFor="lookup" className="text-sm font-semibold">{mode === "email" ? "Registered email" : "Registration ID"}</label>
-        <Input id="lookup" type={mode === "email" ? "email" : "text"} value={value} onChange={e => setValue(e.target.value)} className={`mt-2 h-12 ${mode === "id" ? "font-mono uppercase" : ""}`} placeholder={mode === "email" ? "you@example.com" : "CGM-2026-X8K9P"} required /></div>
+        <Input id="lookup" type={mode === "email" ? "email" : "text"} value={value} onChange={e => setValue(e.target.value)} className={`mt-2 h-12 ${mode === "id" ? "uppercase" : ""}`} placeholder={mode === "email" ? "you@example.com" : "CGM-2026-X8K9P"} required /></div>
       <Button size="lg" type="submit" className="w-full" disabled={!!busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Mail />}Email me a code</Button>
       {msg && <p className="text-sm text-destructive">{msg}</p>}
       <div className="flex items-start gap-3 rounded-2xl bg-muted/60 p-4"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-primary" /><p className="text-xs leading-5 text-muted-foreground">{mode === "id" ? "The code goes to the email used for that registration. " : ""}Already-issued certificates can be opened here, even if the event is private. New certificates are available to checked-in attendees after the event ends. Your contact details are never shown publicly.</p></div>

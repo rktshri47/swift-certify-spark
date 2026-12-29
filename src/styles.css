@@ -222,6 +222,9 @@
 
   h1, h2, h3 { font-family: "Inter Tight", "Noto Sans Devanagari", sans-serif; letter-spacing: -0.012em; }
 
+  /* One typeface everywhere, codes and IDs included. */
+  code, pre, kbd, samp { font-family: inherit; }
+
   a, button, summary, label, select, input, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"] {
     touch-action: manipulation;
   }
@@ -229,7 +232,6 @@
 
 @layer utilities {
   .font-display { font-family: "Inter Tight", "Noto Sans Devanagari", sans-serif; letter-spacing: -0.012em; }
-  .font-accent { font-family: "Instrument Serif", "Noto Sans Devanagari", serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
   .bg-hero-scrim { background: linear-gradient(90deg, oklch(0.16 0.03 257 / .95), oklch(0.16 0.03 257 / .5) 62%, transparent), linear-gradient(0deg, oklch(0.16 0.03 257 / .82), transparent 60%); }
 }
 

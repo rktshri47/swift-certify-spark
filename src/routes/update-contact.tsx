@@ -43,7 +43,7 @@ function UpdateContact() {
     <main className="mx-auto max-w-lg px-4 pb-16 md:pb-24">
       {done ? <div className={`${HERO_CARD} p-6 text-center`}><CheckCircle2 className="mx-auto size-10 text-primary" /><p className="mt-3 font-semibold">{msg}</p><p className="mt-1 text-sm text-muted-foreground">Your Registration ID and badge QR stay the same.</p></div>
       : !challengeId ? <form onSubmit={send} className={`${HERO_CARD} space-y-4 p-5 sm:p-8`}>
-        <div className="space-y-1.5"><Label htmlFor="rid">Registration ID</Label><Input id="rid" required className="font-mono uppercase" placeholder="CGM-2026-XXXXX" value={registrationId} onChange={(e) => setId(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label htmlFor="rid">Registration ID</Label><Input id="rid" required className="uppercase" placeholder="CGM-2026-XXXXX" value={registrationId} onChange={(e) => setId(e.target.value)} /></div>
         <div className="space-y-1.5"><Label htmlFor="em">Registered email</Label><Input id="em" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <Button className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Email me a code</Button>
       </form>

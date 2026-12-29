@@ -18,14 +18,14 @@ export function useSeen<T extends Element>(amount = 0.3) {
   return [ref, seen] as const;
 }
 
-/** Text whose words sharpen out of a blur one by one. `accent` words follow in the italic face. `now` starts at first paint, without waiting for scripts. */
+/** Text whose words sharpen out of a blur one by one. `accent` words follow in the accent colour. `now` starts at first paint, without waiting for scripts. */
 export function BlurWords({ text, accent, accentClass = "", now = false, delay = 0 }: { text: string; accent?: string; accentClass?: string; now?: boolean; delay?: number }) {
   const [ref, seen] = useSeen<HTMLSpanElement>();
   const words = text.split(" ");
   const word = (w: string, i: number) => <span key={i} className="blur-word" style={{ "--i": i } as CSSProperties}>{w}</span>;
   const spaced = (list: string[], from: number) => list.flatMap((w, i) => [i ? " " : "", word(w, from + i)]);
   return <span ref={ref} data-on={now || seen} style={{ "--d": `${delay}s` } as CSSProperties}>
-    {spaced(words, 0)}{accent && <>{" "}<span className={`font-accent ${accentClass}`}>{spaced(accent.split(" "), words.length)}</span></>}
+    {spaced(words, 0)}{accent && <>{" "}<span className={accentClass}>{spaced(accent.split(" "), words.length)}</span></>}
   </span>;
 }
 

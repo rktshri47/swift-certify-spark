@@ -49,7 +49,7 @@ export function AddAttendee({ eventId, draft, onDone }: { eventId: string; /** P
       {done ? <div className="grid gap-3">
         <div role="status" className="flex items-center gap-2 text-primary"><CheckCircle2 className="size-7" /><strong className="text-lg">Added. Entry pass created</strong></div>
         <p className="text-xl font-bold">{done.name}</p>
-        <p className="font-mono text-sm text-muted-foreground">{done.id}</p>
+        <p className="text-sm text-muted-foreground">{done.id}</p>
         {draft ? <p className="text-sm text-muted-foreground">The pass opens after you publish the event.</p> : <>
           <Button asChild variant="outline"><a href={passUrl} target="_blank" rel="noopener noreferrer"><Ticket />Open pass</a></Button>
           {done.mobile && <Button asChild variant="outline"><a href={passOnWhatsapp(done, passUrl)} target="_blank" rel="noopener noreferrer"><Share2 />Send on WhatsApp</a></Button>}</>}
