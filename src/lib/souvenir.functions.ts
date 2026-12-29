@@ -72,7 +72,7 @@ export const getSouvenir = createServerFn({ method: "GET" })
     await Promise.all(refs.map(async (ref) => { const u = await sign(db, ref); if (u) previews[ref] = u; }));
     const partnerCount = (Array.isArray(ev?.sponsors) ? ev.sponsors : []).length;
     return { slug: event.slug, eventTitle: event.title, event: eventInfo, people, partnerCount, coverCost: await creditPrice(db, "souvenir_cover_credits", 10), config, eventCommittee, previews, rate, plan, balance: Number(wallet?.wallet_balance_credits ?? 0),
-      locked: !!s?.souvenir_locked_at, lockedAt: s?.souvenir_locked_at ?? null, published: !!s?.souvenir_published, enabled: !!s?.enabled };
+      locked: !!s?.souvenir_locked_at, lockedAt: s?.souvenir_locked_at ?? null, published: !!s?.souvenir_published, eventPublished: !!event.is_published, enabled: !!s?.enabled };
   });
 
 export const saveSouvenir = createServerFn({ method: "POST" })

@@ -119,7 +119,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
   return <div className="space-y-4">
     <div className="rounded-2xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><BookOpen className="size-4 text-primary" />Souvenir book</h3>
-        {d.published && <a href={`/events/${d.slug}/souvenir`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">Open e-souvenir<ExternalLink className="size-3" /></a>}</div>
+        {d.published && !d.eventPublished && <span className="text-xs text-muted-foreground">The e-souvenir link works after you publish the event.</span>}{d.published && d.eventPublished && <a href={`/events/${d.slug}/souvenir`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">Open e-souvenir<ExternalLink className="size-3" /></a>}</div>
       <p className="mt-2 text-sm font-medium">Souvenir status: {ready} / {p.includedIds.length} abstracts ready{p.notReadyCount ? ` (${p.notReadyCount} need review)` : ""}</p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${p.includedIds.length ? (ready / p.includedIds.length) * 100 : 0}%` }} /></div>
       {locked ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><Lock className="size-4 text-primary" />Locked on {new Date(d.lockedAt!).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Readers see this version.
