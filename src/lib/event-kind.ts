@@ -17,7 +17,7 @@ export function batchProblem(title: string, date: string): string | null {
   return null;
 }
 
-/** A batch lasts the one chosen day (local time), so existing date rules keep working. */
+/** A batch lasts the one chosen day (Indian time), so existing date rules keep working. */
 export function batchDates(date: string) { return { startDate: `${date}T10:00`, endDate: `${date}T17:00` }; }
 
 /** A certificate batch's hub has only these sections: names, the certificate, and its few settings. */

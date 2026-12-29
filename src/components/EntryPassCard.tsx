@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, LoaderCircle, MapPin } from "@/components/icons";
+import { eventWhen } from "@/lib/event-dates";
 import { roleLabel } from "@/lib/participant-roles";
 
 export type PassPartner = { name: string; role: string; logo: string | null };
@@ -8,13 +9,6 @@ export type PassData = {
   role: string; roleDetail: string | null; photoUrl: string | null; checkedIn: boolean;
   eventTitle: string; startDate: string; endDate: string; venue: string | null; orgName: string; orgLogo: string | null;
   partners?: PassPartner[]; poweredBy?: boolean;
-};
-
-const when = (s: string, e: string) => {
-  const d = new Date(s); const end = new Date(e);
-  const day = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-  const t = (x: Date) => x.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-  return `${day} · ${t(d)} – ${t(end)}`;
 };
 
 /** Badge-style pass: big centered photo, bold name, clear role badge, compact QR, partner logos, 3-line rules. */
@@ -49,7 +43,7 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Registration ID</p>
           <p className="font-mono text-sm font-bold tracking-wider">{pass.registrationId}</p>
           {pass.checkedIn && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary"><CheckCircle2 className="size-3.5" />Checked in</p>}
-          <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-tight"><CalendarDays className="mt-px size-3 shrink-0 text-primary" />{when(pass.startDate, pass.endDate)}</p>
+          <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-tight"><CalendarDays className="mt-px size-3 shrink-0 text-primary" />{eventWhen(pass.startDate, pass.endDate)}</p>
           {pass.venue && <p className="mt-1 flex items-start gap-1 text-[10px] leading-tight"><MapPin className="mt-px size-3 shrink-0 text-primary" />{pass.venue}</p>}
         </div>
       </div>

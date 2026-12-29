@@ -1,4 +1,4 @@
-import { eventDateRange } from "@/lib/event-dates";
+import { eventDateRange, eventWhen } from "@/lib/event-dates";
 import { EditOrgDialog } from "@/components/EditOrgButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
@@ -42,7 +42,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 const PAPER_STATUS: Record<string, string> = { submitted: "Under review", accepted_oral: "Accepted (oral)", accepted_poster: "Accepted (poster)", revision_needed: "Correction needed", rejected: "Not selected" };
 const ROLE_LABEL: Record<string, string> = { platform_admin: "Platform admin", org_admin: "Organization admin", event_manager: "Event manager", volunteer: "Volunteer" };
-const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 /** The page shows everything, or one section on its own when the address ends in its name. */
 type View = "all" | "hosted" | "upcoming" | "certificates" | "profile";
@@ -221,7 +220,7 @@ function Section({ id, tone, title, empty, emptyAction, items, count, render, me
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
           <div className="min-w-0"><p title={r.eventTitle} className="line-clamp-2 break-words font-semibold">{r.eventTitle}</p>
             <p title={r.organizationName} className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{r.organizationName}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{fmt(r.startDate)}</span>{r.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{r.venue}</span></span>}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{eventWhen(r.startDate, r.endDate)}</span>{r.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{r.venue}</span></span>}</p>
             <p className="mt-1 truncate text-xs tabular-nums tracking-wide text-muted-foreground">{r.registrationId} · {r.name}</p></div>
           {menu && <RowMenu label={`More for ${r.eventTitle}`}>{menu(r)}</RowMenu>}
         </div>
