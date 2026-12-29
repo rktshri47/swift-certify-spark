@@ -156,6 +156,8 @@ export const issueCertificate = createServerFn({ method: "POST" })
 
 const FEE_MSG = "Your registration fee is pending. Please pay the organizer to unlock your certificate.";
 
+const NO_CREDIT_MSG = "Certificate temporarily unavailable. The organizer has been notified.";
+
 async function issueForParticipant(supabaseAdmin: Admin, participantId: string, signingKey: string): Promise<{ ok: true; certificate: IssuedCertificate; template: CertificateTemplate | null } | { ok: false; message: string }> {
     const p = await supabaseAdmin.from("participants")
       .select("id,certificate_id,name_english,name_devanagari,guardian_name,organization_or_school,designation_or_grade,email,event_id,certificate_hash_sha256,certificate_issued_at,issued_org_name,participant_role,role_detail,certificate_enabled,payment_status,events!inner(title,event_page_content,organizations!inner(name,tier))")
@@ -180,7 +182,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
             `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Wallet empty</h1><p>${escapeHtml(org.data.name)} has used all its included certificates and has no credits left. Attendees cannot open new certificates until you recharge in the Utsara Wallet.</p></div>`);
           await supabaseAdmin.from("organizations").update({ low_balance_notified_at: new Date().toISOString() }).eq("id", orgId);
         }
-        return { ok: false, message: "Certificate temporarily unavailable. The organizer has been notified." };
+        return { ok: false, message: NO_CREDIT_MSG };
       }
       hash = r.hash ?? hash; issuedAt = r.issued_at ?? issuedAt;
       if (r.status === "issued") await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id, charged: !!r.charged } });
@@ -389,14 +391,14 @@ export const issueCertificatesForPrint = createServerFn({ method: "POST" })
     if (!allowed) return { ok: false as const, message: "Only organizers can print certificates." };
     const signingKey = process.env["CERGEMA_CERTIFICATE_SIGNING_KEY"];
     if (!signingKey) return { ok: false as const, message: "Certificate signing is not set up yet." };
-    const { data: rows } = await supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).in("id", data.participantIds);
-    const certificates: IssuedCertificate[] = []; const skipped: string[] = []; let template: CertificateTemplate | null = null;
+    const { data: rows } = await supabaseAdmin.from("participants").select("id,certificate_id,name_english").eq("event_id", data.eventId).in("id", data.participantIds);
+    const certificates: IssuedCertificate[] = []; const skipped: { name: string; certificateId: string; reason: string }[] = []; let template: CertificateTemplate | null = null;
     for (const row of rows ?? []) {
       const r = await issueForParticipant(supabaseAdmin, row.id, signingKey);
-      if (r.ok) { certificates.push(r.certificate); template = template ?? r.template; } else skipped.push(r.message);
+      if (r.ok) { certificates.push(r.certificate); template = template ?? r.template; } else skipped.push({ name: row.name_english, certificateId: row.certificate_id, reason: r.message === NO_CREDIT_MSG ? "No included certificates or credits left" : r.message });
     }
     if (certificates.length) await supabaseAdmin.from("audit_logs").insert({ action: "certificates_printed", event_id: data.eventId, organization_id: ev.data.organization_id, performed_by: context.userId, metadata: { count: certificates.length } });
-    return { ok: true as const, certificates, template, skipped: skipped.length };
+    return { ok: true as const, certificates, template, skipped: skipped.length, skippedPeople: skipped };
   });
 
 /** Attendee picks their fee slab on My account; allowed only while the fee is still unpaid. */
