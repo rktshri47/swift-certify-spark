@@ -56,7 +56,7 @@ const PaperIntakeCtx = createContext<PaperIntake | null>(null);
 export const usePaperIntake = () => useContext(PaperIntakeCtx);
 export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(ExtraSaveCtx); useEffect(() => { if (!ref) return; ref.current.add(fn); return () => { ref.current.delete(fn); }; }); }
 
-export function EventEditor({ eventId, embedded = false, showStatus = false, extraSection, afterPartners }: { showStatus?: boolean; eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode | ((eventId: string) => React.ReactNode); afterPartners?: React.ReactNode } = {}) {
+export function EventEditor({ eventId, embedded = false, openAt, extraSection, afterPartners }: { /** Card to open and scroll to on arrival. */ openAt?: "status" | "program" | undefined; eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode | ((eventId: string) => React.ReactNode); afterPartners?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const copyPapers = useServerFn(getPaperSettingsForCopy);
@@ -138,10 +138,10 @@ export function EventEditor({ eventId, embedded = false, showStatus = false, ext
   const extraSave = useRef<Set<ExtraSaver>>(new Set());
   const ready = !!form?.id;
   useEffect(() => {
-    if (!showStatus || !ready) return;
-    const card = formRef.current?.querySelector('[data-row="status"]');
+    if (!openAt || !ready) return;
+    const card = formRef.current?.querySelector(`[data-row="${openAt}"]`);
     card?.querySelector("details")?.setAttribute("open", ""); card?.scrollIntoView({ block: "center" });
-  }, [showStatus, ready]);
+  }, [openAt, ready]);
   const unsaved = !!form?.id && !!savedAs && JSON.stringify(form) !== savedAs;
   /** Saves first, then shows the saved page. The tab opens at once, because browsers block one that opens later. */
   async function saveAndPreview() {
@@ -293,7 +293,7 @@ export function EventEditor({ eventId, embedded = false, showStatus = false, ext
       <SpeakersEditor organizationId={form.organizationId} items={form.speakers} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("speakers", v)} /></>}
       <PartnersEditor organizationId={form.organizationId} items={form.partners} urls={{ ...data.coverUrls, ...coverPreview }} onUrl={(ref, url) => setCoverPreview((m) => ({ ...m, [ref]: url }))} onChange={(v) => set("partners", v)} />
       {afterPartners}
-      {!form.certificateOnly && <><ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time (IST)", "Session"]} unit="sessions" row="schedule" warn={(it) => scheduleGap(it as Slot) ? scheduleGap(it as Slot) : outsideEvent(it["time"] ?? "", form.startDate, form.endDate) ? "This time is outside the event's start and end. Please check it." : null} onChange={(v) => set("schedule", v as Slot[])} />
+      {!form.certificateOnly && <><div data-row="program"><ListEditor title="Schedule" items={form.schedule} keys={["time", "title"]} labels={["Time (IST)", "Session"]} unit="sessions" row="schedule" warn={(it) => scheduleGap(it as Slot) ? scheduleGap(it as Slot) : outsideEvent(it["time"] ?? "", form.startDate, form.endDate) ? "This time is outside the event's start and end. Please check it." : null} onChange={(v) => set("schedule", v as Slot[])} /></div>
       <Fold title="Registration fee" badge={!form.isPaid ? "Free" : form.feeTiers.length ? `Paid · ${form.feeTiers.length} categories` : `₹${form.feeInr || 0}`}>
         <p className="text-sm text-muted-foreground">Keep it free, or set a fee. Certificates and entry passes unlock only after the fee is received.</p>
         {(form.isCompleted || (form.endDate && new Date(form.endDate).getTime() < Date.now())) && <p role="status" className="mt-3 rounded-2xl border border-primary/40 bg-primary/10 p-3 text-sm">This event has ended. If you change the fee, everyone who has not paid yet will be asked the new amount. People who already paid keep their record.</p>}

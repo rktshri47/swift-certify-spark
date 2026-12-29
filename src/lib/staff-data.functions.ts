@@ -2,6 +2,8 @@ import { AI_UNAVAILABLE } from "./ai-service";
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { isEventOver } from "@/lib/event-dates";
+import { detailsReady, type EventSetup } from "@/lib/event-checklist";
+import { canInviteTeam } from "@/lib/team-rules";
 import { pictureFitSchema } from "@/lib/picture-fit";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -1375,11 +1377,11 @@ export const getEventReport = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     const { settleExpiredPlans } = await import("./plan.server"); await settleExpiredPlans(scope.supabaseAdmin);
     const { data: event } = await scope.supabaseAdmin.from("events")
-      .select("id,title,slug,start_date,end_date,venue_name,is_paid,is_published,is_registration_open,is_completed,certificate_only,event_level,organization_id,organizations(name,tier)")
+      .select("id,title,slug,event_type,start_date,end_date,venue_name,description_bilingual,event_page_content,is_paid,is_published,is_registration_open,is_completed,certificate_only,event_level,organization_id,organizations(name,tier),event_online_settings(meeting_url)")
       .eq("id", data.eventId).maybeSingle();
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: ps, error } = await scope.supabaseAdmin.from("participants")
-      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,attendance_mode,created_at,certificate_issued_at")
+      .select("name_english,mobile_number,email,certificate_id,fee_category,participant_role,registration_source,is_spot_registration,payment_status,payment_mode,fee_due_inr,amount_paid_inr,payment_collected_by,payment_received_at,payment_reference,checkin_status,checkin_timestamp,attendance_mode,created_at,certificate_issued_at")
       .eq("event_id", data.eventId).order("name_english");
     if (error) throw new Error("The report could not be loaded.");
     const rows = ps.map((p) => ({
@@ -1391,15 +1393,30 @@ export const getEventReport = createServerFn({ method: "GET" })
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};
-    const [collectorResult, quota] = await Promise.all([
+    const [collectorResult, quota, designs, team] = await Promise.all([
       ids.length ? scope.supabaseAdmin.rpc("event_report_collectors", { _event_id: event.id, _user_ids: ids }) : Promise.resolve({ data: [], error: null }),
       orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id, Boolean(event.certificate_only)),
+      scope.supabaseAdmin.from("certificate_templates").select("id").eq("event_id", event.id).limit(1),
+      scope.supabaseAdmin.from("user_roles").select("user_id").eq("organization_id", event.organization_id).limit(50),
     ]);
+    // Only the "What next" list uses these; if one fails to load, its step counts as done rather than nagging wrongly.
+    if (designs.error || team.error) console.error("Event setup could not be read", designs.error ?? team.error);
+    const page = (event.event_page_content ?? {}) as { schedule?: unknown; speakers?: unknown };
+    const filled = (v: unknown) => Array.isArray(v) && v.length > 0;
+    const setup: EventSetup = {
+      details: detailsReady({ descriptions: event.description_bilingual, venue: event.venue_name, meetingUrl: event.event_online_settings?.meeting_url ?? null, virtual: event.event_type === "virtual" }),
+      program: filled(page.schedule) || filled(page.speakers),
+      design: Boolean(designs.error) || designs.data!.length > 0,
+      names: ps.length > 0,
+      webRegistration: ps.some((p) => p.registration_source === "web"),
+      gateStaff: Boolean(team.error) || new Set(team.data!.map((r) => r.user_id)).size > 1,
+    };
     if (collectorResult.error) console.error("Report collectors could not be loaded", collectorResult.error);
     for (const id of ids) collectors[id] = "Staff member";
     for (const collector of collectorResult.data ?? []) collectors[collector.user_id] = collector.email ?? "Staff member";
     return {
       event: { id: event.id, title: event.title, slug: event.slug, startDate: event.start_date, endDate: event.end_date, venue: event.venue_name ?? "", isPaid: Boolean(event.is_paid), published: event.is_published, registrationOpen: event.is_registration_open, completed: event.is_completed, certificateOnly: Boolean(event.certificate_only), level: event.event_level === "conference_pro" ? "conference_pro" as const : "standard" as const, organizationId: event.organization_id, organizationName: event.organizations?.name ?? "Organization", tier: String(event.organizations?.tier ?? "free_community") },
+      setup, virtual: event.event_type === "virtual", canInvite: canInviteTeam(event.organizations?.tier, scope.platformAdmin),
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota,
       rows, collectors,

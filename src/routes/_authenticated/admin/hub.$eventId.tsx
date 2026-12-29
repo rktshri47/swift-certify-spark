@@ -2,7 +2,9 @@ import { ClampTitle } from "@/components/ClampTitle";
 import { eventDateRange, isEventOver } from "@/lib/event-dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { EventChecklist } from "@/components/EventChecklist";
+import { checklist, type ChecklistStep } from "@/lib/event-checklist";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
 import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, Ticket, UsersThree } from "@phosphor-icons/react";
@@ -67,8 +69,16 @@ function Hub() {
   useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
   useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Go to publish setting" opens that card; an ordinary visit to Settings starts at the top.
-  const [toPublish, setToPublish] = useState(false);
-  useEffect(() => { if (tab !== "settings") setToPublish(false); }, [tab]);
+  const [openAt, setOpenAt] = useState<"status" | "program" | undefined>();
+  useEffect(() => { if (tab !== "settings") setOpenAt(undefined); }, [tab]);
+  const next = d ? checklist(d.setup, { certificateOnly: batch, published: d.event.published, over: d.event.completed || isEventOver(d.event.startDate, d.event.endDate), virtual: d.virtual, canInvite: d.canInvite }) : [];
+  function openStep(step: ChecklistStep) {
+    if (step === "staff") return void navigate({ to: "/admin/team" });
+    if (step === "share") return document.getElementById("share-link")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (step === "names") return setTab("participants");
+    if (step === "design") return setTab("certificates");
+    setOpenAt(step === "publish" ? "status" : step === "program" ? "program" : undefined); setTab("settings");
+  }
   function download() {
     if (!d) return;
     const blob = new Blob([toCsv(d.rows, (id) => (id ? d.collectors[id] ?? "Staff member" : ""))], { type: "text/csv;charset=utf-8" });
@@ -99,7 +109,7 @@ function Hub() {
         </ul>
       </nav>
       <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded showStatus={toPublish} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6"><RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => { setToPublish(true); setTab("settings"); }} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />
@@ -130,12 +140,13 @@ function Hub() {
 type Summary = ReturnType<typeof summarize>;
 type Report = Awaited<ReturnType<typeof getEventReport>>;
 
-function Overview({ d, s, onAccounts, onPublish }: { d: Report; s: Summary; onAccounts: () => void; onPublish: () => void }) {
+function Overview({ d, s, onAccounts, onPublish, checklist }: { d: Report; s: Summary; onAccounts: () => void; onPublish: () => void; checklist: ReactNode }) {
   const pct = s.registered ? Math.round((s.checkedIn / s.registered) * 100) : 0;
   const trend = useMemo(() => eventTrend(d.rows), [d.rows]);
   const [copied, setCopied] = useState(false);
   const link = typeof window !== "undefined" ? `${window.location.origin}/events/${d.event.slug}` : "";
   return <section className="mt-5 space-y-4">
+    {checklist}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatTile icon={UsersThree} tint="rose" label="Registered" value={s.registered.toLocaleString("en-IN")} sub={s.spot ? `${s.spot} at the spot` : undefined} />
       <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout${s.online ? ` · ${s.online} online` : ""}`} />
@@ -147,7 +158,7 @@ function Overview({ d, s, onAccounts, onPublish }: { d: Report; s: Summary; onAc
     <Card title="Turnout"><div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s.checkedIn} of {s.registered} people have {s.online ? `attended, ${s.online} of them online` : "come in"}.</p></Card>
     <Card title="Who is coming">{s.byCategory.length === 0 ? <Empty /> : <Bars items={s.byCategory.map((b) => ({ label: b.key, value: b.count, note: String(b.count) }))} />}</Card>
     <Card title="Share registration link">
-      <div className="flex flex-wrap items-center gap-2"><code className={`min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs ${d.event.published ? "" : "select-none opacity-50"}`}>{link}</code>
+      <div id="share-link" className="flex flex-wrap items-center gap-2"><code className={`min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 text-xs ${d.event.published ? "" : "select-none opacity-50"}`}>{link}</code>
         <Button size="sm" variant="outline" disabled={!d.event.published} onClick={() => { void navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy />{copied ? "Copied" : "Copy"}</Button></div>
       {!d.event.published && <AfterPublish onPublish={onPublish} />}
     </Card>
