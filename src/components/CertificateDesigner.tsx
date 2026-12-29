@@ -116,7 +116,16 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const [target, setTarget] = useState<Target>("name");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [note, setNote] = useState({ text: "", good: false });
+  const msg = note.text;
+  /** Problems stay until closed; good news closes by itself. */
+  const setMsg = (text: string) => setNote({ text, good: false });
+  const say = (text: string) => setNote({ text, good: true });
+  useEffect(() => {
+    if (!note.good || !note.text) return;
+    const timer = window.setTimeout(() => setNote({ text: "", good: false }), 7000);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   const [pendingSig, setPendingSig] = useState<File | null>(null);
   const [newSig, setNewSig] = useState<{ name: string; title: string; file: File | null } | null>(null);
   const fetchRoster = useServerFn(getStaffRoster);
@@ -176,7 +185,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     setBusy(true); setMsg("");
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
-      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); setMsg("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
+      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); say("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
@@ -184,7 +193,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const locked = !!layout.locked || protectedByIssue;
   function allowChange() {
     if (!window.confirm(`Careful: ${issuedCount} people already have this certificate. If you change the design or signatures, their certificate will also show the new design when opened or checked online. Change it anyway?`)) return;
-    setOverride(true); setMsg("You can now change the design. Saving will record this change.");
+    setOverride(true); say("You can now change the design. Saving will record this change.");
   }
   async function setLock(next: boolean) {
     if (next && !window.confirm("Lock this design as final? No one can change it until it is unlocked.")) return;
@@ -195,7 +204,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       if (!r.ok) return setMsg(r.message);
       setId(r.id); setLayout(nextLayout); setEditing(false);
       await syncSavedTemplate(r.id, nextLayout);
-      setMsg(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
+      say(next ? "Design locked. Unlock it whenever you need to change something." : "Design unlocked. You can edit it again.");
     } catch { setMsg("Could not change the lock. Try again."); } finally { setBusy(false); }
   }
 
@@ -235,7 +244,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         logos: (l.logos ?? []).map((g, i) => ({ ...g, ...logoPos[i]!, size: logos.length > 3 ? 0.08 : 0.1 })),
         signatures: l.signatures.map((g, i) => ({ ...g, ...sigPos[i]! })),
       }));
-      setMsg(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
+      say(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
       document.getElementById("cert-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); }
   }
@@ -267,7 +276,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       setAutoFilled(eventId); fillFromEvent(true); setTitle(`${event.title.slice(0, 100)} certificate`);
       if (!t.backgroundUrl) applyPreset(suggestPreset(event.title));
       setLayout((l) => ({ ...l, ...nameSettingsFor(l.certLanguage) }));
-      setMsg("Your certificate is ready from the event details. Pick another look or change anything, then save.");
+      say("Your certificate is ready from the event details. Pick another look or change anything, then save.");
     }
   });
 
@@ -281,9 +290,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       return { ...l, signatures: next.map((s, i) => ({ ...s, x: signatureSpread(next.length, i, orientation === "portrait") })) };
     });
   }
-  async function persistLibrary(next: Signatory[], note: string) {
+  async function persistLibrary(next: Signatory[], done: string) {
     setBusy(true);
-    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) { setMsg(r.message); return false; } setLibrary(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["signatories", eventId] }); return true; }
+    try { const r = await saveLibrary({ data: { eventId, signatories: next } }); if (!r.ok) { setMsg(r.message); return false; } setLibrary(next); say(done); void qc.invalidateQueries({ queryKey: ["signatories", eventId] }); return true; }
     catch { setMsg("The signature could not be saved."); return false; } finally { setBusy(false); }
   }
   /** A signature added here joins the saved list in Settings and is ticked for this certificate. */
@@ -311,12 +320,12 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     } catch { setMsg("The logo could not be uploaded."); return null; } finally { setBusy(false); }
   }
   /** Co-hosts and sponsors changed here are saved to the event, so Settings shows the same list. */
-  async function persistPartners(next: Partner[], note: string) {
+  async function persistPartners(next: Partner[], done: string) {
     setBusy(true);
     try {
       const r = await savePartners({ data: { eventId, partners: next.filter((p) => p.name.trim()) } });
       if (!r.ok) { setMsg(r.message); return false; }
-      setPartners(next); setMsg(note); void qc.invalidateQueries({ queryKey: ["event-editor"] }); return true;
+      setPartners(next); say(done); void qc.invalidateQueries({ queryKey: ["event-editor"] }); return true;
     } catch { setMsg("The co-host could not be saved."); return false; } finally { setBusy(false); }
   }
   async function addPartner() {
@@ -354,7 +363,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
         ...(t ? { heading: t.heading, subtitle: t.subtitle, secondary: { ...l.secondary, text: t.body } } : {}),
         headingStyle: first !== "en" && l.headingStyle ? { ...l.headingStyle, font: "rozha" } : l.headingStyle };
     });
-    setMsg("Title, text, date and the name switched to the chosen language. You can still edit them.");
+    say("Title, text, date and the name switched to the chosen language. You can still edit them.");
   }
 
   function fillFromEvent(silent = false) {
@@ -368,7 +377,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     });
     if (orgLogo && !hasLogo(orgLogo)) toggleLogo(orgLogo, event.organizationName, true);
     partners.filter((p) => p.logoUrl).forEach((p) => { if (!hasLogo(p.logoUrl!)) toggleLogo(p.logoUrl!, p.name, true); });
-    setMsg(silent ? "We filled this in from your event details." : "Filled text, signatures and logos from the event.");
+    say(silent ? "We filled this in from your event details." : "Filled text, signatures and logos from the event.");
   }
 
   // Approximate on-page boxes (fractions of the page) for the drag handles.
@@ -435,9 +444,11 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             <Button variant="outline" aria-label="Preview" className="max-sm:size-9 max-sm:p-0" onClick={() => setShowPreview(true)}><Eye /><span className="hidden sm:inline">Preview</span></Button>
             {!locked && <Button aria-label="Save design" className="max-sm:px-3.5" disabled={busy} onClick={() => void onSave()}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}<span>Save<span className="max-sm:hidden"> design</span></span></Button>}
           </div>
+          {msg && !locked && <DesignerMessage text={msg} onClose={() => setMsg("")} className="basis-full lg:hidden" />}
         </div>
       <div className={locked ? "mx-auto mt-3 max-w-3xl" : "mt-3 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"}>
         <section id="cert-preview" className="min-w-0 scroll-mt-36 space-y-3 lg:sticky lg:top-36">
+          {msg && !locked && <DesignerMessage text={msg} onClose={() => setMsg("")} className="hidden lg:flex" />}
           <div className="rounded-2xl border bg-card p-4 md:p-6">
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
               <h2 className="mr-auto font-semibold">Preview</h2>
@@ -541,7 +552,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           <Section title="Logos" badge={`${(layout.logos ?? []).length} chosen`}><div className="min-w-0 space-y-3">
             <div className="space-y-2">
               <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
-                action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); setMsg("Main logo saved for all events of this organization."); }} /></label>} />
+                action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); say("Main logo saved for all events of this organization."); }} /></label>} />
               {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
               {newPartner ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
@@ -619,13 +630,17 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           </div>
         </DialogContent>
       </Dialog>
-      {msg && !locked && <div className="fixed inset-x-4 bottom-20 z-50 flex animate-in items-start gap-3 rounded-2xl bg-frame px-4 py-3 text-sm text-frame-foreground shadow-xl fade-in slide-in-from-bottom-3 md:bottom-6 md:left-auto md:right-8 md:max-w-sm">
-        <p role="status" className="min-w-0 flex-1 leading-6">{msg}</p>
-        <button type="button" aria-label="Close message" onClick={() => setMsg("")} className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-frame-foreground/15"><X className="size-4" /></button>
-      </div>}
     </>}
     <SignatureCleaner file={pendingSig} onCancel={() => setPendingSig(null)} onDone={(f) => { setPendingSig(null); setNewSig((n) => (n ? { ...n, file: f } : n)); }} />
   </main>;
+}
+
+/** Sits in the page (the top bar on a phone, above the preview on a laptop), so it never covers a control. */
+function DesignerMessage({ text, onClose, className }: { text: string; onClose: () => void; className: string }) {
+  return <div className={`flex animate-in items-start gap-3 rounded-2xl bg-frame px-4 py-3 text-sm text-frame-foreground fade-in ${className}`}>
+    <p role="status" className="min-w-0 flex-1 leading-6">{text}</p>
+    <button type="button" aria-label="Close message" onClick={onClose} className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-frame-foreground/15"><X className="size-4" /></button>
+  </div>;
 }
 
 /** One block of the settings panel: title on the left, a short status on the right, always open. */
