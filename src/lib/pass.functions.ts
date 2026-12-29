@@ -12,13 +12,16 @@ export const getEntryPass = createServerFn({ method: "GET" })
       .select("certificate_id,name_english,name_devanagari,organization_or_school,designation_or_grade,participant_role,role_detail,photo_url,checkin_status,events!inner(title,slug,start_date,end_date,venue_name,is_published,sponsors,organizations!inner(name,logo_url,tier))")
       .eq("certificate_id", data.id.toUpperCase())
       .maybeSingle();
-    if (!p || !p.events.is_published) return null;
+    if (!p) return null;
+    // Pass links are public, so a draft event gives away nothing about the person or the event.
+    if (!p.events.is_published) return { unpublished: true as const };
     const rawPartners = (Array.isArray(p.events.sponsors) ? p.events.sponsors : []) as { name?: unknown; role?: unknown; logoUrl?: unknown }[];
     const partnerList = rawPartners.map((x) => ({ name: String(x?.name ?? "").trim(), role: String(x?.role ?? "").trim(), logo: typeof x?.logoUrl === "string" ? x.logoUrl : null })).filter((x) => x.name).slice(0, 8);
     const signed = await signRefs(supabaseAdmin, [p.photo_url, p.events.organizations.logo_url, ...partnerList.map((x) => x.logo)]);
     const sign = (v: string | null) => (v ? (v.startsWith("asset:") ? signed[v] ?? null : v) : null);
     const partners = partnerList.map((x) => ({ name: x.name, role: x.role, logo: sign(x.logo) }));
     return {
+      unpublished: false as const,
       registrationId: p.certificate_id,
       name: p.name_english,
       nameLocal: p.name_devanagari && !/\?/.test(p.name_devanagari) ? p.name_devanagari : null,

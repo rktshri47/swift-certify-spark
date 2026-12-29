@@ -83,7 +83,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     let query = scope.supabaseAdmin
       .from("events")
-      .select("id,title,event_type,start_date,end_date,is_completed,organization_id,venue_name,event_page_content,organizations(name)")
+      .select("id,title,event_type,start_date,end_date,is_completed,is_published,organization_id,venue_name,event_page_content,organizations(name)")
       .order("start_date", { ascending: false });
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return [];
@@ -100,6 +100,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         startDate: event.start_date,
         endDate: event.end_date,
         completed: event.is_completed,
+        published: event.is_published,
         organizationId: event.organization_id,
         organizationName: event.organizations?.name ?? "Organization",
         venueName: event.venue_name ?? "",
