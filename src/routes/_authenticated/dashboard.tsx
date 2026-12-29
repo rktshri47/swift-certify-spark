@@ -1,4 +1,4 @@
-import { eventDateRange, eventWhen } from "@/lib/event-dates";
+import { eventDateRange, eventWhen, isEventOver } from "@/lib/event-dates";
 import { EditOrgDialog } from "@/components/EditOrgButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
@@ -26,7 +26,7 @@ import { TIER_LABEL, UpgradeDialog, WorkspaceDialog } from "@/components/OrgDial
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getPublicPlanLimits } from "@/lib/cergema.functions";
 import { AccountPhoto } from "@/components/AccountPhoto";
-import { accountCounts } from "@/lib/account-counts";
+import { accountCounts, isUpcoming } from "@/lib/account-counts";
 import { planDay } from "@/lib/plan-validity";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -66,7 +66,9 @@ function Dashboard() {
 
   const data = q.data;
   const regs = data?.registrations ?? [];
-  const upcoming = regs.filter((r) => !r.isCompleted && r.isPublished);
+  const upcoming = regs.filter((r) => isUpcoming(r));
+  // Ended, but not closed by the organiser yet, so there is no certificate to show.
+  const ended = regs.filter((r) => r.isPublished && !r.isCompleted && !r.issued && !isUpcoming(r));
   const past = regs.filter((r) => r.isCompleted || r.issued);
   const counts = accountCounts(regs, hostedQuery.data ?? []);
   const isStaff = (data?.roles.length ?? 0) > 0;
@@ -143,6 +145,11 @@ function Dashboard() {
         <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>
         <CancelItem reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />}
+      {(view === "all" || view === "upcoming") && ended.length > 0 && <Section page={false} id="past" tone="upcoming" title="Past" empty="" items={ended} render={(r) => <>
+        {r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
+        <FeeStep reg={r} onSaved={() => void q.refetch()} />
+        <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{r.checkedIn ? "Attended · certificate not ready yet" : "Not checked in"}</span>
+      </>} menu={(r) => <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>} />}
       {(view === "all" || view === "certificates") && <Section page={view === "certificates"} id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => <>
         {r.isCompleted && r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
         {r.checkedIn && r.feePending !== null && !r.issued
@@ -286,7 +293,7 @@ function HostedEvents({ onNewOrg, page }: { page: boolean; onNewOrg?: (() => voi
           <div className="min-w-0"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} title={e.title} className="line-clamp-2 break-words font-medium hover:text-primary">{e.title}</Link>
             <p className="mt-0.5 flex items-center gap-x-3 whitespace-nowrap text-xs text-muted-foreground sm:text-sm"><span className="inline-flex min-w-0 items-center gap-1"><CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{eventDateRange(e.startDate, e.endDate)}</span></span><span className="inline-flex shrink-0 items-center gap-1"><Users className="size-3.5" />{e.registrations} registered</span></p></div>
           <div className="mt-2 flex items-center gap-2">
-            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : e.isPublished ? "Live" : "Draft"}</span>
+            <span className={`w-[5.25rem] rounded-md px-2 py-1 text-center text-xs font-medium ${e.isCompleted ? "bg-muted text-muted-foreground" : e.isPublished ? "bg-primary/10 text-primary" : "bg-accent text-accent-foreground"}`}>{e.isCompleted ? "Completed" : !e.isPublished ? "Draft" : isEventOver(e.startDate, e.endDate) ? "Ended" : "Live"}</span>
             <Button asChild size="sm" variant="soft"><Link to="/admin/hub/$eventId" params={{ eventId: e.id }} onClick={() => setActiveOrgId(w.id)} aria-label={`Open Event Hub: ${e.title}`}>Open Event Hub<ArrowRight /></Link></Button>
           </div>
         </li>)}</ul>}

@@ -29,6 +29,18 @@ export function eventWhen(start: string | null | undefined, end?: string | null)
   return clock(a) === clock(b) ? `${from} · ${clock(a)} IST` : `${from} · ${clock(a)} – ${clock(b)} IST`;
 }
 
+export const EVENT_OVER = "This event is over. Registration is closed.";
+
+/**
+ * True once an event has ended. When the saved end is not after the start (older events saved with one time),
+ * the event runs until midnight of its first day in Indian time.
+ */
+export function isEventOver(start: string, end: string | null | undefined, now = Date.now()): boolean {
+  const from = Date.parse(start), to = Date.parse(end ?? start);
+  if (Number.isNaN(from)) return false;
+  return now >= (to > from ? to : Date.parse(`${isoToIst(new Date(from).toISOString()).slice(0, 10)}T00:00:00+05:30`) + 86_400_000);
+}
+
 const minutes = (local: string) => Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
 
 /**

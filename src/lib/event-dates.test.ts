@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { eventDateRange, eventWhen, isoToIst, istToIso, outsideEvent } from "./event-dates";
+import { isEventOver, eventDateRange, eventWhen, isoToIst, istToIso, outsideEvent } from "./event-dates";
 describe("eventDateRange", () => {
   it("shows start and end in Indian time", () => {
     expect(eventDateRange("2026-09-30T18:30:00Z", "2026-11-24T18:29:00Z", "long")).toBe("1 October 2026 – 24 November 2026");
@@ -39,4 +39,23 @@ describe("schedule times outside the event", () => {
     expect(outsideEvent("Day 2, 18:30", ...two)).toBe(true); expect(outsideEvent("Day 3, 11:00", ...two)).toBe(true);
   });
   it("leaves unclear text alone", () => { for (const t of ["Week 1", "After lunch", "", "09:00"]) expect(outsideEvent(t, ...two)).toBe(false); });
+});
+
+describe("when an event is over", () => {
+  const start = "2027-01-10T04:30:00Z", end = "2027-01-11T11:30:00Z", at = (iso: string) => Date.parse(iso);
+  it("is open before and during the event, and over from its end", () => {
+    expect(isEventOver(start, end, at("2027-01-09T00:00:00Z"))).toBe(false);
+    expect(isEventOver(start, end, at("2027-01-11T11:29:59Z"))).toBe(false);
+    expect(isEventOver(start, end, at("2027-01-11T11:30:00Z"))).toBe(true);
+  });
+  it("lasts until midnight in India when the start and end are the same, or the end is earlier", () => {
+    for (const same of [start, "2027-01-10T01:00:00Z", null]) {
+      expect(isEventOver(start, same, at("2027-01-10T18:29:59Z"))).toBe(false);
+      expect(isEventOver(start, same, at("2027-01-10T18:30:00Z"))).toBe(true);
+    }
+  });
+  it("uses the Indian day, not the UTC day", () => {
+    // 1:44 am on 31 December in India is still 30 December in UTC.
+    expect(isEventOver("2026-12-30T20:14:00Z", "2026-12-30T20:14:00Z", at("2026-12-31T10:00:00Z"))).toBe(false);
+  });
 });

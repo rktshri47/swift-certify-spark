@@ -1,4 +1,4 @@
-import { eventDateRange } from "@/lib/event-dates";
+import { eventDateRange, isEventOver } from "@/lib/event-dates";
 import { Await, createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { CalendarDays, Globe, IndianRupee, MapPin, Search, SlidersHorizontal, Users, Wifi, X } from "@/components/icons";
@@ -34,7 +34,7 @@ const MODE_ICON: Record<Mode, typeof Globe> = { virtual: Wifi, in_person: Users,
 
 const day = (d: string) => new Date(d).getTime();
 function statusOf(e: PublicEvent, now: number): Status {
-  if (e.completed || day(e.endDate) < now) return "done";
+  if (e.completed || isEventOver(e.startDate, e.endDate, now)) return "done";
   if (day(e.startDate) <= now) return "live";
   return "upcoming";
 }

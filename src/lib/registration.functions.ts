@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import { EVENT_OVER, isEventOver } from "@/lib/event-dates";
 import { feeFor, type FeeTier } from "./event-fees";
 import { z } from "zod";
 import { codeEmail } from "@/lib/code-email";
@@ -130,9 +131,10 @@ export const startRegistration = createServerFn({ method: "POST" })
     const pepper = process.env["CERGEMA_OTP_PEPPER"];
     if (!pepper) return { ok: false as const, message: "Verification is not available right now." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const eventResult = await supabaseAdmin.from("events").select("is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", data.eventId).maybeSingle();
+    const eventResult = await supabaseAdmin.from("events").select("start_date,end_date,is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", data.eventId).maybeSingle();
     if (!eventResult.data?.is_published || !eventResult.data.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
     const ev0 = eventResult.data;
+    if (isEventOver(ev0.start_date, ev0.end_date)) return { ok: false as const, message: EVENT_OVER };
     const tiers = (Array.isArray(ev0.fee_tiers) ? ev0.fee_tiers : []) as FeeTier[];
     let feeCategory: string | null = null; let feeDue: number | null = null;
     // Category for slab fees is chosen later on the attendee's dashboard; flat fees are fixed now.
@@ -240,10 +242,11 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
       await supabaseAdmin.from("otp_challenges").update({ attempt_count: challenge.attempt_count + 1 }).eq("id", challenge.id);
       return { ok: false as const, message: challenge.attempt_count >= 4 ? "Too many incorrect attempts. Request a new code." : "The code is incorrect." };
     }
+    const ev = await supabaseAdmin.from("events").select("title,is_paid,start_date,end_date").eq("id", pending.event_id).maybeSingle();
+    if (ev.data && isEventOver(ev.data.start_date, ev.data.end_date)) return { ok: false as const, message: EVENT_OVER };
     const tokenBytes = new Uint8Array(5);
     crypto.getRandomValues(tokenBytes);
     const token = Array.from(tokenBytes, (byte) => byte.toString(36).padStart(2, "0")).join("").toUpperCase().slice(0, 9);
-    const ev = await supabaseAdmin.from("events").select("title,is_paid").eq("id", pending.event_id).maybeSingle();
     const feeOwed = (pending.fee_due_inr ?? 0) > 0 || (!!ev.data?.is_paid && pending.fee_due_inr == null);
     const { error: participantError } = await supabaseAdmin.from("participants").insert({
       event_id: pending.event_id,
@@ -308,8 +311,9 @@ export const expressRegister = createServerFn({ method: "POST" })
     const email = sessionEmail(context.claims);
     if (!email) return { ok: false as const, message: "Please sign in again." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: ev } = await supabaseAdmin.from("events").select("title,is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", data.eventId).maybeSingle();
+    const { data: ev } = await supabaseAdmin.from("events").select("title,start_date,end_date,is_registration_open,is_published,is_paid,registration_fee_inr,fee_tiers,early_bird_until,event_page_content").eq("id", data.eventId).maybeSingle();
     if (!ev?.is_published || !ev.is_registration_open) return { ok: false as const, message: "Registration is not open for this event." };
+    if (isEventOver(ev.start_date, ev.end_date)) return { ok: false as const, message: EVENT_OVER };
     const like = email.replace(/[%_\\]/g, "\\$&");
     const [byMobile, byEmail] = await Promise.all([
       supabaseAdmin.from("participants").select("id").eq("event_id", data.eventId).eq("mobile_number", data.mobile).limit(1),

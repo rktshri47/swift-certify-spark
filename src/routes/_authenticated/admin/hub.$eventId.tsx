@@ -1,5 +1,5 @@
 import { ClampTitle } from "@/components/ClampTitle";
-import { eventDateRange } from "@/lib/event-dates";
+import { eventDateRange, isEventOver } from "@/lib/event-dates";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -82,7 +82,7 @@ function Hub() {
           <span className="inline-flex items-center gap-1"><CalendarDots weight="duotone" className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
           {d.event.venue && !batch && <span className="inline-flex items-center gap-1"><MapPin weight="duotone" className="size-4" />{d.event.venue}</span>}
           {batch && <span>{s.registered} {s.registered === 1 ? "name" : "names"} · {s.certificates} issued</span>}
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
+          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (isEventOver(d.event.startDate, d.event.endDate) ? "Event over · registration closed" : d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>
       </header>
 

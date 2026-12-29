@@ -1,6 +1,7 @@
 import { AI_UNAVAILABLE } from "./ai-service";
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
+import { isEventOver } from "@/lib/event-dates";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -163,7 +164,7 @@ export const getOrgOverview = createServerFn({ method: "GET" })
     const { data: events, error } = await db.from("events").select("id,title,start_date,end_date,is_completed,is_published,venue_name,certificate_only").eq("organization_id", org.id).order("start_date", { ascending: false });
     if (error) throw new Error("Events could not be loaded.");
     const now = Date.now();
-    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" | "draft" => !e.is_published && !e.is_completed ? "draft" : e.is_completed || new Date(e.end_date).getTime() < now ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
+    const statusOf = (e: (typeof events)[number]): "live" | "upcoming" | "completed" | "draft" => !e.is_published && !e.is_completed ? "draft" : e.is_completed || isEventOver(e.start_date, e.end_date, now) ? "completed" : new Date(e.start_date).getTime() <= now ? "live" : "upcoming";
     const ids = events.map((e) => e.id);
     const count = async (f?: "checkin" | "cert", eventIds = ids) => {
       if (eventIds.length === 0) return 0;
