@@ -285,6 +285,7 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
         <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
       </Fold>
       <Fold title="Organizing team" badge={form.committee.filter((c) => c.group.trim() || c.names.trim()).length ? `${form.committee.filter((c) => c.group.trim() || c.names.trim()).length} groups` : "None"}><div className="space-y-3"><p className="text-xs text-muted-foreground">Add groups like Patrons, Advisory Committee, Convener. These also fill the souvenir book automatically.</p>
+        <p className="text-xs text-muted-foreground">These names appear on your event page. They do not get access to Utsara. To give someone access, <Link to="/admin/team" target="_blank" className="font-medium text-primary underline">open the team page</Link>.</p>
         {form.committee.map((c, i) => <div key={i} className="grid gap-2 sm:grid-cols-[200px_1fr_auto]"><Input placeholder="Group (e.g. Patrons)" value={c.group} onChange={(e) => set("committee", form.committee.map((x, j) => (j === i ? { ...x, group: e.target.value } : x)))} />
           <Textarea rows={3} placeholder={"One name per line, e.g.\nDr. A. Sharma, Principal"} value={c.names} onChange={(e) => set("committee", form.committee.map((x, j) => (j === i ? { ...x, names: e.target.value } : x)))} />
           <Button type="button" size="icon" variant="ghost" aria-label="Remove group" onClick={() => set("committee", form.committee.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
@@ -313,8 +314,10 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
       <Fold title="Special certificates (optional)" badge={form.allowPapers || form.hasAwards ? "On" : "Off"}>
         <p className="text-sm text-muted-foreground">Leave these off for a simple event. Everyone gets a participation certificate by default.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Toggle label="Participants can add their paper / poster title" checked={form.allowPapers} onChange={(v) => set("allowPapers", v)} />
-          <Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
+          <div><Toggle label="Participants can add their paper / poster title" checked={form.allowPapers} onChange={(v) => set("allowPapers", v)} />
+            <p className="mt-1 px-1 text-xs text-muted-foreground">A presenter's certificate says they presented, with the paper or poster title. Choose the Presenter role and add the title under People.</p></div>
+          <div><Toggle label="This event has competitions or prizes" checked={form.hasAwards} onChange={(v) => set("hasAwards", v)} />
+            <p className="mt-1 px-1 text-xs text-muted-foreground">A winner's certificate names their prize, for example "1st Prize in Debate". Choose the Winner role and add the prize under People.</p></div>
         </div>
       </Fold>
       {!form.id && nextFull?.level === "conference_pro" && <Fold title="Paper submission" badge={papers.enabled ? (papers.deadline ? `Till ${new Date(`${papers.deadline}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "On") : "Off"}>
