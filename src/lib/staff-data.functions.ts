@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { isEventOver } from "@/lib/event-dates";
 import { detailsReady, type EventSetup } from "@/lib/event-checklist";
 import { canInviteTeam } from "@/lib/team-rules";
+import { BIO_MAX, linkedinUrl, speakerDetails } from "@/lib/speaker-details";
 import { pictureFitSchema } from "@/lib/picture-fit";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -584,7 +585,9 @@ const eventSchema = z.object({
   coverFit: pictureFitSchema.nullable().optional(),
   descriptions: z.record(z.enum(LANGUAGE_CODES), z.string().max(5000)),
   rules: z.string().max(5000).nullable(),
-  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160), photo: z.string().regex(/^asset:speakers\/[\w\-./]+$/).max(300).nullable().default(null) })).max(50),
+  speakers: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(160), photo: z.string().regex(/^asset:speakers\/[\w\-./]+$/).max(300).nullable().default(null),
+    organization: z.string().trim().max(160).optional(), bio: z.string().trim().max(BIO_MAX).optional(), session: z.string().trim().max(200).optional(),
+    linkedin: z.string().trim().max(300).refine((v) => !v || linkedinUrl(v) !== null, "Please paste a LinkedIn link that starts with https://www.linkedin.com/").optional() })).max(50),
   schedule: z.array(z.object({ time: z.string().trim().min(1).max(40), title: z.string().trim().min(1).max(200) })).max(80),
   videoTeaserUrl: z.string().trim().url().max(500).nullable(),
   partners: z.array(z.object({ name: z.string().trim().min(1).max(120), role: z.string().trim().max(80), logoUrl: z.string().regex(/^asset:partners\/[\w\-./]+$/).max(300).nullable() })).max(8).default([]),
@@ -686,7 +689,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       start_date: new Date(data.startDate).toISOString(), end_date: new Date(data.endDate).toISOString(),
       venue_name: data.venueName || null, hero_image_url: data.heroImageUrl || null,
       description_bilingual: Object.fromEntries(Object.entries(data.descriptions).filter(([, v]) => v && v.trim())),
-      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ ...sp, photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, ...(data.heroImageUrl && data.coverFit ? { cover_fit: data.coverFit } : {}), early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
+      event_page_content: { ...(nextBatch ? { certificate_batch: nextBatch } : {}), show_speakers: data.speakers.length > 0, speakers: data.speakers.map((sp) => ({ name: sp.name, role: sp.role, ...speakerDetails(sp), photo: sp.photo?.startsWith(`asset:speakers/${data.organizationId}/`) ? sp.photo : null })), show_schedule: data.schedule.length > 0, schedule: data.schedule, show_downloads: data.isCompleted, video_teaser_url: data.videoTeaserUrl ?? "", timezone: data.timezone ?? "Asia/Kolkata", allow_papers: data.allowPapers, has_awards: data.hasAwards, committee: data.committee, ...(data.heroImageUrl && data.coverFit ? { cover_fit: data.coverFit } : {}), early_fee_inr: data.isPaid && data.feeTiers.length === 0 && data.earlyBirdUntil ? data.earlyFeeInr : null },
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,

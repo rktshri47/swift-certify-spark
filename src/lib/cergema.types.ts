@@ -1,10 +1,11 @@
 export type CommitteeGroup = { group: string; names: string };
+import type { SpeakerDetails } from "./speaker-details";
 import type { PictureFit } from "./picture-fit";
 import type { CertificateTemplate } from "./certificate-template";
 import type { CertificateBatch } from "./certificate-batch";
 export type BilingualText = { en?: string; hi?: string; ar?: string } & Record<string, string | undefined>;
 
-export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null };
+export type Speaker = { name: string; role: string; /** Private storage reference of the photo. */ photo?: string | null; /** Short-lived link to that photo, added when the page is served. */ photoUrl?: string | null } & SpeakerDetails;
 export type ScheduleItem = { time: string; title: string };
 
 export type EventContent = {
