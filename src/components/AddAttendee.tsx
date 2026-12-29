@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { LoaderCircle, UserPlus } from "@/components/icons";
+import { CheckCircle2, LoaderCircle, Share2, Ticket, UserPlus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { importParticipants } from "@/lib/staff-data.functions";
+import { passOnWhatsapp } from "@/lib/person-message";
 import { useAutoLocalName } from "@/hooks/use-auto-local-name";
 import { RoleFields, type RoleValue } from "@/components/RoleFields";
 import { FeeFields, type FeeValue } from "@/components/FeeFields";
@@ -18,9 +19,11 @@ function normMobile(v: string) {
   return m;
 }
 
-export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () => void }) {
+export function AddAttendee({ eventId, draft, onDone }: { eventId: string; /** Passes of a draft event open only after publishing. */ draft: boolean; onDone: () => void }) {
   const run = useServerFn(importParticipants);
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const [done, setDone] = useState<{ name: string; mobile: string; id: string } | null>(null);
+  const passUrl = done ? `${window.location.origin}/pass/${done.id}` : "";
   const [f, setF] = useState({ name: "", nameLocal: "", mobile: "", email: "", organization: "", guardianName: "", designation: "", attended: true });
   const auto = useAutoLocalName(eventId, f.name, open);
   const [rv, setRv] = useState<RoleValue>({ role: "participant", roleDetail: "", certificateEnabled: true });
@@ -35,15 +38,23 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
     try {
       const r = await run({ data: { eventId, source: "manual", markAttended: f.attended, rows: [{ name: f.name.trim(), nameLocal: auto.needed ? auto.local.trim() || null : null, mobile, email, organization: f.organization.trim() || null, guardianName: f.guardianName.trim() || null, designation: f.designation.trim() || null, userType: "delegate", role: rv.role, roleDetail: rv.roleDetail.trim() || null, certificateEnabled: rv.certificateEnabled, fee: { category: fee.category || null, status: fee.status } }] } });
       if (!r.ok) setMsg(r.message);
-      else if (r.added) { setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", guardianName: "", designation: "", attended: f.attended }); auto.reset(); setRv({ role: "participant", roleDetail: "", certificateEnabled: true }); setFee({ category: "", status: "pending" }); onDone(); }
+      else if (r.added) { if (r.certificateId) setDone({ name: f.name.trim(), mobile, id: r.certificateId }); else setMsg(`${f.name.trim()} has been added.`); setF({ name: "", nameLocal: "", mobile: "", email: "", organization: "", guardianName: "", designation: "", attended: f.attended }); auto.reset(); setRv({ role: "participant", roleDetail: "", certificateEnabled: true }); setFee({ category: "", status: "pending" }); onDone(); }
       else { setMsg(r.markedExisting ? "This person was already registered and is now marked attended." : "This person is already registered for this event."); onDone(); }
     } catch { setMsg("Could not add. Please try again."); } finally { setBusy(false); }
   }
-  return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setMsg(""); }}>
+  return <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setMsg(""); setDone(null); } }}>
     <DialogTrigger asChild><Button variant="outline" size="sm"><UserPlus />Add</Button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
       <DialogHeader><DialogTitle>Add a missed attendee</DialogTitle></DialogHeader>
-      <form onSubmit={(e) => void submit(e)} className="grid gap-3">
+      {done ? <div className="grid gap-3">
+        <div role="status" className="flex items-center gap-2 text-primary"><CheckCircle2 className="size-7" /><strong className="text-lg">Added. Entry pass created</strong></div>
+        <p className="text-xl font-bold">{done.name}</p>
+        <p className="font-mono text-sm text-muted-foreground">{done.id}</p>
+        {draft ? <p className="text-sm text-muted-foreground">The pass opens after you publish the event.</p> : <>
+          <Button asChild variant="outline"><a href={passUrl} target="_blank" rel="noopener noreferrer"><Ticket />Open pass</a></Button>
+          {done.mobile && <Button asChild variant="outline"><a href={passOnWhatsapp(done, passUrl)} target="_blank" rel="noopener noreferrer"><Share2 />Send on WhatsApp</a></Button>}</>}
+        <Button onClick={() => setDone(null)}><UserPlus />Add next person</Button>
+      </div> : <form onSubmit={(e) => void submit(e)} className="grid gap-3">
         <div className="grid gap-1"><Label htmlFor="aa-name">Name</Label><Input id="aa-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         {auto.needed && <div className="grid gap-1"><Label htmlFor="aa-local">Name in {auto.languageName}</Label><Input id="aa-local" value={auto.local} placeholder={auto.busy ? "Writing…" : "Fills in automatically"} onChange={(e) => auto.setLocal(e.target.value)} /><p className="text-xs text-muted-foreground">{auto.busy ? "Writing the name…" : "Filled in automatically. You can correct it if needed."}</p></div>}
         <div className="grid gap-1"><Label htmlFor="aa-mobile">Mobile (optional)</Label><Input id="aa-mobile" inputMode="tel" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} /></div>
@@ -59,7 +70,7 @@ export function AddAttendee({ eventId, onDone }: { eventId: string; onDone: () =
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.attended} onChange={(e) => setF({ ...f, attended: e.target.checked })} />Mark as attended (eligible for certificate)</label>
         <Button type="submit" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Add attendee</Button>
         {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
-      </form>
+      </form>}
     </DialogContent>
   </Dialog>;
 }

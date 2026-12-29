@@ -942,7 +942,9 @@ export const importParticipants = createServerFn({ method: "POST" })
     }
     const skipped = data.rows.length - fresh.length;
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, action: "participants_imported", performed_by: context.userId, metadata: { event_id: data.eventId, added, skipped, markAttended: data.markAttended, markedExisting, papers: paperCount } });
-    return { ok: true as const, added, skipped, markedExisting, papers: paperCount, skippedNames: skippedNames.slice(0, 50) };
+    return { ok: true as const, added, skipped, markedExisting, papers: paperCount, skippedNames: skippedNames.slice(0, 50),
+      /** Only when one person was added, so the organiser can open their pass straight away. */
+      certificateId: records.length === 1 && added === 1 ? records[0]?.certificate_id ?? null : null };
   });
 
 export const updateParticipantByStaff = createServerFn({ method: "POST" })
