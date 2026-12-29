@@ -30,7 +30,8 @@ export type PublicEvent = {
   rules: string | null;
   content: EventContent;
   coHosts: { name: string }[];
-  sponsors: { name: string }[];
+  /** Co-hosts, sponsors and partners. The logo link is short-lived and only added on the event's own page. */
+  sponsors: { name: string; role: string; logoUrl: string | null }[];
   registrationOpen: boolean;
   completed: boolean;
   organizationName: string;
