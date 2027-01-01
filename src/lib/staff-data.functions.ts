@@ -9,6 +9,7 @@ import { pictureFitSchema } from "@/lib/picture-fit";
 import { ROLE_IDS } from "./participant-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { aiColours, bannerColourLine } from "./ai-guidance";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FALLBACK_LANGUAGES, LANGUAGE_CODES, MAX_LANGUAGES, langInfo, resolveLanguages } from "./languages";
 import type { Database } from "@/integrations/supabase/types";
@@ -1163,7 +1164,7 @@ export const uploadEventCover = createServerFn({ method: "POST" })
 
 export const generateEventCover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), details: z.string().trim().min(3).max(1500) }).parse(i))
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), details: z.string().trim().min(3).max(1500), colours: aiColours }).parse(i))
   .handler(async ({ data, context }) => {
     const scope = await getScope(context);
     if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "Only event organizers can make banners." };
@@ -1171,7 +1172,7 @@ export const generateEventCover = createServerFn({ method: "POST" })
     if (!org || org.wallet_balance_credits < coverCost) return { ok: false as const, message: `This uses ${coverCost} credits, but the wallet has ${org?.wallet_balance_credits ?? 0}. Please recharge the wallet.` };
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) { await (await import("./ai-service.server")).recordAiService("Event cover", "configuration"); return { ok: false as const, message: AI_UNAVAILABLE }; }
-    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Modern, high quality, suitable as a website header. The whole picture is in sharp focus and evenly detailed from edge to edge: no blurred, faded or empty side. Do NOT include any written text, letters, logos or watermarks.\n${data.details}`;
+    const prompt = `Create a professional, wide 16:9 event cover banner photograph/illustration for this event. Modern, high quality, suitable as a website header. The whole picture is in sharp focus and evenly detailed from edge to edge: no blurred, faded or empty side. Do NOT include any written text, letters, logos or watermarks.${bannerColourLine(data.colours)}\n${data.details}`;
     const res = await (await import("./ai-service.server")).observedAiFetch("Event cover", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },

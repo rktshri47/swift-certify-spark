@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PictureFitControls, usePictureSize } from "@/components/PictureFitControls";
 import { CENTRED, coverStyle, pictureTooSmall, type PictureFit } from "@/lib/picture-fit";
 import { generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
+import { AiColours, chosenColours, NO_COLOURS, type AiColourChoice } from "@/components/AiColours";
 
 type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; fit: PictureFit | null; onFit: (v: PictureFit) => void; onChange: (ref: string, previewUrl: string) => void };
 
@@ -15,6 +16,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
   const upload = useServerFn(uploadEventCover); const generate = useServerFn(generateEventCover);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [broken, setBroken] = useState(false);
   const [prompt, setPrompt] = useState(details); const [link, setLink] = useState(value.startsWith("asset:") ? "" : value);
+  const [colours, setColours] = useState<AiColourChoice>(NO_COLOURS);
   const fileRef = useRef<HTMLInputElement>(null);
   const shown = value.startsWith("asset:") ? previewUrl ?? "" : value;
   const size = usePictureSize(shown);
@@ -48,7 +50,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
   async function onGenerate() {
     setBusy(true); setMsg("");
     try {
-      const r = await generate({ data: { organizationId, details: prompt } });
+      const r = await generate({ data: { organizationId, details: prompt, colours: chosenColours(colours) } });
       if (r.ok) { onChange(r.ref, r.url); setMsg(`Banner ready. ${r.cost} credits used, ${r.balance} left. Remember to save the event.`); } else setMsg(r.message);
     } catch { setMsg("The banner could not be made. Please try again."); } finally { setBusy(false); }
   }
@@ -72,6 +74,8 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
       <TabsContent value="ai" className="space-y-3 pt-3">
         <p className="text-sm text-muted-foreground">The AI makes a wide banner from your event details. You can edit the details below.</p>
         <Textarea rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+        <AiColours value={colours} onChange={setColours} disabled={busy} />
+        <p className="text-xs text-muted-foreground">AI does not draw real logos. If your event has brand rules, upload your own banner.</p>
         <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => setPrompt(details)}>Refresh from event</Button>
           <Button type="button" disabled={busy || prompt.trim().length < 3} onClick={onGenerate}><Sparkles />{value ? "Make a new banner" : "Make banner"} (5 credits)</Button></div>
       </TabsContent>
