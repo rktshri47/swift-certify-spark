@@ -7,7 +7,7 @@ import { EventChecklist } from "@/components/EventChecklist";
 import { checklist, type ChecklistStep } from "@/lib/event-checklist";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
-import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, Ticket, UsersThree } from "@phosphor-icons/react";
+import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, PencilSimple, Ticket, UsersThree } from "@phosphor-icons/react";
 import { LiveIcon } from "@/components/LiveIcon";
 import { PageEnter, PanelSkeleton } from "@/components/PageEnter";
 import { StatTile } from "@/components/StatTile";
@@ -72,10 +72,13 @@ function Hub() {
   const [openAt, setOpenAt] = useState<"status" | "program" | undefined>();
   useEffect(() => { if (tab !== "settings") setOpenAt(undefined); }, [tab]);
   const next = d ? checklist(d.setup, { certificateOnly: batch, published: d.event.published, over: d.event.completed || isEventOver(d.event.startDate, d.event.endDate), virtual: d.virtual, canInvite: d.canInvite }) : [];
+  // Certificate Lite opens on People, so "Add names" there has to open the form, not the tab.
+  const [addNames, setAddNames] = useState(0);
+  useEffect(() => { if (tab !== "participants") setAddNames(0); }, [tab]);
   function openStep(step: ChecklistStep) {
     if (step === "staff") return void navigate({ to: "/admin/team" });
     if (step === "share") return document.getElementById("share-link")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (step === "names") return setTab("participants");
+    if (step === "names") { setTab("participants"); return setAddNames((n) => n + 1); }
     if (step === "design") return setTab("certificates");
     setOpenAt(step === "publish" ? "status" : step === "program" ? "program" : undefined); setTab("settings");
   }
@@ -97,6 +100,7 @@ function Hub() {
           {batch && <span>{s.registered} {s.registered === 1 ? "name" : "names"} · {s.certificates} issued</span>}
           <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{batch ? "Certificate Lite" : d.event.completed ? "Completed" : d.event.published ? (isEventOver(d.event.startDate, d.event.endDate) ? "Event over · registration closed" : d.event.registrationOpen ? "Live · registration open" : "Live · registration closed") : "Draft"}</span>
         </p>
+        {tab === home && <Button size="sm" variant="outline" className="mt-4" onClick={() => setTab("settings")}><PencilSimple />Edit event details</Button>}
       </header>
 
       <div className="mt-5">
@@ -109,7 +113,7 @@ function Hub() {
         </ul>
       </nav>
       <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} addRequest={addNames} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />

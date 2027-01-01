@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, LoaderCircle, Share2, Ticket, UserPlus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,10 @@ function normMobile(v: string) {
   return m;
 }
 
-export function AddAttendee({ eventId, draft, onDone }: { eventId: string; /** Passes of a draft event open only after publishing. */ draft: boolean; onDone: () => void }) {
+export function AddAttendee({ eventId, draft, openRequest = 0, onDone }: { eventId: string; /** Goes up by one each time the form is asked for from outside. */ openRequest?: number; /** Passes of a draft event open only after publishing. */ draft: boolean; onDone: () => void }) {
   const run = useServerFn(importParticipants);
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  useEffect(() => { if (openRequest) setOpen(true); }, [openRequest]);
   const [done, setDone] = useState<{ name: string; mobile: string; id: string } | null>(null);
   const passUrl = done ? `${window.location.origin}/pass/${done.id}` : "";
   const [f, setF] = useState({ name: "", nameLocal: "", mobile: "", email: "", organization: "", guardianName: "", designation: "", attended: true });
