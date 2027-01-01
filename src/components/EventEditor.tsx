@@ -58,7 +58,7 @@ const PaperIntakeCtx = createContext<PaperIntake | null>(null);
 export const usePaperIntake = () => useContext(PaperIntakeCtx);
 export function useRegisterExtraSave(fn: ExtraSaver) { const ref = useContext(ExtraSaveCtx); useEffect(() => { if (!ref) return; ref.current.add(fn); return () => { ref.current.delete(fn); }; }); }
 
-export function EventEditor({ eventId, embedded = false, openAt, extraSection, afterPartners }: { /** Card to open and scroll to on arrival. */ openAt?: "status" | "program" | undefined; eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode | ((eventId: string) => React.ReactNode); afterPartners?: React.ReactNode } = {}) {
+export function EventEditor({ eventId, embedded = false, openAt, extraSection, afterPartners }: { /** Card to open and scroll to on arrival. */ openAt?: "status" | "program" | "details" | undefined; eventId?: string | undefined; embedded?: boolean; extraSection?: React.ReactNode | ((eventId: string) => React.ReactNode); afterPartners?: React.ReactNode } = {}) {
   const load = useServerFn(getEventEditorData); const save = useServerFn(saveEvent); const complete = useServerFn(completeEventAndNotify); const qc = useQueryClient(); const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["event-editor"], queryFn: () => load() }); const { roles } = useStaffAccess(); const hubSearch = { eventId };
   const copyPapers = useServerFn(getPaperSettingsForCopy);
@@ -141,8 +141,10 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
   const ready = !!form?.id;
   useEffect(() => {
     if (!openAt || !ready) return;
-    const card = formRef.current?.querySelector(`[data-row="${openAt}"]`);
-    card?.querySelector("details")?.setAttribute("open", ""); card?.scrollIntoView({ block: "center" });
+    // "details" can mark two cards (the place and the description), only those still empty.
+    const cards = [...(formRef.current?.querySelectorAll(`[data-row="${openAt}"]`) ?? [])];
+    for (const card of cards) card.querySelector("details")?.setAttribute("open", "");
+    cards[0]?.scrollIntoView({ block: openAt === "details" ? "start" : "center" });
   }, [openAt, ready]);
   const unsaved = !!form?.id && !!savedAs && JSON.stringify(form) !== savedAs;
   /** Saves first, then shows the saved page. The tab opens at once, because browsers block one that opens later. */
@@ -256,7 +258,7 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
     </div>}
     {form && (form.id || startComplete) && <PaperIntakeCtx.Provider value={paperIntake}><ExtraSaveCtx.Provider value={extraSave}><form ref={formRef} onSubmit={(e) => { e.preventDefault(); void saveForm(); }} onInvalidCapture={(e) => (e.target as HTMLElement).closest("details")?.setAttribute("open", "")} className={`${embedded ? "space-y-4" : "mt-6 space-y-4"} ${!form.id ? "event-settings-enter" : ""}`}>
       <div className="flex flex-wrap items-center justify-end gap-1">{!form.id && <Button type="button" variant="ghost" size="sm" className="mr-auto" disabled={planning || busy} onClick={() => setStartComplete(false)}><ArrowLeft />Back</Button>}<Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = true))}>Open all</Button><Button type="button" variant="ghost" size="sm" onClick={() => formRef.current?.querySelectorAll("details").forEach((d) => (d.open = false))}>Close all</Button></div>
-      <Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || (form.title ? "Filled" : "Empty")}><div className="grid gap-4 sm:grid-cols-2">
+      <div data-row={form.eventType !== "virtual" && !form.venueName.trim() ? "details" : undefined} className="scroll-mt-24"><Fold title="Basic information" badge={[form.startDate ? new Date(form.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "", form.venueName].filter(Boolean).join(" · ") || (form.title ? "Filled" : "Empty")}><div className="grid gap-4 sm:grid-cols-2">
         {form.certificateOnly ? <div className="sm:col-span-2"><CertificateBatchFields title={form.title} value={form.certificateBatch ?? { purpose: "participation", issueDate: form.startDate.slice(0, 10), validUntil: null }} onTitle={(title) => set("title", title)} onChange={(details) => setForm((f) => f && { ...f, certificateBatch: details, ...(details.issueDate ? batchDates(details.issueDate) : {}) })} /></div> : <Field label="Event title"><Input required value={form.title} onChange={(e) => { set("title", e.target.value); if (!form.id) set("slug", slugify(e.target.value)); }} /></Field>}
         {!form.certificateOnly && <Field label="Web address (after /events/)"><Input required value={form.slug} onChange={(e) => set("slug", slugify(e.target.value))} className="font-mono" /></Field>}
         <Field label="Organization"><Select value={form.organizationId} onValueChange={(v) => set("organizationId", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{data.organizations.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select></Field>
@@ -267,8 +269,8 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
         {form.startDate && form.startDate === form.endDate && <p role="alert" className="text-xs font-medium text-destructive sm:col-span-2">The start and end are the same. Please check the end date and time.</p>}
         <Field label={form.eventType === "virtual" ? "Venue (optional)" : "Venue"}><Input value={form.venueName} onChange={(e) => set("venueName", e.target.value)} /></Field>
         </>}
-      </div></Fold>
-      {!form.certificateOnly && isOnlineEvent(form.eventType) && <Fold title="Online settings" defaultOpen badge={[form.meetingUrl.trim() ? "Link added" : "Link missing", form.recordingUrl.trim() ? "Recording added" : ""].filter(Boolean).join(" · ")}>
+      </div></Fold></div>
+      {!form.certificateOnly && isOnlineEvent(form.eventType) && <div data-row={form.eventType === "virtual" && !form.meetingUrl.trim() ? "details" : undefined} className="scroll-mt-24"><Fold title="Online settings" defaultOpen badge={[form.meetingUrl.trim() ? "Link added" : "Link missing", form.recordingUrl.trim() ? "Recording added" : ""].filter(Boolean).join(" · ")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Meeting link"><Input inputMode="url" maxLength={500} placeholder="Zoom, Google Meet, Teams or YouTube Live link" value={form.meetingUrl} onChange={(e) => set("meetingUrl", e.target.value)} /></Field>
           <Field label="Joining note (optional)"><Input maxLength={300} placeholder="For example: passcode, or join 10 minutes early" value={form.joinNote} onChange={(e) => set("joinNote", e.target.value)} /></Field>
@@ -276,16 +278,16 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
           <Field label="Recording link (optional)"><Input inputMode="url" maxLength={500} placeholder="Paste the recording link after the event" value={form.recordingUrl} onChange={(e) => set("recordingUrl", e.target.value)} /></Field>
           <p className="text-xs text-muted-foreground sm:col-span-2">After the event ends, all registered people whose fee is clear can watch from My account, even if they missed the live session. Watching does not mark attendance. This link never shows on the public page.</p>
         </div>
-      </Fold>}
+      </Fold></div>}
       {!form.certificateOnly && <><Fold title="Cover picture" badge={form.heroImageUrl ? "Custom picture" : "Default"}><CoverImageStudio key={form.id ?? "new"} organizationId={form.organizationId} value={form.heroImageUrl} previewUrl={coverPreview[form.heroImageUrl] ?? data.coverUrls?.[form.heroImageUrl]} details={aiContext("description")} fit={form.coverFit} onFit={(v) => set("coverFit", v)} onChange={(ref, url) => { setForm((f) => f && { ...f, heroImageUrl: ref, coverFit: null }); if (url) setCoverPreview((m) => ({ ...m, [ref]: url })); }} /></Fold>
-      <Fold title="Description, rules and video" badge={Object.values(form.descriptions).some((v) => v?.trim()) ? "Written" : "Empty"}><div className="flex flex-wrap items-center justify-end gap-2"><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
+      <div data-row={Object.values(form.descriptions).some((v) => v?.trim()) ? undefined : "details"} className="scroll-mt-24"><Fold title="Description, rules and video" badge={Object.values(form.descriptions).some((v) => v?.trim()) ? "Written" : "Empty"}><div className="flex flex-wrap items-center justify-end gap-2"><AiWriter kind="description" context={aiContext("description")} label={`AI write (${langs.length} language${langs.length > 1 ? "s" : ""})`} languages={langs} eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => setForm((f) => f && { ...f, descriptions: { ...f.descriptions, ...Object.fromEntries(Object.entries(r.descriptions ?? {}).filter(([, v]) => v)) } })} /><AiWriter kind="invite" context={aiContext("invite")} label="WhatsApp invite" eventTitle={form.title} organizationId={form.organizationId} /></div>
         <OrgLanguages org={currentOrg} platformLanguages={data.platformLanguages ?? ["en", "hi"]} canEdit={canEditLangs} />
         <Tabs key={langs.join()} defaultValue={langs[0] ?? "en"} className="mt-3"><TabsList>{langs.map((c) => <TabsTrigger key={c} value={c}>{langInfo(c).native}</TabsTrigger>)}</TabsList>
           {langs.map((c) => <TabsContent key={c} value={c}><Textarea lang={c} dir={langInfo(c).rtl ? "rtl" : "ltr"} rows={6} value={form.descriptions[c] ?? ""} onChange={(e) => set("descriptions", { ...form.descriptions, [c]: e.target.value })} /></TabsContent>)}
         </Tabs>
         <div className="mt-4"><div className="mb-1 flex justify-end"><AiWriter kind="rules" context={aiContext("rules")} label="AI rules" eventTitle={form.title} organizationId={form.organizationId} onApply={(r) => set("rules", r.text)} /></div><Field label="Rules and guidelines"><Textarea rows={3} value={form.rules} onChange={(e) => set("rules", e.target.value)} /></Field></div>
         <div className="mt-4"><Field label="Teaser video"><TeaserVideoField value={form.videoTeaserUrl} onChange={(v) => set("videoTeaserUrl", v)} /></Field></div>
-      </Fold>
+      </Fold></div>
       <Fold title="Organizing team" badge={form.committee.filter((c) => c.group.trim() || c.names.trim()).length ? `${form.committee.filter((c) => c.group.trim() || c.names.trim()).length} groups` : "None"}><div className="space-y-3"><p className="text-xs text-muted-foreground">Add groups like Patrons, Advisory Committee, Convener. These also fill the souvenir book automatically.</p>
         <p className="text-xs text-muted-foreground">These names appear on your event page. They do not get access to Utsara. To give someone access, <Link to="/admin/team" target="_blank" className="font-medium text-primary underline">open the team page</Link>.</p>
         {form.committee.map((c, i) => <div key={i} className="grid gap-2 sm:grid-cols-[200px_1fr_auto]"><Input placeholder="Group (e.g. Patrons)" value={c.group} onChange={(e) => set("committee", form.committee.map((x, j) => (j === i ? { ...x, group: e.target.value } : x)))} />

@@ -69,7 +69,7 @@ function Hub() {
   useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
   useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Go to publish setting" opens that card; an ordinary visit to Settings starts at the top.
-  const [openAt, setOpenAt] = useState<"status" | "program" | undefined>();
+  const [openAt, setOpenAt] = useState<"status" | "program" | "details" | undefined>();
   useEffect(() => { if (tab !== "settings") setOpenAt(undefined); }, [tab]);
   const next = d ? checklist(d.setup, { certificateOnly: batch, published: d.event.published, over: d.event.completed || isEventOver(d.event.startDate, d.event.endDate), virtual: d.virtual, canInvite: d.canInvite }) : [];
   function openStep(step: ChecklistStep) {
@@ -77,7 +77,7 @@ function Hub() {
     if (step === "share") return document.getElementById("share-link")?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (step === "names") return setTab("participants");
     if (step === "design") return setTab("certificates");
-    setOpenAt(step === "publish" ? "status" : step === "program" ? "program" : undefined); setTab("settings");
+    setOpenAt(step === "publish" ? "status" : step); setTab("settings");
   }
   function download() {
     if (!d) return;
