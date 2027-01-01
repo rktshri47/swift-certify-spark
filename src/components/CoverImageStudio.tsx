@@ -33,6 +33,18 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
     } catch { setMsg("The picture could not be uploaded."); } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
+  /** A link is used only once it has really opened as a picture, so a broken one is never saved. */
+  async function onLink() {
+    const url = link.trim(); setBusy(true); setMsg("");
+    const opens = await new Promise<boolean>((done) => {
+      const img = new Image(); const t = window.setTimeout(() => done(false), 15000);
+      img.onload = () => { window.clearTimeout(t); done(img.naturalWidth > 0); }; img.onerror = () => { window.clearTimeout(t); done(false); }; img.src = url;
+    });
+    setBusy(false);
+    if (!opens) return setMsg("This link did not open as a picture. It may lead to a web page, or that site may block other sites. Right-click the picture and choose Copy image address, or save it and upload it here.");
+    onChange(url, ""); setMsg("Picture added. Remember to save the event.");
+  }
+
   async function onGenerate() {
     setBusy(true); setMsg("");
     try {
@@ -66,7 +78,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
       <TabsContent value="link" className="space-y-2 pt-3">
         <Input type="url" placeholder="https://…/picture.jpg" value={link} onChange={(e) => setLink(e.target.value)} />
         <p className="text-xs text-muted-foreground">Use a direct picture link. Google Drive or Canva share links usually don't work — upload the picture instead.</p>
-        <Button type="button" size="sm" variant="outline" disabled={!/^https:\/\/.+/.test(link.trim())} onClick={() => onChange(link.trim(), "")}>Use this link</Button>
+        <Button type="button" size="sm" variant="outline" disabled={busy || !/^https:\/\/.+/.test(link.trim())} onClick={() => void onLink()}>Use this link</Button>
       </TabsContent>
     </Tabs>
     <div className="mt-3 flex flex-wrap items-center gap-3">
