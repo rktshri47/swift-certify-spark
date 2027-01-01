@@ -18,7 +18,8 @@ type Mode = "import" | "ai" | "copy" | "manual";
 export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
   organizationId: string; events: { id: string; title: string }[];
   onExtract: (event: FlyerEvent, pictures: Record<string, string>) => void;
-  onPlan: (event: FlyerEvent, descriptions: Record<string, string>) => void;
+  /** `titleSuggested` is true when the description gave no name and the AI made one up. */
+  onPlan: (event: FlyerEvent, descriptions: Record<string, string>, titleSuggested: boolean) => void;
   onCopy: (id: string) => Promise<void>; onBusy: (value: boolean) => void;
   onContinue: (hasImport?: boolean) => void; completed: boolean;
   /** Saves the batch's purpose and dates, then opens People. */
@@ -52,7 +53,7 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
     setBusy(true); onBusy(true); setMessage("");
     try {
       if (mode === "copy") { await onCopy(source); onContinue(); }
-      else { const r = await generate({ data: { ...brief, organizationId } }); if (!r.ok) setMessage(r.message); else { onPlan(r.event, r.descriptions); onContinue(); } }
+      else { const r = await generate({ data: { ...brief, organizationId } }); if (!r.ok) setMessage(r.message); else { onPlan(r.event, r.descriptions, r.titleSuggested); onContinue(); } }
     } catch { setMessage("Could not complete this. Your fields have not changed."); }
     finally { setBusy(false); onBusy(false); }
   }
