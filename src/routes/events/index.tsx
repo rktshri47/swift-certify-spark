@@ -1,10 +1,10 @@
-import { coverStyle } from "@/lib/picture-fit";
 import { eventDateRange, isEventOver } from "@/lib/event-dates";
 import { Await, createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Globe, IndianRupee, MapPin, Search, SlidersHorizontal, Users, Wifi, X } from "@/components/icons";
 import type { PublicEvent } from "@/lib/cergema.types";
 import { listPublicEvents } from "@/lib/cergema.functions";
+import { EventCardPicture } from "@/components/EventCardPicture";
 import { EVENT_SEARCH_ID, PublicHeader } from "@/components/PublicHeader";
 import { PageHero } from "@/components/PageHero";
 import { SiteFooter } from "@/components/home/SiteFooter";
@@ -12,7 +12,6 @@ import { Rise } from "@/components/motion";
 import { MobileBar } from "@/components/MobileBar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import summitHeroSmall from "@/assets/summit-hero-small.webp.asset.json";
 
 export const Route = createFileRoute("/events/")({
   // Not awaited: the page opens at once and the list follows.
@@ -132,7 +131,7 @@ function EventList({ events }: { events: PublicEvent[] }) {
         </div>
         {list.length === 0 ? <p className="mt-10 text-muted-foreground">No events match these filters. Try removing one.</p> :
         <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, shown).map((event) => { const st = statusOf(event, now), M = MODE_ICON[event.eventType]; return <Rise key={event.id} className="h-full"><Link to="/events/$slug" params={{ slug: event.slug }} className="group block h-full overflow-hidden rounded-2xl border bg-card transition hover:-translate-y-1 hover:shadow-xl">
-          <div className="relative aspect-[16/8] overflow-hidden bg-muted"><img loading="lazy" src={event.heroImageUrl ?? summitHeroSmall.url} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(summitHeroSmall.url)) e.currentTarget.src = summitHeroSmall.url; }} style={event.heroImageUrl ? coverStyle(event.content.cover_fit) : undefined} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
+          <div className="relative aspect-[16/8] overflow-hidden bg-muted"><EventCardPicture event={event} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"/>
             <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-semibold">{feeText(event)}</span></div>
           <div className="p-5"><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary"><M className="size-3"/>{MODE_LABEL[event.eventType]}</Badge>
             {st === "done" ? <Badge variant="outline">Completed</Badge> : st === "live" ? <Badge className="bg-ember text-ember-foreground">Happening now</Badge> : event.registrationOpen && <Badge variant="outline" className="border-primary text-primary">Registration open</Badge>}</div>

@@ -30,6 +30,8 @@ export type PublicEvent = {
   endDate: string;
   venueName: string | null;
   heroImageUrl: string | null;
+  /** A small copy of the cover, only in lists of events. */
+  cardImageUrl?: string | null;
   description: BilingualText;
   rules: string | null;
   content: EventContent;
