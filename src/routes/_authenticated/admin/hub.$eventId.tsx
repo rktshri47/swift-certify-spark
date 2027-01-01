@@ -69,7 +69,7 @@ function Hub() {
   useEffect(() => { try { window.localStorage.setItem("cergema-last-event", eventId); } catch { /* storage unavailable */ } }, [eventId]);
   useEffect(() => { if ((tab === "papers" && papersQ.data && !showPapers) || (tab === "accounts" && d && !showAccounts)) setTab("overview"); }, [tab, showPapers, showAccounts, papersQ.data, d]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Go to publish setting" opens that card; an ordinary visit to Settings starts at the top.
-  const [openAt, setOpenAt] = useState<"status" | "program" | undefined>();
+  const [openAt, setOpenAt] = useState<"status" | "program" | "details" | undefined>();
   useEffect(() => { if (tab !== "settings") setOpenAt(undefined); }, [tab]);
   const next = d ? checklist(d.setup, { certificateOnly: batch, published: d.event.published, over: d.event.completed || isEventOver(d.event.startDate, d.event.endDate), virtual: d.virtual, canInvite: d.canInvite }) : [];
   function openStep(step: ChecklistStep) {
@@ -77,7 +77,7 @@ function Hub() {
     if (step === "share") return document.getElementById("share-link")?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (step === "names") return setTab("participants");
     if (step === "design") return setTab("certificates");
-    setOpenAt(step === "publish" ? "status" : step === "program" ? "program" : undefined); setTab("settings");
+    setOpenAt(step === "publish" ? "status" : step); setTab("settings");
   }
   function download() {
     if (!d) return;
@@ -109,7 +109,7 @@ function Hub() {
         </ul>
       </nav>
       <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
-      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
+      {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next.filter((step) => step.id !== "names")} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
         {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Expected total" value={inr(s.expected)} />

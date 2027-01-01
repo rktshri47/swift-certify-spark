@@ -16,6 +16,7 @@ import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./eve
 import type { PageImage } from "./event-intake";
 import { contactKeys, rosterEmail, rosterMobile } from "./roster-contact";
 import { isOnlineEvent, meetingLink } from "./online-join";
+import { GROUP_SIZE } from "./groups";
 import { certificateBatchSchema, readCertificateBatch } from "./certificate-batch";
 
 type StaffContext = {
@@ -87,7 +88,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     let query = scope.supabaseAdmin
       .from("events")
-      .select("id,title,event_type,start_date,end_date,is_completed,is_published,organization_id,venue_name,event_page_content,organizations(name)")
+      .select("id,title,event_type,start_date,end_date,is_completed,is_published,organization_id,venue_name,event_page_content,groups_enabled,organizations(name)")
       .order("start_date", { ascending: false });
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return [];
@@ -111,6 +112,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         allowPapers: Boolean(content.allow_papers),
         hasAwards: Boolean(content.has_awards),
         certificateBatch: readCertificateBatch(event.event_page_content),
+        groupsEnabled: event.groups_enabled,
         speakers: (Array.isArray(content.speakers) ? content.speakers : [])
           .filter((s) => s && typeof s.name === "string" && s.name.trim())
           .slice(0, 3).map((s) => ({ name: String(s.name).slice(0, 80), role: String(s.role ?? "").slice(0, 120) })),
@@ -244,7 +246,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,attendance_mode,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,attendance_mode,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr,group:event_groups!participants_group_id_fkey(id,name,group_code,lead_participant_id)")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -274,6 +276,10 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       amountPaid: participant.amount_paid_inr ?? 0,
       feeCategory: participant.fee_category,
       feeDue: participant.fee_due_inr ?? 0,
+      groupId: participant.group?.id ?? null,
+      groupName: participant.group?.name ?? null,
+      groupCode: participant.group?.group_code ?? null,
+      groupRole: participant.group ? (participant.group.lead_participant_id === participant.id ? "lead" as const : "member" as const) : null,
     }));
   });
 
@@ -531,7 +537,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
     if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes,conference_passes").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,event_online_settings(meeting_url,join_note,recording_url)").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,groups_enabled,group_max_size,group_switch_allowed,group_lock_at,event_online_settings(meeting_url,join_note,recording_url)").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
     const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
@@ -596,6 +602,10 @@ const eventSchema = z.object({
   isCompleted: z.boolean(),
   allowPapers: z.boolean().default(false),
   hasAwards: z.boolean().default(false),
+  groupsEnabled: z.boolean().default(false),
+  groupMaxSize: z.number().int().min(GROUP_SIZE.min).max(GROUP_SIZE.max).default(GROUP_SIZE.usual),
+  groupSwitchAllowed: z.boolean().default(true),
+  groupLockAt: z.string().datetime({ offset: true }).nullable().default(null),
   certificateOnly: z.boolean().default(false),
   certificateBatch: certificateBatchSchema.nullable().optional(),
   /** New full event only: which pass to use when one is needed. */
@@ -695,6 +705,7 @@ export const saveEvent = createServerFn({ method: "POST" })
       is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,
       is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
       fee_tiers: data.isPaid ? data.feeTiers : [], early_bird_until: data.isPaid ? data.earlyBirdUntil : null,
+      groups_enabled: data.groupsEnabled && !certificateOnly, group_max_size: data.groupMaxSize, group_switch_allowed: data.groupSwitchAllowed, group_lock_at: data.groupLockAt,
     };
     const res = data.id
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
@@ -1010,7 +1021,7 @@ export const transliterateNames = createServerFn({ method: "POST" })
 const flyerCost = 5;
 /** Copies one picture chosen from a public page into private storage. Only a real PNG / JPG / WebP under 2 MB is kept; every redirect hop is re-checked. */
 async function copyPageImage(admin: SupabaseClient<Database>, url: string, folder: "speakers" | "partners" | "logos", orgId: string): Promise<string | null> {
-  const { checkPageUrl, imageKind } = await import("./event-intake");
+  const { imageKind } = await import("./event-intake");
   const store = async (bytes: Uint8Array) => {
     const type = imageKind(bytes);
     if (!type || bytes.length > 2 * 1024 * 1024 || bytes.length < 1500) return null;
@@ -1018,17 +1029,11 @@ async function copyPageImage(admin: SupabaseClient<Database>, url: string, folde
     const up = await admin.storage.from("certificate-assets").upload(path, bytes, { contentType: type });
     return up.error ? null : `asset:${path}`;
   };
-  let next = url;
   try {
     if (url.startsWith("data:")) return await store(new Uint8Array(Buffer.from(url.slice(url.indexOf(",") + 1), "base64")));
-    for (let hop = 0; hop < 3; hop++) {
-      const checked = checkPageUrl(next);
-      if (!checked.ok) return null;
-      const res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Utsara event reader)", Accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" } });
-      if (res.status >= 300 && res.status < 400) { const loc = res.headers.get("location"); if (!loc) return null; next = new URL(loc, checked.url).toString(); continue; }
-      if (!res.ok || Number(res.headers.get("content-length") ?? 0) > 2 * 1024 * 1024) return null;
-      return await store(new Uint8Array(await res.arrayBuffer()));
-    }
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(url, 2 * 1024 * 1024);
+    return picture.ok ? await store(picture.bytes) : null;
   } catch { /* unreachable picture: simply skipped */ }
   return null;
 }
@@ -1158,6 +1163,21 @@ export const uploadEventCover = createServerFn({ method: "POST" })
     if (bytes.length > 5 * 1024 * 1024) return { ok: false as const, message: "The picture must be under 5 MB." };
     const r = await storeCover(scope, data.organizationId, bytes, data.contentType);
     if (!r) return { ok: false as const, message: "The picture could not be uploaded." };
+    return { ok: true as const, ...r };
+  });
+
+/** Copies the picture behind a web link into our own storage, so the cover stays even if the other site removes it. */
+export const copyEventCoverFromLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), link: z.string().trim().min(1).max(2000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization's events." };
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(data.link, 5 * 1024 * 1024, 15000);
+    if (!picture.ok) return picture;
+    const r = await storeCover(scope, data.organizationId, picture.bytes, picture.type);
+    if (!r) return { ok: false as const, message: "The picture could not be saved. Please try again." };
     return { ok: true as const, ...r };
   });
 

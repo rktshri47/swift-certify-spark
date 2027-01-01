@@ -18,6 +18,8 @@ const registrationSchema = z.object({
   email: z.string().trim().email().max(200),
   organization: z.string().trim().max(160).optional(),
   feeCategory: z.string().trim().max(80).optional(),
+  /** From a group invite link. */
+  groupToken: z.string().max(100).optional(),
 });
 
 const challengeSchema = z.object({
@@ -155,6 +157,7 @@ export const startRegistration = createServerFn({ method: "POST" })
       await supabaseAdmin.from("pending_registrations").delete().eq("id", existingPending.data.id);
     }
 
+    const wantedGroup = await (await import("./groups.server")).invitedGroupId(supabaseAdmin, data.groupToken, data.eventId);
     const registrationId = crypto.randomUUID();
     const challengeId = crypto.randomUUID();
     const code = createCode();
@@ -190,6 +193,7 @@ export const startRegistration = createServerFn({ method: "POST" })
       organization_or_school: data.organization || null,
       fee_category: feeCategory,
       fee_due_inr: feeDue,
+      wanted_group_id: wantedGroup,
       expires_at: expiresAt,
     });
     if (pendingError) {
@@ -258,6 +262,8 @@ export const verifyRegistrationOtp = createServerFn({ method: "POST" })
       organization_or_school: pending.organization_or_school,
       fee_category: pending.fee_category,
       fee_due_inr: pending.fee_due_inr,
+      // From an invite link: the database joins the group as soon as no fee is due.
+      wanted_group_id: pending.wanted_group_id,
       payment_status: feeOwed ? "pending" : "not_required",
     });
     if (participantError?.code === "23505") return { ok: false as const, message: "This mobile number is already registered for the event." };
@@ -306,6 +312,7 @@ export const expressRegister = createServerFn({ method: "POST" })
     nameEnglish: z.string().trim().min(2).max(120),
     mobile: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter a mobile number with country code."),
     organization: z.string().trim().max(160).optional(),
+    groupToken: z.string().max(100).optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const email = sessionEmail(context.claims);
@@ -338,6 +345,7 @@ export const expressRegister = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("participants").insert({
       event_id: data.eventId, certificate_id: certificateId, name_english: data.nameEnglish, name_devanagari: localName,
       mobile_number: data.mobile, email, organization_or_school: data.organization || null,
+      wanted_group_id: await (await import("./groups.server")).invitedGroupId(supabaseAdmin, data.groupToken, data.eventId),
       fee_category: null, fee_due_inr: feeDue, payment_status: feeOwed ? "pending" : "not_required",
     });
     if (error?.code === "23505") return { ok: false as const, already: true as const, message: "You are already registered for this event." };

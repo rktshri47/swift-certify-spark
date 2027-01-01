@@ -36,6 +36,22 @@ export function certificatePersonLines(person: { guardianName?: string | null; r
   ].filter(Boolean));
 }
 
+/** What a certificate shows about the person's group. Saved designs without a choice show nothing; with no saved design at all the name prints. */
+export type GroupDisplay = "off" | "name" | "name_role";
+export function certificateGroupDisplay(template: { layout: { groupDisplay?: GroupDisplay | undefined } } | null | undefined): GroupDisplay {
+  return template ? template.layout.groupDisplay ?? "off" : "name";
+}
+
+/** "Team Rudra" or "Team Rudra — Lead"; null when there is no group or the design leaves it out. The group code never prints. */
+export function certificateGroupLine(person: { groupName?: string | null; groupRole?: string | null }, display: GroupDisplay, language = "en"): string | null {
+  const name = person.groupName?.trim();
+  if (!name || display === "off") return null;
+  if (display === "name" || !person.groupRole) return name;
+  const lead = person.groupRole === "lead";
+  const words = splitCertLanguage(language).map((lang) => (lang === "hi" ? (lead ? "समूह प्रमुख" : "सदस्य") : lead ? "Lead" : "Member"));
+  return `${name} — ${[...new Set(words)].join(" / ")}`;
+}
+
 /** The certificate sentence for a role, in the certificate's language(s). Returns null for plain participants (keep organizer's own text). */
 export function roleCitation(role: string | null | undefined, detail: string | null | undefined, event: string, lang = "en", withNames: string[] = []): string | null {
   const d = detail?.trim() || undefined;

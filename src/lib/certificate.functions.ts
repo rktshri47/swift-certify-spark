@@ -6,6 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasIssuedCertificate, holderCanSeeCertificate } from "./certificate-access";
 import { isOnlineEvent, joinState, meetingLink, recordingState } from "./online-join";
 import { readCertificateBatch, type CertificateBatch } from "./certificate-batch";
+import { groupsLocked, groupStep, type GroupStep } from "./groups";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -19,6 +20,7 @@ export type IssuedCertificate = {
   role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean;
   certificateBatch?: CertificateBatch | null;
   guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null;
+  groupName?: string | null; groupRole?: string | null;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -187,6 +189,8 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
       hash = r.hash ?? hash; issuedAt = r.issued_at ?? issuedAt;
       if (r.status === "issued") await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id, charged: !!r.charged } });
     }
+    // Written by the database at the moment of issue, so a later group change never alters this certificate.
+    const { data: issuedGroup } = await supabaseAdmin.from("participants").select("issued_group_name,issued_group_role").eq("id", p.data.id).maybeSingle();
     const { parseLayout } = await import("./certificate-template");
     const tpl = await supabaseAdmin.from("certificate_templates").select("orientation,background_image_url,canvas_schema")
       .eq("event_id", p.data.event_id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -201,6 +205,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.issued_org_name ?? p.data.events.organizations.name, hash, issuedAt,
       guardianName: p.data.guardian_name, recipientOrganization: p.data.organization_or_school, designation: p.data.designation_or_grade,
+      groupName: issuedGroup?.issued_group_name ?? null, groupRole: issuedGroup?.issued_group_role ?? null,
       role: p.data.participant_role, roleDetail: p.data.role_detail, roleWith, poweredBy: p.data.events.organizations.tier === "free_community",
       certificateBatch: readCertificateBatch(p.data.events.event_page_content),
     }, template };
@@ -215,6 +220,12 @@ export type MyRegistration = {
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null; flatEarlyFee: number | null;
   /** The link itself is never listed; joinMyOnlineEvent gives it only while joining is allowed. */
   eventType: string; hasMeetingLink: boolean; hasRecordingLink: boolean; joinNote: string | null;
+  group: MyGroup;
+};
+/** Groups of one registration; `waiting` is a group joined through an invite but not entered yet (fee unpaid, or full by then). */
+export type MyGroup = {
+  step: GroupStep; locked: boolean; maxSize: number; canSwitch: boolean; waiting: string | null;
+  mine: { name: string; code: string; token: string; lead: boolean; members: { id: string; name: string; lead: boolean }[] } | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -233,7 +244,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { typoWindowUntil } = await import("./typo-window");
     // Roles and registrations do not depend on each other, so they are fetched together.
     const [{ data: roleRows }, { data }] = await Promise.all([rolesQuery, supabaseAdmin.from("participants")
-      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,event_type,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name),event_online_settings(meeting_url,join_note,recording_url))")
+      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,group_id,wanted_group_id,events!inner(groups_enabled,group_max_size,group_switch_allowed,group_lock_at,title,slug,event_type,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name),event_online_settings(meeting_url,join_note,recording_url))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
       .order("created_at", { ascending: false }).limit(200)]);
     const roles = toRoles(roleRows);
@@ -243,9 +254,19 @@ export const getMyAccount = createServerFn({ method: "GET" })
       supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds),
       supabaseAdmin.from("event_abstracts").select("event_id,submission_no,status").in("event_id", eventIds).eq("author_email", email),
     ]) : [{ data: [] }, { data: [] }];
+    const inGroups = visible.filter((p) => p.events.is_published && p.events.groups_enabled);
+    const groups = new Map((await (await import("./groups.server")).groupsWithMembers(supabaseAdmin, { ids: [...new Set(inGroups.flatMap((p) => [p.group_id, p.wanted_group_id]).filter((x): x is string => !!x))] })).map((g) => [g.id, g]));
     const papersOpen = new Set((paperRows ?? []).filter((s) => s.enabled && (!s.deadline || new Date(s.deadline) > new Date())).map((s) => s.event_id));
     const paperBy = new Map((absRows ?? []).map((a) => [a.event_id, { no: a.submission_no as string, status: a.status as string }]));
+    const groupOf = (p: (typeof visible)[number]): MyGroup => {
+      const g = p.group_id ? groups.get(p.group_id) : undefined;
+      const facts = { enabled: p.events.is_published && p.events.groups_enabled, inGroup: !!g, paymentStatus: p.payment_status, lockAt: p.events.group_lock_at, completed: p.events.is_completed, issued: !!p.certificate_issued_at };
+      return { step: groupStep(facts), locked: groupsLocked(facts), maxSize: p.events.group_max_size, canSwitch: p.events.group_switch_allowed,
+        waiting: !g && p.wanted_group_id ? groups.get(p.wanted_group_id)?.name ?? null : null,
+        mine: g ? { name: g.name, code: g.code, token: g.token, lead: g.leadId === p.id, members: g.members } : null };
+    };
     const registrations: MyRegistration[] = visible.map((p) => ({
+      group: groupOf(p),
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
       startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue_name,

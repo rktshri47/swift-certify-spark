@@ -45,6 +45,7 @@ export type PublicEvent = {
 };
 
 export type CertificateVerification = { poweredBy?: boolean;
+  groupName?: string | null; groupRole?: string | null;
   guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null;
   certificateBatch?: CertificateBatch | null;
   certificateId: string;
