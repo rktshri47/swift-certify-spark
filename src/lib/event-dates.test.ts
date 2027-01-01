@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isEventOver, eventDateRange, eventWhen, isoToIst, istToIso, outsideEvent } from "./event-dates";
+import { isEventOver, eventDateRange, eventWhen, isoToIst, isPastDay, istToIso, outsideEvent } from "./event-dates";
 describe("eventDateRange", () => {
   it("shows start and end in Indian time", () => {
     expect(eventDateRange("2026-09-30T18:30:00Z", "2026-11-24T18:29:00Z", "long")).toBe("1 October 2026 – 24 November 2026");
@@ -58,4 +58,15 @@ describe("when an event is over", () => {
     // 1:44 am on 31 December in India is still 30 December in UTC.
     expect(isEventOver("2026-12-30T20:14:00Z", "2026-12-30T20:14:00Z", at("2026-12-31T10:00:00Z"))).toBe(false);
   });
+});
+
+describe("isPastDay", () => {
+  // 31 December, 19:00 UTC is already 1 January in India.
+  const now = Date.parse("2026-12-31T19:00:00Z");
+  it("compares with today in India", () => {
+    expect(isPastDay("2026-12-31", now)).toBe(true);
+    expect(isPastDay("2027-01-01", now)).toBe(false);
+    expect(isPastDay("2027-01-02", now)).toBe(false);
+  });
+  it("says nothing for an empty date", () => expect(isPastDay("", now)).toBe(false));
 });

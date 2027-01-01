@@ -12,6 +12,7 @@ import type { PlannerBrief } from "@/lib/event-planning";
 import { CertificateBatchFields } from "./CertificateBatchFields";
 import { certificateBatchSchema, localCertificateToday, type CertificateBatch } from "@/lib/certificate-batch";
 import { VoiceInput } from "./VoiceInput";
+import { isPastDay } from "@/lib/event-dates";
 
 type Mode = "import" | "ai" | "copy" | "manual";
 export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
@@ -43,6 +44,8 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
   useEffect(() => { if (!completed) { setMode(null); setMessage(""); } }, [completed]);
   useEffect(() => { if (!completed) heading.current?.focus({ preventScroll: true }); }, [mode, kind, completed]);
   const [brief, setBrief] = useState<Omit<PlannerBrief, "organizationId">>({ topic: "", kind: "conference", format: "in_person", days: 1, city: "", audience: "", startDate: "", feeNotes: "", acceptPapers: false });
+  // What is in the Days box while typing; the plan itself always holds a whole number from 1 to 7.
+  const [daysText, setDaysText] = useState("1");
   const generate = useServerFn(generateEventPlan);
   const update = <K extends keyof typeof brief>(key: K, value: (typeof brief)[K]) => setBrief((b) => ({ ...b, [key]: value }));
   async function run() {
@@ -90,20 +93,20 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
     </div>}
     <div hidden={kind === "batch" || mode !== "import"}><FlyerScanner organizationId={organizationId} resultOnly={completed} onBusy={(value) => { setBusy(value); onBusy(value); }} onExtract={onExtract} onComplete={() => onContinue(true)} /></div>
     {kind !== "batch" && mode === "ai" && <div className="space-y-3">
-      <div className="space-y-1"><label htmlFor="event-idea" className="text-sm font-medium">Topic / idea</label>
+      <div className="space-y-1"><div className="flex items-baseline justify-between gap-3"><label htmlFor="event-idea" className="text-sm font-medium">Describe your event</label><span className="text-xs tabular-nums text-muted-foreground">{brief.topic.length} / 1500</span></div>
         <VoiceInput field="event idea" value={brief.topic} onChange={(text) => update("topic", text)} maxLength={1500} disabled={busy || completed}>
-          <Textarea id="event-idea" aria-label="Topic / idea" value={brief.topic} maxLength={1500} rows={3} placeholder="Describe your event — e.g. a two-day workshop for teachers" onChange={(e) => update("topic", e.target.value)} />
+          <Textarea id="event-idea" value={brief.topic} maxLength={1500} rows={3} placeholder="Name, topic and what will happen — e.g. a two-day workshop for teachers" onChange={(e) => update("topic", e.target.value)} />
         </VoiceInput>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1 text-sm">Type<Select value={brief.kind} onValueChange={(v) => update("kind", v as PlannerBrief["kind"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="conference">Conference</SelectItem><SelectItem value="workshop">Workshop</SelectItem><SelectItem value="sports">Sports</SelectItem><SelectItem value="cultural">Cultural</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></label>
         <label className="space-y-1 text-sm">Format<Select value={brief.format} onValueChange={(v) => update("format", v as PlannerBrief["format"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></label>
-        <label className="space-y-1 text-sm">Days<Input aria-label="Days" type="number" min={1} max={7} value={brief.days} onChange={(e) => update("days", Math.max(1, Math.min(7, Number(e.target.value) || 1)))} /></label>
+        <label className="space-y-1 text-sm">Days<Input aria-label="Days" type="number" min={1} max={7} value={daysText} onFocus={(e) => e.target.select()} onBlur={() => setDaysText(String(brief.days))} onChange={(e) => { setDaysText(e.target.value); update("days", Math.max(1, Math.min(7, Math.floor(Number(e.target.value)) || 1))); }} /><span className="block text-xs text-muted-foreground">1 to 7 days</span></label>
         <label className="space-y-1 text-sm">City<Input aria-label="City" value={brief.city} maxLength={160} onChange={(e) => update("city", e.target.value)} /></label>
       </div>
       <details><summary className="cursor-pointer text-sm text-muted-foreground">More details</summary><div className="mt-3 space-y-3">
-        <label className="block space-y-1 text-sm">Audience<Input value={brief.audience} maxLength={200} onChange={(e) => update("audience", e.target.value)} /></label>
-        <label className="block space-y-1 text-sm">Start date<Input type="date" value={brief.startDate} onChange={(e) => update("startDate", e.target.value)} /></label>
+        <label className="block space-y-1 text-sm">Audience<Input placeholder="Who is it for? e.g. BTech students and faculty" value={brief.audience} maxLength={200} onChange={(e) => update("audience", e.target.value)} /></label>
+        <label className="block space-y-1 text-sm">Start date<Input type="date" value={brief.startDate} onChange={(e) => update("startDate", e.target.value)} />{isPastDay(brief.startDate) && <span role="alert" className="block text-xs font-medium text-destructive">This date has already passed. Please check it.</span>}</label>
         <label className="block space-y-1 text-sm">Fees (optional)<Input placeholder="Student ₹200, Faculty ₹500" value={brief.feeNotes} maxLength={500} onChange={(e) => update("feeNotes", e.target.value)} /></label>
         <label className="flex items-center justify-between gap-3 text-sm">Accept papers<Switch checked={brief.acceptPapers} onCheckedChange={(v) => update("acceptPapers", v)} /></label>
       </div></details>
