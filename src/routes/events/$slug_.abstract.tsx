@@ -9,6 +9,7 @@ import { PublicHeader } from "@/components/PublicHeader";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { getAbstractStatus, getAuthorPrefill, getMyAuthorContact, getMyEventAbstracts, getPaperCall, submitAbstract, updateMyAbstract } from "@/lib/abstract.functions";
 import { normalizeText } from "@/lib/legacy-hindi";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { fileToBase64, readAbstractFile } from "@/lib/abstract-file";
 import { countWords } from "@/lib/abstract-rules";
 import { useSessionEmail } from "@/hooks/use-session";
@@ -135,6 +136,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   const words = countWords(f.abstractText); const over = words > wordLimit;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
+  const refreshCredits = useRefreshCredits();
   async function autoFill(file: File) {
     setAiBusy(true); setAiMsg("");
     try {
@@ -147,7 +149,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
       if (rest.length) setCo(rest.slice(0, 10));
       setUsedAi(true); setAiMsg(note);
     } catch { setAiMsg("We could not read this file. Please type your details below."); }
-    finally { setAiBusy(false); }
+    finally { setAiBusy(false); refreshCredits(); }
   }
 
   async function submit(e?: React.FormEvent) {

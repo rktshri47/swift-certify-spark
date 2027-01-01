@@ -4,6 +4,7 @@ import { FileScan, Link2, LoaderCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { extractEventFromFlyer, applyIntakeLogo } from "@/lib/staff-data.functions";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { intakeSummary, type IntakeEvent } from "@/lib/event-intake";
 
 export type FlyerEvent = IntakeEvent;
@@ -15,7 +16,7 @@ function toBase64(file: File) {
 }
 
 export function FlyerScanner({ organizationId, onExtract, onComplete, onBusy, resultOnly = false }: { organizationId: string; onExtract: (e: FlyerEvent, pictures: Record<string, string>) => void; onComplete?: () => void; onBusy?: (busy: boolean) => void; resultOnly?: boolean }) {
-  const scan = useServerFn(extractEventFromFlyer);
+  const scan = useServerFn(extractEventFromFlyer); const refreshCredits = useRefreshCredits();
   const [busy, setBusy] = useState<"file" | "url" | null>(null); const [msg, setMsg] = useState(""); const [drag, setDrag] = useState(false); const [url, setUrl] = useState("");
   const [found, setFound] = useState<{ chips: string[]; notes: string[] } | null>(null);
   const saveLogo = useServerFn(applyIntakeLogo); const [logo, setLogo] = useState<{ ref: string; url: string; state: "new" | "saving" | "saved" } | null>(null);
@@ -35,7 +36,7 @@ export function FlyerScanner({ organizationId, onExtract, onComplete, onBusy, re
       setFound({ chips: intakeSummary(r.event), notes: r.event.notes });
       setMsg(`Filled in from ${label}. Please check everything before saving. ${r.cost} credits used, wallet balance: ${r.balance}.`);
       onComplete?.();
-    } catch { setMsg("This could not be read. Please try again."); } finally { setBusy(null); onBusy?.(false); }
+    } catch { setMsg("This could not be read. Please try again."); } finally { setBusy(null); onBusy?.(false); refreshCredits(); }
   }
   async function handle(file: File) {
     const type = types.find((t) => t === file.type);

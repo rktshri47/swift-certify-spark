@@ -21,6 +21,7 @@ import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { AiColours, chosenColours, NO_COLOURS, type AiColourChoice } from "@/components/AiColours";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { MAX_INSTRUCTIONS } from "@/lib/ai-guidance";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents, getStaffRoster, uploadPartnerLogo } from "@/lib/staff-data.functions";
@@ -224,7 +225,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     }
     await uploadImage(file, "background");
   }
-  const runComplete = useServerFn(aiCompleteCertificate);
+  const runComplete = useServerFn(aiCompleteCertificate); const refreshCredits = useRefreshCredits();
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMsg, setAiMsg] = useState("");
   const [aiColours, setAiColours] = useState<AiColourChoice>(NO_COLOURS); const [aiWish, setAiWish] = useState("");
@@ -255,7 +256,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       }));
       say(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
       document.getElementById("cert-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); }
+    } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); refreshCredits(); }
   }
 
   function applyPreset(pid: string) {

@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PictureFitControls, usePictureSize } from "@/components/PictureFitControls";
-import { CENTRED, coverStyle, pictureTooSmall, type PictureFit } from "@/lib/picture-fit";
+import { CENTRED, coverStyle, pictureWarning, type PictureFit } from "@/lib/picture-fit";
 import { generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { AiColours, chosenColours, NO_COLOURS, type AiColourChoice } from "@/components/AiColours";
 
 type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; fit: PictureFit | null; onFit: (v: PictureFit) => void; onChange: (ref: string, previewUrl: string) => void };
@@ -19,7 +20,8 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
   const [colours, setColours] = useState<AiColourChoice>(NO_COLOURS);
   const fileRef = useRef<HTMLInputElement>(null);
   const shown = value.startsWith("asset:") ? previewUrl ?? "" : value;
-  const size = usePictureSize(shown);
+  const size = usePictureSize(shown); const warning = size && pictureWarning(size, 16 / 9, 1200, fit ?? CENTRED);
+  const refreshCredits = useRefreshCredits();
   useEffect(() => setBroken(false), [shown]);
   useEffect(() => setLink(value.startsWith("asset:") ? "" : value), [value]);
 
@@ -52,7 +54,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
     try {
       const r = await generate({ data: { organizationId, details: prompt, colours: chosenColours(colours) } });
       if (r.ok) { onChange(r.ref, r.url); setMsg(`Banner ready. ${r.cost} credits used, ${r.balance} left. Remember to save the event.`); } else setMsg(r.message);
-    } catch { setMsg("The banner could not be made. Please try again."); } finally { setBusy(false); }
+    } catch { setMsg("The banner could not be made. Please try again."); } finally { setBusy(false); refreshCredits(); }
   }
 
   return <section>
@@ -61,7 +63,8 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
         : <div className="grid size-full place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><ImageOff className="size-4" />{broken ? "This picture could not be loaded. Try uploading it instead." : "No cover picture yet — the default picture will be shown."}</span></div>}
     </div>
     {shown && !broken && <div className="mt-3"><PictureFitControls value={fit ?? CENTRED} onChange={onFit} /></div>}
-    {size && pictureTooSmall(size, 16 / 9, 1200, fit ?? CENTRED) && <p role="status" className="mt-2 text-xs font-medium text-destructive">This picture is small ({size.width} × {size.height} px), so it may look blurry as a banner. Use one at least 1600 px wide{fit && fit.zoom > 1 ? ", or zoom out" : ""}.</p>}
+    {warning === "zoomed" && <p role="status" className="mt-2 text-xs font-medium text-destructive">Zoomed in too far, so it may look blurry. Zoom out a little.</p>}
+    {size && warning === "small" && <p role="status" className="mt-2 text-xs font-medium text-destructive">This picture is small ({size.width} × {size.height} px), so it may look blurry as a banner. Use one at least 1600 px wide{fit && fit.zoom > 1 ? ", or zoom out" : ""}.</p>}
     <Tabs defaultValue="upload" className="mt-4">
       <TabsList><TabsTrigger value="upload">Upload</TabsTrigger><TabsTrigger value="ai">Make with AI</TabsTrigger><TabsTrigger value="link">Web link</TabsTrigger></TabsList>
       <TabsContent value="upload" className="pt-3">

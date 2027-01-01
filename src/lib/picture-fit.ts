@@ -20,6 +20,12 @@ export function coverStyle(value: unknown): { objectPosition: string; transform:
   return { objectPosition: at, transform: `scale(${fit.data.zoom})`, transformOrigin: at };
 }
 
+/** Why a picture may look blurry: it is too small itself, or a big enough one is zoomed in too far. Null when it is fine. */
+export function pictureWarning(pic: { width: number; height: number }, ratio: number, need: number, fit: PictureFit = CENTRED): "small" | "zoomed" | null {
+  if (!pictureTooSmall(pic, ratio, need, fit)) return null;
+  return pictureTooSmall(pic, ratio, need, { ...fit, zoom: 1 }) ? "small" : "zoomed";
+}
+
 /** True when the part of the picture in view has fewer pixels than the place needs to look sharp. `need` is the wanted width. */
 export function pictureTooSmall(pic: { width: number; height: number }, ratio: number, need: number, fit: PictureFit = CENTRED): boolean {
   if (!pic.width || !pic.height) return false;
