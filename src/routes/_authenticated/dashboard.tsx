@@ -14,6 +14,7 @@ import { ProfilePanel } from "@/components/ProfilePanel";
 import { WalletPill } from "@/components/WalletPill";
 import { StatTile } from "@/components/StatTile";
 import { JoinOnline } from "@/components/JoinOnline";
+import { GroupDialog, GroupMenuItems, GroupStep, type GroupAct } from "@/components/GroupStep";
 import { useSignOut } from "@/hooks/use-session";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
@@ -55,6 +56,7 @@ function Dashboard() {
   const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
+  const [groupAct, setGroupAct] = useState<{ reg: MyRegistration; act: GroupAct } | null>(null);
   const [cert, setCert] = useState<{ c: IssuedCertificate; t: CertificateTemplate | null } | null>(null);
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
 
@@ -139,17 +141,20 @@ function Dashboard() {
         <Button size="sm" variant="soft" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         {r.paper && <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><FileText className="size-3.5" />Paper · {PAPER_STATUS[r.paper.status] ?? r.paper.status}</span>}
+        <GroupStep reg={r} onAct={(act) => setGroupAct({ reg: r, act })} />
       </>} menu={(r) => <>
         {r.paper ? <DropdownMenuItem asChild><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Edit abstract</Link></DropdownMenuItem>
           : r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <DropdownMenuItem asChild><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper</Link></DropdownMenuItem>}
         <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>
+        <GroupMenuItems reg={r} onAct={(act) => setGroupAct({ reg: r, act })} />
         <CancelItem reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />}
       {(view === "all" || view === "upcoming") && ended.length > 0 && <Section page={false} id="past" tone="upcoming" title="Past" empty="" items={ended} render={(r) => <>
         {r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{r.checkedIn ? "Attended · certificate not ready yet" : "Not checked in"}</span>
-      </>} menu={(r) => <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>} />}
+        <GroupStep reg={r} onAct={(act) => setGroupAct({ reg: r, act })} />
+      </>} menu={(r) => <><DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem><GroupMenuItems reg={r} onAct={(act) => setGroupAct({ reg: r, act })} /></>} />}
       {(view === "all" || view === "certificates") && <Section page={view === "certificates"} id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => <>
         {r.isCompleted && r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
         {r.checkedIn && r.feePending !== null && !r.issued
@@ -162,6 +167,7 @@ function Dashboard() {
   </PageEnter></main></AppFrame>
   {startWs && <WorkspaceDialog onClose={() => setStartWs(false)} />}
   {pass && <PassDialog reg={pass} onClose={() => setPass(null)} />}
+  {groupAct && <GroupDialog reg={groupAct.reg} act={groupAct.act} onClose={() => setGroupAct(null)} onDone={() => { setGroupAct(null); void q.refetch(); }} />}
   {fix && <FixNameDialog reg={fix} onClose={() => setFix(null)} onSaved={() => { setFix(null); setMsg("Your name was corrected."); void q.refetch(); }} />}
   <MobileBar /></>;
 }

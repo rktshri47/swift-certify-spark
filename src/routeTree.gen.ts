@@ -27,6 +27,7 @@ import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
+import { Route as GroupTokenRouteImport } from './routes/group/$token'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as PassRegistrationIdRouteImport } from './routes/pass/$registrationId'
 import { Route as PayRegistrationIdRouteImport } from './routes/pay/$registrationId'
@@ -141,6 +142,11 @@ const EventsIndexRoute = EventsIndexRouteImport.update({
 const EventsSlugRoute = EventsSlugRouteImport.update({
   id: '/events/$slug',
   path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroupTokenRoute = GroupTokenRouteImport.update({
+  id: '/group/$token',
+  path: '/group/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/group/$token': typeof GroupTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/pay/$registrationId': typeof PayRegistrationIdRoute
@@ -348,6 +355,7 @@ export interface FileRoutesByTo {
   '/update-contact': typeof UpdateContactRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/group/$token': typeof GroupTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/pay/$registrationId': typeof PayRegistrationIdRoute
@@ -395,6 +403,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/group/$token': typeof GroupTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/pass/$registrationId': typeof PassRegistrationIdRoute
   '/pay/$registrationId': typeof PayRegistrationIdRoute
@@ -442,6 +451,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/events/$slug'
+    | '/group/$token'
     | '/invite/$token'
     | '/pass/$registrationId'
     | '/pay/$registrationId'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/update-contact'
     | '/dashboard'
     | '/events/$slug'
+    | '/group/$token'
     | '/invite/$token'
     | '/pass/$registrationId'
     | '/pay/$registrationId'
@@ -532,6 +543,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/events/$slug'
+    | '/group/$token'
     | '/invite/$token'
     | '/pass/$registrationId'
     | '/pay/$registrationId'
@@ -577,6 +589,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UpdateContactRoute: typeof UpdateContactRoute
   EventsSlugRoute: typeof EventsSlugRoute
+  GroupTokenRoute: typeof GroupTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
   PassRegistrationIdRoute: typeof PassRegistrationIdRoute
   PayRegistrationIdRoute: typeof PayRegistrationIdRoute
@@ -717,6 +730,13 @@ declare module '@tanstack/react-router' {
       path: '/events/$slug'
       fullPath: '/events/$slug'
       preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/group/$token': {
+      id: '/group/$token'
+      path: '/group/$token'
+      fullPath: '/group/$token'
+      preLoaderRoute: typeof GroupTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite/$token': {
@@ -976,6 +996,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UpdateContactRoute: UpdateContactRoute,
   EventsSlugRoute: EventsSlugRoute,
+  GroupTokenRoute: GroupTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
   PassRegistrationIdRoute: PassRegistrationIdRoute,
   PayRegistrationIdRoute: PayRegistrationIdRoute,

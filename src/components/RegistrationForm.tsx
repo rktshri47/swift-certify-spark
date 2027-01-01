@@ -12,13 +12,14 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import type { PublicEvent } from "@/lib/cergema.types";
 
 /** Simple sign-up: details + password, one code to email and mobile, then straight to My account. Fee and papers are handled there. */
-export function RegistrationForm({ eventId }: { eventId: string; fee?: PublicEvent["fee"] }) {
+export function RegistrationForm({ eventId, groupToken }: { eventId: string; fee?: PublicEvent["fee"]; /** From a group invite link: the person joins that group too. */ groupToken?: string }) {
   const email = useSessionEmail();
-  return email ? <SignedInRegistration key={email} eventId={eventId} /> : <GuestRegistrationForm eventId={eventId} />;
+  const group = groupToken ? { groupToken } : {};
+  return email ? <SignedInRegistration key={email} eventId={eventId} {...group} /> : <GuestRegistrationForm eventId={eventId} {...group} />;
 }
 
 /** Signed-in visitor: show "already registered" or a prefilled 1-click registration (no OTP, no password). */
-function SignedInRegistration({ eventId }: { eventId: string }) {
+function SignedInRegistration({ eventId, groupToken }: { eventId: string; groupToken?: string }) {
   const load = useServerFn(getMyEventRegistration); const register = useServerFn(expressRegister);
   const navigate = useNavigate();
   const [state, setState] = useState<Awaited<ReturnType<typeof getMyEventRegistration>> | null>(null);
@@ -31,7 +32,7 @@ function SignedInRegistration({ eventId }: { eventId: string }) {
     e.preventDefault(); setBusy(true); setMessage("");
     const f = new FormData(e.currentTarget);
     try {
-      const r = await register({ data: { eventId, nameEnglish: String(f.get("nameEnglish")), mobile: String(f.get("mobile")).replace(/[\s()-]/g, ""), organization: String(f.get("organization") ?? "") } });
+      const r = await register({ data: { eventId, nameEnglish: String(f.get("nameEnglish")), mobile: String(f.get("mobile")).replace(/[\s()-]/g, ""), organization: String(f.get("organization") ?? ""), ...(groupToken ? { groupToken } : {}) } });
       if (r.ok) { void navigate({ to: "/dashboard" }); return; }
       setMessage(r.message); if ("already" in r) setState({ registered: true, registrationId: "", profile: null });
     } catch { setMessage("Check your details and try again."); } finally { setBusy(false); }
@@ -55,7 +56,7 @@ function SignedInRegistration({ eventId }: { eventId: string }) {
   </form>;
 }
 
-function GuestRegistrationForm({ eventId }: { eventId: string }) {
+function GuestRegistrationForm({ eventId, groupToken }: { eventId: string; groupToken?: string }) {
   const start = useServerFn(startRegistration); const verify = useServerFn(verifyRegistrationOtp); const resend = useServerFn(resendRegistrationOtp);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [code, setCode] = useState("");
@@ -74,7 +75,7 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
     if (password !== confirm) { setMessage("The two passwords do not match."); setBusy(false); return; }
     const email = String(form.get("email")).trim().toLowerCase();
     try {
-      const r = await start({ data: { eventId, nameEnglish: String(form.get("nameEnglish")), nameLocal: "", mobile: String(form.get("mobile")).replace(/[\s()-]/g, ""), email, organization: String(form.get("organization")) } });
+      const r = await start({ data: { eventId, nameEnglish: String(form.get("nameEnglish")), nameLocal: "", mobile: String(form.get("mobile")).replace(/[\s()-]/g, ""), email, organization: String(form.get("organization")), ...(groupToken ? { groupToken } : {}) } });
       setAlready(!r.ok && "alreadyRegistered" in r && !!r.alreadyRegistered); setSignInEmail(email);
       if (r.ok) { setCreds({ email, password }); setPending(r); setCooldown(60); setMessage("The same code was sent to both contacts."); } else setMessage(r.message);
     } catch { setMessage("Check your details and try again."); } finally { setBusy(false); }
@@ -119,7 +120,7 @@ function GuestRegistrationForm({ eventId }: { eventId: string }) {
 }
 
 /** Existing account holder: sign in right here; the form then switches to the prefilled 1-click registration. */
-function QuickSignIn({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+export function QuickSignIn({ initialEmail, onBack }: { initialEmail: string; onBack?: () => void }) {
   const [email, setEmail] = useState(initialEmail); const [password, setPassword] = useState("");
   const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
   async function signIn(e: React.FormEvent) {
@@ -143,7 +144,7 @@ function QuickSignIn({ initialEmail, onBack }: { initialEmail: string; onBack: (
     <div><Label htmlFor="qs-pw">Password</Label><div className="relative mt-1.5"><Input id="qs-pw" type={show ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-11" autoComplete="current-password" /><button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>
     {message && <p role="status" className="rounded-2xl bg-muted p-3 text-sm">{message}</p>}
     <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Sign in &amp; continue</Button>
-    <div className="flex flex-wrap justify-between gap-2 text-sm"><button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => void forgot()}>Forgot password?</button><button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={onBack}>New here? Register with a code</button></div>
+    <div className="flex flex-wrap justify-between gap-2 text-sm"><button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => void forgot()}>Forgot password?</button>{onBack && <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={onBack}>New here? Register with a code</button>}</div>
   </form>;
 }
 
