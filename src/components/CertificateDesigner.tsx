@@ -191,7 +191,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     setBusy(true); setMsg("");
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
-      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); say("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
+      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); if (newSig && (newSig.name.trim() || newSig.file)) setMsg("Design saved, but the new signature is not on it yet. In Signatures, type the name and press Add, then save again."); else say("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
@@ -578,7 +578,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {newSig ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
                 <Input placeholder="Name" maxLength={80} value={newSig.name} onChange={(e) => setNewSig({ ...newSig, name: e.target.value })} />
                 <Input placeholder="Designation, e.g. Director" maxLength={80} value={newSig.title} onChange={(e) => setNewSig({ ...newSig, title: e.target.value })} />
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newSig.file ? "Signature picture added · change" : "Add signature picture (optional)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingSig(f); }} /></label>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newSig.file ? "Picture chosen · change" : "Add signature picture (optional)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingSig(f); }} /></label>
+                {(newSig.file || newSig.name.trim()) && <p role="status" className="text-xs font-medium text-destructive">{newSig.name.trim() ? "Not on the certificate yet. Press Add." : "Not on the certificate yet. Type the name, then press Add."}</p>}
                 <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newSig.name.trim()} onClick={() => void addSignatory()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewSig(null)}>Cancel</Button></div>
               </div> : <Button size="sm" variant="outline" className="w-full" disabled={library.length >= 12} onClick={() => setNewSig({ name: "", title: "", file: null })}><Plus />Add signature</Button>}
               <p className="text-xs text-muted-foreground">These are the signatures saved in the event's Settings. Tick up to 3. One added here is saved there too.</p>
