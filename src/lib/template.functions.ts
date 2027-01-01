@@ -1,6 +1,7 @@
 import { AI_UNAVAILABLE } from "./ai-service";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { aiColours, aiInstructions, certificateGuidance, readableInk } from "./ai-guidance";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { layoutSchema, parseLayout } from "./certificate-template";
 
@@ -211,6 +212,7 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({
     eventId: z.string().uuid(), orientation: z.enum(["landscape", "portrait"]),
     brief: z.string().trim().min(10).max(3000), logos: z.number().int().min(0).max(6), signatures: z.number().int().min(0).max(3),
+    colours: aiColours, instructions: aiInstructions,
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, event } = await requireManager(context.supabase, context.userId, data.eventId);
@@ -222,12 +224,14 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     const headers = { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` };
     const fail = (_status: number) => ({ ok: false as const, message: AI_UNAVAILABLE });
 
+    const guide = certificateGuidance(data.colours, data.instructions);
+
     // 1) Art direction (cheap text call)
     const dirRes = await (await import("./ai-service.server")).observedAiFetch("Certificate art direction", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers,
       body: JSON.stringify({ model: "google/gemini-3.8-flash", response_format: { type: "json_object" }, messages: [
-        { role: "system", content: "You are an award-winning certificate art director creating a premium, modern, clean certificate. Read the event brief, infer its subject (e.g. science, medicine, literature, Indian culture, technology, sports, environment) and reply only with JSON: {\"style\": string (max 80 words: a refined, premium design — subtle elegant frame with rounded inner corners, soft paper texture, and 1-2 tasteful, relevant illustrations or line-art motifs specific to the event subject placed only in the corners/edges; harmonious 2-3 colour palette; generous empty space; minimal unnecessary decoration; absolutely no text, numbers, percentages or layout instructions in the style), \"ink\": \"#rrggbb\" (deep colour for name and title), \"muted\": \"#rrggbb\" (readable colour for body text), \"nameFont\": one of sans|serif|cinzel|playfair, \"bodyFont\": one of sans|serif|cinzel|playfair}. Colours must have strong accessible contrast on the paper. Prefer playfair/cinzel for the name on formal academic or cultural events; serif or sans body." },
-        { role: "user", content: data.brief },
+        { role: "system", content: "You are an award-winning certificate art director creating a premium, modern, clean certificate. Read the event brief, infer its subject (e.g. science, medicine, literature, Indian culture, technology, sports, environment) and reply only with JSON: {\"style\": string (max 80 words: a refined, premium design — subtle elegant frame with rounded inner corners, soft paper texture, and 1-2 tasteful, relevant illustrations or line-art motifs specific to the event subject placed only in the corners/edges; harmonious 2-3 colour palette; generous empty space; minimal unnecessary decoration; absolutely no text, numbers, percentages or layout instructions in the style), \"ink\": \"#rrggbb\" (deep colour for name and title), \"muted\": \"#rrggbb\" (readable colour for body text), \"nameFont\": one of sans|serif|cinzel|playfair, \"bodyFont\": one of sans|serif|cinzel|playfair}. Colours must have strong accessible contrast on the paper. Prefer playfair/cinzel for the name on formal academic or cultural events; serif or sans body." + (guide?.system ?? "") },
+        { role: "user", content: data.brief + (guide?.data ?? "") },
       ] }),
     });
     if (!dirRes.ok) { console.error("AI art direction failed", dirRes.status); return fail(dirRes.status); }
@@ -236,11 +240,11 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     let dir: any = {}; try { dir = JSON.parse(String(dirJson?.choices?.[0]?.message?.content ?? "{}").replace(/^```(json)?|```$/g, "")); } catch { /* defaults below */ }
     const hex = (v: unknown, d: string) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d;
     const font = (v: unknown, d: "serif" | "sans" | "cinzel" | "playfair") => ["sans", "serif", "cinzel", "playfair"].includes(v as string) ? v as typeof d : d;
-    const style = typeof dir.style === "string" && dir.style.length > 5 ? dir.style.slice(0, 600) : "elegant ivory paper with a gold double border and fine ornaments";
+    const style = typeof dir.style === "string" && dir.style.length > 5 ? dir.style.slice(0, 600) : data.colours?.length ? "elegant light paper with a double border and fine ornaments" : "elegant ivory paper with a gold double border and fine ornaments";
 
     // 2) Background painting with reserved zones
     const shape = data.orientation === "portrait" ? "tall A4 portrait (2480x3508)" : "wide A4 landscape (3508x2480)";
-    const prompt = `A completely blank, empty certificate background sheet, ${shape}, printable artwork only. Style: ${style}. The decorative frame, ornaments and any illustrations stay only along the outer edges and in the four corners. Everything inside the frame is clean, smooth, plain light paper with nothing on it, so other content can be placed later. Perfectly symmetrical, elegant, premium, minimal. Absolutely no text of any kind: no words, no letters, no numbers, no percentages, no labels, no placeholder text, no titles, no names, no signatures, no signature lines, no logos, no emblems, no seals, no badges, no QR codes, no watermarks, no ribbons with writing, no rulers or guide marks.`;
+    const prompt = `A completely blank, empty certificate background sheet, ${shape}, printable artwork only. Style: ${style}.${guide?.picture ?? ""} The decorative frame, ornaments and any illustrations stay only along the outer edges and in the four corners. Everything inside the frame is clean, smooth, plain light paper with nothing on it, so other content can be placed later. Perfectly symmetrical, elegant, premium, minimal. Absolutely no text of any kind: no words, no letters, no numbers, no percentages, no labels, no placeholder text, no titles, no names, no signatures, no signature lines, no logos, no emblems, no seals, no badges, no QR codes, no watermarks, no ribbons with writing, no rulers or guide marks.`;
     const res = await (await import("./ai-service.server")).observedAiFetch("Certificate background", "https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers,
       body: JSON.stringify({ model: "google/gemini-3.1-flash-image", messages: [{ role: "user", content: prompt }], modalities: ["image", "text"], image_config: { aspect_ratio: PAGE_RATIO[data.orientation] } }),
@@ -261,5 +265,6 @@ export const aiCompleteCertificate = createServerFn({ method: "POST" })
     await supabaseAdmin.from("audit_logs").insert({ action: "certificate_ai_background", event_id: data.eventId, organization_id: orgId, performed_by: context.userId, metadata: { mode: "complete" } });
     const signed = await supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "", cost: AI_BG_COST, balance: balance as number,
-      ink: hex(dir.ink, "#1f2a24"), muted: hex(dir.muted, "#4e5b55"), nameFont: font(dir.nameFont, "serif"), bodyFont: font(dir.bodyFont, "serif") };
+      // Chosen colours or wishes may pull the text colours too light, so those designs are checked against the paper.
+      ink: guide ? readableInk(hex(dir.ink, "#1f2a24"), 7) : hex(dir.ink, "#1f2a24"), muted: guide ? readableInk(hex(dir.muted, "#4e5b55")) : hex(dir.muted, "#4e5b55"), nameFont: font(dir.nameFont, "serif"), bodyFont: font(dir.bodyFont, "serif") };
   });
