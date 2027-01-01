@@ -1021,7 +1021,7 @@ export const transliterateNames = createServerFn({ method: "POST" })
 const flyerCost = 5;
 /** Copies one picture chosen from a public page into private storage. Only a real PNG / JPG / WebP under 2 MB is kept; every redirect hop is re-checked. */
 async function copyPageImage(admin: SupabaseClient<Database>, url: string, folder: "speakers" | "partners" | "logos", orgId: string): Promise<string | null> {
-  const { checkPageUrl, imageKind } = await import("./event-intake");
+  const { imageKind } = await import("./event-intake");
   const store = async (bytes: Uint8Array) => {
     const type = imageKind(bytes);
     if (!type || bytes.length > 2 * 1024 * 1024 || bytes.length < 1500) return null;
@@ -1029,17 +1029,11 @@ async function copyPageImage(admin: SupabaseClient<Database>, url: string, folde
     const up = await admin.storage.from("certificate-assets").upload(path, bytes, { contentType: type });
     return up.error ? null : `asset:${path}`;
   };
-  let next = url;
   try {
     if (url.startsWith("data:")) return await store(new Uint8Array(Buffer.from(url.slice(url.indexOf(",") + 1), "base64")));
-    for (let hop = 0; hop < 3; hop++) {
-      const checked = checkPageUrl(next);
-      if (!checked.ok) return null;
-      const res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Utsara event reader)", Accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" } });
-      if (res.status >= 300 && res.status < 400) { const loc = res.headers.get("location"); if (!loc) return null; next = new URL(loc, checked.url).toString(); continue; }
-      if (!res.ok || Number(res.headers.get("content-length") ?? 0) > 2 * 1024 * 1024) return null;
-      return await store(new Uint8Array(await res.arrayBuffer()));
-    }
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(url, 2 * 1024 * 1024);
+    return picture.ok ? await store(picture.bytes) : null;
   } catch { /* unreachable picture: simply skipped */ }
   return null;
 }
@@ -1169,6 +1163,21 @@ export const uploadEventCover = createServerFn({ method: "POST" })
     if (bytes.length > 5 * 1024 * 1024) return { ok: false as const, message: "The picture must be under 5 MB." };
     const r = await storeCover(scope, data.organizationId, bytes, data.contentType);
     if (!r) return { ok: false as const, message: "The picture could not be uploaded." };
+    return { ok: true as const, ...r };
+  });
+
+/** Copies the picture behind a web link into our own storage, so the cover stays even if the other site removes it. */
+export const copyEventCoverFromLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), link: z.string().trim().min(1).max(2000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization's events." };
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(data.link, 5 * 1024 * 1024, 15000);
+    if (!picture.ok) return picture;
+    const r = await storeCover(scope, data.organizationId, picture.bytes, picture.type);
+    if (!r) return { ok: false as const, message: "The picture could not be saved. Please try again." };
     return { ok: true as const, ...r };
   });
 

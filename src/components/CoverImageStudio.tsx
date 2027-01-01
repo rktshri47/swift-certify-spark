@@ -7,14 +7,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PictureFitControls, usePictureSize } from "@/components/PictureFitControls";
 import { CENTRED, coverStyle, pictureTooSmall, type PictureFit } from "@/lib/picture-fit";
-import { generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
+import { copyEventCoverFromLink, generateEventCover, uploadEventCover } from "@/lib/staff-data.functions";
 
 type Props = { organizationId: string; value: string; previewUrl?: string | undefined; details: string; fit: PictureFit | null; onFit: (v: PictureFit) => void; onChange: (ref: string, previewUrl: string) => void };
 
 export function CoverImageStudio({ organizationId, value, previewUrl, details, fit, onFit, onChange }: Props) {
-  const upload = useServerFn(uploadEventCover); const generate = useServerFn(generateEventCover);
+  const upload = useServerFn(uploadEventCover); const generate = useServerFn(generateEventCover); const copyLink = useServerFn(copyEventCoverFromLink);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [broken, setBroken] = useState(false);
   const [prompt, setPrompt] = useState(details); const [link, setLink] = useState(value.startsWith("asset:") ? "" : value);
+  const [linkProblem, setLinkProblem] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const shown = value.startsWith("asset:") ? previewUrl ?? "" : value;
   const size = usePictureSize(shown);
@@ -33,6 +34,15 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
     } catch { setMsg("The picture could not be uploaded."); } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
+  async function onLink() {
+    if (busy || !link.trim()) return;
+    setBusy(true); setMsg(""); setLinkProblem("");
+    try {
+      const r = await copyLink({ data: { organizationId, link: link.trim() } });
+      if (r.ok) { onChange(r.ref, r.url); setMsg("Picture added. Remember to save the event."); } else setLinkProblem(r.message);
+    } catch { setLinkProblem("The picture could not be brought from this link. Please try again, or upload it instead."); } finally { setBusy(false); }
+  }
+
   async function onGenerate() {
     setBusy(true); setMsg("");
     try {
@@ -44,7 +54,7 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
   return <section>
     <div className=" aspect-[16/7] overflow-hidden rounded-2xl border bg-muted">
       {shown && !broken ? <img src={shown} alt="Cover preview" className="size-full object-cover" style={coverStyle(fit)} onError={() => setBroken(true)} />
-        : <div className="grid size-full place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><ImageOff className="size-4" />{broken ? "This picture could not be loaded. Try uploading it instead." : "No cover picture yet — the default picture will be shown."}</span></div>}
+        : <div className="grid size-full place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><ImageOff className="size-4" />{broken ? <span className="text-destructive">This picture could not be loaded. Add another one below.</span> : "No cover picture yet — the default picture will be shown."}</span></div>}
     </div>
     {shown && !broken && <div className="mt-3"><PictureFitControls value={fit ?? CENTRED} onChange={onFit} /></div>}
     {size && pictureTooSmall(size, 16 / 9, 1200, fit ?? CENTRED) && <p role="status" className="mt-2 text-xs font-medium text-destructive">This picture is small ({size.width} × {size.height} px), so it may look blurry as a banner. Use one at least 1600 px wide{fit && fit.zoom > 1 ? ", or zoom out" : ""}.</p>}
@@ -64,9 +74,10 @@ export function CoverImageStudio({ organizationId, value, previewUrl, details, f
           <Button type="button" disabled={busy || prompt.trim().length < 3} onClick={onGenerate}><Sparkles />{value ? "Make a new banner" : "Make banner"} (5 credits)</Button></div>
       </TabsContent>
       <TabsContent value="link" className="space-y-2 pt-3">
-        <Input type="url" placeholder="https://…/picture.jpg" value={link} onChange={(e) => setLink(e.target.value)} />
-        <p className="text-xs text-muted-foreground">Use a direct picture link. Google Drive or Canva share links usually don't work — upload the picture instead.</p>
-        <Button type="button" size="sm" variant="outline" disabled={!/^https:\/\/.+/.test(link.trim())} onClick={() => onChange(link.trim(), "")}>Use this link</Button>
+        <Input inputMode="url" maxLength={2000} aria-label="Picture link" aria-invalid={Boolean(linkProblem)} placeholder="https://…/picture.jpg" value={link} onChange={(e) => { setLink(e.target.value); setLinkProblem(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void onLink(); } }} />
+        {linkProblem && <p role="alert" className="text-sm text-destructive">{linkProblem}</p>}
+        <p className="text-xs text-muted-foreground">Use a direct picture link (JPG, PNG or WebP, under 5 MB). Google Drive or Canva share links usually don't work — upload the picture instead.</p>
+        <Button type="button" size="sm" variant="outline" disabled={busy || !link.trim()} onClick={() => void onLink()}>{busy && <LoaderCircle className="animate-spin" />}{busy ? "Getting picture…" : "Use this link"}</Button>
       </TabsContent>
     </Tabs>
     <div className="mt-3 flex flex-wrap items-center gap-3">
