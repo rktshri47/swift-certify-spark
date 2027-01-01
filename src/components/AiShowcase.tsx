@@ -18,7 +18,7 @@ const SAVINGS = [
   { value: "Minutes", label: "not weeks, for souvenir & certificates" },
 ];
 
-export function AiShowcase({ cta = true }: { cta?: boolean }) {
+export function AiShowcase({ cta = true, linked = true }: { cta?: boolean; /** Whether each feature opens the sign-in page. */ linked?: boolean }) {
   return <section id="platform" className="relative scroll-mt-16 overflow-hidden rounded-3xl bg-night text-night-foreground">
     <div className="relative mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-24">
       <div className="grid gap-14 lg:grid-cols-2 lg:items-center lg:gap-20">
@@ -33,16 +33,19 @@ export function AiShowcase({ cta = true }: { cta?: boolean }) {
         </div>
         <img src={robotArt} alt="" width={1000} height={750} loading="lazy" decoding="async" className="mx-auto h-auto w-full max-w-md lg:max-w-none"/>
       </div>
-      <ol className="mt-14 grid gap-x-16 md:grid-cols-2">{AI_FEATURES.map(({ icon: Icon, title, text }, i) => <li key={title} className="border-t border-night-foreground/20"><Rise delay={i * 0.1}>
-          <Link to="/auth" className="live group flex items-center gap-5 py-6 outline-none focus-visible:bg-night-foreground/5 sm:gap-8">
+      <ol className="mt-14 grid gap-x-16 md:grid-cols-2">{AI_FEATURES.map(({ icon: Icon, title, text }, i) => {
+        const body = <>
             <span className="relative grid size-16 shrink-0 place-items-center rounded-2xl border border-night-foreground/20 text-primary transition-colors group-hover:border-ember/70 sm:size-20">
               <span aria-hidden className="absolute right-1.5 top-1 text-[0.6rem] tabular-nums text-primary">0{i + 1}</span>
               <span className="grid size-11 place-items-center rounded-full border border-night-foreground/10 sm:size-14"><LiveIcon icon={Icon} className="size-7 sm:size-8"/></span>
             </span>
             <span className="min-w-0 flex-1"><span className="block text-base font-bold tracking-tight sm:text-lg">{title}</span><span className="mt-1.5 block text-sm leading-6 text-night-foreground/65">{text}</span></span>
+          </>;
+        return <li key={title} className="border-t border-night-foreground/20"><Rise delay={i * 0.1}>
+          {linked ? <Link to="/auth" className="live group flex items-center gap-5 py-6 outline-none focus-visible:bg-night-foreground/5 sm:gap-8">{body}
             <ArrowUpRight aria-hidden className="hidden size-5 shrink-0 text-primary transition-transform group-hover:-translate-y-1 group-hover:translate-x-1 sm:block"/>
-          </Link></Rise>
-        </li>)}</ol>
+          </Link> : <div className="flex items-center gap-5 py-6 sm:gap-8">{body}</div>}</Rise>
+        </li>; })}</ol>
       <div className="mt-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <p className="flex max-w-2xl items-start gap-3 text-sm leading-6 text-night-foreground/75"><ShieldCheck weight="duotone" className="mt-0.5 size-5 shrink-0 text-primary"/>Every name, logo and verification code is placed exactly right by Utsara itself — never guessed — so each certificate stays accurate and genuine.</p>
         {cta && <Button asChild size="lg" className="h-13 shrink-0 self-start rounded-full bg-ember px-7 text-ember-foreground hover:bg-ember/90 md:self-auto"><Link to="/auth">TRY IT FOR FREE <ArrowRight/></Link></Button>}

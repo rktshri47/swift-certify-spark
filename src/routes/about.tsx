@@ -42,7 +42,7 @@ function AboutPage() {
       <p className="mt-4 text-sm font-medium text-primary">Around 90% less manual work — and no DTP or designer cost.</p>
     </div>
   </main>
-  <div className="px-2"><AiShowcase/></div>
+  <div className="px-2"><AiShowcase cta={false} linked={false}/></div>
   <div className="mx-auto flex max-w-7xl flex-wrap gap-3 px-4 py-12 md:px-8"><Button asChild size="lg"><Link to="/auth">Start free</Link></Button><Button asChild size="lg" variant="outline"><Link to="/pricing">See plans</Link></Button></div><div className="px-2 md:pb-2"><SiteFooter/></div>
   <MobileBar/></div>;
 }
