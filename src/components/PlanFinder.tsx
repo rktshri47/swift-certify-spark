@@ -65,14 +65,14 @@ export function PlanFinder({ onSuggest, freeLimit = null }: { onSuggest?: (plan:
     { q: "About how many certificates?", a: s ? count.toLocaleString("en-IN") : undefined, open: !!s },
   ];
   return <section className="mt-14 grid overflow-hidden rounded-3xl border bg-card lg:grid-cols-[5fr_7fr]">
-    <div className="ember-glow relative isolate overflow-hidden bg-night p-6 text-night-foreground md:p-10">
+    <div className="relative isolate overflow-hidden bg-night p-6 text-night-foreground md:p-10">
       <div className="relative z-10">
-        <p className="flex items-center gap-2 text-sm font-semibold text-ember"><Sparkles className="size-4"/>Help me choose</p>
+        <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles className="size-4"/>Help me choose</p>
         <h2 className="mt-3 text-3xl font-semibold leading-tight">Not sure which plan fits? Answer three quick questions.</h2>
         <p className="mt-3 text-sm leading-6 text-night-foreground/70">For free or paid events — for any person, institution, NGO or agency that gives certificates.</p>
         <ol className="mt-8 space-y-1">{steps.map((t, i) => <li key={t.q}><button type="button" disabled={!t.open} aria-current={step === i ? "step" : undefined} onClick={() => setStep(i)}
           className={`flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ember ${step === i ? "bg-night-foreground/10" : t.open ? "cursor-pointer hover:bg-night-foreground/5" : "opacity-50"}`}>
-          <span className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold transition-colors ${t.a ? "border-ember bg-ember text-night" : step === i ? "border-ember text-ember" : "border-night-foreground/30"}`}>{t.a ? <Check className="size-4"/> : i + 1}</span>
+          <span className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold transition-colors ${t.a ? "border-ember bg-ember text-ember-foreground" : step === i ? "border-ember text-primary" : "border-night-foreground/30"}`}>{t.a ? <Check className="size-4"/> : i + 1}</span>
           <span className="min-w-0"><span className="block text-sm font-medium">{t.q}</span>{t.a && <span className="block truncate text-xs text-night-foreground/65">{t.a}</span>}</span>
         </button></li>)}</ol>
         {(who || need) && <button type="button" onClick={() => { setWho(null); setNeed(null); setCount(200); setStep(0); onSuggest?.(null); }} className="mt-5 inline-flex cursor-pointer items-center gap-1.5 px-3 text-xs font-medium text-night-foreground/70 hover:text-night-foreground"><RotateCcw className="size-3"/>Start over</button>}

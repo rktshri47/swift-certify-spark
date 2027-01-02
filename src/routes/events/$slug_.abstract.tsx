@@ -9,6 +9,7 @@ import { PublicHeader } from "@/components/PublicHeader";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { getAbstractStatus, getAuthorPrefill, getMyAuthorContact, getMyEventAbstracts, getPaperCall, submitAbstract, updateMyAbstract } from "@/lib/abstract.functions";
 import { normalizeText } from "@/lib/legacy-hindi";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { fileToBase64, readAbstractFile } from "@/lib/abstract-file";
 import { countWords } from "@/lib/abstract-rules";
 import { useSessionEmail } from "@/hooks/use-session";
@@ -135,6 +136,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
   const words = countWords(f.abstractText); const over = words > wordLimit;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
+  const refreshCredits = useRefreshCredits();
   async function autoFill(file: File) {
     setAiBusy(true); setAiMsg("");
     try {
@@ -147,7 +149,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
       if (rest.length) setCo(rest.slice(0, 10));
       setUsedAi(true); setAiMsg(note);
     } catch { setAiMsg("We could not read this file. Please type your details below."); }
-    finally { setAiBusy(false); }
+    finally { setAiBusy(false); refreshCredits(); }
   }
 
   async function submit(e?: React.FormEvent) {
@@ -189,7 +191,7 @@ function SubmitForm({ eventId, tracks, wordLimit, allowAi, loggedIn, defaultEmai
       </div>
     </div>;
   }
-  if (done) return  <div className="rounded-2xl border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 font-mono text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
+  if (done) return  <div className="rounded-2xl border bg-card p-6 text-center"><CheckCircle2 className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-2xl font-semibold">Abstract received</h2><p className="mt-2 text-sm text-muted-foreground">Your submission number</p><p className="mt-1 text-2xl font-bold">{done}</p><p className="mt-3 text-sm text-muted-foreground">{loggedIn ? "You can see its status any time on this page or your dashboard." : "We have emailed this to you. Use it with your email to check your status."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{loggedIn && <Button asChild><Link to="/dashboard"><ArrowLeft />Go to my dashboard</Link></Button>}</div></div>;
 
   if (!choice) return <div>
     <p className="text-base font-semibold">How would you like to send your abstract?</p>

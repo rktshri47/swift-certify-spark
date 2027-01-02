@@ -62,7 +62,7 @@ export function SpotRegistration({ eventId, disabled, onDone, className = "" }: 
       {done ? <div className="grid gap-3">
         <div className="flex items-center gap-2 text-primary"><CheckCircle2 className="size-7" /><strong className="text-lg">{done.text}</strong></div>
         <p className="text-xl font-bold">{done.name}</p>
-        <p className="font-mono text-sm text-muted-foreground">{done.id}</p>
+        <p className="text-sm text-muted-foreground">{done.id}</p>
         <Button asChild variant="outline"><a href={wa} target="_blank" rel="noreferrer"><Share2 />Send pass on WhatsApp</a></Button>
         <Button onClick={() => setDone(null)}><UserPlus />Register next person</Button>
       </div> : <form onSubmit={(e) => void submit(e)} className="grid gap-3">

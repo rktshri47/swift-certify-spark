@@ -42,7 +42,7 @@ export const EntryPassCard = forwardRef<HTMLElement, { pass: PassData; photoSlot
         <div className={`grid shrink-0 place-items-center overflow-hidden rounded-sm border bg-white ${pass.photoUrl ? "size-28" : "size-44"}`}>{qr ? <img src={qr} alt="Entry QR code" className="size-full" /> : <LoaderCircle className="animate-spin text-black" />}</div>
         <div className={pass.photoUrl ? "min-w-0 flex-1 text-left" : "w-full min-w-0 [&>p]:justify-center"}>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Registration ID</p>
-          <p className={`font-mono font-bold ${pass.photoUrl ? "text-[13px]" : "text-sm tracking-wider"}`}>{pass.registrationId}</p>
+          <p className={`font-bold ${pass.photoUrl ? "text-[13px]" : "text-sm tracking-wider"}`}>{pass.registrationId}</p>
           {pass.checkedIn && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary"><CheckCircle2 className="size-3.5" />Checked in</p>}
           <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-tight"><CalendarDays className="mt-px size-3 shrink-0 text-primary" />{eventWhen(pass.startDate, pass.endDate)}</p>
           {pass.venue && <p className="mt-1 flex items-start gap-1 text-[10px] leading-tight"><MapPin className="mt-px size-3 shrink-0 text-primary" />{pass.venue}</p>}

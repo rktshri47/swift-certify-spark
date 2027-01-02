@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Eraser, LoaderCircle, Sparkles } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { aiCertificateBackground } from "@/lib/template.functions";
 
 function toBase64(file: File) {
@@ -13,7 +14,7 @@ function toBase64(file: File) {
 export function AiBackgroundStudio({ eventId, orientation, suggestion, onDone }: {
   eventId: string; orientation: "landscape" | "portrait"; suggestion: string; onDone: (ref: string, url: string) => void;
 }) {
-  const run = useServerFn(aiCertificateBackground);
+  const run = useServerFn(aiCertificateBackground); const refreshCredits = useRefreshCredits();
   const [prompt, setPrompt] = useState(suggestion);
   const [busy, setBusy] = useState<"" | "clean" | "border">("");
   const [msg, setMsg] = useState("");
@@ -27,7 +28,7 @@ export function AiBackgroundStudio({ eventId, orientation, suggestion, onDone }:
       if (!r.ok) return setMsg(r.message);
       onDone(r.ref, r.url);
       setMsg(`Done. ${r.cost} credits used, ${r.balance} left. Check the preview, then save the design.`);
-    } catch { setMsg("The result could not be confirmed. Check your wallet before trying again."); } finally { setBusy(""); }
+    } catch { setMsg("The result could not be confirmed. Check your wallet before trying again."); } finally { setBusy(""); refreshCredits(); }
   }
 
   return <div className="space-y-4">

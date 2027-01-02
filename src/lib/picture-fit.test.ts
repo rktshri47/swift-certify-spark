@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverRect, coverStyle, pictureTooSmall } from "./picture-fit";
+import { coverRect, coverStyle, pictureTooSmall, pictureWarning } from "./picture-fit";
 import { defaultLayout, parseLayout } from "./certificate-template";
 
 const pages = [{ width: 3508, height: 2480 }, { width: 2480, height: 3508 }];
@@ -25,5 +25,11 @@ describe("pictures fill a page without stretching", () => {
     expect(pictureTooSmall({ width: 1344, height: 768 }, 16 / 9, 1200)).toBe(false);
     expect(pictureTooSmall({ width: 800, height: 450 }, 16 / 9, 1200)).toBe(true);
     expect(pictureTooSmall({ width: 1344, height: 768 }, 16 / 9, 1200, { x: 0.5, y: 0.5, zoom: 2 })).toBe(true);
+  });
+  it("tells a small picture from a good one that is zoomed in too far", () => {
+    const zoom = { x: 0.5, y: 0.5, zoom: 2 };
+    expect(pictureWarning({ width: 1344, height: 768 }, 16 / 9, 1200)).toBeNull();
+    expect(pictureWarning({ width: 1344, height: 768 }, 16 / 9, 1200, zoom)).toBe("zoomed");
+    expect(pictureWarning({ width: 800, height: 450 }, 16 / 9, 1200, zoom)).toBe("small"); expect(pictureWarning({ width: 800, height: 450 }, 16 / 9, 1200)).toBe("small");
   });
 });

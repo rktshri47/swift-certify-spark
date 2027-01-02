@@ -29,6 +29,9 @@ export function eventWhen(start: string | null | undefined, end?: string | null)
   return clock(a) === clock(b) ? `${from} · ${clock(a)} IST` : `${from} · ${clock(a)} – ${clock(b)} IST`;
 }
 
+/** True when a typed day (YYYY-MM-DD) is before today in India. */
+export const isPastDay = (day: string, now = Date.now()): boolean => day !== "" && day < new Date(now + IST_AHEAD_MS).toISOString().slice(0, 10);
+
 export const EVENT_OVER = "This event is over. Registration is closed.";
 
 /**

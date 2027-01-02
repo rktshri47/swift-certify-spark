@@ -16,14 +16,14 @@ function LanguageArt() {
   return <div className="flex w-60 flex-col gap-2 text-center text-lg font-medium">{["Participant name", "प्रतिभागी का नाम", "অংশগ্রহণকারীর নাম"].map((t, i) => <motion.p key={t} {...pop(i)} className={`rounded-xl border px-4 py-2 ${i === 1 ? "scale-105 border-transparent bg-foreground text-background shadow-lg" : "bg-card"}`}>{t}</motion.p>)}</div>;
 }
 function QrArt() {
-  return <div className="relative rounded-2xl border bg-card p-4 shadow-lg"><QrCode className="size-28" weight="light"/><span aria-hidden className="absolute inset-x-2 h-0.5 rounded-full bg-ember shadow-[0_0_18px_4px_var(--ember)]" style={{ animation: "scan-beam 3s ease-in-out infinite" }}/></div>;
+  return <div className="relative rounded-2xl border bg-card p-4 shadow-lg"><QrCode className="size-28" weight="light"/><span aria-hidden className="absolute inset-x-2 h-0.5 rounded-full bg-ember" style={{ animation: "scan-beam 3s ease-in-out infinite" }}/></div>;
 }
 function DesignerArt() {
   const box = useRef<HTMLDivElement>(null);
   const piece = "absolute cursor-grab touch-none rounded-lg border-2 border-dashed border-ember bg-card shadow-md active:cursor-grabbing";
   return <div ref={box} className="relative h-44 w-full max-w-sm overflow-hidden rounded-xl border bg-paper [background-image:radial-gradient(oklch(0.2_0.03_258/0.13)_1px,transparent_1px)] [background-size:16px_16px]">
     <motion.div drag dragConstraints={box} dragMomentum={false} initial={{ x: 0, y: 0 }} whileInView={{ x: [0, 22, 0], y: [0, 10, 0] }} viewport={{ once: true }} transition={{ duration: 1.6, delay: 0.5 }} className={`${piece} left-6 top-5 p-2`}><BrandIcon className="size-9"/></motion.div>
-    <motion.div drag dragConstraints={box} dragMomentum={false} className={`${piece} bottom-5 right-6 px-5 py-2`}><span className="pointer-events-none font-accent text-2xl text-foreground">Signature</span></motion.div>
+    <motion.div drag dragConstraints={box} dragMomentum={false} className={`${piece} bottom-5 right-6 px-5 py-2`}><span className="pointer-events-none text-2xl text-foreground">Signature</span></motion.div>
     <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center"><div className="mx-auto h-2.5 w-32 rounded-full bg-ink/70"/><div className="mx-auto mt-2.5 h-1.5 w-24 rounded-full bg-ink/20"/></div>
   </div>;
 }
@@ -34,7 +34,7 @@ function GateArt() {
     <Scan weight="duotone" className="absolute bottom-1 left-1/2 size-16 -translate-x-1/2 text-primary"/></div>;
 }
 function FeesArt() {
-  return <div className="flex h-36 w-60 items-end gap-2.5">{[42, 58, 36, 72, 54, 88, 100].map((h, i) => <span key={i} className="relative h-full flex-1 overflow-hidden rounded-full bg-border/60"><motion.span initial={{ height: "0%" }} whileInView={{ height: `${h}%` }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.25 + i * 0.07, ease }} className="absolute inset-x-0 bottom-0 rounded-full bg-linear-to-t from-placard-accent to-ember"/></span>)}</div>;
+  return <div className="flex h-36 w-60 items-end gap-2.5">{[42, 58, 36, 72, 54, 88, 100].map((h, i) => <span key={i} className="relative h-full flex-1 overflow-hidden rounded-full bg-border/60"><motion.span initial={{ height: "0%" }} whileInView={{ height: `${h}%` }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.25 + i * 0.07, ease }} className="absolute inset-x-0 bottom-0 rounded-full bg-ember"/></span>)}</div>;
 }
 function CodeArt() {
   return <div className="flex gap-2.5">{["•", "•", "•", "•"].map((d, i) => <span key={i} className="grid h-16 w-13 place-items-center rounded-xl border bg-card font-display text-2xl font-semibold shadow-sm"><motion.span {...pop(i * 2)}>{d}</motion.span></span>)}</div>;
@@ -57,13 +57,13 @@ const FEATURES = [
 /* The feature icons ride a slowly turning wheel; only its top half shows. */
 function Orbit() {
   const spin = (name: string): CSSProperties => ({ animation: `${name} 60s linear infinite` });
-  return <div aria-hidden className="relative mx-auto mt-10 h-44 max-w-3xl overflow-hidden [mask-image:linear-gradient(#000_55%,transparent)] sm:h-64"><div className="absolute left-1/2 top-8 size-[24rem] -translate-x-1/2 sm:size-[36rem]">
-    <div className="size-full rounded-full border bg-linear-to-b from-placard/60 to-transparent to-45%" style={spin("orbit-turn")}>{FEATURES.map(({ icon: Icon, title }, i) => { const a = (i / FEATURES.length) * 2 * Math.PI; return <span key={title} className="absolute -ml-6 -mt-6 sm:-ml-8 sm:-mt-8" style={{ left: `${50 + 50 * Math.sin(a)}%`, top: `${50 - 50 * Math.cos(a)}%` }}><span className="key-button grid size-12 place-items-center rounded-2xl bg-card text-primary sm:size-16" style={spin("orbit-back")}><Icon weight="duotone" className="size-6 sm:size-8"/></span></span>; })}</div>
+  return <div aria-hidden className="relative mx-auto mt-10 h-44 max-w-3xl overflow-hidden sm:h-64"><div className="absolute left-1/2 top-8 size-[24rem] -translate-x-1/2 sm:size-[36rem]">
+    <div className="size-full rounded-full border" style={spin("orbit-turn")}>{FEATURES.map(({ icon: Icon, title }, i) => { const a = (i / FEATURES.length) * 2 * Math.PI; return <span key={title} className="absolute -ml-6 -mt-6 sm:-ml-8 sm:-mt-8" style={{ left: `${50 + 50 * Math.sin(a)}%`, top: `${50 - 50 * Math.cos(a)}%` }}><span className="key-button grid size-12 place-items-center rounded-2xl bg-card text-primary sm:size-16" style={spin("orbit-back")}><Icon weight="duotone" className="size-6 sm:size-8"/></span></span>; })}</div>
   </div></div>;
 }
 
 export function Features() {
-  return <section className="rounded-3xl bg-card px-4 py-16 sm:px-8 md:py-24">
+  return <section className="bg-background px-4 py-16 sm:px-8 md:py-24">
     <h2 className="mx-auto max-w-2xl text-center text-4xl font-semibold leading-[1.08] md:text-5xl"><BlurWords text="Everything an event needs, in" accent="one place." accentClass="text-primary"/></h2>
     <Orbit/>
     <div className="mx-auto mt-4 grid max-w-7xl gap-3 md:grid-cols-6">{FEATURES.map(({ art: Art, title, text }, i) => <Rise key={title} delay={(i % 3) * 0.08} className={i === 3 || i === 4 ? "md:col-span-3" : "md:col-span-3 lg:col-span-2"}>

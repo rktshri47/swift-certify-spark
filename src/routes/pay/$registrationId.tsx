@@ -58,7 +58,7 @@ function PayPage() {
   return <Shell><div className={card}>
     <p className="text-sm font-semibold uppercase text-primary">{data.organizationName}</p>
     <h1 className="font-display text-2xl font-semibold">{data.eventTitle}</h1>
-    <div className="rounded-2xl bg-muted/60 p-3 text-sm"><p className="font-semibold">{data.name}</p><p className="font-mono text-xs text-muted-foreground">{data.registrationId}</p>
+    <div className="rounded-2xl bg-muted/60 p-3 text-sm"><p className="font-semibold">{data.name}</p><p className="text-xs text-muted-foreground">{data.registrationId}</p>
       {data.category && <p className="mt-1 text-xs text-muted-foreground">Category: {data.category}</p>}</div>
     {settled ? <div className="space-y-3">
       <p className="flex items-center gap-2 rounded-2xl bg-success/10 p-3 text-sm font-semibold text-success"><CheckCircle2 className="size-5" />{done ? `Payment successful! (${done})` : data.status === "paid" ? `Fee paid${data.paid ? `: ${rupees(data.paid)}` : ""}` : "No fee is due."}</p>
@@ -77,5 +77,5 @@ function PayPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24">{children}</div></main><MobileBar /></div>;
+  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24">{children}</div></main><MobileBar /></div>;
 }

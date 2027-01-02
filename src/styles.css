@@ -71,6 +71,7 @@
   --color-night: var(--night);
   --color-night-foreground: var(--night-foreground);
   --color-ember: var(--ember);
+  --color-ember-foreground: var(--ember-foreground);
   --color-mint: var(--mint);
   --color-placard-soft: var(--placard-soft);
   --color-tile-violet: var(--tile-violet);
@@ -90,11 +91,11 @@
   --ink: oklch(0.18 0.01 160);
   --ink-muted: oklch(0.42 0.01 160);
   --radius: 0.75rem;
-  /* Marketing pages: navy panels stay navy in light and dark mode. */
-  --night: oklch(0.2 0.035 255);
-  --night-foreground: oklch(0.98 0.01 85);
-  --night-ring: oklch(0.98 0.01 85 / 3%);
+  /* Marketing panels sit on the plain base: white in light mode, black in dark mode. */
+  --night: oklch(1 0 0);
+  --night-foreground: oklch(0.2 0.03 258);
   --ember: oklch(0.77 0.14 62);
+  --ember-foreground: oklch(0.2 0.035 255);
   --mint: oklch(0.9 0.045 165);
   --placard-soft: oklch(0.86 0.06 70);
   /* Signed-in workspace frame and its small tinted icons. */
@@ -109,17 +110,17 @@
   --placard-foreground: oklch(0.2 0.025 260);
   --placard-accent: oklch(0.5 0.15 42);
   --placard-ring: oklch(0.7 0.09 60 / 14%);
-  --background: oklch(0.985 0.012 85);
+  --background: oklch(1 0 0);
   --foreground: oklch(0.2 0.03 258);
-  --card: oklch(0.995 0.005 85);
+  --card: oklch(1 0 0);
   --card-foreground: oklch(0.2 0.03 258);
-  --popover: oklch(0.998 0.003 85);
+  --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.03 258);
   --primary: oklch(0.5 0.15 42);
-  --primary-foreground: oklch(0.985 0.012 85);
-  --secondary: oklch(0.945 0.022 78);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.955 0 0);
   --secondary-foreground: oklch(0.27 0.04 258);
-  --muted: oklch(0.953 0.014 80);
+  --muted: oklch(0.965 0 0);
   --muted-foreground: oklch(0.47 0.025 258);
   --accent: oklch(0.93 0.05 72);
   --accent-foreground: oklch(0.27 0.05 50);
@@ -130,8 +131,8 @@
   --tone-certs: oklch(0.48 0.09 165);
   --destructive: oklch(0.52 0.21 18);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.89 0.018 78);
-  --input: oklch(0.82 0.025 76);
+  --border: oklch(0.9 0 0);
+  --input: oklch(0.82 0 0);
   --ring: oklch(0.6 0.15 48);
   --chart-1: oklch(0.5 0.15 42);
   --chart-2: oklch(0.36 0.07 257);
@@ -150,22 +151,24 @@
 }
 
 .dark {
+  --night: oklch(0 0 0);
+  --night-foreground: oklch(0.97 0 0);
   --placard: oklch(0.29 0.045 60);
   --placard-foreground: oklch(0.96 0.015 80);
   --placard-accent: oklch(0.8 0.13 65);
   --placard-ring: oklch(0.8 0.1 65 / 7%);
-  --background: oklch(0.165 0.025 257);
-  --foreground: oklch(0.96 0.012 85);
-  --card: oklch(0.215 0.03 257);
-  --card-foreground: oklch(0.96 0.012 85);
-  --popover: oklch(0.235 0.032 257);
-  --popover-foreground: oklch(0.96 0.012 85);
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.16 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.2 0 0);
+  --popover-foreground: oklch(0.97 0 0);
   --primary: oklch(0.77 0.14 62);
   --primary-foreground: oklch(0.2 0.035 255);
-  --secondary: oklch(0.28 0.035 257);
-  --secondary-foreground: oklch(0.96 0.012 85);
-  --muted: oklch(0.26 0.03 257);
-  --muted-foreground: oklch(0.74 0.02 257);
+  --secondary: oklch(0.26 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.23 0 0);
+  --muted-foreground: oklch(0.74 0 0);
   --accent: oklch(0.33 0.05 60);
   --accent-foreground: oklch(0.95 0.03 80);
   --info: oklch(0.7 0.13 250);
@@ -175,8 +178,8 @@
   --tone-certs: oklch(0.78 0.1 165);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.96 0.012 85 / 14%);
-  --input: oklch(0.96 0.012 85 / 20%);
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 24%);
   --ring: oklch(0.77 0.14 62);
   --chart-1: oklch(0.77 0.14 62);
   --chart-2: oklch(0.78 0.07 250);
@@ -222,6 +225,9 @@
 
   h1, h2, h3 { font-family: "Inter Tight", "Noto Sans Devanagari", sans-serif; letter-spacing: -0.012em; }
 
+  /* One typeface everywhere, codes and IDs included. */
+  code, pre, kbd, samp { font-family: inherit; }
+
   a, button, summary, label, select, input, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"] {
     touch-action: manipulation;
   }
@@ -229,7 +235,6 @@
 
 @layer utilities {
   .font-display { font-family: "Inter Tight", "Noto Sans Devanagari", sans-serif; letter-spacing: -0.012em; }
-  .font-accent { font-family: "Instrument Serif", "Noto Sans Devanagari", serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
   .bg-hero-scrim { background: linear-gradient(90deg, oklch(0.16 0.03 257 / .95), oklch(0.16 0.03 257 / .5) 62%, transparent), linear-gradient(0deg, oklch(0.16 0.03 257 / .82), transparent 60%); }
 }
 
@@ -265,12 +270,6 @@
 @keyframes blur-in { from { opacity: 0; filter: blur(14px); transform: translateY(0.3em); } to { opacity: 1; filter: none; transform: none; } }
 .blur-block { animation: blur-in 1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
-/* Warm light inside navy panels. */
-.ember-glow::before, .ember-glow::after { content: ""; position: absolute; border-radius: 9999px; pointer-events: none; filter: blur(70px); }
-.ember-glow::before { width: 46rem; height: 34rem; left: -14rem; bottom: -18rem; background: radial-gradient(closest-side, oklch(0.72 0.16 58 / 0.62), oklch(0.5 0.15 42 / 0.34) 55%, transparent); animation: glow-drift 14s ease-in-out infinite alternate; }
-.ember-glow::after { width: 30rem; height: 30rem; left: 6%; top: -16rem; background: radial-gradient(closest-side, oklch(0.5 0.15 42 / 0.5), transparent); animation: glow-drift 18s ease-in-out infinite alternate-reverse; }
-@keyframes glow-drift { to { transform: translate3d(7rem, -2.5rem, 0) scale(1.15); } }
-
 /* First visit in a session: the name appears, then lifts away. Clicks always pass through. */
 .intro { animation: intro-out 0.6s ease 1.15s both; }
 .intro-seen .intro { display: none; }
@@ -283,7 +282,7 @@
 @keyframes ribbon-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
   .blur-word, .blur-block, .rise { opacity: 1 !important; filter: none; transform: none; animation: none !important; }
-  .ember-glow::before, .ember-glow::after, [style*="demo-rise"], [style*="scan-beam"], [style*="orbit-turn"], [class*="ribbon-roll"] { animation: none !important; }
+  [style*="demo-rise"], [style*="scan-beam"], [style*="orbit-turn"], [class*="ribbon-roll"] { animation: none !important; }
   .intro { display: none; }
 }
 @keyframes orbit-turn { to { transform: rotate(360deg); } }
@@ -294,7 +293,7 @@
 @media (prefers-reduced-motion: reduce) { [style*="placard-drop"] { animation: none !important; } }
 
 /* App-style icon tiles: --t is the tile colour, --on the drawing on it. */
-.icon-tile { color: var(--on, var(--primary-foreground)); background: linear-gradient(150deg, color-mix(in oklab, var(--t) 78%, white), var(--t) 62%); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -1px 0 oklch(0 0 0 / 0.14), 0 8px 16px -8px color-mix(in oklab, var(--t) 75%, transparent); }
+.icon-tile { color: var(--on, var(--primary-foreground)); background: var(--t); }
 
 /* Icons turn solid and make one small gesture when their link or card is pointed at; the open page keeps its solid icon. */
 .live-icon { display: inline-grid; flex-shrink: 0; }
@@ -327,11 +326,7 @@
 /* Page scrollbar in the theme's own colours. */
 html { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent; }
 
-/* Pricing cards: a warm light follows the pointer across the lit card. */
-.plan-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(22rem circle at var(--x, 15%) var(--y, 100%), oklch(0.72 0.16 58 / 0.34), transparent 70%); }
-.plan-card.dark::before { opacity: 1; }
-
-/* Behind a signed-in page the window itself is navy, so no cream strip shows when the page is pulled past its edge. */
+/* Behind a signed-in page the window itself is navy, so no pale strip shows when the page is pulled past its edge. */
 html:has(.frame-root) { background: var(--frame); }
 
 /* Coming back from Google: the sign-in card says so from its very first paint, before the app has started. */

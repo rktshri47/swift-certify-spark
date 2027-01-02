@@ -93,7 +93,7 @@ function AuthPage() {
       <script dangerouslySetInnerHTML={{ __html: RETURNING }} />
       <section className="blur-block relative z-10 grid w-full max-w-md overflow-hidden rounded-3xl border border-night-foreground/12 bg-card text-card-foreground shadow-2xl lg:max-w-6xl lg:grid-cols-[1.1fr_1fr]">
         <aside className="hidden flex-col justify-between gap-10 border-r border-night-foreground/12 bg-night p-10 text-night-foreground lg:flex xl:p-12">
-          <h2 className="font-display text-4xl font-semibold leading-[1.06] xl:text-5xl">Smart events. Instant <em className="font-accent font-normal text-ember">certificates.</em></h2>
+          <h2 className="font-display text-4xl font-semibold leading-[1.06] xl:text-5xl">Smart events. Instant <em className="not-italic text-primary">certificates.</em></h2>
           <HeroDemo />
         </aside>
         <div className="relative flex min-h-[38rem] flex-col justify-center p-7 sm:p-10 xl:px-14">

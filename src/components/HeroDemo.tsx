@@ -25,15 +25,15 @@ function Poster() {
       <Line className="w-12 text-placard-accent"/>
     </div>
     <dl className="divide-y divide-night-foreground/15">{FIELDS.map(([k, v], i) => <div key={k} style={enter(i + 1)} className="flex items-center justify-between gap-3 py-3">
-      <div><dt className="text-xs text-night-foreground/60">{k}</dt><dd className="mt-2"><Line className={`${v} opacity-80`}/></dd></div><Check className="size-4 shrink-0 text-ember"/>
+      <div><dt className="text-xs text-night-foreground/60">{k}</dt><dd className="mt-2"><Line className={`${v} opacity-80`}/></dd></div><Check className="size-4 shrink-0 text-primary"/>
     </div>)}</dl>
   </div>;
 }
 
 function Papers() {
   return <ul className="flex h-full flex-col justify-center divide-y divide-night-foreground/15">{PAPERS.map((kind, i) => <li key={i} style={enter(i)} className="flex items-center gap-4 py-4">
-    <FileText className="size-6 shrink-0 text-ember"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{kind}</p><p className="mt-0.5 text-xs text-night-foreground/60">Title, authors and abstract filled in</p></div>
-    <span className="hidden items-center gap-1 text-xs font-medium text-ember sm:flex"><Check className="size-3.5"/>Ready</span>
+    <FileText className="size-6 shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{kind}</p><p className="mt-0.5 text-xs text-night-foreground/60">Title, authors and abstract filled in</p></div>
+    <span className="hidden items-center gap-1 text-xs font-medium text-primary sm:flex"><Check className="size-3.5"/>Ready</span>
   </li>)}</ul>;
 }
 
@@ -70,9 +70,9 @@ export function HeroDemo() {
     return () => clearTimeout(t);
   }, [auto, tab]);
   const stop = () => setAuto(false);
-  return <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabId)} onPointerEnter={stop} onPointerDown={stop} onFocusCapture={stop} className="overflow-hidden rounded-2xl border border-night-foreground/20 bg-night/70 text-night-foreground shadow-2xl backdrop-blur-xl">
+  return <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabId)} onPointerEnter={stop} onPointerDown={stop} onFocusCapture={stop} className="overflow-hidden rounded-2xl border border-night-foreground/20 bg-card text-night-foreground shadow-xl">
     <Tabs.List aria-label="See what Utsara does" className="grid grid-cols-4 border-b border-night-foreground/15">{TABS.map(({ id, label, icon: Icon }) =>
-      <Tabs.Trigger key={id} value={id} className="flex flex-col items-center gap-1.5 border-b-2 border-transparent px-1 py-4 text-xs font-medium text-night-foreground/65 outline-none transition-colors hover:text-night-foreground focus-visible:bg-night-foreground/10 data-[state=active]:border-ember data-[state=active]:text-ember sm:text-sm"><Icon weight="duotone" className="size-6"/>{label}</Tabs.Trigger>)}</Tabs.List>
+      <Tabs.Trigger key={id} value={id} className="flex flex-col items-center gap-1.5 border-b-2 border-transparent px-1 py-4 text-xs font-medium text-night-foreground/65 outline-none transition-colors hover:text-night-foreground focus-visible:bg-night-foreground/10 data-[state=active]:border-ember data-[state=active]:text-primary sm:text-sm"><Icon weight="duotone" className="size-6"/>{label}</Tabs.Trigger>)}</Tabs.List>
     {TABS.map(({ id }) => { const Panel = PANELS[id]; return <Tabs.Content key={id} value={id} className="h-[22rem] p-5 outline-none sm:p-8"><Panel/></Tabs.Content>; })}
   </Tabs.Root>;
 }

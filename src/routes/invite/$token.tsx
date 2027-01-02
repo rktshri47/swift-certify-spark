@@ -59,7 +59,7 @@ function InvitePage() {
   }
 
   return <div className="min-h-screen pb-20"><PublicHeader />
-    <main className="px-2"><div className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24"><div className="relative z-10 mx-auto max-w-md text-foreground">
+    <main className="px-2"><div className="relative isolate overflow-hidden rounded-3xl bg-night px-3 py-14 md:py-24"><div className="relative z-10 mx-auto max-w-md text-foreground">
       {q.isLoading ? <LoaderCircle className="mx-auto size-7 animate-spin text-primary" /> : !ok ? <div className="rounded-2xl border bg-card p-7 text-center"><MailX className="mx-auto size-10 text-destructive" /><h1 className="mt-4 font-display text-2xl font-semibold">{inv?.found && inv.state === "accepted" ? "Invitation already accepted" : "This invitation is not valid"}</h1><p className="mt-2 text-sm text-muted-foreground">{inv?.found && inv.state === "accepted" ? "Sign in to open your team workspace." : "It may have expired or been cancelled. Ask your organizer to send a new one."}</p><Button asChild className="mt-5"><Link to="/auth">Sign in</Link></Button></div>
       : <form onSubmit={submit} className="rounded-3xl border bg-card p-7 shadow-2xl">
         <span className="grid size-12 place-items-center rounded-xl bg-primary/10 text-primary"><UsersRound /></span>

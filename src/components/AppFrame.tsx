@@ -22,7 +22,7 @@ export function FrameTitle({ children, className = "" }: { children: ReactNode; 
 /** The organization or event the menu belongs to. */
 export function WorkspaceCard({ name, note }: { name: string; note?: string | undefined }) {
   return <div className="flex items-center gap-3 rounded-xl border border-frame-foreground/12 bg-frame-foreground/6 p-2.5 text-left">
-    <span aria-hidden className="icon-tile grid size-9 shrink-0 place-items-center rounded-lg font-display text-base font-semibold [--t:var(--ember)] [--on:var(--night)]">{name.trim().charAt(0).toUpperCase()}</span>
+    <span aria-hidden className="icon-tile grid size-9 shrink-0 place-items-center rounded-lg font-display text-base font-semibold [--t:var(--ember)] [--on:var(--ember-foreground)]">{name.trim().charAt(0).toUpperCase()}</span>
     <span className="min-w-0 flex-1"><span title={name} className="line-clamp-2 text-sm font-medium leading-snug text-frame-foreground">{name}</span>{note && <span className="block truncate text-xs text-frame-foreground/60">{note}</span>}</span>
   </div>;
 }

@@ -33,16 +33,16 @@ function InvoicePage() {
       <article id="invoice-sheet" className="mt-4 rounded-md border bg-card p-6 text-sm text-card-foreground sm:p-8">
         <header className="flex flex-wrap items-start gap-4 border-b pb-4">
           <img src={logo.url} alt="Mangal Hands" className="h-16 w-auto" />
-          <div className="flex-1 min-w-56"><p className="text-lg font-bold">{SELLER.legalName}</p><p className="font-mono text-xs">GSTIN: {SELLER.gstin} · SAC: {SELLER.sac}</p>
+          <div className="flex-1 min-w-56"><p className="text-lg font-bold">{SELLER.legalName}</p><p className="text-xs">GSTIN: {SELLER.gstin} · SAC: {SELLER.sac}</p>
             <p className="mt-2 text-xs"><strong>Registered Office:</strong> {SELLER.registeredOffice}</p>
             <p className="mt-1 text-xs"><strong>Incubation &amp; Innovation Hub:</strong> {SELLER.incubation}</p>
             <p className="mt-1 text-xs text-muted-foreground">{SELLER.website} · {SELLER.email}</p></div>
         </header>
         <div className="flex flex-wrap justify-between gap-3 border-b py-4"><div><p className="text-base font-bold uppercase tracking-wide text-primary">Tax Invoice</p><p className="text-xs text-muted-foreground">Original for recipient</p></div>
-          <div className="text-right text-xs"><p>Invoice No: <strong className="font-mono">{inv.number}</strong></p><p>Date: <strong>{ist(inv.paidAt)}</strong></p><p>Place of supply: <strong>{inv.buyer.state ?? SELLER.state}</strong></p></div></div>
+          <div className="text-right text-xs"><p>Invoice No: <strong>{inv.number}</strong></p><p>Date: <strong>{ist(inv.paidAt)}</strong></p><p>Place of supply: <strong>{inv.buyer.state ?? SELLER.state}</strong></p></div></div>
         <div className="grid gap-4 border-b py-4 sm:grid-cols-2">
-          <div><p className="text-xs uppercase text-muted-foreground">Billed to</p><p className="font-semibold">{inv.buyer.name}</p>{inv.buyer.address && <p className="text-xs whitespace-pre-line">{inv.buyer.address}</p>}{inv.buyer.state && <p className="text-xs">{inv.buyer.state}</p>}<p className="text-xs">{[inv.buyer.email, inv.buyer.mobile].filter(Boolean).join(" · ")}</p>{inv.buyer.gstin && <p className="font-mono text-xs">GSTIN: {inv.buyer.gstin}</p>}</div>
-          <div className="sm:text-right"><p className="text-xs uppercase text-muted-foreground">Payment</p><p className="inline-block rounded border-2 border-primary px-2 font-bold text-primary">PAID</p><p className="mt-1 text-xs">Online (Razorpay)</p>{inv.paymentId && <p className="font-mono text-xs">Payment ID: {inv.paymentId}</p>}{inv.orderId && <p className="font-mono text-xs">Order ID: {inv.orderId}</p>}</div>
+          <div><p className="text-xs uppercase text-muted-foreground">Billed to</p><p className="font-semibold">{inv.buyer.name}</p>{inv.buyer.address && <p className="text-xs whitespace-pre-line">{inv.buyer.address}</p>}{inv.buyer.state && <p className="text-xs">{inv.buyer.state}</p>}<p className="text-xs">{[inv.buyer.email, inv.buyer.mobile].filter(Boolean).join(" · ")}</p>{inv.buyer.gstin && <p className="text-xs">GSTIN: {inv.buyer.gstin}</p>}</div>
+          <div className="sm:text-right"><p className="text-xs uppercase text-muted-foreground">Payment</p><p className="inline-block rounded border-2 border-primary px-2 font-bold text-primary">PAID</p><p className="mt-1 text-xs">Online (Razorpay)</p>{inv.paymentId && <p className="text-xs">Payment ID: {inv.paymentId}</p>}{inv.orderId && <p className="text-xs">Order ID: {inv.orderId}</p>}</div>
         </div>
         <table className="mt-4 w-full text-left text-xs"><thead><tr className="border-b"><th className="py-2">Description</th><th>SAC</th><th className="text-right">Qty</th><th className="text-right">Taxable value</th></tr></thead>
           <tbody><tr className="border-b"><td className="py-2">{inv.item}</td><td>{SELLER.sac}</td><td className="text-right">1</td><td className="text-right">{inr(inv.breakup.taxable)}</td></tr></tbody></table>

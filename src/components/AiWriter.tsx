@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { generateEventCopy } from "@/lib/staff-data.functions";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { langInfo } from "@/lib/languages";
 
 type Kind = "description" | "rules" | "invite" | "citation";
@@ -14,13 +15,13 @@ const costs: Record<Kind, number> = { description: 5, rules: 3, invite: 3, citat
 const titles: Record<Kind, string> = { description: "Write description with AI", rules: "Write rules with AI", invite: "Write WhatsApp invite with AI", citation: "Write citation with AI" };
 
 export function AiWriter({ kind, eventTitle, organizationId, onApply, label, context, languages }: { languages?: string[]; kind: Kind; eventTitle: string; organizationId: string; onApply?: (r: AiResult) => void; label?: string; context?: string }) {
-  const gen = useServerFn(generateEventCopy);
+  const gen = useServerFn(generateEventCopy); const refreshCredits = useRefreshCredits();
   const [open, setOpen] = useState(false); const [notes, setNotes] = useState(""); const [audience, setAudience] = useState("Participant");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [res, setRes] = useState<AiResult | null>(null); const [copied, setCopied] = useState(false);
   async function run() {
     setBusy(true); setErr(""); setRes(null);
     try { const r = await gen({ data: { kind, keywords: notes, eventTitle, audience: kind === "citation" ? audience : "", organizationId, languages } }); if (r.ok) setRes(r); else setErr(r.message); }
-    catch { setErr("The writing assistant could not answer. Please try again."); } finally { setBusy(false); }
+    catch { setErr("The writing assistant could not answer. Please try again."); } finally { setBusy(false); refreshCredits(); }
   }
   const preview = res ? (kind === "description" ? Object.entries(res.descriptions ?? {}).map(([c, t]) => `[${langInfo(c).name}]\n${t}`).join("\n\n— — —\n\n") : (res.text ?? "")) : "";
   function onOpenChange(v: boolean) { if (v && context && !notes.trim()) setNotes(context); setOpen(v); }

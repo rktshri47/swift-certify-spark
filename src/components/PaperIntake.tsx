@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { addPapersByStaff } from "@/lib/abstract.functions";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { readAbstractFile } from "@/lib/abstract-file";
 import { fileAuthors, lintPapers, normalizeMobile, type PaperRow } from "@/lib/abstract-import";
 import { CoAuthorFields, type Co } from "@/components/CoAuthorFields";
@@ -28,6 +29,7 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
   const fixFont = (k: "title" | "abstractText") => () => { const n = normalizeText(f[k]); if (n.converted) setF((p) => ({ ...p, [k]: n.text })); };
   const words = countWords(f.abstractText);
 
+  const refreshCredits = useRefreshCredits();
   async function fill(file: File) {
     setReading(true); setMsg("");
     try {
@@ -40,7 +42,7 @@ export function AddPaper({ eventId, tracks, wordLimit, allowAi, cost, onDone }: 
         authorName: p.authorName || main?.name || "", authorAffiliation: p.authorAffiliation || main?.affiliation || "", authorEmail: p.authorEmail || main?.email || "" }));
       setCo(fit ? fit.coAuthors : got.fields.authors.slice(1, 11)); setFromFile(true);
       setMsg(fit?.missing ? `This file does not name ${typed}. Please check it is the right paper.` : "Filled from the file. Please check every box, and the co-authors, before saving.");
-    } catch { setMsg("We could not read this file. Please type the details."); } finally { setReading(false); }
+    } catch { setMsg("We could not read this file. Please type the details."); } finally { setReading(false); refreshCredits(); }
   }
 
   async function save(e: React.FormEvent) {

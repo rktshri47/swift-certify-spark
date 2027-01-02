@@ -29,7 +29,7 @@ export const Route = createFileRoute("/group/$token")({
 type Invite = NonNullable<Awaited<ReturnType<typeof getGroupInvite>>>;
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="ember-glow relative isolate overflow-hidden rounded-3xl bg-night px-3 py-10 md:py-20">
+  return <div className="min-h-screen pb-24"><PublicHeader /><main className="px-2"><div className="relative isolate overflow-hidden rounded-3xl bg-night px-3 py-10 md:py-20">
     <div className="relative z-10 mx-auto max-w-lg rounded-3xl border bg-card p-6 text-card-foreground shadow-2xl sm:p-8">{children}</div></div></main><MobileBar /></div>;
 }
 function NotAvailable() {

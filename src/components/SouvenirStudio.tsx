@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { compileSouvenir, designSouvenirCover, draftMessage, getSouvenir, getSouvenirPreview, polishMessage, saveSouvenir, unlockSouvenir, uploadSouvenirImage, type SouvenirConfig } from "@/lib/souvenir.functions";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { mergeCommittee } from "@/lib/committee";
 import { nameKey } from "@/lib/abstract-import";
 import { COVER_STYLES, coverKind, dateRange, hasBackCover, type CoverKind, type CoverStyle, type Dignitary } from "@/lib/souvenir-rules";
@@ -32,7 +33,7 @@ function pickFile(onFile: (f: File) => void) {
 }
 
 export function SouvenirStudio({ eventId }: { eventId: string }) {
-  const key = ["souvenir", eventId]; const qc = useQueryClient();
+  const key = ["souvenir", eventId]; const qc = useQueryClient(); const refreshCredits = useRefreshCredits();
   const q = useQuery({ queryKey: key, queryFn: () => getSouvenir({ data: { eventId } }), refetchOnWindowFocus: false });
   const [cfg, setCfg] = useState<SouvenirConfig | null>(null); const [previews, setPreviews] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(""); const [confirm, setConfirm] = useState(false);
@@ -78,7 +79,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
       const next = { ...cfg!, coverArtRef: r.ref, coverMode: "art" as const }; setCfg(next);
       toast.success(r.cost ? `Cover designed · ${r.cost} credits used` : "Cover designed");
       await save(true, next);
-    } catch { toast.error("The cover could not be designed. Please try again."); } finally { setBusy(""); }
+    } catch { toast.error("The cover could not be designed. Please try again."); } finally { setBusy(""); refreshCredits(); }
   }
   async function writeMessage(m: Msg) {
     setBusy("ai" + m.id);
@@ -236,7 +237,7 @@ export function SouvenirStudio({ eventId }: { eventId: string }) {
 
     <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent><DialogHeader><DialogTitle>Final Lock & Compile</DialogTitle>
       <DialogDescription>{p.cost > 0 ? `${p.newIds.length} abstracts × ${d.rate} credits = ${p.cost} credits will be taken from your wallet, only once.` : "No credits will be taken — every abstract was already paid for."} The book will be locked and published online for readers.</DialogDescription></DialogHeader>
-      <div className="flex gap-2"><Button className="flex-1" disabled={!!busy} onClick={async () => { setBusy("compile"); try { const r = await compileSouvenir({ data: { eventId, expectedCost: p.cost } }); if (r.ok) { toast.success(`Souvenir ready with ${r.count} abstracts${r.charged ? ` · ${r.charged} credits used` : ""}`); setConfirm(false); await refresh(); } else toast.error(r.message); } catch { toast.error("Could not compile"); } setBusy(""); }}>{busy === "compile" && <LoaderCircle className="animate-spin" />}Confirm & compile</Button><Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button></div>
+      <div className="flex gap-2"><Button className="flex-1" disabled={!!busy} onClick={async () => { setBusy("compile"); try { const r = await compileSouvenir({ data: { eventId, expectedCost: p.cost } }); if (r.ok) { toast.success(`Souvenir ready with ${r.count} abstracts${r.charged ? ` · ${r.charged} credits used` : ""}`); setConfirm(false); await refresh(); } else toast.error(r.message); } catch { toast.error("Could not compile"); } setBusy(""); refreshCredits(); }}>{busy === "compile" && <LoaderCircle className="animate-spin" />}Confirm & compile</Button><Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button></div>
     </DialogContent></Dialog>
 
     <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}><DialogContent className="flex h-[90dvh] max-w-[900px] flex-col gap-3 overflow-hidden bg-muted p-3 sm:p-6"><DialogHeader className="shrink-0 pr-8 text-left"><DialogTitle>Book preview</DialogTitle><DialogDescription>This is how the souvenir will look. Nothing is charged for preview.</DialogDescription></DialogHeader>

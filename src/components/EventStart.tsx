@@ -12,13 +12,16 @@ import type { PlannerBrief } from "@/lib/event-planning";
 import { CertificateBatchFields } from "./CertificateBatchFields";
 import { certificateBatchSchema, localCertificateToday, type CertificateBatch } from "@/lib/certificate-batch";
 import { VoiceInput } from "./VoiceInput";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
+import { INDIAN_CITIES } from "@/lib/indian-cities";
+import { isPastDay } from "@/lib/event-dates";
 
 type Mode = "import" | "ai" | "copy" | "manual";
-const INDIAN_CITIES = ["Agra", "Ahmedabad", "Amritsar", "Bengaluru", "Bhopal", "Bhubaneswar", "Chandigarh", "Chennai", "Coimbatore", "Dehradun", "Delhi", "Dhanbad", "Faridabad", "Ghaziabad", "Gorakhpur", "Gurugram", "Guwahati", "Hyderabad", "Indore", "Jaipur", "Jamshedpur", "Jodhpur", "Kanpur", "Kochi", "Kolkata", "Kozhikode", "Lucknow", "Madurai", "Mangaluru", "Meerut", "Mumbai", "Mysuru", "Nagpur", "Nashik", "Noida", "Patna", "Prayagraj", "Pune", "Raipur", "Rajkot", "Ranchi", "Shillong", "Shimla", "Siliguri", "Srinagar", "Surat", "Thiruvananthapuram", "Tiruchirappalli", "Udaipur", "Vadodara", "Varanasi", "Vijayawada", "Visakhapatnam"];
 export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
   organizationId: string; events: { id: string; title: string }[];
   onExtract: (event: FlyerEvent, pictures: Record<string, string>) => void;
-  onPlan: (event: FlyerEvent, descriptions: Record<string, string>) => void;
+  /** `titleSuggested` is true when the description gave no name and the AI made one up. */
+  onPlan: (event: FlyerEvent, descriptions: Record<string, string>, titleSuggested: boolean) => void;
   onCopy: (id: string) => Promise<void>; onBusy: (value: boolean) => void;
   onContinue: (hasImport?: boolean) => void; completed: boolean;
   /** Saves the batch's purpose and dates, then opens People. */
@@ -44,15 +47,17 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
   useEffect(() => { if (!completed) { setMode(null); setMessage(""); } }, [completed]);
   useEffect(() => { if (!completed) heading.current?.focus({ preventScroll: true }); }, [mode, kind, completed]);
   const [brief, setBrief] = useState<Omit<PlannerBrief, "organizationId">>({ topic: "", kind: "conference", format: "in_person", days: 1, city: "", audience: "", startDate: "", feeNotes: "", acceptPapers: false });
-  const generate = useServerFn(generateEventPlan);
+  // What is in the Days box while typing; the plan itself always holds a whole number from 1 to 7.
+  const [daysText, setDaysText] = useState("1");
+  const generate = useServerFn(generateEventPlan); const refreshCredits = useRefreshCredits();
   const update = <K extends keyof typeof brief>(key: K, value: (typeof brief)[K]) => setBrief((b) => ({ ...b, [key]: value }));
   async function run() {
     setBusy(true); onBusy(true); setMessage("");
     try {
       if (mode === "copy") { await onCopy(source); onContinue(); }
-      else { const r = await generate({ data: { ...brief, organizationId } }); if (!r.ok) setMessage(r.message); else { onPlan(r.event, r.descriptions); onContinue(); } }
+      else { const r = await generate({ data: { ...brief, organizationId } }); if (!r.ok) setMessage(r.message); else { onPlan(r.event, r.descriptions, r.titleSuggested); onContinue(); } }
     } catch { setMessage("Could not complete this. Your fields have not changed."); }
-    finally { setBusy(false); onBusy(false); }
+    finally { setBusy(false); onBusy(false); if (mode === "ai") refreshCredits(); }
   }
   return <section className="event-start-slides" aria-label="Create event">
     <div className="event-start-pane event-start-choices" data-active={!inputStep && !completed} inert={inputStep || completed} aria-hidden={inputStep || completed}>
@@ -91,21 +96,21 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
     </div>}
     <div hidden={kind === "batch" || mode !== "import"}><FlyerScanner organizationId={organizationId} resultOnly={completed} onBusy={(value) => { setBusy(value); onBusy(value); }} onExtract={onExtract} onComplete={() => onContinue(true)} /></div>
     {kind !== "batch" && mode === "ai" && <div className="space-y-3">
-      <div className="space-y-1"><label htmlFor="event-idea" className="text-sm font-medium">Topic / idea</label>
+      <div className="space-y-1"><div className="flex items-baseline justify-between gap-3"><label htmlFor="event-idea" className="text-sm font-medium">Describe your event</label><span className="text-xs tabular-nums text-muted-foreground">{brief.topic.length} / 1500</span></div>
         <VoiceInput field="event idea" value={brief.topic} onChange={(text) => update("topic", text)} maxLength={1500} disabled={busy || completed}>
-          <Textarea id="event-idea" aria-label="Topic / idea" value={brief.topic} maxLength={1500} rows={3} placeholder="Describe your event — e.g. a two-day workshop for teachers" onChange={(e) => update("topic", e.target.value)} />
+          <Textarea id="event-idea" value={brief.topic} maxLength={1500} rows={6} placeholder="Name, topic and what will happen — e.g. a two-day workshop for teachers" onChange={(e) => update("topic", e.target.value)} />
         </VoiceInput>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1 text-sm">Type<Select value={brief.kind} onValueChange={(v) => update("kind", v as PlannerBrief["kind"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="conference">Conference</SelectItem><SelectItem value="workshop">Workshop</SelectItem><SelectItem value="sports">Sports</SelectItem><SelectItem value="cultural">Cultural</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></label>
         <label className="space-y-1 text-sm">Format<Select value={brief.format} onValueChange={(v) => update("format", v as PlannerBrief["format"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></label>
-        <label className="space-y-1 text-sm">Days<Input aria-label="Days" type="number" min={1} max={7} value={brief.days} onChange={(e) => update("days", Math.max(1, Math.min(7, Number(e.target.value) || 1)))} /></label>
+        <label className="space-y-1 text-sm">Days<Input aria-label="Days" type="number" min={1} max={7} value={daysText} onFocus={(e) => e.target.select()} onBlur={() => setDaysText(String(brief.days))} onChange={(e) => { setDaysText(e.target.value); update("days", Math.max(1, Math.min(7, Math.floor(Number(e.target.value)) || 1))); }} /><span className="block text-xs text-muted-foreground">1 to 7 days</span></label>
         <label className="space-y-1 text-sm">City<Input aria-label="City" list="event-planning-cities" placeholder="Choose or type a city" value={brief.city} maxLength={160} onChange={(e) => update("city", e.target.value)} /></label>
       </div>
       <datalist id="event-planning-cities">{INDIAN_CITIES.map((city) => <option key={city} value={city} />)}</datalist>
       <details><summary className="cursor-pointer text-sm text-muted-foreground">More details</summary><div className="mt-3 space-y-3">
         <label className="block space-y-1 text-sm">Audience<Input placeholder="College students, faculty, researchers" value={brief.audience} maxLength={200} onChange={(e) => update("audience", e.target.value)} /></label>
-        <label className="block space-y-1 text-sm">Start date<Input type="date" value={brief.startDate} onChange={(e) => update("startDate", e.target.value)} /></label>
+        <label className="block space-y-1 text-sm">Start date<Input type="date" value={brief.startDate} onChange={(e) => update("startDate", e.target.value)} />{isPastDay(brief.startDate) && <span role="alert" className="block text-xs font-medium text-destructive">This date has already passed. Please check it.</span>}</label>
         <label className="block space-y-1 text-sm">Fees (optional)<Input placeholder="Student ₹200, Faculty ₹500" value={brief.feeNotes} maxLength={500} onChange={(e) => update("feeNotes", e.target.value)} /></label>
         <label className="flex items-center justify-between gap-3 text-sm">Accept papers<Switch checked={brief.acceptPapers} onCheckedChange={(v) => update("acceptPapers", v)} /></label>
       </div></details>

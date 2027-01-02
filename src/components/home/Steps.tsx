@@ -10,8 +10,8 @@ function CreateArt() {
     <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={once} transition={{ delay: 1.2 }} className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"><LinkSimple weight="bold" className="size-4"/>Registration link<CheckCircle weight="fill" className="ml-auto size-4"/></motion.div></div>;
 }
 function GateArt() {
-  return <svg viewBox="0 0 260 170" className="w-64" aria-hidden><defs><linearGradient id="gate-col" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--ember)" stopOpacity=".7"/><stop offset="1" stopColor="var(--ember)" stopOpacity=".05"/></linearGradient></defs>
-    {Array.from({ length: 7 }, (_, i) => <rect key={i} x={8 + i * 35} y="20" width="29" height="130" rx="7" fill={i === 4 ? "url(#gate-col)" : "var(--border)"} opacity={i === 4 ? 1 : 0.45}/>)}
+  return <svg viewBox="0 0 260 170" className="w-64" aria-hidden>
+    {Array.from({ length: 7 }, (_, i) => <rect key={i} x={8 + i * 35} y="20" width="29" height="130" rx="7" fill={i === 4 ? "var(--ember)" : "var(--border)"} opacity={i === 4 ? 1 : 0.45}/>)}
     <motion.path d="M8 118 C35 60 55 60 78 104 S115 140 128 92 S150 40 163 46 S195 130 212 104 S240 78 252 84" fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={once} transition={{ duration: 1.8, delay: 0.3, ease: "easeInOut" }}/>
     <motion.circle cx="163" cy="46" r="7" fill="var(--ember)" stroke="var(--card)" strokeWidth="3" initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={once} transition={{ delay: 1.5 }}/></svg>;
 }
@@ -26,7 +26,7 @@ const STEPS = [
 ];
 
 export function Steps() {
-  return <section className="rounded-3xl bg-card px-4 py-16 sm:px-8 md:py-24">
+  return <section className="bg-background px-4 py-16 sm:px-8 md:py-24">
     <h2 className="mx-auto max-w-3xl text-center text-4xl font-semibold leading-[1.08] md:text-5xl"><BlurWords text="Three simple steps, from first form to final" accent="certificate." accentClass="text-primary"/></h2>
     <ol className="mx-auto mt-14 grid max-w-7xl gap-3 md:grid-cols-3">{STEPS.map(({ art: Art, title, text }, i) => <li key={title}><Rise delay={i * 0.14} className="h-full"><div className="flex h-full flex-col rounded-2xl border bg-background text-center"><div className="grid h-72 place-items-center overflow-hidden px-5"><Art/></div><div className="px-7 pb-9"><h3 className="text-xl font-semibold">{title}</h3><p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">{text}</p></div></div></Rise></li>)}</ol>
   </section>;

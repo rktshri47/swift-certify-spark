@@ -21,6 +21,9 @@ import { SignatureCleaner } from "@/components/SignatureCleaner";
 import { PartnerLogoLink } from "@/components/PartnerLogoLink";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
+import { AiColours, chosenColours, NO_COLOURS, type AiColourChoice } from "@/components/AiColours";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
+import { MAX_INSTRUCTIONS } from "@/lib/ai-guidance";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
 import { getStaffEvents, getStaffRoster, uploadPartnerLogo } from "@/lib/staff-data.functions";
 import { langInfo } from "@/lib/languages";
@@ -223,9 +226,10 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     }
     await uploadImage(file, "background");
   }
-  const runComplete = useServerFn(aiCompleteCertificate);
+  const runComplete = useServerFn(aiCompleteCertificate); const refreshCredits = useRefreshCredits();
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMsg, setAiMsg] = useState("");
+  const [aiColours, setAiColours] = useState<AiColourChoice>(NO_COLOURS); const [aiWish, setAiWish] = useState("");
   async function designWithAi() {
     const logos = layout.logos ?? [], sigs = layout.signatures;
     const brief = [
@@ -237,7 +241,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     ].filter(Boolean).join("\n").slice(0, 3000);
     setAiBusy(true); setMsg(""); setAiMsg("");
     try {
-      const r = await runComplete({ data: { eventId, orientation, brief, logos: logos.length, signatures: sigs.length } });
+      const r = await runComplete({ data: { eventId, orientation, brief, logos: logos.length, signatures: sigs.length, colours: chosenColours(aiColours), instructions: aiWish.trim() || undefined } });
       if (!r.ok) return setAiMsg(r.message);
       setSigned((m) => ({ ...m, [r.ref]: r.url })); putPicture(r.ref);
       const portrait = orientation === "portrait";
@@ -253,7 +257,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
       }));
       say(`Your full certificate is ready. ${r.cost} credits used, ${r.balance} left. Tap any item on the certificate to adjust it, then save.`);
       document.getElementById("cert-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); }
+    } catch { setAiMsg("The result could not be confirmed. Check your wallet before trying again, or use a ready design."); } finally { setAiBusy(false); refreshCredits(); }
   }
 
   function applyPreset(pid: string) {
@@ -628,6 +632,9 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
                 <div className="mb-4 space-y-2 rounded-2xl border border-primary/40 bg-primary/5 p-3">
                   <p className="text-sm font-semibold">Design with AI</p>
                   <p className="text-xs text-muted-foreground">AI reads your event, wording, {(layout.logos ?? []).length} logo(s) and {layout.signatures.length} signature(s), then makes a matching border, colours and fonts and arranges everything. You can still change anything.</p>
+                  <AiColours value={aiColours} onChange={setAiColours} disabled={aiBusy} />
+                  <div className="space-y-1.5"><div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground"><label htmlFor="ai-wish">Instructions for the design (optional)</label><span className="tabular-nums">{aiWish.length} / {MAX_INSTRUCTIONS}</span></div>
+                    <Textarea id="ai-wish" rows={2} maxLength={MAX_INSTRUCTIONS} value={aiWish} disabled={aiBusy} onChange={(e) => setAiWish(e.target.value)} placeholder="e.g. simple border with lotus motifs in the corners" /></div>
                   <Button className="w-full" disabled={aiBusy || busy} onClick={() => void designWithAi()}>{aiBusy ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{aiBusy ? "Designing… about 30 seconds" : "Design with AI · 5 credits"}</Button>
                   {aiMsg && <p role="status" className="text-sm text-muted-foreground">{aiMsg}</p>}
                 </div>

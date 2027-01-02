@@ -194,7 +194,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
       <SpotRegistration eventId={eventId} disabled={!ready} onDone={() => void refresh()} className="h-14 w-full text-base" />
       <Button size="lg" variant="secondary" className="h-14 w-full text-base" disabled={!ready} aria-expanded={typing} onClick={() => setTyping(!typing)}><Keyboard />Enter ID</Button>
     </div>}
-    {typing && <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void check(token, "typed"); setToken(""); }} className="mt-3 flex gap-2"><Input autoFocus value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 font-mono uppercase" placeholder="Type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" className="h-12" disabled={!ready || !token.trim()}>Find</Button></form>}
+    {typing && <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void check(token, "typed"); setToken(""); }} className="mt-3 flex gap-2"><Input autoFocus value={token} onChange={(e) => setToken(e.target.value)} disabled={!ready} className="h-12 uppercase" placeholder="Type badge ID" aria-label="Badge ID" /><Button size="lg" variant="secondary" className="h-12" disabled={!ready || !token.trim()}>Find</Button></form>}
     {/* Pinned to the screen, above the phone's menu bar, so nobody has to scroll to see it. */}
     {result && <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-h-[75dvh] max-w-xl overflow-y-auto rounded-2xl bg-card shadow-xl md:bottom-6"><div role="status" aria-live="assertive" className={`rounded-2xl border-2 p-4 ${result.success ? "border-success bg-success/10" : result.kind === "confirm" ? "border-primary bg-primary/10" : result.kind === "fee_due" ? "border-ember bg-ember/15" : "border-destructive bg-destructive/10"}`}>
       <div className={`flex items-center gap-2 ${result.success ? "text-success" : result.kind === "confirm" ? "text-primary" : result.kind === "fee_due" ? "text-accent-foreground" : "text-destructive"}`}>{result.success ? <CheckCircle2 className="size-7 shrink-0" /> : result.kind === "confirm" ? <UserCheck className="size-7 shrink-0" /> : result.kind === "fee_due" ? <IndianRupee className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}<strong className="text-xl">{result.message}</strong></div>
@@ -204,7 +204,7 @@ export function ScanPanel({ eventId: fixedId, embedded = false }: { eventId?: st
           <p className="text-2xl font-bold leading-tight">{result.person.name}</p>
           {result.person.organization && <p className="mt-1 text-sm text-muted-foreground">{result.person.organization}</p>}
           {result.person.role && <span className="mt-2 inline-block rounded-md bg-accent px-2 py-0.5 text-sm font-semibold text-accent-foreground">{roleLabel(result.person.role)}{result.person.roleDetail ? ` · ${result.person.roleDetail}` : ""}</span>}
-          <p className="mt-2 font-mono text-xs text-muted-foreground">{result.person.certificateId}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{result.person.certificateId}</p>
           {result.person.photoUrl && (result.success || result.kind === "confirm") && <p className="mt-1 text-xs font-medium">Match the face with the photo before letting them in.</p>}
         </div>
       </div> : null}

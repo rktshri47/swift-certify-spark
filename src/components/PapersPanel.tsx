@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Fold, usePaperIntake, useRegisterExtraSave } from "@/components/EventEditor";
 import { addAbstractToRoster, deleteAbstract, getEventPapers, linkCoAuthor, requestPaperFile, savePaperSettings, updateAbstract } from "@/lib/abstract.functions";
+import { useRefreshCredits } from "@/hooks/use-refresh-credits";
 import { readAbstractFile } from "@/lib/abstract-file";
 import { fileAuthors } from "@/lib/abstract-import";
 import { CoAuthorFields, type Co } from "@/components/CoAuthorFields";
@@ -171,6 +172,7 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
   const label = stage === "awaited" && a.sourceLink ? "File link received" : stage === "ready" || stage === "excluded" ? `${STAGE_LABEL[stage]} · ${a.presentationType === "poster" ? "Poster" : "Oral"}` : STAGE_LABEL[stage];
   const notes = stage === "attention" ? [reason, ...(awaited ? [] : a.badge.issues)].filter(Boolean) : [];
   // The author's Word/PDF is read here; the boxes open filled so the organizer checks and saves.
+  const refreshCredits = useRefreshCredits();
   async function attach(file: File) {
     setBusy("attach");
     try {
@@ -183,7 +185,7 @@ function AbstractCard({ a, eventId, isPaid, wordLimit, allowAi, callOpen, onChan
         warn: fit.missing ? `This file does not name ${a.authorName}. Please check it is the right paper before saving.` : "",
         hint: fit.first ? `The file names ${fit.first} first. Change the main author if the book should print that name first.` : "" });
       setOpen(true); setEdit(true); toast.success("Read from the file. Please check and press Save.");
-    } catch { toast.error("We could not read this file. Use Edit to type the abstract."); } finally { setBusy(null); }
+    } catch { toast.error("We could not read this file. Use Edit to type the abstract."); } finally { setBusy(null); refreshCredits(); }
   }
   async function ask() {
     setBusy("ask");
