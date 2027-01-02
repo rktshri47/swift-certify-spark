@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { AiWriter } from "@/components/AiWriter";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
+import { PartnerLogoLink } from "@/components/PartnerLogoLink";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { StaffEventSelect } from "@/components/StaffEventSelect";
@@ -94,7 +95,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const savePartners = useServerFn(saveEventPartners);
   const uploadPartner = useServerFn(uploadPartnerLogo);
   const [partners, setPartners] = useState<Partner[]>([]);
-  const [newPartner, setNewPartner] = useState<{ name: string; role: string; file: File | null } | null>(null);
+  const [newPartner, setNewPartner] = useState<{ name: string; role: string; file: File | null; logoRef?: string; logoUrl?: string } | null>(null);
   const [library, setLibrary] = useState<Signatory[]>([]);
   const [autoFilled, setAutoFilled] = useState("");
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
@@ -338,7 +339,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     if (!newPartner) return;
     const name = newPartner.name.trim(); if (!name) return;
     if (partners.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) return setMsg("This name is already in the list.");
-    const ref = newPartner.file ? await partnerLogo(newPartner.file) : null;
+    const ref = newPartner.file ? await partnerLogo(newPartner.file) : newPartner.logoRef ?? null;
     if (newPartner.file && !ref) return;
     if (!(await persistPartners([...partners, { name, role: newPartner.role.trim(), logoUrl: ref }], ref ? "Saved to the event and added to this certificate." : "Saved to the event. Add its logo to show it on the certificate."))) return;
     if (ref) toggleLogo(ref, name, true);
@@ -348,6 +349,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const p = partners[index]; if (!p) return;
     const ref = await partnerLogo(file); if (!ref) return;
     if (!(await persistPartners(partners.map((x, j) => (j === index ? { ...x, logoUrl: ref } : x)), "Logo saved to the event and added to this certificate."))) return;
+    if (p.logoUrl) toggleLogo(p.logoUrl, p.name, false);
     toggleLogo(ref, p.name, true);
   }
 
@@ -559,12 +561,24 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             <div className="space-y-2">
               <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
                 action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); say("Main logo saved for all events of this organization."); }} /></label>} />
-              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
+              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={<div className="flex flex-wrap items-center gap-1">
+                <label className={`cursor-pointer text-xs text-primary ${busy ? "pointer-events-none opacity-50" : ""}`}>{p.logoUrl ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label>
+                {event && <PartnerLogoLink organizationId={event.organizationId} name={p.name} disabled={busy} onSaved={async (ref, url) => {
+                  if (!(await persistPartners(partners.map((x, j) => j === i ? { ...x, logoUrl: ref } : x), "Logo saved to the event and added to this certificate."))) throw new Error("The event could not be updated. Please try again.");
+                  setSigned((m) => ({ ...m, [ref]: url }));
+                  if (p.logoUrl) toggleLogo(p.logoUrl, p.name, false);
+                  toggleLogo(ref, p.name, true);
+                }} />}
+              </div>} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
               {newPartner ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
                 <Input placeholder="Co-host or sponsor name" maxLength={120} value={newPartner.name} onChange={(e) => setNewPartner({ ...newPartner, name: e.target.value })} />
                 <Input placeholder="Role, e.g. Co-host or Sponsor" maxLength={80} value={newPartner.role} onChange={(e) => setNewPartner({ ...newPartner, role: e.target.value })} />
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Add logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ ...newPartner, file: f }); }} /></label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ name: newPartner.name, role: newPartner.role, file: f }); }} /></label>
+                  {event && <PartnerLogoLink organizationId={event.organizationId} name={newPartner.name} disabled={busy} onSaved={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setNewPartner((p) => p ? { ...p, file: null, logoRef: ref, logoUrl: url } : p); }} />}
+                  {newPartner.logoUrl && <img src={newPartner.logoUrl} alt="Imported partner logo" width={48} height={48} className="size-12 object-contain" />}
+                </div>
                 <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newPartner.name.trim()} onClick={() => void addPartner()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewPartner(null)}>Cancel</Button></div>
               </div> : <Button size="sm" variant="outline" className="w-full" disabled={partners.length >= 8} onClick={() => setNewPartner({ name: "", role: "Co-host", file: null })}><Plus />Add co-host</Button>}
               <label className={`flex cursor-pointer items-center gap-2 text-xs text-primary ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add a logo only for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>

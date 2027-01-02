@@ -35,4 +35,15 @@ describe("picture from a web link", () => {
     expect(await problem("https://site.org/a.png")).toContain("could not be opened");
     expect(hop).toHaveBeenCalledTimes(1);
   });
+  it("accepts logo bytes under 2 MB without retaining the source link", async () => {
+    answer(new Response(png, { headers: { "content-type": "image/png" } }));
+    const result = await fetchLinkedPicture("https://site.org/logo.png", 2 * 1024 * 1024);
+    expect(result).toEqual({ ok: true, bytes: png, type: "image/png" });
+  });
+  it("rejects logos over 2 MB", async () => {
+    answer(new Response(new Uint8Array(2 * 1024 * 1024 + 1)));
+    const result = await fetchLinkedPicture("https://site.org/logo.png", 2 * 1024 * 1024);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toContain("over 2 MB");
+  });
 });

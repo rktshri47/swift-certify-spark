@@ -43,6 +43,39 @@ export const getWallet = createServerFn({ method: "GET" })
     return { demo: !process.env["RAZORPAY_KEY_SECRET"], orgs: enriched, packs: (settings?.credit_recharge_packs ?? []) as Pack[], history: history ?? [], platformAdmin: s.platformAdmin, myOrgIds: s.orgIds };
   });
 
+async function walletScope(context: { supabase: any; userId: string }, organizationId: string) {
+  const s = await scopeFor(context);
+  if (!s.platformAdmin && !s.orgIds.includes(organizationId)) throw new Error("Not allowed.");
+  return s.supabaseAdmin;
+}
+
+/** Every credit ever added to and used from one organization's wallet. */
+export const getWalletTotals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await walletScope(context, data.organizationId);
+    const { data: rows, error } = await db.rpc("wallet_totals", { _org: data.organizationId });
+    if (error) throw new Error("Wallet totals could not be loaded.");
+    return { added: Number(rows?.[0]?.added ?? 0), used: Number(rows?.[0]?.used ?? 0) };
+  });
+
+const HISTORY_PAGE = 25;
+export const getWalletHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), kind: z.enum(["added", "used", "plans"]).optional(), offset: z.number().int().min(0) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await walletScope(context, data.organizationId);
+    let q = db.from("wallet_transactions").select("id,credits,amount_minor,transaction_type,description,created_at,invoice_number", { count: "exact" }).eq("organization_id", data.organizationId);
+    if (data.kind === "added") q = q.gt("credits", 0);
+    if (data.kind === "used") q = q.lt("credits", 0);
+    if (data.kind === "plans") q = q.eq("credits", 0);
+    const { data: rows, error, count } = await q.order("created_at", { ascending: false }).order("id").range(data.offset, data.offset + HISTORY_PAGE - 1);
+    if (error) throw new Error("Wallet history could not be loaded.");
+    const next = data.offset + rows.length;
+    return { rows: rows.map((r) => ({ ...r, credits: Number(r.credits) })), nextOffset: rows.length > 0 && next < (count ?? 0) ? next : null };
+  });
+
 export const createRechargeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ organizationId: z.string().uuid(), packIndex: z.number().int().min(0).max(10) }).parse(i))

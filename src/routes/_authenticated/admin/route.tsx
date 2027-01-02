@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLATFORM_SCOPE, setActiveOrgId, useActiveOrgId } from "@/hooks/use-active-org";
 import { getOrgOverview } from "@/lib/staff-data.functions";
 import { getTeam } from "@/lib/team.functions";
-import { ArrowLeft, ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Buildings, CalendarDots, Certificate, ChartLineUp, CurrencyInr, Eye, EyeSlash, GearSix, Gauge, Scan, ShieldCheck, UserCircle, UsersFour, UsersThree, Wallet } from "@phosphor-icons/react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn } from "@/components/AppFrame";
 import { LiveIcon } from "@/components/LiveIcon";
@@ -74,12 +74,17 @@ function AdminShell() {
   const title = pathname.startsWith("/admin/events") ? "Events" : pathname.startsWith("/admin/certificates") ? "Designs" : pathname.startsWith("/admin/invoice") ? "Wallet" : here;
   const main = nav.filter((n) => n.to !== "/admin/my-events" && n.to !== "/admin/settings");
   const row = ({ to, label, icon: Icon }: (typeof nav)[number]) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className={navRow} activeProps={{ className: navRowOn }}><LiveIcon icon={Icon}/>{label}</Link>;
-  const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm";
+  const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm max-sm:px-3 max-sm:[&_svg]:hidden";
+  const accountNav = <NavGroup title="Account">
+    <Link to="/dashboard" hash="profile" hashScrollIntoView={false} className={navRow}><LiveIcon icon={UserCircle}/>My profile</Link>
+    {canConfigure && row({ to: "/admin/settings", label: "Settings", icon: GearSix, show: true })}
+  </NavGroup>;
 
   return <AppFrame onSignOut={() => void signOut()}
     nav={hubEventId && !volunteerOnly ? <>
       <Link to="/admin/my-events" className={navRow}><ArrowLeft className="size-5 shrink-0"/>All events</Link>
       <HubSideNav eventId={hubEventId} tab={hubTab}/>
+      {accountNav}
     </> : <>
       <div className="mb-5"><WorkspaceCard name={showAll ? "Platform" : orgName ?? "Organizational workspace"} note={showAll ? "SuperAdmin console" : plan ? `${TIER_LABEL[plan] ?? plan} plan` : undefined}/></div>
       <NavGroup title="Overview">{main.map(row)}</NavGroup>
@@ -87,7 +92,7 @@ function AdminShell() {
         <Link to="/admin/my-events" className={navRow} activeProps={{ className: navRowOn }}><LiveIcon icon={CalendarDots}/>All events</Link>
         {events.map((e) => <Link key={e.id} to="/admin/hub/$eventId" params={{ eventId: e.id }} className={navRow}><span aria-hidden className={`mx-1.5 size-2 shrink-0 rounded-full ${e.status === "live" ? "bg-ember" : "bg-frame-foreground/40"}`}/><span className="truncate">{e.title}</span></Link>)}
       </NavGroup>}
-      {canConfigure && <NavGroup title="Account">{row({ to: "/admin/settings", label: "Settings", icon: GearSix, show: true })}</NavGroup>}
+      {accountNav}
     </>}
     left={hubEventId ? <EventStatus eventId={hubEventId} pill={pill}/> : <FrameTitle>{title}</FrameTitle>}
     right={<>

@@ -29,7 +29,7 @@ function compareRows(l: PlanLimits): { label: string; values: (string | boolean)
     { label: "Full event included certificates", values: [n(l.free, "/ month"), pass, conference, n(l.pro, "/ month"), l.enterprise == null ? "Custom" : `${n(l.enterprise, "+ / month")}`] },
     { label: "Public page, registration & online fees", values: ["Pilot event", true, true, true, true] },
     { label: "Phone-scan entry & attendance", values: [true, true, true, true, true] },
-    { label: "Call for papers & review", values: [levelHasPapers(PILOT_LEVEL) ? "Pilot event" : false, false, true, true, true] },
+    { label: "Call for papers, review & decision emails", values: [levelHasPapers(PILOT_LEVEL) ? "Pilot event" : false, false, true, true, true] },
     { label: "Souvenir book (uses credits)", values: [levelHasPapers(PILOT_LEVEL) ? "Pilot event" : false, false, true, true, true] },
     { label: "Certificates anyone can check online", values: [true, true, true, true, true] },
     { label: "English + Indian language names", values: [true, true, true, true, true] },

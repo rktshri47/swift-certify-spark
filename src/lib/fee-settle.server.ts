@@ -1,5 +1,6 @@
 // Server-only: settles a participant fee from a Razorpay order by re-reading it from Razorpay (never trusts the caller).
 import { razorpayKeys } from "./razorpay.server";
+import { onlinePaidFields } from "./convenience-fee";
 
 function auth(k: { keyId: string; secret: string }) { return "Basic " + btoa(`${k.keyId}:${k.secret}`); }
 
@@ -18,7 +19,7 @@ export async function settleFeeOrder(orderId: string): Promise<"paid" | "unpaid"
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const pid = o.notes["participantId"];
   const upd = await supabaseAdmin.from("participants")
-    .update({ payment_status: "paid", amount_paid_inr: o.amount / 100, payment_reference: paymentId, payment_mode: "online", payment_received_at: new Date().toISOString(), pending_order_id: null })
+    .update(onlinePaidFields({ amountInr: o.amount / 100, notes: o.notes }, paymentId))
     .eq("id", pid).eq("payment_status", "pending").select("id,event_id,events(organization_id)");
   if (upd.error) throw new Error("Could not record payment");
   const row = upd.data?.[0] as any;

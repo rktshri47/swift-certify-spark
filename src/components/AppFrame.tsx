@@ -27,6 +27,9 @@ export function WorkspaceCard({ name, note }: { name: string; note?: string | un
   </div>;
 }
 
+/** A way to the other side of the account in the top bar: a small icon with its name under it on phones, where the side menu is hidden. */
+export const switchTile = "flex shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[10px] font-medium leading-3 outline-none focus-visible:ring-2";
+
 const sheet = "min-h-[calc(100vh-4rem)] rounded-t-3xl bg-background text-foreground md:mr-3";
 
 /** The signed-in workspace: navy frame, grouped side menu and one sheet for the page. */
@@ -42,7 +45,7 @@ export function AppFrame({ nav, left, right, onSignOut, children }: { nav: React
     </aside>
     <div className="md:pl-64">
       <header className="frame-top sticky top-0 z-40 flex h-16 items-center gap-3 bg-frame px-4 md:pl-6 md:pr-6 lg:pl-8 lg:pr-11"><Link to="/" aria-label="Utsara home" className="shrink-0 md:hidden"><BrandMark compact/></Link><div className="flex min-w-0 items-center gap-2">{left}</div>
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5 [&_button]:text-frame-foreground [&_button:hover]:bg-frame-foreground/12 [&_button:hover]:text-frame-foreground">{right}<ThemeToggle/><Link to="/dashboard" aria-label="My account" title="My account" className={`${pathname === "/dashboard" ? "max-md:hidden" : ""} rounded-full outline-none ring-frame-foreground/40 transition-shadow hover:ring-2 focus-visible:ring-2`}><AccountAvatar/></Link><button type="button" aria-label="Sign out" onClick={onSignOut} className="grid size-9 place-items-center rounded-full md:hidden"><SignOut className="size-5"/></button></div></header>
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5 [&_button]:text-frame-foreground [&_button:hover]:bg-frame-foreground/12 [&_button:hover]:text-frame-foreground">{right}<ThemeToggle/><Link to="/dashboard" aria-label="My account" title="My account" className={`${switchTile} ${pathname === "/dashboard" ? "max-md:hidden" : ""} rounded-lg ring-frame-foreground/40 transition-shadow md:rounded-full md:px-0 md:hover:ring-2`}><AccountAvatar className="size-6 md:size-9"/><span className="md:hidden">My account</span></Link><button type="button" aria-label="Sign out" onClick={onSignOut} className="grid size-9 place-items-center rounded-full md:hidden"><SignOut className="size-5"/></button></div></header>
       <div className={sheet}><PageEnter on={pathname}>{children}</PageEnter></div>
     </div>
   </div>;

@@ -41,7 +41,7 @@ export type PublicEvent = {
   organizationName: string;
   /** Call for papers, only when the organizer has turned it on. */
   papers?: { open: boolean; deadline: string | null; tracks: string[]; wordLimit: number } | null;
-  fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null; flatEarlyFee: number | null };
+  fee: { isPaid: boolean; flatFee: number; tiers: { name: string; fee: number; earlyFee: number | null }[]; earlyBirdUntil: string | null; flatEarlyFee: number | null; /** Percent behind the online convenience fee; set only when the participant pays it. */ onlinePercent?: number | undefined };
 };
 
 export type CertificateVerification = { poweredBy?: boolean;

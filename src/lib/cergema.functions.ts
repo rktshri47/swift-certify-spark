@@ -63,6 +63,11 @@ export async function buildEventPage(admin: any, row: EventRow): Promise<PublicE
   const { data: ps } = await admin.from("event_paper_settings").select("enabled,deadline,tracks,word_limit").eq("event_id", row.id).maybeSingle();
   const papers = ps?.enabled ? { open: !ps.deadline || new Date(ps.deadline) > new Date(), deadline: ps.deadline ?? null, tracks: (Array.isArray(ps.tracks) ? ps.tracks : []).filter((t: unknown): t is string => typeof t === "string"), wordLimit: ps.word_limit ?? 300 } : null;
   const event = mapEvent(row);
+  if (row.is_paid && row.online_fee_on_top) {
+    const [{ rateReader }, { totalPercent }, own] = await Promise.all([import("./online-fee.server"), import("./convenience-fee"),
+      admin.from("event_payout_settings").select("gateway_fee_percent,platform_fee_percent").eq("event_id", row.id).maybeSingle()]);
+    event.fee = { ...event.fee, onlinePercent: totalPercent((await rateReader(admin))({ online_fee_on_top: true, event_payout_settings: own.data })) };
+  }
   const speakers = Array.isArray(event.content.speakers) ? event.content.speakers : [];
   if (speakers.some((sp) => sp?.photo)) {
     const { signRefsBatch } = await import("./template-assets.server");
