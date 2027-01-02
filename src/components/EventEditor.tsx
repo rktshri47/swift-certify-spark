@@ -152,13 +152,11 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
     cards[0]?.scrollIntoView({ block: openAt === "details" ? "start" : "center" });
   }, [openAt, ready]);
   const unsaved = !!form?.id && !!savedAs && JSON.stringify(form) !== savedAs;
-  /** Saves first, then shows the saved page. The tab opens at once, because browsers block one that opens later. */
+  /** Saves first, then opens the preview in the same tab so sign-in stays intact. */
   async function saveAndPreview() {
     if (!form?.id || !formRef.current?.reportValidity()) return;
-    const tab = window.open("about:blank", "_blank");
-    if (!(await saveForm())) { tab?.close(); return; }
-    const url = `/preview/${form.id}`;
-    if (tab) tab.location.href = url; else void navigate({ to: "/preview/$eventId", params: { eventId: form.id } });
+    if (!(await saveForm())) return;
+    void navigate({ to: "/preview/$eventId", params: { eventId: form.id } });
   }
   async function saveForm(): Promise<boolean> {
     if (!form) return false;
@@ -397,7 +395,7 @@ export function EventEditor({ eventId, embedded = false, openAt, extraSection, a
           {form.id && !form.certificateOnly && (data?.events.find((e) => e.id === form.id)?.is_published
             ? <Button asChild variant="outline" size="sm"><Link to="/events/$slug" params={{ slug: form.slug }} target="_blank"><ExternalLink />View page</Link></Button>
             : unsaved ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void saveAndPreview()}><Eye />Save and preview</Button>
-            : <Button asChild variant="outline" size="sm"><Link to="/preview/$eventId" params={{ eventId: form.id }} target="_blank"><Eye />Preview page</Link></Button>)}
+            : <Button asChild variant="outline" size="sm"><Link to="/preview/$eventId" params={{ eventId: form.id }}><Eye />Preview page</Link></Button>)}
           {form.id && !embedded && <Button asChild variant="outline" size="sm"><Link to="/admin/certificates" search={{ eventId: form.id }}><Award />Certificate</Link></Button>}
           <Button type="submit" disabled={busy || planning} className="ml-auto">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}{form.certificateOnly ? "Save" : "Save event"}</Button>
         </div>

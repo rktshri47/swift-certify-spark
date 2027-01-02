@@ -1,5 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, LoaderCircle, X } from "@/components/icons";
 import { HeroDemo } from "@/components/HeroDemo";
 import { friendlyAuthError, readAuthReturn } from "@/lib/auth-return";
@@ -22,19 +22,35 @@ type Mode = "login" | "signup" | "forgot";
 // Runs before the first paint, so someone coming back from Google sees "Signing you in" and never the empty form.
 const RETURNING = `try{if(/access_token=/.test(location.hash)||/[?&](code|token_hash)=/.test(location.search))document.documentElement.classList.add("auth-return")}catch(e){}`;
 
+function takeAfterAuth(): string | null {
+  try {
+    const next = sessionStorage.getItem("utsara_after_auth");
+    sessionStorage.removeItem("utsara_after_auth");
+    return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/auth") ? next : null;
+  } catch { return null; }
+}
+
 function AuthPage() {
   const navigate = useNavigate();
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   const [failed, setFailed] = useState("");
+  const entered = useRef(false);
+  const enter = useCallback(() => {
+    if (entered.current) return;
+    entered.current = true;
+    const next = takeAfterAuth();
+    if (next) router.history.replace(next);
+    else void navigate({ to: "/dashboard", replace: true });
+  }, [navigate, router]);
 
   useEffect(() => {
     // Google and email confirmation links land here with the session, or an error, in the URL. Read it before it is cleared.
     const back = readAuthReturn(window.location.hash, window.location.search);
     const showForm = () => document.documentElement.classList.remove("auth-return");
-    const enter = () => void navigate({ to: "/dashboard", replace: true });
     const { data } = supabase.auth.onAuthStateChange((event, session) => { if (event === "SIGNED_IN" && session) enter(); });
     void supabase.auth.getSession().then(({ data: s }) => {
       if (s.session) { enter(); return; }
@@ -47,7 +63,7 @@ function AuthPage() {
     const restored = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
     window.addEventListener("pageshow", restored);
     return () => { data.subscription.unsubscribe(); window.removeEventListener("pageshow", restored); showForm(); };
-  }, [navigate]);
+  }, [enter]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -59,7 +75,7 @@ function AuthPage() {
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setFailed(error.message === "Invalid login credentials" ? "Email or password is not correct." : error.message);
-      else void navigate({ to: "/dashboard" });
+      else enter();
     } else if (mode === "signup") {
       const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth` } });
       if (error) setFailed(error.message);
@@ -80,7 +96,7 @@ function AuthPage() {
       const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/auth` });
       if (r.error) { setFailed("Google sign-in could not be completed. Please try again."); return; }
       leaving = Boolean(r.redirected);
-      if (!leaving) void navigate({ to: "/dashboard" });
+      if (!leaving) enter();
     } catch { setFailed("Google sign-in could not be completed. Please try again."); }
     finally { if (!leaving) setBusy(false); }
   }
