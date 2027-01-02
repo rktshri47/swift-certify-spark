@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { AiWriter } from "@/components/AiWriter";
 import { SignatureCleaner } from "@/components/SignatureCleaner";
+import { PartnerLogoLink } from "@/components/PartnerLogoLink";
 import { AiBackgroundStudio } from "@/components/AiBackgroundStudio";
 import { aiCompleteCertificate } from "@/lib/template.functions";
 import { AiColours, chosenColours, NO_COLOURS, type AiColourChoice } from "@/components/AiColours";
@@ -97,7 +98,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
   const savePartners = useServerFn(saveEventPartners);
   const uploadPartner = useServerFn(uploadPartnerLogo);
   const [partners, setPartners] = useState<Partner[]>([]);
-  const [newPartner, setNewPartner] = useState<{ name: string; role: string; file: File | null } | null>(null);
+  const [newPartner, setNewPartner] = useState<{ name: string; role: string; file: File | null; logoRef?: string; logoUrl?: string } | null>(null);
   const [library, setLibrary] = useState<Signatory[]>([]);
   const [autoFilled, setAutoFilled] = useState("");
   const eventsQuery = useQuery({ queryKey: ["staff-events"], queryFn: () => fetchEvents() });
@@ -145,7 +146,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const withPictures = t.layout.signatures.map((g) => { const m = (t.signatories ?? []).find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); return m && m.imageUrl && !g.imageUrl ? { ...g, imageUrl: m.imageUrl } : g; });
     // Names that are not saved in Settings (older versions added speakers by themselves) leave the design, unless certificates are already issued or the design is locked.
     const cleaned = t.id && !t.issuedCount && !t.layout.locked ? keepSavedSignatures(withPictures, t.signatories ?? []) : { signatures: withPictures, removed: 0 };
-    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true, footer: "inside" as const, qr: defaultQr(t.layout.qr, t.backgroundUrl, t.orientation) } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
+    setId(t.id); setTitle(t.title); setOrientation(t.orientation); setBackground(t.backgroundUrl); setLayout({ ...t.layout, ...(!t.id && !t.issuedCount ? { personalDetails: true, ...(t.groupsEnabled ? { groupDisplay: "name" as const } : {}), footer: "inside" as const, qr: defaultQr(t.layout.qr, t.backgroundUrl, t.orientation) } : {}), logos: t.layout.logos ?? [], signatures: cleaned.signatures }); setSigned(t.signed); setOrgLogo(t.orgLogo); setLibrary(t.signatories ?? []); setPartners(t.partners ?? []);
     if (cleaned.removed) setMsg("Names that are not in your saved signatures were removed. Check the Signatures card, then save the design.");
     setEditing(false);
   }, [tplQuery.data]);
@@ -194,7 +195,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     setBusy(true); setMsg("");
     try {
       const r = await save({ data: { eventId, id, title, orientation, backgroundUrl: background, layout, confirmAfterIssue: override } });
-      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); if (newSig && (newSig.name.trim() || newSig.file)) setMsg("Design saved, but the new signature is not on it yet. In Signatures, type the name and press Add, then save again."); else say("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
+      if (r.ok) { setId(r.id); await syncSavedTemplate(r.id, layout); say("Design saved. All certificates for this event will now use it."); } else setMsg(r.message);
     } catch { setMsg("The design could not be saved. Check the signature names and try again."); } finally { setBusy(false); }
   }
 
@@ -342,7 +343,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     if (!newPartner) return;
     const name = newPartner.name.trim(); if (!name) return;
     if (partners.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) return setMsg("This name is already in the list.");
-    const ref = newPartner.file ? await partnerLogo(newPartner.file) : null;
+    const ref = newPartner.file ? await partnerLogo(newPartner.file) : newPartner.logoRef ?? null;
     if (newPartner.file && !ref) return;
     if (!(await persistPartners([...partners, { name, role: newPartner.role.trim(), logoUrl: ref }], ref ? "Saved to the event and added to this certificate." : "Saved to the event. Add its logo to show it on the certificate."))) return;
     if (ref) toggleLogo(ref, name, true);
@@ -352,6 +353,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
     const p = partners[index]; if (!p) return;
     const ref = await partnerLogo(file); if (!ref) return;
     if (!(await persistPartners(partners.map((x, j) => (j === index ? { ...x, logoUrl: ref } : x)), "Logo saved to the event and added to this certificate."))) return;
+    if (p.logoUrl) toggleLogo(p.logoUrl, p.name, false);
     toggleLogo(ref, p.name, true);
   }
 
@@ -422,7 +424,7 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
 
   const roster = rosterQuery.data ?? [];
   const realPick = roster.find((r) => r.id === previewAs);
-  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : sampleLocalName(layout.nameLanguage), eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null, guardianName: realPick?.guardianName ?? null, recipientOrganization: realPick?.organization ?? null, designation: realPick?.designation ?? null, certificateBatch: event?.certificateBatch ?? null };
+  const sample = { certificateId: "CGM-2026-SAMPLE", nameEnglish: realPick?.name ?? "Aarav Sharma", nameLocal: realPick ? realPick.localName : sampleLocalName(layout.nameLanguage), eventTitle: event?.title ?? "Event", organizationName: event?.organizationName ?? "Organization", hash: "0".repeat(64), sample: true, poweredBy: !!tplQuery.data?.poweredBy, role: realPick?.role ?? "participant", roleDetail: realPick?.roleDetail ?? null, guardianName: realPick?.guardianName ?? null, recipientOrganization: realPick?.organization ?? null, designation: realPick?.designation ?? null, groupName: !tplQuery.data?.groupsEnabled ? null : realPick ? realPick.groupName : "Team Rudra", groupRole: realPick ? realPick.groupRole : "lead", certificateBatch: event?.certificateBatch ?? null };
   const nameLanguageName = langInfo(layout.nameLanguage ?? "hi").name;
   const missingLocal = layout.nameMode === "english_only" ? 0 : roster.filter((r) => !r.localName?.trim()).length;
   // Everything the AI needs to write a fitting sentence: what the certificate is, for which event, and who gets it.
@@ -563,12 +565,24 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
             <div className="space-y-2">
               <LogoRow label={`${event?.organizationName ?? "Organization"} (main logo)`} url={orgLogo ? signed[orgLogo] : undefined} checked={!!orgLogo && hasLogo(orgLogo)} disabled={!orgLogo || (!hasLogo(orgLogo) && (layout.logos ?? []).length >= 6)} onToggle={(v) => orgLogo && toggleLogo(orgLogo, event?.organizationName ?? "Organization", v)}
                 action={<label className="cursor-pointer text-xs text-primary">{orgLogo ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (!ref) return; const r = await saveOrgLogo({ data: { eventId, ref } }); if (!r.ok) return setMsg(r.message); if (orgLogo) toggleLogo(orgLogo, "", false); setOrgLogo(ref); toggleLogo(ref, event?.organizationName ?? "Organization", true); say("Main logo saved for all events of this organization."); }} /></label>} />
-              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={!p.logoUrl ? <label className="cursor-pointer text-xs text-primary">Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label> : null} />)}
+              {partners.map((p, i) => <LogoRow key={i} label={`${p.name}${p.role ? ` · ${p.role}` : ""}`} url={p.logoUrl ? signed[p.logoUrl] : undefined} checked={!!p.logoUrl && hasLogo(p.logoUrl)} disabled={!p.logoUrl || (!hasLogo(p.logoUrl) && (layout.logos ?? []).length >= 6)} onToggle={(v) => p.logoUrl && toggleLogo(p.logoUrl, p.name, v)} action={<div className="flex flex-wrap items-center gap-1">
+                <label className={`cursor-pointer text-xs text-primary ${busy ? "pointer-events-none opacity-50" : ""}`}>{p.logoUrl ? "Replace" : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void setPartnerLogo(i, f); }} /></label>
+                {event && <PartnerLogoLink organizationId={event.organizationId} name={p.name} disabled={busy} onSaved={async (ref, url) => {
+                  if (!(await persistPartners(partners.map((x, j) => j === i ? { ...x, logoUrl: ref } : x), "Logo saved to the event and added to this certificate."))) throw new Error("The event could not be updated. Please try again.");
+                  setSigned((m) => ({ ...m, [ref]: url }));
+                  if (p.logoUrl) toggleLogo(p.logoUrl, p.name, false);
+                  toggleLogo(ref, p.name, true);
+                }} />}
+              </div>} />)}
               {(layout.logos ?? []).filter((l) => l.imageUrl !== orgLogo && !partners.some((p) => p.logoUrl === l.imageUrl)).map((l) => <LogoRow key={l.imageUrl} label={l.label || "Extra logo"} url={signed[l.imageUrl]} checked onToggle={() => toggleLogo(l.imageUrl, "", false)} />)}
               {newPartner ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
                 <Input placeholder="Co-host or sponsor name" maxLength={120} value={newPartner.name} onChange={(e) => setNewPartner({ ...newPartner, name: e.target.value })} />
                 <Input placeholder="Role, e.g. Co-host or Sponsor" maxLength={80} value={newPartner.role} onChange={(e) => setNewPartner({ ...newPartner, role: e.target.value })} />
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Add logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ ...newPartner, file: f }); }} /></label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newPartner.file ? `${newPartner.file.name.slice(0, 30)} · change` : "Upload"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setNewPartner({ name: newPartner.name, role: newPartner.role, file: f }); }} /></label>
+                  {event && <PartnerLogoLink organizationId={event.organizationId} name={newPartner.name} disabled={busy} onSaved={(ref, url) => { setSigned((m) => ({ ...m, [ref]: url })); setNewPartner((p) => p ? { ...p, file: null, logoRef: ref, logoUrl: url } : p); }} />}
+                  {newPartner.logoUrl && <img src={newPartner.logoUrl} alt="Imported partner logo" width={48} height={48} className="size-12 object-contain" />}
+                </div>
                 <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newPartner.name.trim()} onClick={() => void addPartner()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewPartner(null)}>Cancel</Button></div>
               </div> : <Button size="sm" variant="outline" className="w-full" disabled={partners.length >= 8} onClick={() => setNewPartner({ name: "", role: "Co-host", file: null })}><Plus />Add co-host</Button>}
               <label className={`flex cursor-pointer items-center gap-2 text-xs text-primary ${(layout.logos ?? []).length >= 6 ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-4" />Add a logo only for this certificate<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const ref = await uploadImage(f, "logo"); if (ref) toggleLogo(ref, f.name.replace(/\.[^.]+$/, "").slice(0, 60), true); }} /></label>
@@ -582,8 +596,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
               {newSig ? <div className="space-y-2 rounded-2xl border border-dashed p-3">
                 <Input placeholder="Name" maxLength={80} value={newSig.name} onChange={(e) => setNewSig({ ...newSig, name: e.target.value })} />
                 <Input placeholder="Designation, e.g. Director" maxLength={80} value={newSig.title} onChange={(e) => setNewSig({ ...newSig, title: e.target.value })} />
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newSig.file ? "Picture chosen · change" : "Add signature picture (optional)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingSig(f); }} /></label>
-                {(newSig.file || newSig.name.trim()) && <p role="status" className="text-xs font-medium text-destructive">{newSig.name.trim() ? "Not on the certificate yet. Press Add." : "Not on the certificate yet. Type the name, then press Add."}</p>}
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-primary"><ImagePlus className="size-4" />{newSig.file ? "Picture ready · change" : "Add signature picture (optional)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingSig(f); }} /></label>
+                {(newSig.file || newSig.title.trim() || newSig.name.trim()) && <p role="status" className={`text-xs ${newSig.name.trim() ? "text-muted-foreground" : "text-destructive"}`}>{newSig.name.trim() ? "Not added yet. Press Add to save this signature." : "Not added yet. Type the name, then press Add."}</p>}
                 <div className="flex gap-2"><Button size="sm" className="flex-1" disabled={busy || !newSig.name.trim()} onClick={() => void addSignatory()}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Add</Button><Button size="sm" variant="ghost" onClick={() => setNewSig(null)}>Cancel</Button></div>
               </div> : <Button size="sm" variant="outline" className="w-full" disabled={library.length >= 12} onClick={() => setNewSig({ name: "", title: "", file: null })}><Plus />Add signature</Button>}
               <p className="text-xs text-muted-foreground">These are the signatures saved in the event's Settings. Tick up to 3. One added here is saved there too.</p>
@@ -591,6 +605,8 @@ export function CertificateDesigner({ eventId: initialId, embedded = false }: { 
           <Section title="Special certificates" badge={(layout.smartCitation ?? true) ? "On" : "Off"}><div className="min-w-0 space-y-3">
             <label className="flex cursor-pointer items-center gap-3 text-sm"><span className="min-w-0 flex-1">Change the sentence automatically for presenters, winners, guests and other roles<span className="block text-xs text-muted-foreground">{event && (event.allowPapers || event.hasAwards) ? [event.allowPapers && "Paper or poster title prints for presenters", event.hasAwards && "Prize and position print for winners"].filter(Boolean).join(" · ") + ". " : ""}Others get the normal sentence.</span></span><Switch checked={layout.smartCitation ?? true} onCheckedChange={(on) => setLayout((l) => ({ ...l, smartCitation: on }))} /></label>
             <label className="flex cursor-pointer items-center gap-3 text-sm"><span className="min-w-0 flex-1">Include available personal details<span className="block text-xs text-muted-foreground">Father / guardian, organization / school and designation / class. Blank fields stay hidden. Included details appear on the certificate and its public verification copy.</span></span><Switch checked={layout.personalDetails === true} onCheckedChange={(on) => setLayout((l) => ({ ...l, personalDetails: on }))} /></label>
+            {tplQuery.data?.groupsEnabled && <div className="flex flex-wrap items-center gap-3 text-sm"><span className="min-w-0 flex-1">Group on certificate<span className="block text-xs text-muted-foreground">Prints under the name. People without a group get the normal certificate.</span></span>
+              <Select value={layout.groupDisplay ?? "off"} onValueChange={(v) => setLayout((l) => ({ ...l, groupDisplay: v as NonNullable<TemplateLayout["groupDisplay"]> }))}><SelectTrigger aria-label="Group on certificate" className="w-44"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="off">Do not show</SelectItem><SelectItem value="name">Group name</SelectItem><SelectItem value="name_role">Name and role</SelectItem></SelectContent></Select></div>}
           </div></Section>
           </TabsContent>
           <TabsContent value="design" forceMount className="mt-0 divide-y data-[state=inactive]:hidden">

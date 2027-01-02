@@ -6,6 +6,8 @@ import { BadgeCheck, CheckCircle2, Download, IndianRupee, LoaderCircle } from "@
 import { PublicHeader } from "@/components/PublicHeader";
 import { MobileBar } from "@/components/MobileBar";
 import { Button } from "@/components/ui/button";
+import { FeeBreakup } from "@/components/FeeBreakup";
+import { rupees } from "@/lib/convenience-fee";
 import { getPayInfo, setPayCategory, startPublicFeePayment, confirmPublicFeePayment } from "@/lib/public-pay.functions";
 
 const payQuery = (id: string) => queryOptions({ queryKey: ["pay", id], queryFn: () => getPayInfo({ data: { registrationId: id } }) });
@@ -59,14 +61,15 @@ function PayPage() {
     <div className="rounded-2xl bg-muted/60 p-3 text-sm"><p className="font-semibold">{data.name}</p><p className="text-xs text-muted-foreground">{data.registrationId}</p>
       {data.category && <p className="mt-1 text-xs text-muted-foreground">Category: {data.category}</p>}</div>
     {settled ? <div className="space-y-3">
-      <p className="flex items-center gap-2 rounded-2xl bg-success/10 p-3 text-sm font-semibold text-success"><CheckCircle2 className="size-5" />{done ? `Payment successful! (${done})` : data.status === "paid" ? `Fee paid${data.paid ? `: ₹${data.paid}` : ""}` : "No fee is due."}</p>
+      <p className="flex items-center gap-2 rounded-2xl bg-success/10 p-3 text-sm font-semibold text-success"><CheckCircle2 className="size-5" />{done ? `Payment successful! (${done})` : data.status === "paid" ? `Fee paid${data.paid ? `: ${rupees(data.paid)}` : ""}` : "No fee is due."}</p>
       <p className="text-sm text-muted-foreground">Your certificate is unlocked. It can be downloaded once you have attended and the event has ended.</p>
       <Button asChild className="w-full"><Link to="/download" search={{ id: data.registrationId }}><Download />Download certificate</Link></Button>
     </div> : <>
       {needsCat ? <div className="space-y-2"><p className="text-sm font-semibold">Choose your category</p>
         {data.tiers.map((t) => <Button key={t.name} variant="outline" className="w-full justify-between" disabled={busy} onClick={() => void pick(t.name)}><span>{t.name}</span><span>₹{t.fee}</span></Button>)}</div>
-      : <><div className="text-center"><p className="text-sm text-muted-foreground">Fee to pay</p><p className="flex items-center justify-center font-display text-4xl font-semibold"><IndianRupee className="size-8" />{data.due}</p></div>
-        <Button size="lg" className="w-full" disabled={busy} onClick={() => void pay()}>{busy ? <LoaderCircle className="animate-spin" /> : <BadgeCheck />}Pay ₹{data.due} by UPI / Card</Button>
+      : <><div className="text-center"><p className="text-sm text-muted-foreground">Fee to pay</p><p className="flex items-center justify-center font-display text-4xl font-semibold"><IndianRupee className="size-8" />{rupees(data.total).slice(1)}</p></div>
+        {data.convenienceFee > 0 && <FeeBreakup fee={data.due} convenienceFee={data.convenienceFee} total={data.total} />}
+        <Button size="lg" className="w-full" disabled={busy} onClick={() => void pay()}>{busy ? <LoaderCircle className="animate-spin" /> : <BadgeCheck />}Pay {rupees(data.total)} by UPI / Card</Button>
         <p className="text-center text-xs text-muted-foreground">No sign-in needed. Your certificate unlocks as soon as the payment is done.</p></>}
     </>}
     {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

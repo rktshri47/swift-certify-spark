@@ -1,3 +1,4 @@
+import { ratesFor, splitFee } from "./convenience-fee";
 import { AI_UNAVAILABLE } from "./ai-service";
 import { createHmac } from "crypto";
 import { createServerFn } from "@tanstack/react-start";
@@ -17,6 +18,7 @@ import { feeFor, paymentFieldsFor, pendingFeeUpdates, type FeeTier } from "./eve
 import type { PageImage } from "./event-intake";
 import { contactKeys, rosterEmail, rosterMobile } from "./roster-contact";
 import { isOnlineEvent, meetingLink } from "./online-join";
+import { GROUP_SIZE } from "./groups";
 import { certificateBatchSchema, readCertificateBatch } from "./certificate-batch";
 
 type StaffContext = {
@@ -88,7 +90,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
     const scope = await getScope(context);
     let query = scope.supabaseAdmin
       .from("events")
-      .select("id,title,event_type,start_date,end_date,is_completed,is_published,organization_id,venue_name,event_page_content,organizations(name)")
+      .select("id,title,event_type,start_date,end_date,is_completed,is_published,organization_id,venue_name,event_page_content,groups_enabled,organizations(name)")
       .order("start_date", { ascending: false });
     if (!scope.platformAdmin) {
       if (scope.organizationIds.length === 0) return [];
@@ -112,6 +114,7 @@ export const getStaffEvents = createServerFn({ method: "GET" })
         allowPapers: Boolean(content.allow_papers),
         hasAwards: Boolean(content.has_awards),
         certificateBatch: readCertificateBatch(event.event_page_content),
+        groupsEnabled: event.groups_enabled,
         speakers: (Array.isArray(content.speakers) ? content.speakers : [])
           .filter((s) => s && typeof s.name === "string" && s.name.trim())
           .slice(0, 3).map((s) => ({ name: String(s.name).slice(0, 80), role: String(s.role ?? "").slice(0, 120) })),
@@ -245,7 +248,7 @@ export const getStaffRoster = createServerFn({ method: "GET" })
     if (!event || (!scope.platformAdmin && !scope.organizationIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
     const { data: participants, error } = await scope.supabaseAdmin
       .from("participants")
-      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,attendance_mode,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr")
+      .select("id,certificate_id,name_english,name_devanagari,mobile_number,email,organization_or_school,designation_or_grade,guardian_name,registration_source,checkin_status,checkin_timestamp,attendance_mode,certificate_issued_at,certificate_downloaded_at,certificate_ready_notified_at,participant_role,role_detail,certificate_enabled,photo_url,payment_status,payment_mode,fee_category,fee_due_inr,amount_paid_inr,group:event_groups!participants_group_id_fkey(id,name,group_code,lead_participant_id)")
       .eq("event_id", data.eventId)
       .order("name_english");
     if (error) throw new Error("The roster could not be loaded.");
@@ -275,6 +278,10 @@ export const getStaffRoster = createServerFn({ method: "GET" })
       amountPaid: participant.amount_paid_inr ?? 0,
       feeCategory: participant.fee_category,
       feeDue: participant.fee_due_inr ?? 0,
+      groupId: participant.group?.id ?? null,
+      groupName: participant.group?.name ?? null,
+      groupCode: participant.group?.group_code ?? null,
+      groupRole: participant.group ? (participant.group.lead_participant_id === participant.id ? "lead" as const : "member" as const) : null,
     }));
   });
 
@@ -530,11 +537,11 @@ export const getEventEditorData = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const scope = await getScope(context);
     const orgIds = scope.roles.filter((r) => r.organization_id && managerRoles.includes(r.role)).map((r) => r.organization_id as string);
-    if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], coverUrls: {} as Record<string, string> };
+    if (!scope.platformAdmin && orgIds.length === 0) return { organizations: [], events: [], defaultRates: ratesFor(null, null), coverUrls: {} as Record<string, string> };
     let orgQ = scope.supabaseAdmin.from("organizations").select("id,name,preferred_languages,tier,paid_event_passes,conference_passes").order("name");
-    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,fee_paid_by,allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,event_online_settings(meeting_url,join_note,recording_url)").order("start_date", { ascending: false });
+    let evQ = scope.supabaseAdmin.from("events").select("id,organization_id,title,slug,event_type,start_date,end_date,venue_name,hero_image_url,description_bilingual,event_page_content,rules_and_guidelines,is_published,is_registration_open,is_completed,sponsors,is_paid,registration_fee_inr,online_fee_on_top,event_payout_settings(gateway_fee_percent,platform_fee_percent),allow_spot_payment,fee_tiers,early_bird_until,certificate_only,event_level,groups_enabled,group_max_size,group_switch_allowed,group_lock_at,event_online_settings(meeting_url,join_note,recording_url)").order("start_date", { ascending: false });
     if (!scope.platformAdmin) { orgQ = orgQ.in("id", orgIds); evQ = evQ.in("organization_id", orgIds); }
-    const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle()]);
+    const [orgs, evs, ps] = await Promise.all([orgQ, evQ, scope.supabaseAdmin.from("platform_settings").select("default_languages,default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle()]);
     if (orgs.error || evs.error) throw new Error("Could not load events.");
     const platformLanguages = resolveLanguages(null, (ps.data as any)?.default_languages);
     const { signRefs, signRefsBatch } = await import("./template-assets.server");
@@ -543,7 +550,7 @@ export const getEventEditorData = createServerFn({ method: "GET" })
     const coverUrls = { ...(await signRefs(scope.supabaseAdmin, [...evs.data.map((e) => e.hero_image_url), ...partnerRefs])), ...(await signRefsBatch(scope.supabaseAdmin, speakerRefs)) };
     const { canCreateEvent, fullEventCost } = await import("./event-limits");
     const fullCount = (orgId: string) => evs.data.filter((e) => e.organization_id === orgId && !e.certificate_only).length;
-    return { coverUrls, platformLanguages, organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), (o.paid_event_passes ?? 0) + (o.conference_passes ?? 0)), fullEventCost: fullEventCost(o.tier, fullCount(o.id), (o.paid_event_passes ?? 0) + (o.conference_passes ?? 0)), standardPasses: o.paid_event_passes ?? 0, conferencePasses: o.conference_passes ?? 0, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
+    return { coverUrls, platformLanguages, defaultRates: ratesFor(null, ps.data), organizations: orgs.data.map((o) => ({ id: o.id, name: o.name, tier: o.tier as string, fullEventAllowed: canCreateEvent(o.tier, fullCount(o.id), (o.paid_event_passes ?? 0) + (o.conference_passes ?? 0)), fullEventCost: fullEventCost(o.tier, fullCount(o.id), (o.paid_event_passes ?? 0) + (o.conference_passes ?? 0)), standardPasses: o.paid_event_passes ?? 0, conferencePasses: o.conference_passes ?? 0, customLanguages: Array.isArray(o.preferred_languages) ? (o.preferred_languages as string[]) : null, languages: resolveLanguages(o.preferred_languages, platformLanguages) })), events: evs.data };
   });
 
 export const setOrganizationLanguages = createServerFn({ method: "POST" })
@@ -570,7 +577,7 @@ const eventSchema = z.object({
   timezone: z.string().max(64).optional(),
   isPaid: z.boolean().default(false),
   feeInr: z.number().int().min(0).max(100000).default(0),
-  feePaidBy: z.enum(["participant", "organizer"]).default("participant"),
+  feePaidBy: z.enum(["participant", "organizer"]).default("organizer"),
   allowSpotPayment: z.boolean().default(true),
   feeTiers: z.array(z.object({ name: z.string().trim().min(1).max(60), fee: z.number().int().min(0).max(100000), earlyFee: z.number().int().min(0).max(100000).nullable() })).max(10).default([]),
   earlyBirdUntil: z.string().datetime({ offset: true }).nullable().default(null),
@@ -597,6 +604,10 @@ const eventSchema = z.object({
   isCompleted: z.boolean(),
   allowPapers: z.boolean().default(false),
   hasAwards: z.boolean().default(false),
+  groupsEnabled: z.boolean().default(false),
+  groupMaxSize: z.number().int().min(GROUP_SIZE.min).max(GROUP_SIZE.max).default(GROUP_SIZE.usual),
+  groupSwitchAllowed: z.boolean().default(true),
+  groupLockAt: z.string().datetime({ offset: true }).nullable().default(null),
   certificateOnly: z.boolean().default(false),
   certificateBatch: certificateBatchSchema.nullable().optional(),
   /** New full event only: which pass to use when one is needed. */
@@ -694,8 +705,9 @@ export const saveEvent = createServerFn({ method: "POST" })
       rules_and_guidelines: data.rules || null,
       sponsors: data.partners,
       is_published: visible.isPublished, is_registration_open: visible.isRegistrationOpen, is_completed: data.isCompleted,
-      is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, fee_paid_by: data.feePaidBy, allow_spot_payment: data.allowSpotPayment,
+      is_paid: data.isPaid && (data.feeInr > 0 || data.feeTiers.some((t) => t.fee > 0)), registration_fee_inr: data.isPaid ? data.feeInr : 0, online_fee_on_top: data.feePaidBy === "participant", allow_spot_payment: data.allowSpotPayment,
       fee_tiers: data.isPaid ? data.feeTiers : [], early_bird_until: data.isPaid ? data.earlyBirdUntil : null,
+      groups_enabled: data.groupsEnabled && !certificateOnly, group_max_size: data.groupMaxSize, group_switch_allowed: data.groupSwitchAllowed, group_lock_at: data.groupLockAt,
     };
     const res = data.id
       ? await scope.supabaseAdmin.from("events").update(row).eq("id", data.id).select("id,slug").single()
@@ -1011,7 +1023,7 @@ export const transliterateNames = createServerFn({ method: "POST" })
 const flyerCost = 5;
 /** Copies one picture chosen from a public page into private storage. Only a real PNG / JPG / WebP under 2 MB is kept; every redirect hop is re-checked. */
 async function copyPageImage(admin: SupabaseClient<Database>, url: string, folder: "speakers" | "partners" | "logos", orgId: string): Promise<string | null> {
-  const { checkPageUrl, imageKind } = await import("./event-intake");
+  const { imageKind } = await import("./event-intake");
   const store = async (bytes: Uint8Array) => {
     const type = imageKind(bytes);
     if (!type || bytes.length > 2 * 1024 * 1024 || bytes.length < 1500) return null;
@@ -1019,17 +1031,11 @@ async function copyPageImage(admin: SupabaseClient<Database>, url: string, folde
     const up = await admin.storage.from("certificate-assets").upload(path, bytes, { contentType: type });
     return up.error ? null : `asset:${path}`;
   };
-  let next = url;
   try {
     if (url.startsWith("data:")) return await store(new Uint8Array(Buffer.from(url.slice(url.indexOf(",") + 1), "base64")));
-    for (let hop = 0; hop < 3; hop++) {
-      const checked = checkPageUrl(next);
-      if (!checked.ok) return null;
-      const res = await fetch(checked.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Utsara event reader)", Accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" } });
-      if (res.status >= 300 && res.status < 400) { const loc = res.headers.get("location"); if (!loc) return null; next = new URL(loc, checked.url).toString(); continue; }
-      if (!res.ok || Number(res.headers.get("content-length") ?? 0) > 2 * 1024 * 1024) return null;
-      return await store(new Uint8Array(await res.arrayBuffer()));
-    }
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(url, 2 * 1024 * 1024);
+    return picture.ok ? await store(picture.bytes) : null;
   } catch { /* unreachable picture: simply skipped */ }
   return null;
 }
@@ -1162,6 +1168,21 @@ export const uploadEventCover = createServerFn({ method: "POST" })
     return { ok: true as const, ...r };
   });
 
+/** Copies the picture behind a web link into our own storage, so the cover stays even if the other site removes it. */
+export const copyEventCoverFromLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), link: z.string().trim().min(1).max(2000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization's events." };
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(data.link, 5 * 1024 * 1024, 15000);
+    if (!picture.ok) return picture;
+    const r = await storeCover(scope, data.organizationId, picture.bytes, picture.type);
+    if (!r) return { ok: false as const, message: "The picture could not be saved. Please try again." };
+    return { ok: true as const, ...r };
+  });
+
 export const generateEventCover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ organizationId: z.string().uuid(), details: z.string().trim().min(3).max(1500), colours: aiColours }).parse(i))
@@ -1224,6 +1245,28 @@ export const uploadPartnerLogo = createServerFn({ method: "POST" })
     if (up.error) return { ok: false as const, message: "The picture could not be uploaded." };
     const signed = await scope.supabaseAdmin.storage.from("certificate-assets").createSignedUrl(path, 3600);
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
+  });
+
+/** Imports a partner logo once; only our private asset reference is saved, never the source URL. */
+export const copyPartnerLogoFromLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), link: z.string().trim().min(1).max(2000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization." };
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(data.link, 2 * 1024 * 1024);
+    if (!picture.ok) return picture;
+    const path = `partners/${data.organizationId}/${crypto.randomUUID()}.${picture.type.split("/")[1]}`;
+    const assets = scope.supabaseAdmin.storage.from("certificate-assets");
+    const up = await assets.upload(path, picture.bytes, { contentType: picture.type });
+    if (up.error) return { ok: false as const, message: "The logo could not be saved. Please try again or upload it instead." };
+    const signed = await assets.createSignedUrl(path, 3600);
+    if (signed.error || !signed.data?.signedUrl) {
+      await assets.remove([path]);
+      return { ok: false as const, message: "The logo preview could not be opened. Please try again." };
+    }
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data.signedUrl };
   });
 
 // ---------- Entry pass: attendee photo + manual check-in ----------
@@ -1397,12 +1440,14 @@ export const getEventReport = createServerFn({ method: "GET" })
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};
-    const [collectorResult, quota, designs, team] = await Promise.all([
+    const [collectorResult, quota, designs, team, paymentTotals] = await Promise.all([
       ids.length ? scope.supabaseAdmin.rpc("event_report_collectors", { _event_id: event.id, _user_ids: ids }) : Promise.resolve({ data: [], error: null }),
       orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id, Boolean(event.certificate_only)),
       scope.supabaseAdmin.from("certificate_templates").select("id").eq("event_id", event.id).limit(1),
       scope.supabaseAdmin.from("user_roles").select("user_id").eq("organization_id", event.organization_id).limit(50),
+      scope.supabaseAdmin.rpc("event_payment_totals", { _event_id: event.id }),
     ]);
+    if (paymentTotals.error) throw new Error("Payment totals could not be loaded.");
     // Only the "What next" list uses these; if one fails to load, its step counts as done rather than nagging wrongly.
     if (designs.error || team.error) console.error("Event setup could not be read", designs.error ?? team.error);
     const page = (event.event_page_content ?? {}) as { schedule?: unknown; speakers?: unknown };
@@ -1423,7 +1468,7 @@ export const getEventReport = createServerFn({ method: "GET" })
       setup, virtual: event.event_type === "virtual", canInvite: canInviteTeam(event.organizations?.tier, scope.platformAdmin),
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota,
-      rows, collectors,
+      rows, collectors, cancelledCollected: Number(paymentTotals.data?.[0]?.cancelled_collected ?? 0), cancelledCount: Number(paymentTotals.data?.[0]?.cancelled_count ?? 0),
     };
   });
 
@@ -1436,14 +1481,15 @@ export const sendFeeReminders = createServerFn({ method: "POST" })
     const event = await requireEventAccess(scope, data.eventId);
     const { needsFeeReminder } = await import("./fee-reminder");
     const { sendFeeReminderEmail } = await import("./mail.server");
-    const ev = await scope.supabaseAdmin.from("events").select("title").eq("id", data.eventId).single();
+    const ev = await scope.supabaseAdmin.from("events").select("title,online_fee_on_top,event_payout_settings(gateway_fee_percent,platform_fee_percent)").eq("id", data.eventId).single();
+    const rates = ev.data?.online_fee_on_top ? (await (await import("./online-fee.server")).rateReader(scope.supabaseAdmin))(ev.data) : null;
     let q = scope.supabaseAdmin.from("participants").select("id,email,name_english,certificate_id,payment_status,fee_due_inr").eq("event_id", data.eventId).eq("payment_status", "pending");
     if (data.participantId) q = q.eq("id", data.participantId);
     const { data: rows } = await q.limit(2000);
     let sent = 0, failed = 0;
     for (const p of (rows ?? []).filter(needsFeeReminder)) {
       if (!p.email) continue;
-      const ok = await sendFeeReminderEmail({ email: p.email, name: p.name_english, eventTitle: ev.data?.title ?? "your event", registrationId: p.certificate_id, amount: Number(p.fee_due_inr), origin: data.origin });
+      const ok = await sendFeeReminderEmail({ email: p.email, name: p.name_english, eventTitle: ev.data?.title ?? "your event", registrationId: p.certificate_id, amount: Number(p.fee_due_inr), convenienceFee: rates ? splitFee(Number(p.fee_due_inr), rates, true).convenienceFee : 0, origin: data.origin });
       if (ok) sent++; else failed++;
     }
     await scope.supabaseAdmin.from("audit_logs").insert({ organization_id: event.organization_id, event_id: data.eventId, action: "fee_reminder_sent", performed_by: context.userId, metadata: { sent, failed, participantId: data.participantId ?? null } });

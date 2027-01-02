@@ -1,3 +1,5 @@
+import { rupees } from "./convenience-fee";
+
 export const escapeHtml = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -24,11 +26,12 @@ export async function sendCertificateReadyEmail(p: { email: string; name: string
   );
 }
 
-export async function sendFeeReminderEmail(p: { email: string; name: string; eventTitle: string; registrationId: string; amount: number; origin: string }) {
+export async function sendFeeReminderEmail(p: { email: string; name: string; eventTitle: string; registrationId: string; amount: number; convenienceFee: number; origin: string }) {
   const link = `${p.origin}/pay/${encodeURIComponent(p.registrationId)}`;
+  const extra = p.convenienceFee > 0 ? `<p>Paying online adds an online convenience fee of ${rupees(p.convenienceFee)}, so the total is <b>${rupees(p.amount + p.convenienceFee)}</b>.</p>` : "";
   return sendEmail(
     p.email,
     `Complete your fee for ${p.eventTitle} to unlock your certificate`,
-    `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Hello ${escapeHtml(p.name)},</h1><p>Thank you for being part of <b>${escapeHtml(p.eventTitle)}</b>.</p><p>One last step: your fee of <b>₹${p.amount}</b> is still pending. Once it is paid, your certificate will be unlocked.</p><p>Your Registration ID: <b style="font-family:monospace">${escapeHtml(p.registrationId)}</b></p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Pay ₹${p.amount} now</a></p><p style="color:#555;font-size:13px">No sign-in or password needed — pay by UPI or card from this link. If you have already paid in cash or another way, please contact the organizing team.</p></div>`,
+    `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px"><h1 style="font-size:22px">Hello ${escapeHtml(p.name)},</h1><p>Thank you for being part of <b>${escapeHtml(p.eventTitle)}</b>.</p><p>One last step: your fee of <b>₹${p.amount}</b> is still pending. Once it is paid, your certificate will be unlocked.</p>${extra}<p>Your Registration ID: <b style="font-family:monospace">${escapeHtml(p.registrationId)}</b></p><p><a href="${link}" style="display:inline-block;background:#17674f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">Pay ${rupees(p.amount + p.convenienceFee)} now</a></p><p style="color:#555;font-size:13px">No sign-in or password needed — pay by UPI or card from this link. If you have already paid in cash or another way, please contact the organizing team.</p></div>`,
   );
 }

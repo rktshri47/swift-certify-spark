@@ -43,6 +43,13 @@ function DownloadPage() {
   const lookup = { mode, value } as const;
   const search = Route.useSearch();
   useEffect(() => { if (search.id) { setMode("id"); setValue(search.id.toUpperCase()); } }, [search.id]);
+  useEffect(() => {
+    if (window.location.hash !== "#certificate-search" || challengeId || items || cert) return;
+    const field = document.getElementById("certificate-search");
+    if (!(field instanceof HTMLElement)) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [challengeId, items, cert]);
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault(); setBusy("send"); setMsg("");
@@ -87,8 +94,8 @@ function DownloadPage() {
     </div> : !challengeId ? <form onSubmit={send} className={card}>
       <Tabs value={mode} onValueChange={(v) => { setMode(v as Mode); setValue(""); setMsg(""); }}>
         <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="email">Registered email</TabsTrigger><TabsTrigger value="id">Registration ID</TabsTrigger></TabsList></Tabs>
-      <div><label htmlFor="lookup" className="text-sm font-semibold">{mode === "email" ? "Registered email" : "Registration ID"}</label>
-        <Input id="lookup" type={mode === "email" ? "email" : "text"} value={value} onChange={e => setValue(e.target.value)} className={`mt-2 h-12 ${mode === "id" ? "uppercase" : ""}`} placeholder={mode === "email" ? "you@example.com" : "CGM-2026-X8K9P"} required /></div>
+      <div><label htmlFor="certificate-search" className="text-sm font-semibold">{mode === "email" ? "Registered email" : "Registration ID"}</label>
+        <Input id="certificate-search" type={mode === "email" ? "email" : "text"} value={value} onChange={e => setValue(e.target.value)} className={`mt-2 h-12 ${mode === "id" ? "uppercase" : ""}`} placeholder={mode === "email" ? "you@example.com" : "CGM-2026-X8K9P"} required /></div>
       <Button size="lg" type="submit" className="w-full" disabled={!!busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Mail />}Email me a code</Button>
       {msg && <p className="text-sm text-destructive">{msg}</p>}
       <div className="flex items-start gap-3 rounded-2xl bg-muted/60 p-4"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-primary" /><p className="text-xs leading-5 text-muted-foreground">{mode === "id" ? "The code goes to the email used for that registration. " : ""}Already-issued certificates can be opened here, even if the event is private. New certificates are available to checked-in attendees after the event ends. Your contact details are never shown publicly.</p></div>

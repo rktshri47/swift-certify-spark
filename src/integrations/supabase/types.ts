@@ -261,6 +261,58 @@ export type Database = {
           },
         ]
       }
+      event_groups: {
+        Row: {
+          created_at: string
+          event_id: string
+          group_code: string
+          id: string
+          invite_token: string
+          lead_participant_id: string | null
+          name: string
+          name_key: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          group_code: string
+          id?: string
+          invite_token?: string
+          lead_participant_id?: string | null
+          name: string
+          name_key?: never
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          group_code?: string
+          id?: string
+          invite_token?: string
+          lead_participant_id?: string | null
+          name?: string
+          name_key?: never
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_groups_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_groups_lead_participant_id_fkey"
+            columns: ["lead_participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_online_settings: {
         Row: {
           created_at: string
@@ -473,12 +525,17 @@ export type Database = {
           event_type: Database["public"]["Enums"]["event_type"]
           fee_paid_by: string
           fee_tiers: NonNullable<Json>
+          group_lock_at: string | null
+          group_max_size: number
+          group_switch_allowed: boolean
+          groups_enabled: boolean
           hero_image_url: string | null
           id: string
           is_completed: boolean
           is_paid: boolean
           is_published: boolean
           is_registration_open: boolean
+          online_fee_on_top: boolean
           organization_id: string
           registration_fee_inr: number
           rules_and_guidelines: string | null
@@ -506,12 +563,17 @@ export type Database = {
           event_type?: Database["public"]["Enums"]["event_type"]
           fee_paid_by?: string
           fee_tiers?: NonNullable<Json>
+          group_lock_at?: string | null
+          group_max_size?: number
+          group_switch_allowed?: boolean
+          groups_enabled?: boolean
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
           is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
+          online_fee_on_top?: boolean
           organization_id: string
           registration_fee_inr?: number
           rules_and_guidelines?: string | null
@@ -538,12 +600,17 @@ export type Database = {
           event_type?: Database["public"]["Enums"]["event_type"]
           fee_paid_by?: string
           fee_tiers?: NonNullable<Json>
+          group_lock_at?: string | null
+          group_max_size?: number
+          group_switch_allowed?: boolean
+          groups_enabled?: boolean
           hero_image_url?: string | null
           id?: string
           is_completed?: boolean
           is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
+          online_fee_on_top?: boolean
           organization_id?: string
           registration_fee_inr?: number
           rules_and_guidelines?: string | null
@@ -849,6 +916,7 @@ export type Database = {
           checkin_operator_id: string | null
           checkin_status: boolean
           checkin_timestamp: string | null
+          convenience_fee_inr: number | null
           created_at: string
           designation_or_grade: string | null
           email: string
@@ -857,10 +925,14 @@ export type Database = {
           fee_due_inr: number | null
           feedback_rating: number | null
           feedback_text: string | null
+          group_id: string | null
+          group_joined_at: string | null
           guardian_name: string | null
           id: string
           is_locked: boolean
           is_spot_registration: boolean
+          issued_group_name: string | null
+          issued_group_role: string | null
           issued_org_name: string | null
           mobile_number: string
           name_devanagari: string | null
@@ -878,6 +950,7 @@ export type Database = {
           role_detail: string | null
           updated_at: string
           user_type: string
+          wanted_group_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -893,6 +966,7 @@ export type Database = {
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
+          convenience_fee_inr?: number | null
           created_at?: string
           designation_or_grade?: string | null
           email: string
@@ -901,10 +975,14 @@ export type Database = {
           fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
+          group_id?: string | null
+          group_joined_at?: string | null
           guardian_name?: string | null
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
+          issued_group_name?: string | null
+          issued_group_role?: string | null
           issued_org_name?: string | null
           mobile_number: string
           name_devanagari?: string | null
@@ -922,6 +1000,7 @@ export type Database = {
           role_detail?: string | null
           updated_at?: string
           user_type?: string
+          wanted_group_id?: string | null
         }
         Update: {
           amount_paid_inr?: number | null
@@ -936,6 +1015,7 @@ export type Database = {
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
+          convenience_fee_inr?: number | null
           created_at?: string
           designation_or_grade?: string | null
           email?: string
@@ -944,10 +1024,14 @@ export type Database = {
           fee_due_inr?: number | null
           feedback_rating?: number | null
           feedback_text?: string | null
+          group_id?: string | null
+          group_joined_at?: string | null
           guardian_name?: string | null
           id?: string
           is_locked?: boolean
           is_spot_registration?: boolean
+          issued_group_name?: string | null
+          issued_group_role?: string | null
           issued_org_name?: string | null
           mobile_number?: string
           name_devanagari?: string | null
@@ -965,6 +1049,7 @@ export type Database = {
           role_detail?: string | null
           updated_at?: string
           user_type?: string
+          wanted_group_id?: string | null
         }
         Relationships: [
           {
@@ -972,6 +1057,20 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participants_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "event_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participants_wanted_group_id_fkey"
+            columns: ["wanted_group_id"]
+            isOneToOne: false
+            referencedRelation: "event_groups"
             referencedColumns: ["id"]
           },
         ]
@@ -992,6 +1091,7 @@ export type Database = {
           organization_or_school: string | null
           resend_count: number
           updated_at: string
+          wanted_group_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1009,6 +1109,7 @@ export type Database = {
           organization_or_school?: string | null
           resend_count?: number
           updated_at?: string
+          wanted_group_id?: string | null
         }
         Update: {
           challenge_id?: string
@@ -1025,6 +1126,7 @@ export type Database = {
           organization_or_school?: string | null
           resend_count?: number
           updated_at?: string
+          wanted_group_id?: string | null
         }
         Relationships: [
           {
@@ -1039,6 +1141,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_registrations_wanted_group_id_fkey"
+            columns: ["wanted_group_id"]
+            isOneToOne: false
+            referencedRelation: "event_groups"
             referencedColumns: ["id"]
           },
         ]
@@ -1115,6 +1224,60 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      registration_refunds: {
+        Row: {
+          amount_paid_inr: number
+          cancelled_at: string
+          convenience_fee_inr: number | null
+          email: string
+          event_id: string
+          mobile: string
+          name: string
+          paid_at: string | null
+          participant_id: string
+          payment_mode: string | null
+          payment_reference: string | null
+          registration_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paid_inr: number
+          cancelled_at?: string
+          convenience_fee_inr?: number | null
+          email: string
+          event_id: string
+          mobile: string
+          name: string
+          paid_at?: string | null
+          participant_id: string
+          payment_mode?: string | null
+          payment_reference?: string | null
+          registration_id: string
+        }
+        Update: {
+          amount_paid_inr?: number
+          cancelled_at?: string
+          convenience_fee_inr?: number | null
+          email?: string
+          event_id?: string
+          mobile?: string
+          name?: string
+          paid_at?: string | null
+          participant_id?: string
+          payment_mode?: string | null
+          payment_reference?: string | null
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_refunds_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       staff_contacts: {
         Row: {
@@ -1288,11 +1451,35 @@ export type Database = {
         Args: { _credits: number; _org: string; _reason: string }
         Returns: number
       }
+      cancelled_payment_revenue: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount_inr: number
+          at: string
+          fees_collected: number
+        }[]
+      }
+      create_event_group: {
+        Args: { _by_staff?: boolean; _name?: string; _participant: string }
+        Returns: Json
+      }
       event_participant_counts: {
         Args: { _event_ids: string[] }
         Returns: {
           event_id: string
           registrations: number
+        }[]
+      }
+      event_payment_totals: {
+        Args: { _event_id: string }
+        Returns: {
+          cancelled_collected: number
+          cancelled_count: number
+          convenience_collected: number
+          covered_count: number
+          covered_fees: number
+          online_collected: number
+          online_count: number
         }[]
       }
       event_report_collectors: {
@@ -1306,7 +1493,22 @@ export type Database = {
         Args: { _hash: string; _issued_at: string; _participant: string }
         Returns: Json
       }
+      join_event_group: {
+        Args: { _by_staff?: boolean; _group: string; _participant: string }
+        Returns: string
+      }
+      leave_event_group: {
+        Args: { _by_staff?: boolean; _participant: string }
+        Returns: string
+      }
       settle_expired_plans: { Args: { _org?: string }; Returns: number }
+      wallet_totals: {
+        Args: { _org: string }
+        Returns: {
+          added: number
+          used: number
+        }[]
+      }
     }
     Enums: {
       app_role: "platform_admin" | "org_admin" | "event_manager" | "volunteer"

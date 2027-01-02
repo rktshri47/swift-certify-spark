@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { FileText, CurrencyInr as IndianRupee, Info, DotsThreeVertical as MoreVertical, Lightning as Zap, ArrowLeft, ArrowRight, CaretRight, Certificate as Award, SealCheck as BadgeCheck, Buildings as Building2, CalendarDots as CalendarDays, Clock as Clock3, DownloadSimple as Download, CircleNotch as LoaderCircle, SignOut as LogOut, MapPin, PencilSimple as Pencil, Plus, QrCode, ShieldCheck, Ticket, SquaresFour, UserCircle, Users, X, Gauge } from "@phosphor-icons/react";
-import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn } from "@/components/AppFrame";
+import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn, switchTile } from "@/components/AppFrame";
 import { LiveIcon } from "@/components/LiveIcon";
 import { ListSkeleton, PageEnter } from "@/components/PageEnter";
 import { PageTitle } from "@/components/PageTitle";
@@ -14,11 +14,14 @@ import { ProfilePanel } from "@/components/ProfilePanel";
 import { WalletPill } from "@/components/WalletPill";
 import { StatTile } from "@/components/StatTile";
 import { JoinOnline } from "@/components/JoinOnline";
+import { GroupDialog, GroupMenuItems, GroupStep, type GroupAct } from "@/components/GroupStep";
 import { useSignOut } from "@/hooks/use-session";
 import { MobileBar } from "@/components/MobileBar";
 import { CertificateRenderer } from "@/components/CertificateRenderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeeBreakup } from "@/components/FeeBreakup";
+import { rupees } from "@/lib/convenience-fee";
 import { cancelMyRegistration, setMyFeeCategory, payMyFeeDemo, startMyFeePayment, confirmMyFeePayment, correctMyName, getMyAccount, openMyCertificate, type IssuedCertificate, type MyRegistration } from "@/lib/certificate.functions";
 import type { CertificateTemplate } from "@/lib/certificate-template";
 import { getMyHostedWorkspaces } from "@/lib/onboarding.functions";
@@ -55,6 +58,7 @@ function Dashboard() {
   const hostedQuery = useQuery({ queryKey: ["my-hosted"], queryFn: () => fetchWorkspaces() });
   const [pass, setPass] = useState<MyRegistration | null>(null);
   const [fix, setFix] = useState<MyRegistration | null>(null);
+  const [groupAct, setGroupAct] = useState<{ reg: MyRegistration; act: GroupAct } | null>(null);
   const [cert, setCert] = useState<{ c: IssuedCertificate; t: CertificateTemplate | null } | null>(null);
   const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
 
@@ -88,10 +92,13 @@ function Dashboard() {
   const [activeOrg] = useActiveOrgId();
   const workspace = hostedQuery.data?.find((w) => w.id === activeOrg) ?? hostedQuery.data?.[0];
   const roles = data?.roles.map((r) => r.role as string) ?? (q.isError ? [] : undefined);
+  // Opens the organizer's own workspace; the SuperAdmin console has its own button.
+  const openOrganizer = () => { if (workspace) setActiveOrgId(workspace.id); };
   const jump = (id: View, label: string, Icon: typeof Ticket, n: number | null) => <Link to="/dashboard" {...(id === "all" ? {} : { hash: id })} hashScrollIntoView={false} activeOptions={{ includeHash: true }} aria-current={view === id ? "page" : undefined} className={`${navRow} ${view === id ? navRowOn : ""}`} onClick={() => setCert(null)}><LiveIcon icon={Icon}/>{label}{n != null && <span className="ml-auto text-xs tabular-nums text-frame-foreground/65">{n}</span>}</Link>;
 
-  return <><AppFrame onSignOut={() => void signOut()} left={<FrameTitle>My account</FrameTitle>}
-    right={<WalletPill roles={roles} className="border-frame-foreground/20 bg-frame-foreground/8 hover:bg-frame-foreground/15"/>} nav={<>
+  return <><AppFrame onSignOut={() => void signOut()} left={<FrameTitle className={roles?.length === 0 ? "" : "max-sm:hidden"}>My account</FrameTitle>}
+    right={<><WalletPill roles={roles} className="border-frame-foreground/20 bg-frame-foreground/8 hover:bg-frame-foreground/15"/>
+      {isStaff && <Link to="/admin" onClick={openOrganizer} title="Organizer dashboard" className={`${switchTile} rounded-lg ring-frame-foreground/60 transition-colors sm:h-9 sm:flex-row sm:gap-2 sm:rounded-full sm:border sm:border-frame-foreground/20 sm:bg-frame-foreground/8 sm:px-3 sm:text-sm sm:hover:bg-frame-foreground/15`}><LiveIcon icon={Gauge} className="size-6 sm:size-5"/>Organizer</Link>}</>} nav={<>
     {workspace && <Link to="/admin" onClick={() => setActiveOrgId(workspace.id)} aria-label={`Open ${workspace.name}`} className="mb-5 block rounded-xl outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-frame-foreground/60"><WorkspaceCard name={workspace.name} note={`${TIER_LABEL[workspace.tier] ?? workspace.tier} plan`}/></Link>}
     <NavGroup title="Overview">
       {jump("all", "Overview", SquaresFour, null)}
@@ -101,9 +108,9 @@ function Dashboard() {
     </NavGroup>
     <NavGroup title="Events">
       <Link to="/events" className={navRow}><LiveIcon icon={CalendarDays}/>Browse events</Link>
-      {isStaff && <Link to="/admin" className={navRow}><LiveIcon icon={Gauge}/>Organizer dashboard</Link>}
+      {isStaff && <Link to="/admin" onClick={openOrganizer} className={navRow}><LiveIcon icon={Gauge}/>Organizer dashboard</Link>}
     </NavGroup>
-    <NavGroup title="Account">{jump("profile", "My profile", UserCircle, null)}</NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
+    <NavGroup title="Account">{jump("profile", "My profile", UserCircle, null)}</NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
     {screen !== "all" && <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><Link to="/dashboard" hashScrollIntoView={false} activeOptions={{ includeHash: true }} onClick={() => setCert(null)} className="font-medium hover:text-foreground">My account</Link><CaretRight className="size-3.5" />{cert && view !== "all" ? <button type="button" onClick={() => setCert(null)} className="font-medium hover:text-foreground">{VIEWS[view]}</button> : cert ? null : view !== "all" && <span aria-current="page" className="font-medium text-foreground">{VIEWS[view]}</span>}{cert && <>{view !== "all" && <CaretRight className="size-3.5" />}<span aria-current="page" className="font-medium text-foreground">{cert.c.eventTitle}</span></>}</nav>}
     {screen === "all" && <section aria-label="Account profile" className="border-b pb-6">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
@@ -139,17 +146,20 @@ function Dashboard() {
         <Button size="sm" variant="soft" onClick={() => setPass(r)}><QrCode />Entry pass</Button>
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         {r.paper && <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs font-medium"><FileText className="size-3.5" />Paper · {PAPER_STATUS[r.paper.status] ?? r.paper.status}</span>}
+        <GroupStep reg={r} onAct={(act) => setGroupAct({ reg: r, act })} />
       </>} menu={(r) => <>
         {r.paper ? <DropdownMenuItem asChild><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Edit abstract</Link></DropdownMenuItem>
           : r.allowPapers && !r.issued && (r.role === "participant" || r.role === "presenter") && <DropdownMenuItem asChild><Link to="/events/$slug/abstract" params={{ slug: r.eventSlug }}><FileText />Submit paper</Link></DropdownMenuItem>}
         <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>
+        <GroupMenuItems reg={r} onAct={(act) => setGroupAct({ reg: r, act })} />
         <CancelItem reg={r} onDone={(m) => { setMsg(m); void q.refetch(); }} />
       </>} />}
       {(view === "all" || view === "upcoming") && ended.length > 0 && <Section page={false} id="past" tone="upcoming" title="Past" empty="" items={ended} render={(r) => <>
         {r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
         <FeeStep reg={r} onSaved={() => void q.refetch()} />
         <span className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{r.checkedIn ? "Attended · certificate not ready yet" : "Not checked in"}</span>
-      </>} menu={(r) => <DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem>} />}
+        <GroupStep reg={r} onAct={(act) => setGroupAct({ reg: r, act })} />
+      </>} menu={(r) => <><DropdownMenuItem asChild><Link to="/events/$slug" params={{ slug: r.eventSlug }}><Info />Event details</Link></DropdownMenuItem><GroupMenuItems reg={r} onAct={(act) => setGroupAct({ reg: r, act })} /></>} />}
       {(view === "all" || view === "certificates") && <Section page={view === "certificates"} id="certificates" tone="certs" title="My certificates" count={counts.certificates} empty="Certificates appear here after events you attended end." items={past} render={(r) => <>
         {r.isCompleted && r.hasRecordingLink && <JoinOnline reg={r} onJoined={() => void q.refetch()} />}
         {r.checkedIn && r.feePending !== null && !r.issued
@@ -162,6 +172,7 @@ function Dashboard() {
   </PageEnter></main></AppFrame>
   {startWs && <WorkspaceDialog onClose={() => setStartWs(false)} />}
   {pass && <PassDialog reg={pass} onClose={() => setPass(null)} />}
+  {groupAct && <GroupDialog reg={groupAct.reg} act={groupAct.act} onClose={() => setGroupAct(null)} onDone={() => { setGroupAct(null); void q.refetch(); }} />}
   {fix && <FixNameDialog reg={fix} onClose={() => setFix(null)} onSaved={() => { setFix(null); setMsg("Your name was corrected."); void q.refetch(); }} />}
   <MobileBar /></>;
 }
@@ -335,8 +346,9 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
   }
   const [cat, setCat] = useState(reg.feeCategory ?? ""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   if (!reg.isPaid || reg.paymentStatus === "not_required") return <p className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />Free entry</p>;
-  if (reg.paymentStatus === "paid" || reg.paymentStatus === "exempt") return <p className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />{reg.paymentStatus === "exempt" ? "Fee waived" : `Fee paid${reg.amountPaid ? `: ₹${reg.amountPaid.toLocaleString("en-IN")}` : ""}`}</p>;
+  if (reg.paymentStatus === "paid" || reg.paymentStatus === "exempt") return <p className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><BadgeCheck className="size-3.5" />{reg.paymentStatus === "exempt" ? "Fee waived" : `Fee paid${reg.amountPaid ? `: ${rupees(reg.amountPaid)}` : ""}`}</p>;
   const needsCat = reg.feeTiers.length > 0 && !reg.feeCategory;
+  const onlineTotal = (reg.feePending ?? 0) + reg.convenienceFee;
   async function choose() {
     if (!cat) return; setBusy(true); setErr("");
     try { const r = await save({ data: { participantId: reg.participantId, category: cat } }); if (r.ok) onSaved(); else setErr(r.message); } finally { setBusy(false); }
@@ -351,7 +363,8 @@ function FeeStep({ reg, onSaved }: { reg: MyRegistration; onSaved: () => void })
     </div>}
     {needsCat ? <p className="mt-2 text-xs text-muted-foreground">Choose your category to see the fee you need to pay.</p>
       : <><p className="mt-2"><span className="font-semibold text-destructive">Fee to pay: ₹{(reg.feePending ?? 0).toLocaleString("en-IN")}</span>{reg.feeCategory ? ` (${reg.feeCategory})` : ""}. Pay now, or at the event desk. Your certificate opens once the fee is paid.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" disabled={busy || cat !== (reg.feeCategory ?? cat)} onClick={() => void payDemo()}>{busy && <LoaderCircle className="animate-spin" />}<IndianRupee />Pay ₹{(reg.feePending ?? 0).toLocaleString("en-IN")} online</Button>{live === false && <span className="text-xs text-muted-foreground">Demo payment — no real money is taken.</span>}</div></>}
+        {reg.convenienceFee > 0 && <div className="mt-2 max-w-sm space-y-1"><FeeBreakup fee={reg.feePending ?? 0} convenienceFee={reg.convenienceFee} total={onlineTotal} /><p className="text-xs text-muted-foreground">The convenience fee is only for paying online.</p></div>}
+        <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" disabled={busy || cat !== (reg.feeCategory ?? cat)} onClick={() => void payDemo()}>{busy && <LoaderCircle className="animate-spin" />}<IndianRupee />Pay {rupees(onlineTotal)} online</Button>{live === false && <span className="text-xs text-muted-foreground">Demo payment — no real money is taken.</span>}</div></>}
     {err && <p className="mt-1 text-xs text-destructive">{err}</p>}
   </div>;
 }
@@ -360,7 +373,8 @@ function CancelItem({ reg, onDone }: { reg: MyRegistration; onDone: (msg: string
   const cancel = useServerFn(cancelMyRegistration);
   if (reg.checkedIn || reg.issued) return null;
   async function run() {
-    const paidNote = reg.paymentStatus === "paid" ? "\n\nYou have already paid the fee. For a refund, please contact the organizer." : "";
+    const keptFee = reg.convenienceFeePaid > 0 ? ` The online convenience fee of ${rupees(reg.convenienceFeePaid)} is not refunded when you cancel. It is refunded only if the event is cancelled.` : "";
+    const paidNote = reg.paymentStatus === "paid" ? `\n\nYou have already paid the fee. For a refund, please contact the organizer.${keptFee}` : "";
     if (!window.confirm(`Cancel your registration for "${reg.eventTitle}"? Your entry pass will stop working.${paidNote}`)) return;
     try {
       const res = await cancel({ data: { participantId: reg.participantId } });

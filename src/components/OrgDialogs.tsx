@@ -15,7 +15,7 @@ import { PASS_LABEL, upgradePriceInr } from "@/lib/event-level";
 
 export const TIER_LABEL: Record<string, string> = { free_community: "Free", pay_per_event: "Per event", institutional_pro: "Institution Pro", enterprise: "Enterprise" };
 
-const CONFERENCE_PRO_INCLUDES = ["Paper submission: authors send abstracts from your event page", "Review: accept, ask for changes or decline each paper", "Souvenir book: made from the accepted papers"];
+const CONFERENCE_PRO_INCLUDES = ["Paper submission: authors send abstracts from your event page", "Review: accept, ask for changes or decline each paper", "Decision emails: authors are told the result by email", "Souvenir book: made from the accepted papers"];
 
 type PlanChoice = "pay_per_event" | "conference_pro_pass" | "institutional_pro" | "event_upgrade";
 

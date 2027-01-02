@@ -44,14 +44,14 @@ function TeamArt() {
 }
 
 const FEATURES = [
+  { icon: CurrencyInr, art: FeesArt, title: "Registration & fee collection", text: "Free or paid events, all from one shareable link." },
+  { icon: UsersThree, art: TeamArt, title: "Your team, your roles", text: "Invite coordinators and volunteers to help run each event." },
+  { icon: DeviceMobile, art: CodeArt, title: "Safe sign-in on mobile & email", text: "Participants confirm with a one-time code. No passwords to forget." },
+  { icon: Scan, art: GateArt, title: "Gate entry on any phone", text: "Scan entry passes at the door, even with weak internet." },
+  { icon: PencilRuler, art: DesignerArt, title: "Easy certificate designer", text: "Pick a design, drag your logos and signatures into place. Done." },
   { icon: ImageSquare, art: CertificateArt, title: "Print-ready certificates", text: "Sharp enough to frame, light enough to share on WhatsApp." },
   { icon: Translate, art: LanguageArt, title: "English + your language", text: "Names and text in Hindi and other Indian languages, side by side." },
   { icon: QrCode, art: QrArt, title: "Real or fake? Scan to check", text: "Each certificate has a QR code that proves it is genuine — for life." },
-  { icon: PencilRuler, art: DesignerArt, title: "Easy certificate designer", text: "Pick a design, drag your logos and signatures into place. Done." },
-  { icon: Scan, art: GateArt, title: "Gate entry on any phone", text: "Scan entry passes at the door, even with weak internet." },
-  { icon: CurrencyInr, art: FeesArt, title: "Registration & fee collection", text: "Free or paid events, all from one shareable link." },
-  { icon: DeviceMobile, art: CodeArt, title: "Safe sign-in on mobile & email", text: "Participants confirm with a one-time code. No passwords to forget." },
-  { icon: UsersThree, art: TeamArt, title: "Your team, your roles", text: "Invite coordinators and volunteers to help run each event." },
 ];
 
 /* The feature icons ride a slowly turning wheel; only its top half shows. */

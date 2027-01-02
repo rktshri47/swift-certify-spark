@@ -38,7 +38,7 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const [{ data: row }, { data: ev }, { data: org }, { count: issuedCount }] = await Promise.all([
       supabaseAdmin.from("certificate_templates").select("id,title,orientation,background_image_url,canvas_schema").eq("event_id", data.eventId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-      supabaseAdmin.from("events").select("sponsors").eq("id", data.eventId).maybeSingle(),
+      supabaseAdmin.from("events").select("sponsors,groups_enabled").eq("id", data.eventId).maybeSingle(),
       supabaseAdmin.from("organizations").select("logo_url,signatories,preferred_languages,tier").eq("id", event!.organization_id).maybeSingle(),
       supabaseAdmin.from("participants").select("id", { count: "exact", head: true }).eq("event_id", data.eventId).not("certificate_issued_at", "is", null),
     ]);
@@ -49,6 +49,7 @@ export const getEventTemplate = createServerFn({ method: "GET" })
     const { signRefs } = await import("./template-assets.server");
     const signed = await signRefs(supabaseAdmin, [...signatories.map((s) => s.imageUrl), row?.background_image_url, ...layout.signatures.map((s) => s.imageUrl), ...layout.logos.map((l) => l.imageUrl), orgLogo, ...partners.map((p) => p.logoUrl)]);
     return {
+      groupsEnabled: ev?.groups_enabled ?? false,
       signed, partners, orgLogo, signatories, issuedCount: issuedCount ?? 0, poweredBy: (org as any)?.tier === "free_community",
       orgLanguages: await (async () => {
         const { data: ps } = await supabaseAdmin.from("platform_settings").select("default_languages").eq("id", "global_config").maybeSingle();

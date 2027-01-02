@@ -1,5 +1,18 @@
 # Utsara roadmap
 
+- [x] Feedback #21: balance homepage Features in event-flow order (registration, team, sign-in; gate entry and designer; certificates, languages and verification). Existing headline, card copy and layout unchanged. No automated/browser checks (owner requests changes only).
+
+- [x] Feedback #37: organization Wallet shows Added / Used totals over all entries, All · Added · Used · Plans filters, clear labels, rupee amount for plan purchases and Load more. SuperAdmin All wallets unchanged.
+- [ ] Verify #37 on screen and run its rule tests (waiting for owner permission).
+
+- [x] Preserve cancelled paid registrations atomically and show a private, paged Refund due list in event Accounts (name, contact, fee, convenience fee, Payment ID and dates); retain original collected money in payouts.
+- [ ] Verify cancelled-payment preservation and Refund due screens (owner chose code changes only; no automated/browser checks or test data permitted).
+
+- [x] Feedback #31: organizer chooses who pays the online charge (from the fee, or participant on top as Online convenience fee), with live amounts; pay page, My account, reminder email, payouts and revenue follow it. Existing paid events stay "organizer pays" (owner confirmed).
+- [x] Verify #31 fee calculations and screens with owner permission: 52 focused tests passed; both organizer choices saved on a temporary event, public pay totals checked on desktop and phone, no horizontal overflow. No checkout opened or real payment made; temporary records removed.
+- [x] Convenience fee refund rule (participant cancels: not refunded; event cancelled: organizer refunds everything) shown in Terms, before payment, in event settings and when cancelling. Not checked on screen or by tests (owner permission needed).
+- [ ] Verify #31 with one real small payment (waiting for separate owner permission; this check authorized no real charge).
+
 - [x] Add public Privacy Policy and Terms of Service pages, footer and sitemap links, help@utsara.com contact and invoice email, managed-email sender and default reply address. Preserve legacy Brevo senders pending verification there; their Reply-To is help@utsara.com. Purchase and sign-in eligibility unchanged. Automatic compilation passed; no browser tests, test mail or data created.
 - [x] Change current support/legal/invoice contact and email default Reply-To to help@mangalhands.com; managed system sender Utsara <noreply@utsara.com>. Keep legacy Brevo sender and explicit reply overrides unchanged.
 - [ ] Verify incoming mail at help@mangalhands.com and actual email delivery (waiting for owner permission/access); no mailbox setup or test mail performed.
@@ -151,3 +164,5 @@
 - [x] Online / Hybrid: separate Online settings directly below Basic information, private optional recording link, Watch recording after the event for all fee-cleared registrations, without marking attendance.
 - [ ] Verify Online settings and recording access (blocked: awaiting owner's permission for tests/browser checks; focused rule tests saved, no test users or records created).
 - [ ] Online / Hybrid later: Join button in confirmation and reminder emails (not requested in this change).
+
+- [x] Feedback #39b: Partner-logo Upload plus direct image links in Event settings and certificate designer; validated private copies, existing logos preserved. Compilation passed; automated/browser checks not run at owner request.

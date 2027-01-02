@@ -4,10 +4,12 @@ export type PayoutEntry = { amount: number };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function payoutSummary(input: { onlineCollected: number; gatewayFeePercent: number; platformFeePercent: number; entries: PayoutEntry[] }) {
+/** `coveredFees` are the event fees whose charges the participant already paid as a convenience fee; those reach the organizer in full. */
+export function payoutSummary(input: { onlineCollected: number; coveredFees?: number; gatewayFeePercent: number; platformFeePercent: number; entries: PayoutEntry[] }) {
   const gross = Math.max(0, input.onlineCollected);
-  const gatewayFee = r2((gross * Math.max(0, input.gatewayFeePercent)) / 100);
-  const platformFee = r2((gross * Math.max(0, input.platformFeePercent)) / 100);
+  const charged = Math.max(0, gross - Math.max(0, input.coveredFees ?? 0));
+  const gatewayFee = r2((charged * Math.max(0, input.gatewayFeePercent)) / 100);
+  const platformFee = r2((charged * Math.max(0, input.platformFeePercent)) / 100);
   const netPayable = r2(Math.max(0, gross - gatewayFee - platformFee));
   const disbursed = r2(input.entries.reduce((s, e) => s + Number(e.amount || 0), 0));
   const balance = r2(Math.max(0, netPayable - disbursed));

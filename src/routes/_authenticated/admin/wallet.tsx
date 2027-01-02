@@ -1,9 +1,9 @@
 import { PageTitle } from "@/components/PageTitle";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { FileText, LoaderCircle, WalletCards } from "@/components/icons";
+import { LoaderCircle, WalletCards } from "@/components/icons";
 import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,13 +13,17 @@ import { adjustWalletCredits } from "@/lib/platform-admin.functions";
 import { TIER_LABEL } from "@/components/OrgDialogs";
 import { confirmDemoPayment, confirmLiveRecharge, createRechargeOrder, getWallet } from "@/lib/wallet.functions";
 import { PlatformAiStatus } from "@/components/PlatformAiStatus";
+import { WalletHistory, WalletTotals } from "@/components/WalletHistory";
+import { WALLET_KINDS, type WalletKind } from "@/lib/wallet-history";
 
 export const Route = createFileRoute("/_authenticated/admin/wallet")({
+  validateSearch: (search: Record<string, unknown>): { show?: WalletKind } => { const show = WALLET_KINDS.find((k) => k === search["show"]); return show ? { show } : {}; },
   head: () => ({ meta: [{ title: "Wallet | Utsara" }, { name: "description", content: "Recharge certificate credits for your organization." }, { property: "og:title", content: "Utsara Wallet" }, { property: "og:description", content: "Recharge certificate credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: WalletPage,
 });
 
 function WalletPage() {
+  const { show } = Route.useSearch(); const navigate = Route.useNavigate();
   const fetchWallet = useServerFn(getWallet); const order = useServerFn(createRechargeOrder); const confirm = useServerFn(confirmDemoPayment); const confirmLive = useServerFn(confirmLiveRecharge);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["wallet"], queryFn: () => fetchWallet() });
@@ -39,14 +43,14 @@ function WalletPage() {
     <PageTitle eyebrow="Organization">Wallet</PageTitle>
     {q.data?.demo && <p className="mt-4 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm">Demo mode — payments are simulated. No real money is charged.</p>}
     {q.isLoading ? <RowsSkeleton className="mt-8"/> : q.isError ? <p className="mt-8 text-sm text-destructive">Wallet could not be loaded.</p> : !q.data?.orgs.length ? <p className="mt-8 text-sm text-muted-foreground">Only the organization admin or an event coordinator can recharge the wallet. See the Team page to contact them.</p> : <>
-      <section className="mt-6 rounded-2xl border bg-card p-6"><div className="flex flex-wrap items-center gap-4"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><WalletCards /></span><div className="flex-1"><p className="font-semibold">{org?.name}</p><p className="text-xs text-muted-foreground">{org ? `${TIER_LABEL[org.tier] ?? org.tier} plan` : ""}</p></div><div className="text-right"><p className="text-xs uppercase text-muted-foreground">Balance</p><p className="text-3xl font-semibold">{(org?.wallet_balance_credits ?? 0).toLocaleString()} <span className="text-base font-normal text-muted-foreground">credits</span></p><p className="mt-1 text-xs text-muted-foreground">{org?.tier === "pay_per_event" ? "Certificates left for the latest full event" : "Free certificates left this month"}: <strong>{(org?.freeLeft ?? 0).toLocaleString()}</strong> of {(org?.quota ?? 0).toLocaleString()}</p>{org?.allowanceEvent && <p className="mt-1 text-xs text-muted-foreground">{org.allowanceEvent.title} · {org.allowanceEvent.event_level === "conference_pro" ? "Conference Pro" : "Standard"}</p>}</div></div></section>
+      <section className="mt-6 rounded-2xl border bg-card p-6"><div className="flex flex-wrap items-center gap-4"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><WalletCards /></span><div className="flex-1"><p className="font-semibold">{org?.name}</p><p className="text-xs text-muted-foreground">{org ? `${TIER_LABEL[org.tier] ?? org.tier} plan` : ""}</p></div><div className="text-right"><p className="text-xs uppercase text-muted-foreground">Balance</p><p className="text-3xl font-semibold">{(org?.wallet_balance_credits ?? 0).toLocaleString()} <span className="text-base font-normal text-muted-foreground">credits</span></p><p className="mt-1 text-xs text-muted-foreground">{org?.tier === "pay_per_event" ? "Certificates left for the latest full event" : "Free certificates left this month"}: <strong>{(org?.freeLeft ?? 0).toLocaleString()}</strong> of {(org?.quota ?? 0).toLocaleString()}</p>{org?.allowanceEvent && <p className="mt-1 text-xs text-muted-foreground">{org.allowanceEvent.title} · {org.allowanceEvent.event_level === "conference_pro" ? "Conference Pro" : "Standard"}</p>}</div></div><WalletTotals orgId={orgId} /></section>
       {q.data.platformAdmin && org && (q.data.myOrgIds.includes(org.id)
         ? <p className="mt-4 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm"><strong>You are an admin of this organization.</strong> You can buy a pack below (for an official receipt), or add credits directly without payment using "Add / adjust".</p>
         : <p className="mt-4 rounded-2xl border bg-muted p-3 text-sm"><strong>SuperAdmin view: {org.name}.</strong> The Buy packs are meant for this organization's own admins. As SuperAdmin you can add or reduce credits directly with "Add / adjust".</p>)}
       {q.data.platformAdmin && org && <div className="mt-4 rounded-2xl border bg-card"><OrgWalletRow o={org} /></div>}
       <div className="mt-6 grid gap-4 sm:grid-cols-3">{q.data.packs.map((p, i) => <div key={i} className="rounded-2xl border bg-card p-5">{p.bonus_label && <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{p.bonus_label}</span>}<p className="mt-3 text-3xl font-semibold">₹{p.amount_inr.toLocaleString()}</p><p className="text-sm text-muted-foreground">{p.credits.toLocaleString()} credits</p><Button className="mt-4 w-full" disabled={busy || !orgId} onClick={() => void buy(i)}>Buy</Button></div>)}</div>
       {msg && <p role="status" className="mt-4 rounded-2xl bg-muted p-3 text-sm">{msg}</p>}
-      <h2 className="mt-10 font-semibold">History</h2><div className="mt-3 divide-y rounded-2xl border bg-card">{q.data.history.filter((h) => h.organization_id === orgId).map((h) => <div key={h.id} className="flex justify-between p-3 text-sm"><div><p>{h.description ?? h.transaction_type}</p><p className="text-xs text-muted-foreground">{new Date(h.created_at).toLocaleString()}</p>{h.invoice_number && <Link to="/admin/invoice/$transactionId" params={{ transactionId: h.id }} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline"><FileText className="size-3.5" />Tax invoice {h.invoice_number}</Link>}</div><p className="font-semibold">{h.credits > 0 ? "+" : ""}{h.credits.toLocaleString()}</p></div>)}{!q.data.history.some((h) => h.organization_id === orgId) && <p className="p-3 text-sm text-muted-foreground">No transactions yet.</p>}</div>
+      <WalletHistory orgId={orgId} kind={show} onKind={(k) => void navigate({ search: k ? { show: k } : {}, replace: true, resetScroll: false })} />
     </>}
     <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}><DialogContent><DialogHeader><DialogTitle>Razorpay test checkout</DialogTitle><DialogDescription>Simulated payment of ₹{pending?.amountInr.toLocaleString()} for {pending?.credits.toLocaleString()} credits.</DialogDescription></DialogHeader><div className="flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => void pay()}>{busy && <LoaderCircle className="animate-spin" />}Pay (test)</Button><Button variant="outline" onClick={() => { setPending(null); setMsg("Payment cancelled."); }}>Cancel</Button></div></DialogContent></Dialog>
   </main>;

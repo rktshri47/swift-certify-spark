@@ -4,8 +4,10 @@ import { z } from "zod";
 import type { CertificateTemplate } from "./certificate-template";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasIssuedCertificate, holderCanSeeCertificate } from "./certificate-access";
+import { feeOrderNotes, onlinePaidFields, splitFee } from "./convenience-fee";
 import { isOnlineEvent, joinState, meetingLink, recordingState } from "./online-join";
 import { readCertificateBatch, type CertificateBatch } from "./certificate-batch";
+import { groupsLocked, groupStep, type GroupStep } from "./groups";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -19,6 +21,7 @@ export type IssuedCertificate = {
   role?: string; roleDetail?: string | null; roleWith?: string[]; poweredBy?: boolean;
   certificateBatch?: CertificateBatch | null;
   guardianName?: string | null; recipientOrganization?: string | null; designation?: string | null;
+  groupName?: string | null; groupRole?: string | null;
 };
 export type CertificateListItem = {
   participantId: string; registrationId: string; name: string; eventTitle: string; organizationName: string;
@@ -42,7 +45,7 @@ const lookupSchema = z.discriminatedUnion("mode", [
 type Lookup = z.infer<typeof lookupSchema>;
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
-const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,certificate_issued_at,certificate_hash_sha256,event_id,events!inner(title,start_date,end_date,is_completed,is_published,organizations!inner(name))";
+const P_SELECT = "id,certificate_id,email,name_english,checkin_status,payment_status,fee_due_inr,certificate_issued_at,certificate_hash_sha256,event_id,events!inner(title,start_date,end_date,is_completed,is_published,online_fee_on_top,organizations!inner(name))";
 
 /** Resolve the email a lookup is tied to (for ID lookups, the email on file). */
 async function resolveEmail(admin: Admin, lookup: Lookup) {
@@ -61,7 +64,9 @@ async function listFor(admin: Admin, lookup: Lookup, email: string): Promise<Cer
     eventTitle: p.events.title, organizationName: p.events.organizations.name, eventDate: p.events.start_date, eventEndDate: (p.events as any).end_date ?? null,
     status: hasIssuedCertificate(p.certificate_issued_at, p.certificate_hash_sha256)
       ? p.payment_status === "pending" ? "fee_pending" : "ready"
-      : !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : p.payment_status === "pending" ? "fee_pending" : "ready", feeDue: Number(p.fee_due_inr ?? 0),
+      : !p.events.is_completed ? "event_not_completed" : !p.checkin_status ? "not_checked_in" : p.payment_status === "pending" ? "fee_pending" : "ready",
+    // With a convenience fee on top the pay page shows the full amount, so the button does not name a smaller one.
+    ...(p.events.online_fee_on_top ? {} : { feeDue: Number(p.fee_due_inr ?? 0) }),
   }));
 }
 
@@ -187,6 +192,8 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
       hash = r.hash ?? hash; issuedAt = r.issued_at ?? issuedAt;
       if (r.status === "issued") await supabaseAdmin.from("audit_logs").insert({ action: "certificate_issued", event_id: p.data.event_id, metadata: { participantId: p.data.id, certificateId: p.data.certificate_id, charged: !!r.charged } });
     }
+    // Written by the database at the moment of issue, so a later group change never alters this certificate.
+    const { data: issuedGroup } = await supabaseAdmin.from("participants").select("issued_group_name,issued_group_role").eq("id", p.data.id).maybeSingle();
     const { parseLayout } = await import("./certificate-template");
     const tpl = await supabaseAdmin.from("certificate_templates").select("orientation,background_image_url,canvas_schema")
       .eq("event_id", p.data.event_id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -201,6 +208,7 @@ async function issueForParticipant(supabaseAdmin: Admin, participantId: string, 
       certificateId: p.data.certificate_id, nameEnglish: p.data.name_english, nameLocal: p.data.name_devanagari,
       eventTitle: p.data.events.title, organizationName: p.data.issued_org_name ?? p.data.events.organizations.name, hash, issuedAt,
       guardianName: p.data.guardian_name, recipientOrganization: p.data.organization_or_school, designation: p.data.designation_or_grade,
+      groupName: issuedGroup?.issued_group_name ?? null, groupRole: issuedGroup?.issued_group_role ?? null,
       role: p.data.participant_role, roleDetail: p.data.role_detail, roleWith, poweredBy: p.data.events.organizations.tier === "free_community",
       certificateBatch: readCertificateBatch(p.data.events.event_page_content),
     }, template };
@@ -212,9 +220,19 @@ export type MyRegistration = {
   checkedIn: boolean; isCompleted: boolean; isPublished: boolean; issued: boolean; correctionUntil: string | null;
   allowPapers: boolean; paper: { no: string; status: string } | null; role: string; roleDetail: string | null; feePending: number | null;
   isPaid: boolean; paymentStatus: string; feeCategory: string | null; amountPaid: number;
+  /** Added to the fee when paying online; 0 when the organizer pays the charge. */
+  convenienceFee: number;
+  /** Convenience fee already paid online, included in amountPaid; 0 when none was charged. */
+  convenienceFeePaid: number;
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null; flatEarlyFee: number | null;
   /** The link itself is never listed; joinMyOnlineEvent gives it only while joining is allowed. */
   eventType: string; hasMeetingLink: boolean; hasRecordingLink: boolean; joinNote: string | null;
+  group: MyGroup;
+};
+/** Groups of one registration; `waiting` is a group joined through an invite but not entered yet (fee unpaid, or full by then). */
+export type MyGroup = {
+  step: GroupStep; locked: boolean; maxSize: number; canSwitch: boolean; waiting: string | null;
+  mine: { name: string; code: string; token: string; lead: boolean; members: { id: string; name: string; lead: boolean }[] } | null;
 };
 
 function claimEmail(claims: Record<string, unknown>) {
@@ -233,7 +251,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
     const { typoWindowUntil } = await import("./typo-window");
     // Roles and registrations do not depend on each other, so they are fetched together.
     const [{ data: roleRows }, { data }] = await Promise.all([rolesQuery, supabaseAdmin.from("participants")
-      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,events!inner(title,slug,event_type,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,organizations!inner(name),event_online_settings(meeting_url,join_note,recording_url))")
+      .select("id,event_id,certificate_id,email,name_english,name_devanagari,is_locked,checkin_status,certificate_issued_at,certificate_hash_sha256,participant_role,role_detail,payment_status,fee_due_inr,fee_category,amount_paid_inr,convenience_fee_inr,group_id,wanted_group_id,events!inner(groups_enabled,group_max_size,group_switch_allowed,group_lock_at,title,slug,event_type,start_date,end_date,venue_name,is_completed,is_published,event_page_content,is_paid,registration_fee_inr,fee_tiers,early_bird_until,online_fee_on_top,event_payout_settings(gateway_fee_percent,platform_fee_percent),organizations!inner(name),event_online_settings(meeting_url,join_note,recording_url))")
       .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
       .order("created_at", { ascending: false }).limit(200)]);
     const roles = toRoles(roleRows);
@@ -243,9 +261,21 @@ export const getMyAccount = createServerFn({ method: "GET" })
       supabaseAdmin.from("event_paper_settings").select("event_id,enabled,deadline").in("event_id", eventIds),
       supabaseAdmin.from("event_abstracts").select("event_id,submission_no,status").in("event_id", eventIds).eq("author_email", email),
     ]) : [{ data: [] }, { data: [] }];
+    const inGroups = visible.filter((p) => p.events.is_published && p.events.groups_enabled);
+    const groups = new Map((await (await import("./groups.server")).groupsWithMembers(supabaseAdmin, { ids: [...new Set(inGroups.flatMap((p) => [p.group_id, p.wanted_group_id]).filter((x): x is string => !!x))] })).map((g) => [g.id, g]));
     const papersOpen = new Set((paperRows ?? []).filter((s) => s.enabled && (!s.deadline || new Date(s.deadline) > new Date())).map((s) => s.event_id));
     const paperBy = new Map((absRows ?? []).map((a) => [a.event_id, { no: a.submission_no as string, status: a.status as string }]));
+    const groupOf = (p: (typeof visible)[number]): MyGroup => {
+      const g = p.group_id ? groups.get(p.group_id) : undefined;
+      const facts = { enabled: p.events.is_published && p.events.groups_enabled, inGroup: !!g, paymentStatus: p.payment_status, lockAt: p.events.group_lock_at, completed: p.events.is_completed, issued: !!p.certificate_issued_at };
+      return { step: groupStep(facts), locked: groupsLocked(facts), maxSize: p.events.group_max_size, canSwitch: p.events.group_switch_allowed,
+        waiting: !g && p.wanted_group_id ? groups.get(p.wanted_group_id)?.name ?? null : null,
+        mine: g ? { name: g.name, code: g.code, token: g.token, lead: g.leadId === p.id, members: g.members } : null };
+    };
+    const rates = visible.some((p) => p.payment_status === "pending" && p.events.online_fee_on_top) ? await (await import("./online-fee.server")).rateReader(supabaseAdmin) : null;
     const registrations: MyRegistration[] = visible.map((p) => ({
+      convenienceFee: rates && p.payment_status === "pending" && p.events.online_fee_on_top ? splitFee(Number(p.fee_due_inr ?? 0), rates(p.events), true).convenienceFee : 0,
+      group: groupOf(p),
       participantId: p.id, registrationId: p.certificate_id, name: p.name_english, nameLocal: p.name_devanagari,
       eventTitle: p.events.title, eventSlug: p.events.slug, organizationName: p.events.organizations.name,
       startDate: p.events.start_date, endDate: p.events.end_date, venue: p.events.venue_name,
@@ -255,7 +285,8 @@ export const getMyAccount = createServerFn({ method: "GET" })
       allowPapers: papersOpen.has(p.event_id), paper: paperBy.get(p.event_id) ?? null,
       role: p.participant_role, roleDetail: p.role_detail,
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
-      isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0),
+      isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0) + Number(p.convenience_fee_inr ?? 0),
+      convenienceFeePaid: p.payment_status === "paid" ? Number(p.convenience_fee_inr ?? 0) : 0,
       feeTiers: (Array.isArray(p.events.fee_tiers) ? p.events.fee_tiers : []) as MyRegistration["feeTiers"], flatFee: Number(p.events.registration_fee_inr ?? 0), earlyBirdUntil: p.events.early_bird_until, flatEarlyFee: ((p.events.event_page_content ?? {}) as { early_fee_inr?: number | null }).early_fee_inr ?? null,
       eventType: p.events.event_type, hasMeetingLink: Boolean(p.events.event_online_settings?.meeting_url), hasRecordingLink: Boolean(p.events.event_online_settings?.recording_url),
       // The note may hold a passcode, so it waits for the fee like the link does.
@@ -429,7 +460,7 @@ export const startMyFeePayment = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { razorpayKeys, createRazorpayOrder } = await import("./razorpay.server");
     if (!razorpayKeys()) return { ok: true as const, live: false as const };
-    const p = await supabaseAdmin.from("participants").select("email,name_english,mobile_number,payment_status,fee_due_inr,fee_category,events!inner(title,fee_tiers)").eq("id", data.participantId).maybeSingle();
+    const p = await supabaseAdmin.from("participants").select("email,name_english,mobile_number,payment_status,fee_due_inr,fee_category,events!inner(title,fee_tiers,online_fee_on_top,event_payout_settings(gateway_fee_percent,platform_fee_percent))").eq("id", data.participantId).maybeSingle();
     if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
     if (p.data.payment_status !== "pending") return { ok: false as const, message: "Your fee is already settled." };
     const tiers = Array.isArray(p.data.events.fee_tiers) ? p.data.events.fee_tiers : [];
@@ -437,7 +468,9 @@ export const startMyFeePayment = createServerFn({ method: "POST" })
     const amount = Number(p.data.fee_due_inr ?? 0);
     if (amount <= 0) return { ok: false as const, message: "No fee is due." };
     try {
-      const o = await createRazorpayOrder(amount, `fee_${data.participantId.slice(0, 8)}_${Date.now()}`, { kind: "fee", participantId: data.participantId });
+      const { splitForEvent } = await import("./online-fee.server");
+      const split = await splitForEvent(supabaseAdmin, p.data.events, amount);
+      const o = await createRazorpayOrder(split.total, `fee_${data.participantId.slice(0, 8)}_${Date.now()}`, feeOrderNotes(data.participantId, split, p.data.events.online_fee_on_top));
       return { ok: true as const, live: true as const, ...o, description: `Registration fee — ${p.data.events.title}`.slice(0, 250), prefill: { name: p.data.name_english ?? "", email: p.data.email ?? "", contact: p.data.mobile_number ?? "" } };
     } catch (e) { return { ok: false as const, message: e instanceof Error ? e.message : "Could not start payment." }; }
   });
@@ -455,7 +488,7 @@ export const confirmMyFeePayment = createServerFn({ method: "POST" })
     const p = await supabaseAdmin.from("participants").select("email,payment_status,payment_reference,event_id,events!inner(organization_id)").eq("id", pid).maybeSingle();
     if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
     if (p.data.payment_status === "paid") return { ok: true as const, amount: v.amountInr, reference: p.data.payment_reference ?? data.paymentId };
-    const upd = await supabaseAdmin.from("participants").update({ payment_status: "paid", amount_paid_inr: v.amountInr, payment_reference: data.paymentId, payment_mode: "online", payment_received_at: new Date().toISOString() }).eq("id", pid).eq("payment_status", "pending");
+    const upd = await supabaseAdmin.from("participants").update(onlinePaidFields(v, data.paymentId)).eq("id", pid).eq("payment_status", "pending");
     if (upd.error) return { ok: false as const, message: "Payment received but could not be recorded. Please show this payment id at the desk: " + data.paymentId };
     await supabaseAdmin.from("audit_logs").insert({ action: "fee_paid_online", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: pid, amount: v.amountInr, orderId: data.orderId, paymentId: data.paymentId } });
     return { ok: true as const, amount: v.amountInr, reference: data.paymentId };
@@ -492,10 +525,12 @@ export const cancelMyRegistration = createServerFn({ method: "POST" })
     const p = await supabaseAdmin.from("participants").select("email,checkin_status,certificate_issued_at,payment_status,certificate_id,event_id,events!inner(organization_id)").eq("id", data.participantId).maybeSingle();
     if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
     if (p.data.checkin_status || p.data.certificate_issued_at) return { ok: false as const, message: "You have already attended this event, so the registration cannot be cancelled." };
-    const del = await supabaseAdmin.from("participants").delete().eq("id", data.participantId);
-    if (del.error) return { ok: false as const, message: "Could not cancel right now. Please contact the organizer." };
-    await supabaseAdmin.from("audit_logs").insert({ action: "registration_cancelled_by_attendee", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, registrationId: p.data.certificate_id, paymentStatus: p.data.payment_status } });
-    return { ok: true as const, wasPaid: p.data.payment_status === "paid" };
+    // The database archives paid details in the same transaction before deletion.
+    const del = await supabaseAdmin.from("participants").delete().eq("id", data.participantId)
+      .eq("email", p.data.email).eq("checkin_status", false).is("certificate_issued_at", null).select("id,payment_status");
+    if (del.error || !del.data?.length) return { ok: false as const, message: "Could not cancel right now. Please contact the organizer." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "registration_cancelled_by_attendee", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, registrationId: p.data.certificate_id, paymentStatus: del.data[0]?.payment_status } });
+    return { ok: true as const, wasPaid: del.data[0]?.payment_status === "paid" };
   });
 
 /** Records the first time the holder downloads their certificate; the stored hash proves they hold it. */

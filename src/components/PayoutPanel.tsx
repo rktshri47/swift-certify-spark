@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Banknote, Clock, Download, Pencil, Plus, Send, ShieldCheck, Star, Trash2, XCircle } from "@/components/icons";
 import { RowsSkeleton } from "@/components/PageEnter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { chooseEventBank, getEventPayout, manageBankAccount, recordPayout, requestPayout, reviewBankAccount, saveBankAccount, setPayoutFees } from "@/lib/payout.functions";
+import { chooseEventBank, getEventPayout, getEventRefunds, manageBankAccount, recordPayout, requestPayout, reviewBankAccount, saveBankAccount, setPayoutFees } from "@/lib/payout.functions";
+import { refundAmounts } from "@/lib/refund-amounts";
 import { BANK_STATUS_LABEL, PAYOUT_STATUS_LABEL, type BankStatus } from "@/lib/payout-ledger";
 
 const inr = (n: number) => "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -25,7 +26,7 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
   const d = q.data, s = d.summary;
   function csv() {
     const lines = [["#", "Date", "Amount (INR)", "Method", "UTR / Ref", "Note"].join(","), ...d.entries.map((e, i) => [i + 1, e.paidOn, e.amount, e.method.toUpperCase(), e.utr, `"${e.note.replace(/"/g, '""')}"`].join(",")),
-      "", `Online collected,${s.gross}`, `Gateway fee (${d.gatewayFeePercent}%),${s.gatewayFee}`, `Platform fee (${d.platformFeePercent}%),${s.platformFee}`, `Net payable,${s.netPayable}`, `Paid so far,${s.disbursed}`, `Balance due,${s.balance}`];
+      "", `Online fees collected,${s.gross}`, ...(d.coveredCount ? [`Convenience fee paid by participants,${d.convenienceCollected}`] : []), `Gateway fee (${d.gatewayFeePercent}%),${s.gatewayFee}`, `Platform fee (${d.platformFeePercent}%),${s.platformFee}`, `Net payable,${s.netPayable}`, `Paid so far,${s.disbursed}`, `Balance due,${s.balance}`];
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv" })); a.download = "payout-ledger.csv"; a.click();
   }
   return <section className="space-y-4 rounded-2xl border bg-card p-4">
@@ -33,9 +34,10 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
       <h2 className="mr-auto flex items-center gap-2 font-display text-lg font-semibold"><Banknote className="size-5 text-primary" />Payout to organizer</h2>
       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[s.status]}`}>{PAYOUT_STATUS_LABEL[s.status]}</span>
     </div>
-    <p className="text-xs text-muted-foreground">Only fees paid online come to Utsara and are sent to your bank. Cash or counter money stays with you.</p>
+    <p className="text-xs text-muted-foreground">Only fees paid online come to Utsara and are sent to your bank. Cash or counter money stays with you.{d.coveredCount > 0 && " Where the participant paid the convenience fee, no charge is taken from your fee."}</p>
     <dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-3">
       <Row k={`Paid online (${d.onlinePayments})`} v={inr(s.gross)} />
+      {d.coveredCount > 0 && <Row k={`Convenience fee (${d.coveredCount} paid it)`} v={inr(d.convenienceCollected)} />}
       <Row k={`Payment charges (${d.gatewayFeePercent}%)`} v={"− " + inr(s.gatewayFee)} />
       {s.platformFee > 0 && <Row k={`Service fee (${d.platformFeePercent}%)`} v={"− " + inr(s.platformFee)} />}
       <Row k="Amount for you" v={inr(s.netPayable)} strong />
@@ -44,6 +46,8 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
     </dl>
     {s.netPayable > 0 && <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${Math.min(100, (s.disbursed / s.netPayable) * 100)}%` }} /></div>}
 
+    {d.cancelledCount > 0 && <p className="text-xs text-muted-foreground">Original collections include {inr(d.cancelledCollected)} from {d.cancelledCount} cancelled registrations. Cancellation is not a refund; refunds are made separately by the organizer.</p>}
+    <RefundDue eventId={eventId} />
     <Bank d={d} onSaved={refresh} />
 
     {!d.isPlatformAdmin && d.canEditBank && s.balance > 0 && <div className="flex flex-wrap items-center gap-2">
@@ -65,6 +69,30 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
 
 function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return <div className="rounded-md border bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className={`tabular-nums ${strong ? "text-lg font-semibold" : "font-medium"}`}>{v}</dd></div>;
+}
+
+function RefundDue({ eventId }: { eventId: string }) {
+  const fetchRefunds = useServerFn(getEventRefunds);
+  const q = useInfiniteQuery({
+    queryKey: ["refund-due", eventId], initialPageParam: 0,
+    queryFn: ({ pageParam }) => fetchRefunds({ data: { eventId, offset: pageParam } }),
+    getNextPageParam: (page) => page.nextOffset ?? undefined,
+  });
+  const rows = q.data?.pages.flatMap((page) => page.rows) ?? [];
+  return <section className="space-y-3 rounded-2xl border bg-background p-3" aria-label="Refund due">
+    <h3 className="text-sm font-semibold">Refund due{q.data && ` (${q.data.pages[0]?.total ?? 0})`}</h3>
+    <p className="text-xs text-muted-foreground">Cancelled paid registrations. Check your refund policy before returning the fee. The convenience fee is not refundable when a participant cancels. This list does not confirm a refund or send money.</p>
+    {q.isPending ? <p className="text-sm text-muted-foreground">Loading cancelled payments…</p> : q.isError ? <p className="text-sm text-destructive">Refund records could not be loaded. <Button size="sm" variant="outline" onClick={() => q.refetch()}>Retry</Button></p> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No cancelled paid registrations.</p> : <ul className="space-y-2">{rows.map((r) => {
+      const amounts = refundAmounts(Number(r.amount_paid_inr), r.convenience_fee_inr == null ? null : Number(r.convenience_fee_inr));
+      return <li key={r.participant_id} className="space-y-2 rounded-xl border p-3 text-sm">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><div className="min-w-0"><p className="break-words font-semibold">{r.name}</p><p className="break-all text-xs text-muted-foreground">{r.registration_id} · {r.email}{r.mobile && ` · ${r.mobile}`}</p></div><span className="text-xs text-muted-foreground">Refund due</span></div>
+        <dl className="grid grid-cols-2 gap-2"><Row k="Total paid" v={inr(amounts.totalPaid)} /><Row k="Fee · subject to policy" v={inr(amounts.eligibleFee)} />{amounts.nonRefundable > 0 && <Row k="Convenience fee · not refundable" v={inr(amounts.nonRefundable)} />}</dl>
+        <p className="break-all text-xs"><span className="text-muted-foreground">Payment ID / reference: </span>{r.payment_reference || "Not recorded — check your payment records"}</p>
+        <p className="text-xs text-muted-foreground">{r.payment_mode || "Payment mode not recorded"} · Cancelled {new Date(r.cancelled_at).toLocaleDateString("en-IN")}{r.paid_at && ` · Paid ${new Date(r.paid_at).toLocaleDateString("en-IN")}`}</p>
+      </li>;
+    })}</ul>}
+    {q.hasNextPage && <Button size="sm" variant="outline" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>Load more</Button>}
+  </section>;
 }
 
 const BADGE: Record<string, string> = { verified: "bg-success/15 text-success", pending: "bg-chart-4/20 text-foreground", rejected: "bg-destructive/10 text-destructive" };

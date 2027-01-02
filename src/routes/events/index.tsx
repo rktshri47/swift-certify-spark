@@ -1,11 +1,11 @@
 import { eventDateRange, isEventOver } from "@/lib/event-dates";
 import { Await, createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Globe, IndianRupee, MapPin, Search, SlidersHorizontal, Users, Wifi, X } from "@/components/icons";
 import type { PublicEvent } from "@/lib/cergema.types";
 import { listPublicEvents } from "@/lib/cergema.functions";
 import { EventCardPicture } from "@/components/EventCardPicture";
-import { EVENT_SEARCH_ID, PublicHeader } from "@/components/PublicHeader";
+import { PublicHeader } from "@/components/PublicHeader";
 import { PageHero } from "@/components/PageHero";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { Rise } from "@/components/motion";
@@ -76,9 +76,13 @@ function EventsSkeleton() {
 }
 
 function EventList({ events }: { events: PublicEvent[] }) {
-  // The search icon in the header leads here; the list arrives after the page, so the box is focused once it exists.
-  const searchBox = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (window.location.hash === `#${EVENT_SEARCH_ID}`) searchBox.current?.focus(); }, []);
+  useEffect(() => {
+    if (window.location.hash !== "#event-search") return;
+    const field = document.getElementById("event-search");
+    if (!(field instanceof HTMLElement)) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
   const [f, setF] = useState<Filters>(NONE);
   const [shown, setShown] = useState(PAGE);
   const [panel, setPanel] = useState(false);
@@ -116,7 +120,7 @@ function EventList({ events }: { events: PublicEvent[] }) {
 
   return <main className="mx-auto max-w-7xl px-4 py-10 md:px-8">
     <div className="mt-6 flex flex-wrap items-center gap-3">
-      <div className="relative min-w-0 max-w-md flex-1 max-sm:max-w-none max-sm:basis-full"><Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input ref={searchBox} id={EVENT_SEARCH_ID} aria-label="Search events" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by event, institution or place" className="h-11 rounded-full bg-card pl-10"/></div>
+      <div className="relative min-w-0 max-w-md flex-1 max-sm:max-w-none max-sm:basis-full"><Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="event-search" aria-label="Search events" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search by event, institution or place" className="h-11 rounded-full bg-card pl-10"/></div>
       <button type="button" onClick={() => setPanel((v) => !v)} aria-expanded={panel} className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2.5 text-sm font-medium hover:bg-muted lg:hidden"><SlidersHorizontal className="size-4"/>Filters{chips.length > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{chips.length}</span>}</button>
       <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">Sort<select value={f.sort} onChange={(e) => set({ sort: e.target.value as Filters["sort"] })} className="h-11 rounded-full border bg-card px-4 text-foreground"><option value="soon">Soonest first</option><option value="late">Latest first</option></select></label>
     </div>
