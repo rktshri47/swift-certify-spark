@@ -373,7 +373,8 @@ function CancelItem({ reg, onDone }: { reg: MyRegistration; onDone: (msg: string
   const cancel = useServerFn(cancelMyRegistration);
   if (reg.checkedIn || reg.issued) return null;
   async function run() {
-    const paidNote = reg.paymentStatus === "paid" ? "\n\nYou have already paid the fee. For a refund, please contact the organizer." : "";
+    const keptFee = reg.convenienceFeePaid > 0 ? ` The online convenience fee of ${rupees(reg.convenienceFeePaid)} is not refunded when you cancel. It is refunded only if the event is cancelled.` : "";
+    const paidNote = reg.paymentStatus === "paid" ? `\n\nYou have already paid the fee. For a refund, please contact the organizer.${keptFee}` : "";
     if (!window.confirm(`Cancel your registration for "${reg.eventTitle}"? Your entry pass will stop working.${paidNote}`)) return;
     try {
       const res = await cancel({ data: { participantId: reg.participantId } });

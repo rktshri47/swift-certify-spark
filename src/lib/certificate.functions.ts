@@ -222,6 +222,8 @@ export type MyRegistration = {
   isPaid: boolean; paymentStatus: string; feeCategory: string | null; amountPaid: number;
   /** Added to the fee when paying online; 0 when the organizer pays the charge. */
   convenienceFee: number;
+  /** Convenience fee already paid online, included in amountPaid; 0 when none was charged. */
+  convenienceFeePaid: number;
   feeTiers: { name: string; fee: number; earlyFee: number | null }[]; flatFee: number; earlyBirdUntil: string | null; flatEarlyFee: number | null;
   /** The link itself is never listed; joinMyOnlineEvent gives it only while joining is allowed. */
   eventType: string; hasMeetingLink: boolean; hasRecordingLink: boolean; joinNote: string | null;
@@ -284,6 +286,7 @@ export const getMyAccount = createServerFn({ method: "GET" })
       role: p.participant_role, roleDetail: p.role_detail,
       feePending: p.payment_status === "pending" ? Number(p.fee_due_inr ?? 0) : null,
       isPaid: Boolean(p.events.is_paid), paymentStatus: p.payment_status ?? "not_required", feeCategory: p.fee_category, amountPaid: Number(p.amount_paid_inr ?? 0) + Number(p.convenience_fee_inr ?? 0),
+      convenienceFeePaid: p.payment_status === "paid" ? Number(p.convenience_fee_inr ?? 0) : 0,
       feeTiers: (Array.isArray(p.events.fee_tiers) ? p.events.fee_tiers : []) as MyRegistration["feeTiers"], flatFee: Number(p.events.registration_fee_inr ?? 0), earlyBirdUntil: p.events.early_bird_until, flatEarlyFee: ((p.events.event_page_content ?? {}) as { early_fee_inr?: number | null }).early_fee_inr ?? null,
       eventType: p.events.event_type, hasMeetingLink: Boolean(p.events.event_online_settings?.meeting_url), hasRecordingLink: Boolean(p.events.event_online_settings?.recording_url),
       // The note may hold a passcode, so it waits for the fee like the link does.

@@ -14,5 +14,6 @@ export function OnlineChargeChoice({ value, onChange, fees, rates }: { value: "p
       {rows.map((r, i) => <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 border-b py-2 last:border-0"><span className="min-w-0 break-words">{r.name}<span className="block text-xs text-muted-foreground tabular-nums">{rupees(r.fee)}{r.convenienceFee > 0 ? ` + ${rupees(r.convenienceFee)}` : ""}</span></span><span className="w-20 text-right tabular-nums">{rupees(r.total)}</span><span className="w-20 text-right font-semibold tabular-nums">{rupees(r.organizerGets)}</span></div>)}
     </div>}
     <p className="text-xs text-muted-foreground">{onTop ? "Participants see this as “Online convenience fee” before they pay." : "The charge is taken from the fee before it is sent to you."} The charge is {Number(totalPercent(rates).toFixed(2))}% of each online payment. Payments at the venue desk have no charge, and people who already paid are not affected.</p>
+    {onTop && <p className="text-xs text-muted-foreground"><b className="font-semibold text-foreground">Refunds:</b> If a participant cancels, the convenience fee is not refunded. If the event is cancelled, you refund the full amount they paid, including the convenience fee.</p>}
   </div>;
 }
