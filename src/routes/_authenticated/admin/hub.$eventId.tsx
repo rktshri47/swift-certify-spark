@@ -7,7 +7,7 @@ import { EventChecklist } from "@/components/EventChecklist";
 import { checklist, type ChecklistStep } from "@/lib/event-checklist";
 import { getEventPapers } from "@/lib/abstract.functions";
 import { HUB_TABS, useHubSections, type HubTab } from "@/components/HubSideNav";
-import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, Ticket, UsersThree } from "@phosphor-icons/react";
+import { ArrowSquareOut, CalendarDots, CaretRight, Certificate, Code, Copy, CurrencyInr, DownloadSimple, Lock, MapPin, PencilSimple, Ticket, UsersThree } from "@phosphor-icons/react";
 import { LiveIcon } from "@/components/LiveIcon";
 import { PageEnter, PanelSkeleton } from "@/components/PageEnter";
 import { StatTile } from "@/components/StatTile";
@@ -89,7 +89,11 @@ function Hub() {
     {q.isLoading ? <PanelSkeleton/>
     : q.isError || !d || !s ? <p role="alert" className="mt-8 text-sm text-destructive">This event could not be opened.</p> : <>
       <header>
-        <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><span className="font-medium">{d.event.organizationName}</span><CaretRight className="size-3.5" /><span className="font-medium text-foreground">{[...tabs, ...tools].find((t) => t.id === tab)?.label}</span></p>
+        {/* Edit sits beside the small line, not the title, so a long event name keeps its full width on phones. */}
+        <div className="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><span className="font-medium">{d.event.organizationName}</span><CaretRight className="size-3.5" /><span className="font-medium text-foreground">{[...tabs, ...tools].find((t) => t.id === tab)?.label}</span></p>
+          {tab !== "settings" && <Button size="sm" variant="outline" aria-label="Edit event" onClick={() => { setTab("settings"); window.scrollTo({ top: 0 }); }}><PencilSimple />Edit</Button>}
+        </div>
         <ClampTitle className="mt-2 font-display text-2xl font-semibold leading-[1.1] md:text-4xl">{d.event.title}</ClampTitle>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1"><CalendarDots weight="duotone" className="size-4" />{eventDateRange(d.event.startDate, d.event.endDate)}</span>
