@@ -14,6 +14,7 @@ import { certificateBatchSchema, localCertificateToday, type CertificateBatch } 
 import { VoiceInput } from "./VoiceInput";
 
 type Mode = "import" | "ai" | "copy" | "manual";
+const INDIAN_CITIES = ["Agra", "Ahmedabad", "Amritsar", "Bengaluru", "Bhopal", "Bhubaneswar", "Chandigarh", "Chennai", "Coimbatore", "Dehradun", "Delhi", "Dhanbad", "Faridabad", "Ghaziabad", "Gorakhpur", "Gurugram", "Guwahati", "Hyderabad", "Indore", "Jaipur", "Jamshedpur", "Jodhpur", "Kanpur", "Kochi", "Kolkata", "Kozhikode", "Lucknow", "Madurai", "Mangaluru", "Meerut", "Mumbai", "Mysuru", "Nagpur", "Nashik", "Noida", "Patna", "Prayagraj", "Pune", "Raipur", "Rajkot", "Ranchi", "Shillong", "Shimla", "Siliguri", "Srinagar", "Surat", "Thiruvananthapuram", "Tiruchirappalli", "Udaipur", "Vadodara", "Varanasi", "Vijayawada", "Visakhapatnam"];
 export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, onBusy, onContinue, onBatch, completed, fullBlocked = false, onUpgrade }: {
   organizationId: string; events: { id: string; title: string }[];
   onExtract: (event: FlyerEvent, pictures: Record<string, string>) => void;
@@ -99,10 +100,11 @@ export function EventStart({ organizationId, events, onExtract, onPlan, onCopy, 
         <label className="space-y-1 text-sm">Type<Select value={brief.kind} onValueChange={(v) => update("kind", v as PlannerBrief["kind"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="conference">Conference</SelectItem><SelectItem value="workshop">Workshop</SelectItem><SelectItem value="sports">Sports</SelectItem><SelectItem value="cultural">Cultural</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></label>
         <label className="space-y-1 text-sm">Format<Select value={brief.format} onValueChange={(v) => update("format", v as PlannerBrief["format"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="in_person">In person</SelectItem><SelectItem value="virtual">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select></label>
         <label className="space-y-1 text-sm">Days<Input aria-label="Days" type="number" min={1} max={7} value={brief.days} onChange={(e) => update("days", Math.max(1, Math.min(7, Number(e.target.value) || 1)))} /></label>
-        <label className="space-y-1 text-sm">City<Input aria-label="City" value={brief.city} maxLength={160} onChange={(e) => update("city", e.target.value)} /></label>
+        <label className="space-y-1 text-sm">City<Input aria-label="City" list="event-planning-cities" placeholder="Choose or type a city" value={brief.city} maxLength={160} onChange={(e) => update("city", e.target.value)} /></label>
       </div>
+      <datalist id="event-planning-cities">{INDIAN_CITIES.map((city) => <option key={city} value={city} />)}</datalist>
       <details><summary className="cursor-pointer text-sm text-muted-foreground">More details</summary><div className="mt-3 space-y-3">
-        <label className="block space-y-1 text-sm">Audience<Input value={brief.audience} maxLength={200} onChange={(e) => update("audience", e.target.value)} /></label>
+        <label className="block space-y-1 text-sm">Audience<Input placeholder="College students, faculty, researchers" value={brief.audience} maxLength={200} onChange={(e) => update("audience", e.target.value)} /></label>
         <label className="block space-y-1 text-sm">Start date<Input type="date" value={brief.startDate} onChange={(e) => update("startDate", e.target.value)} /></label>
         <label className="block space-y-1 text-sm">Fees (optional)<Input placeholder="Student ₹200, Faculty ₹500" value={brief.feeNotes} maxLength={500} onChange={(e) => update("feeNotes", e.target.value)} /></label>
         <label className="flex items-center justify-between gap-3 text-sm">Accept papers<Switch checked={brief.acceptPapers} onCheckedChange={(v) => update("acceptPapers", v)} /></label>
