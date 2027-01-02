@@ -1245,6 +1245,28 @@ export const uploadPartnerLogo = createServerFn({ method: "POST" })
     return { ok: true as const, ref: `asset:${path}`, url: signed.data?.signedUrl ?? "" };
   });
 
+/** Imports a partner logo once; only our private asset reference is saved, never the source URL. */
+export const copyPartnerLogoFromLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ organizationId: z.string().uuid(), link: z.string().trim().min(1).max(2000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const scope = await getScope(context);
+    if (!canManageOrg(scope, data.organizationId)) return { ok: false as const, message: "You cannot manage this organization." };
+    const { fetchLinkedPicture } = await import("./picture-link.server");
+    const picture = await fetchLinkedPicture(data.link, 2 * 1024 * 1024);
+    if (!picture.ok) return picture;
+    const path = `partners/${data.organizationId}/${crypto.randomUUID()}.${picture.type.split("/")[1]}`;
+    const assets = scope.supabaseAdmin.storage.from("certificate-assets");
+    const up = await assets.upload(path, picture.bytes, { contentType: picture.type });
+    if (up.error) return { ok: false as const, message: "The logo could not be saved. Please try again or upload it instead." };
+    const signed = await assets.createSignedUrl(path, 3600);
+    if (signed.error || !signed.data?.signedUrl) {
+      await assets.remove([path]);
+      return { ok: false as const, message: "The logo preview could not be opened. Please try again." };
+    }
+    return { ok: true as const, ref: `asset:${path}`, url: signed.data.signedUrl };
+  });
+
 // ---------- Entry pass: attendee photo + manual check-in ----------
 export const uploadParticipantPhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

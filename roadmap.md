@@ -151,3 +151,5 @@
 - [x] Online / Hybrid: separate Online settings directly below Basic information, private optional recording link, Watch recording after the event for all fee-cleared registrations, without marking attendance.
 - [ ] Verify Online settings and recording access (blocked: awaiting owner's permission for tests/browser checks; focused rule tests saved, no test users or records created).
 - [ ] Online / Hybrid later: Join button in confirmation and reminder emails (not requested in this change).
+
+- [x] Feedback #39b: Partner-logo Upload plus direct image links in Event settings and certificate designer; validated private copies, existing logos preserved. Compilation passed; automated/browser checks not run at owner request.

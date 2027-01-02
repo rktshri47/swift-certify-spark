@@ -40,6 +40,7 @@ import { BIO_MAX, linkedinUrl, speakerDetails, type SpeakerDetails } from "@/lib
 import { firstGap, partnerGap, scheduleGap, speakerGap } from "@/lib/event-rows";
 import { useActiveOrgId } from "@/hooks/use-active-org";
 import { normalizeCommittee } from "@/lib/committee";
+import { PartnerLogoLink } from "@/components/PartnerLogoLink";
 import type { CommitteeGroup } from "@/lib/cergema.types";
 
 type Speaker = { name: string; role: string; photo?: string | null } & SpeakerDetails; type Partner = { name: string; role: string; logoUrl: string | null }; type Slot = { time: string; title: string };
@@ -496,6 +497,7 @@ function PartnersEditor({ organizationId, items, urls, onUrl, onChange }: { orga
           <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(i, f); e.target.value = ""; }} /></label>
         <Input placeholder="Organization name" value={p.name} className="min-w-40 flex-1" onChange={(e) => update(i, { name: e.target.value })} />
         <Select value={PARTNER_ROLES.includes(p.role) ? p.role : "Co-host"} onValueChange={(v) => update(i, { role: v })}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{PARTNER_ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
+        <PartnerLogoLink organizationId={organizationId} name={p.name} disabled={busy !== null} onSaved={(ref, url) => { onUrl(ref, url); update(i, { logoUrl: ref }); }} />
         <Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 /></Button>
       </div>{partnerGap(p) && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{partnerGap(p)}</p>}</div>)}</div>
     {msg && <p className="mt-2 text-sm text-destructive">{msg}</p>}
