@@ -1,7 +1,8 @@
 # Utsara roadmap
 
 - [x] Feedback #31: organizer chooses who pays the online charge (from the fee, or participant on top as Online convenience fee), with live amounts; pay page, My account, reminder email, payouts and revenue follow it. Existing paid events stay "organizer pays" (owner confirmed).
-- [ ] Verify #31 with tests and one real small payment (waiting for owner's permission).
+- [x] Verify #31 fee calculations and screens with owner permission: 52 focused tests passed; both organizer choices saved on a temporary event, public pay totals checked on desktop and phone, no horizontal overflow. No checkout opened or real payment made; temporary records removed.
+- [ ] Verify #31 with one real small payment (waiting for separate owner permission; this check authorized no real charge).
 
 - [x] Add public Privacy Policy and Terms of Service pages, footer and sitemap links, help@utsara.com contact and invoice email, managed-email sender and default reply address. Preserve legacy Brevo senders pending verification there; their Reply-To is help@utsara.com. Purchase and sign-in eligibility unchanged. Automatic compilation passed; no browser tests, test mail or data created.
 - [x] Change current support/legal/invoice contact and email default Reply-To to help@mangalhands.com; managed system sender Utsara <noreply@utsara.com>. Keep legacy Brevo sender and explicit reply overrides unchanged.
