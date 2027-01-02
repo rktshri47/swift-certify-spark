@@ -1502,6 +1502,13 @@ export type Database = {
         Returns: string
       }
       settle_expired_plans: { Args: { _org?: string }; Returns: number }
+      wallet_totals: {
+        Args: { _org: string }
+        Returns: {
+          added: number
+          used: number
+        }[]
+      }
     }
     Enums: {
       app_role: "platform_admin" | "org_admin" | "event_manager" | "volunteer"

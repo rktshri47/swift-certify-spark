@@ -1,5 +1,8 @@
 # Utsara roadmap
 
+- [x] Feedback #37: organization Wallet shows Added / Used totals over all entries, All · Added · Used · Plans filters, clear labels, rupee amount for plan purchases and Load more. SuperAdmin All wallets unchanged.
+- [ ] Verify #37 on screen and run its rule tests (waiting for owner permission).
+
 - [x] Preserve cancelled paid registrations atomically and show a private, paged Refund due list in event Accounts (name, contact, fee, convenience fee, Payment ID and dates); retain original collected money in payouts.
 - [ ] Verify cancelled-payment preservation and Refund due screens (owner chose code changes only; no automated/browser checks or test data permitted).
 
