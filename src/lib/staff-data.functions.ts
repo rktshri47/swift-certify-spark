@@ -1439,12 +1439,14 @@ export const getEventReport = createServerFn({ method: "GET" })
     }));
     const ids = [...new Set(rows.flatMap((r) => r.collectedBy ? [r.collectedBy] : []))].slice(0, 50);
     const collectors: Record<string, string> = {};
-    const [collectorResult, quota, designs, team] = await Promise.all([
+    const [collectorResult, quota, designs, team, paymentTotals] = await Promise.all([
       ids.length ? scope.supabaseAdmin.rpc("event_report_collectors", { _event_id: event.id, _user_ids: ids }) : Promise.resolve({ data: [], error: null }),
       orgQuotaStatus(scope.supabaseAdmin, event.organization_id, event.id, Boolean(event.certificate_only)),
       scope.supabaseAdmin.from("certificate_templates").select("id").eq("event_id", event.id).limit(1),
       scope.supabaseAdmin.from("user_roles").select("user_id").eq("organization_id", event.organization_id).limit(50),
+      scope.supabaseAdmin.rpc("event_payment_totals", { _event_id: event.id }),
     ]);
+    if (paymentTotals.error) throw new Error("Payment totals could not be loaded.");
     // Only the "What next" list uses these; if one fails to load, its step counts as done rather than nagging wrongly.
     if (designs.error || team.error) console.error("Event setup could not be read", designs.error ?? team.error);
     const page = (event.event_page_content ?? {}) as { schedule?: unknown; speakers?: unknown };
@@ -1465,7 +1467,7 @@ export const getEventReport = createServerFn({ method: "GET" })
       setup, virtual: event.event_type === "virtual", canInvite: canInviteTeam(event.organizations?.tier, scope.platformAdmin),
       canEmbed: scope.platformAdmin || ["institutional_pro", "enterprise"].includes(String(event.organizations?.tier ?? "")),
       quota,
-      rows, collectors,
+      rows, collectors, cancelledCollected: Number(paymentTotals.data?.[0]?.cancelled_collected ?? 0), cancelledCount: Number(paymentTotals.data?.[0]?.cancelled_count ?? 0),
     };
   });
 

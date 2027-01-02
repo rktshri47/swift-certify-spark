@@ -184,12 +184,13 @@ export const getRevenueReport = createServerFn({ method: "GET" }).middleware([re
   const s = await requirePlatformAdmin(context);
   const db = s.supabaseAdmin as any;
   const { kindOf, monthlyRevenue, growthPercent, GST_RATE } = await import("./revenue");
-  const [tx, orgs, st, fees, paid] = await Promise.all([
+  const [tx, orgs, st, fees, paid, cancelled] = await Promise.all([
     db.from("wallet_transactions").select("id,organization_id,amount_minor,credits,description,provider_reference,invoice_number,created_at,payment_provider").eq("transaction_type", "recharge").eq("payment_provider", "razorpay").order("created_at", { ascending: false }).limit(5000),
     db.from("organizations").select("id,name,tier,wallet_balance_credits"),
     db.from("platform_settings").select("default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle(),
     db.from("event_payout_settings").select("event_id,platform_fee_percent"),
     db.from("participants").select("event_id,amount_paid_inr,convenience_fee_inr,payment_received_at,created_at").eq("payment_status", "paid").eq("payment_mode", "online").limit(50000),
+    db.rpc("cancelled_payment_revenue"),
   ]);
   const gatewayFeePercent = Number(st.data?.default_gateway_fee_percent ?? 2.36);
   const defaultCommission = Number(st.data?.default_platform_fee_percent ?? 0);
@@ -201,12 +202,14 @@ export const getRevenueReport = createServerFn({ method: "GET" }).middleware([re
     return { id: t.id as string, at: t.created_at as string, org: orgName.get(t.organization_id) ?? "—", organizationId: t.organization_id as string, kind: kindOf(t.description), description: (t.description ?? "").replace(/\s*\(payment [^)]+\)/, "") as string,
       paymentId: (t.description?.match(/payment (pay_[A-Za-z0-9]+)/)?.[1] ?? null) as string | null, invoiceNumber: t.invoice_number as string | null, amountInr, gst: Math.round((amountInr - amountInr / (1 + GST_RATE)) * 100) / 100 };
   });
-  let feesCollected = 0;
+  if (cancelled.error) throw new Error("Cancelled payment revenue could not be loaded.");
+  let feesCollected = (cancelled.data ?? []).reduce((sum: number, r: any) => sum + Number(r.fees_collected), 0);
   const commissions = (paid.data ?? []).map((p: any) => {
     const amt = Number(p.amount_paid_inr ?? 0); feesCollected += amt;
     return { kind: "commission" as const, amountInr: Math.round((amt + Number(p.convenience_fee_inr ?? 0)) * (feeOf.get(p.event_id) ?? defaultCommission)) / 100, at: (p.payment_received_at ?? p.created_at) as string };
   }).filter((c: { amountInr: number }) => c.amountInr > 0);
-  const months = monthlyRevenue([...ledger.map((l: any) => ({ kind: l.kind, amountInr: l.amountInr, at: l.at })), ...commissions], gatewayFeePercent, new Date(), 12);
+  const archivedCommissions = (cancelled.data ?? []).map((r: any) => ({ kind: "commission" as const, amountInr: Number(r.amount_inr), at: r.at as string }));
+  const months = monthlyRevenue([...ledger.map((l: any) => ({ kind: l.kind, amountInr: l.amountInr, at: l.at })), ...commissions, ...archivedCommissions], gatewayFeePercent, new Date(), 12);
   const total = months.reduce((a, m) => ({ gross: a.gross + m.gross, net: a.net + m.net, gst: a.gst + m.gst, fee: a.fee + m.gatewayFee }), { gross: 0, net: 0, gst: 0, fee: 0 });
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const payers = new Set(ledger.map((l: any) => l.organizationId));

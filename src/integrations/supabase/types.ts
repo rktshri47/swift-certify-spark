@@ -1225,6 +1225,60 @@ export type Database = {
         }
         Relationships: []
       }
+      registration_refunds: {
+        Row: {
+          amount_paid_inr: number
+          cancelled_at: string
+          convenience_fee_inr: number | null
+          email: string
+          event_id: string
+          mobile: string
+          name: string
+          paid_at: string | null
+          participant_id: string
+          payment_mode: string | null
+          payment_reference: string | null
+          registration_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paid_inr: number
+          cancelled_at?: string
+          convenience_fee_inr?: number | null
+          email: string
+          event_id: string
+          mobile: string
+          name: string
+          paid_at?: string | null
+          participant_id: string
+          payment_mode?: string | null
+          payment_reference?: string | null
+          registration_id: string
+        }
+        Update: {
+          amount_paid_inr?: number
+          cancelled_at?: string
+          convenience_fee_inr?: number | null
+          email?: string
+          event_id?: string
+          mobile?: string
+          name?: string
+          paid_at?: string | null
+          participant_id?: string
+          payment_mode?: string | null
+          payment_reference?: string | null
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_refunds_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_contacts: {
         Row: {
           created_at: string
@@ -1397,6 +1451,14 @@ export type Database = {
         Args: { _credits: number; _org: string; _reason: string }
         Returns: number
       }
+      cancelled_payment_revenue: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount_inr: number
+          at: string
+          fees_collected: number
+        }[]
+      }
       create_event_group: {
         Args: { _by_staff?: boolean; _name?: string; _participant: string }
         Returns: Json
@@ -1406,6 +1468,18 @@ export type Database = {
         Returns: {
           event_id: string
           registrations: number
+        }[]
+      }
+      event_payment_totals: {
+        Args: { _event_id: string }
+        Returns: {
+          cancelled_collected: number
+          cancelled_count: number
+          convenience_collected: number
+          covered_count: number
+          covered_fees: number
+          online_collected: number
+          online_count: number
         }[]
       }
       event_report_collectors: {

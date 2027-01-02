@@ -15,23 +15,24 @@ async function scope(context: any) {
 const mask = (n: string) => n.length <= 4 ? n : "•".repeat(Math.min(8, n.length - 4)) + n.slice(-4);
 
 async function ledgerFor(db: any, eventId: string) {
-  const [{ data: ev }, { data: ps }, { data: st }, { data: gl }, { data: entries }] = await Promise.all([
+  const [{ data: ev }, totalsResult, { data: st }, { data: gl }, { data: entries }] = await Promise.all([
     db.from("events").select("id,title,organization_id,organizations(name)").eq("id", eventId).maybeSingle(),
-    db.from("participants").select("amount_paid_inr,convenience_fee_inr").eq("event_id", eventId).eq("payment_status", "paid").eq("payment_mode", "online"),
+    db.rpc("event_payment_totals", { _event_id: eventId }),
     db.from("event_payout_settings").select("*").eq("event_id", eventId).maybeSingle(),
     db.from("platform_settings").select("default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle(),
     db.from("event_payouts").select("id,amount_inr,method,utr,paid_on,note,created_at").eq("event_id", eventId).order("paid_on").order("created_at"),
   ]);
   if (!ev) throw new Error("Event not found.");
-  const onlineCollected = (ps ?? []).reduce((s: number, p: any) => s + Number(p.amount_paid_inr ?? 0), 0);
-  const covered = (ps ?? []).filter((p: any) => p.convenience_fee_inr != null);
-  const coveredFees = covered.reduce((s: number, p: any) => s + Number(p.amount_paid_inr ?? 0), 0);
-  const convenienceCollected = Math.round(covered.reduce((s: number, p: any) => s + Number(p.convenience_fee_inr), 0) * 100) / 100;
+  if (totalsResult.error || !totalsResult.data?.[0]) throw new Error("Payment totals could not be loaded.");
+  const totals = totalsResult.data[0];
+  const onlineCollected = Number(totals.online_collected);
+  const coveredFees = Number(totals.covered_fees);
+  const convenienceCollected = Number(totals.convenience_collected);
   const customFees = st?.gateway_fee_percent != null || st?.platform_fee_percent != null;
   const { gateway: gatewayFeePercent, platform: platformFeePercent } = ratesFor(st, gl);
   const list: { id: string; amount: number; method: string; utr: string; paidOn: string; note: string }[] = (entries ?? []).map((e: any) => ({ id: e.id, amount: Number(e.amount_inr), method: e.method, utr: e.utr, paidOn: e.paid_on, note: e.note ?? "" }));
   return { event: { id: ev.id, title: ev.title, organizationId: ev.organization_id, organizationName: ev.organizations?.name ?? "" },
-    onlinePayments: (ps ?? []).length, customFees, coveredCount: covered.length, convenienceCollected, gatewayFeePercent, platformFeePercent,
+    onlinePayments: Number(totals.online_count), cancelledCollected: Number(totals.cancelled_collected), cancelledCount: Number(totals.cancelled_count), customFees, coveredCount: Number(totals.covered_count), convenienceCollected, gatewayFeePercent, platformFeePercent,
     requestedAt: st?.requested_at ?? null, payoutAccountId: (st?.payout_account_id ?? null) as string | null, requestNote: st?.request_note ?? "",
     summary: payoutSummary({ onlineCollected, coveredFees, gatewayFeePercent, platformFeePercent, entries: list }), entries: list };
 }
@@ -191,8 +192,24 @@ export const listSettlements = createServerFn({ method: "GET" }).middleware([req
   const db = s.supabaseAdmin;
   const { data: ps } = await db.from("participants").select("event_id").eq("payment_status", "paid").eq("payment_mode", "online").limit(5000);
   const { data: paidEv } = await db.from("event_payouts").select("event_id").limit(5000);
-  const ids = [...new Set([...(ps ?? []), ...(paidEv ?? [])].map((r: any) => r.event_id as string))].slice(0, 100);
+  const { data: cancelled } = await db.from("registration_refunds").select("event_id").eq("payment_mode", "online").limit(5000);
+  const ids = [...new Set([...(ps ?? []), ...(paidEv ?? []), ...(cancelled ?? [])].map((r: any) => r.event_id as string))].slice(0, 100);
   const rows = await Promise.all(ids.map((id) => ledgerFor(db, id)));
   return rows.map((r) => ({ eventId: r.event.id, title: r.event.title, org: r.event.organizationName, requestedAt: r.requestedAt, ...r.summary }))
     .sort((a, b) => (b.requestedAt ? 1 : 0) - (a.requestedAt ? 1 : 0) || b.balance - a.balance);
 });
+
+/** Private cancelled-payment ledger; cancellation does not imply that a refund was sent. */
+export const getEventRefunds = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ eventId: z.string().uuid(), offset: z.number().int().min(0) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const s = await scope(context);
+    const { data: event, error: eventError } = await s.supabaseAdmin.from("events").select("organization_id").eq("id", data.eventId).maybeSingle();
+    if (eventError || !event || (!s.platformAdmin && !s.orgIds.includes(event.organization_id))) throw new Error("Event access is not permitted.");
+    const { data: rows, error, count } = await s.supabaseAdmin.from("registration_refunds")
+      .select("participant_id,registration_id,name,email,mobile,amount_paid_inr,convenience_fee_inr,payment_mode,payment_reference,paid_at,cancelled_at", { count: "exact" })
+      .eq("event_id", data.eventId).order("cancelled_at", { ascending: false }).order("participant_id")
+      .range(data.offset, data.offset + 24);
+    if (error) throw new Error("Refund due records could not be loaded.");
+    return { rows: rows ?? [], total: count ?? 0, nextOffset: data.offset + (rows?.length ?? 0) < (count ?? 0) && rows?.length ? data.offset + rows.length : null };
+  });

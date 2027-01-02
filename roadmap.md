@@ -1,5 +1,8 @@
 # Utsara roadmap
 
+- [x] Preserve cancelled paid registrations atomically and show a private, paged Refund due list in event Accounts (name, contact, fee, convenience fee, Payment ID and dates); retain original collected money in payouts.
+- [ ] Verify cancelled-payment preservation and Refund due screens (owner chose code changes only; no automated/browser checks or test data permitted).
+
 - [x] Feedback #31: organizer chooses who pays the online charge (from the fee, or participant on top as Online convenience fee), with live amounts; pay page, My account, reminder email, payouts and revenue follow it. Existing paid events stay "organizer pays" (owner confirmed).
 - [x] Verify #31 fee calculations and screens with owner permission: 52 focused tests passed; both organizer choices saved on a temporary event, public pay totals checked on desktop and phone, no horizontal overflow. No checkout opened or real payment made; temporary records removed.
 - [x] Convenience fee refund rule (participant cancels: not refunded; event cancelled: organizer refunds everything) shown in Terms, before payment, in event settings and when cancelling. Not checked on screen or by tests (owner permission needed).

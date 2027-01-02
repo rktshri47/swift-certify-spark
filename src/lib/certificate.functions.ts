@@ -525,10 +525,12 @@ export const cancelMyRegistration = createServerFn({ method: "POST" })
     const p = await supabaseAdmin.from("participants").select("email,checkin_status,certificate_issued_at,payment_status,certificate_id,event_id,events!inner(organization_id)").eq("id", data.participantId).maybeSingle();
     if (!p.data || !email || (p.data.email ?? "").toLowerCase() !== email) return { ok: false as const, message: "Registration not found." };
     if (p.data.checkin_status || p.data.certificate_issued_at) return { ok: false as const, message: "You have already attended this event, so the registration cannot be cancelled." };
-    const del = await supabaseAdmin.from("participants").delete().eq("id", data.participantId);
-    if (del.error) return { ok: false as const, message: "Could not cancel right now. Please contact the organizer." };
-    await supabaseAdmin.from("audit_logs").insert({ action: "registration_cancelled_by_attendee", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, registrationId: p.data.certificate_id, paymentStatus: p.data.payment_status } });
-    return { ok: true as const, wasPaid: p.data.payment_status === "paid" };
+    // The database archives paid details in the same transaction before deletion.
+    const del = await supabaseAdmin.from("participants").delete().eq("id", data.participantId)
+      .eq("email", p.data.email).eq("checkin_status", false).is("certificate_issued_at", null).select("id,payment_status");
+    if (del.error || !del.data?.length) return { ok: false as const, message: "Could not cancel right now. Please contact the organizer." };
+    await supabaseAdmin.from("audit_logs").insert({ action: "registration_cancelled_by_attendee", event_id: p.data.event_id, organization_id: p.data.events.organization_id, performed_by: context.userId, metadata: { participantId: data.participantId, registrationId: p.data.certificate_id, paymentStatus: del.data[0]?.payment_status } });
+    return { ok: true as const, wasPaid: del.data[0]?.payment_status === "paid" };
   });
 
 /** Records the first time the holder downloads their certificate; the stored hash proves they hold it. */

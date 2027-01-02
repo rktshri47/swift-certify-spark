@@ -114,13 +114,14 @@ function Hub() {
       </nav>
       <PageEnter on={tab} lift className="min-w-0 flex-1 [&>section:first-child]:mt-0">
       {tab === "papers" ? <section className="mt-6"><PapersPanel eventId={eventId} onOpenSettings={() => setTab("settings")} /></section> : tab === "settings" ? <section className="mt-6 space-y-6"><EventEditor key={eventId} eventId={eventId} embedded openAt={openAt} afterPartners={<SignatoryVault eventId={eventId} />} extraSection={batch ? null : <PaperSettingsSection eventId={eventId} />} /></section> : tab === "certificates" ? <section className="mt-6"><CertificateDesigner key={eventId} eventId={eventId} embedded /></section> : tab === "gate" ? <section className="mt-6"><ScanPanel eventId={eventId} embedded /></section> : tab === "participants" ? <section className="mt-6 space-y-4">{batch && <EventChecklist steps={next.filter((step) => step.id !== "names")} onOpen={openStep} />}<RosterPanel eventId={eventId} embedded initialFee={search.fee ?? "all"} /></section> : tab === "overview" ? <Overview d={d} s={s} onAccounts={() => setTab("accounts")} onPublish={() => openStep("publish")} checklist={<EventChecklist steps={next} onOpen={openStep} />} /> : <section className="mt-6 space-y-6">
-        {!d.event.isPaid && s.collected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
+        {!d.event.isPaid && s.collected + d.cancelledCollected === 0 && s.pendingCount === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">This is a free event — there are no fees to track. You can still download the attendance list below.</p> : <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <Stat label="Expected total" value={inr(s.expected)} />
-            <button type="button" className="text-left" onClick={() => showPeople("paid")}><Stat label="Collected" value={inr(s.collected)} sub={`${s.paidCount} people · see list →`} /></button>
+            <Stat label="Expected total" value={inr(s.expected + d.cancelledCollected)} />
+            <button type="button" className="text-left" onClick={() => showPeople("paid")}><Stat label="Collected" value={inr(s.collected + d.cancelledCollected)} sub={`${s.paidCount} active · ${d.cancelledCount} cancelled`} /></button>
             <button type="button" className="text-left" onClick={() => showPeople("pending")}><Stat label="Still to collect" value={inr(s.pendingAmount)} sub={`${s.pendingCount} people · see list →`} /></button>
             <button type="button" className="text-left" onClick={() => showPeople("exempt")}><Stat label="Complimentary" value={String(s.exemptCount)} sub="no fee taken · see list →" /></button>
           </div>
+          {d.cancelledCount > 0 && <p className="text-xs text-muted-foreground">Collected includes {inr(d.cancelledCollected)} from cancelled registrations. Their payment details are in Refund due below; the category and staff breakdowns show active registrations only.</p>}
           <Card title="How the money came in">
             {s.byMode.length === 0 ? <Empty /> : <Bars items={s.byMode.map((b) => ({ label: MODE[b.key] ?? b.key, value: b.amount, note: `${inr(b.amount)} · ${b.count}` }))} />}
           </Card>
@@ -132,7 +133,7 @@ function Hub() {
             {s.byCollector.length === 0 ? <Empty /> : <ul className="divide-y text-sm">{s.byCollector.map((c) => <li key={c.key} className="flex justify-between py-2"><span className="break-all">{d.collectors[c.key] ?? "Staff member"}</span><span className="font-semibold">{inr(c.amount)} <span className="font-normal text-muted-foreground">· {c.count}</span></span></li>)}</ul>}
           </Card>
         </>}
-        {(d.event.isPaid || s.collected > 0) && <PayoutPanel eventId={eventId} />}
+        {(d.event.isPaid || s.collected + d.cancelledCollected > 0) && <PayoutPanel eventId={eventId} />}
         <Button onClick={download}><DownloadSimple />Download full sheet (Excel / CSV)</Button>
       </section>}
       </PageEnter>
@@ -155,7 +156,7 @@ function Overview({ d, s, onAccounts, onPublish, checklist }: { d: Report; s: Su
       <StatTile icon={UsersThree} tint="rose" label="Registered" value={s.registered.toLocaleString("en-IN")} sub={s.spot ? `${s.spot} at the spot` : undefined} />
       <StatTile icon={Ticket} tint="blue" label="Attended" value={s.checkedIn.toLocaleString("en-IN")} sub={`${pct}% turnout${s.online ? ` · ${s.online} online` : ""}`} />
       <StatTile icon={Certificate} tint="orange" label="Certificates issued" value={s.certificates.toLocaleString("en-IN")} />
-      {d.event.isPaid ? <button onClick={onAccounts} className="rounded-2xl text-left"><StatTile icon={CurrencyInr} tint="violet" label="Fee collected" value={inr(s.collected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <StatTile icon={CurrencyInr} tint="violet" label="Fee" value="Free event" />}
+      {d.event.isPaid ? <button onClick={onAccounts} className="rounded-2xl text-left"><StatTile icon={CurrencyInr} tint="violet" label="Fee collected" value={inr(s.collected + d.cancelledCollected)} sub={`${inr(s.pendingAmount)} still due →`} /></button> : <StatTile icon={CurrencyInr} tint="violet" label="Fee" value="Free event" />}
     </div>
     <TrendPanel points={trend} money={d.event.isPaid || s.collected > 0} />
     <QuotaBanner org={{ id: d.event.organizationId, name: d.event.organizationName }} q={d.quota} canManage />
