@@ -1,5 +1,7 @@
 # Utsara roadmap
 
+- [x] Feedback #21: balance homepage Features in event-flow order (registration, team, sign-in; gate entry and designer; certificates, languages and verification). Existing headline, card copy and layout unchanged. No automated/browser checks (owner requests changes only).
+
 - [x] Feedback #37: organization Wallet shows Added / Used totals over all entries, All · Added · Used · Plans filters, clear labels, rupee amount for plan purchases and Load more. SuperAdmin All wallets unchanged.
 - [ ] Verify #37 on screen and run its rule tests (waiting for owner permission).
 
