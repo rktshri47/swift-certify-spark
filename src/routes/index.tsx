@@ -53,10 +53,9 @@ function Index() {
       <div className="blur-block [animation-delay:.6s]"><HeroDemo/></div>
     </div></section>
 
-    <Steps/>
-
     <div className="rounded-3xl bg-night py-7"><OfferingsRibbon items={RIBBON}/></div>
 
+    <Steps/>
     <AiShowcase/>
     <Features/>
 
