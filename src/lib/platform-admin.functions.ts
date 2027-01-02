@@ -189,7 +189,7 @@ export const getRevenueReport = createServerFn({ method: "GET" }).middleware([re
     db.from("organizations").select("id,name,tier,wallet_balance_credits"),
     db.from("platform_settings").select("default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle(),
     db.from("event_payout_settings").select("event_id,platform_fee_percent"),
-    db.from("participants").select("event_id,amount_paid_inr,payment_received_at,created_at").eq("payment_status", "paid").eq("payment_mode", "online").limit(50000),
+    db.from("participants").select("event_id,amount_paid_inr,convenience_fee_inr,payment_received_at,created_at").eq("payment_status", "paid").eq("payment_mode", "online").limit(50000),
   ]);
   const gatewayFeePercent = Number(st.data?.default_gateway_fee_percent ?? 2.36);
   const defaultCommission = Number(st.data?.default_platform_fee_percent ?? 0);
@@ -204,7 +204,7 @@ export const getRevenueReport = createServerFn({ method: "GET" }).middleware([re
   let feesCollected = 0;
   const commissions = (paid.data ?? []).map((p: any) => {
     const amt = Number(p.amount_paid_inr ?? 0); feesCollected += amt;
-    return { kind: "commission" as const, amountInr: Math.round(amt * (feeOf.get(p.event_id) ?? defaultCommission)) / 100, at: (p.payment_received_at ?? p.created_at) as string };
+    return { kind: "commission" as const, amountInr: Math.round((amt + Number(p.convenience_fee_inr ?? 0)) * (feeOf.get(p.event_id) ?? defaultCommission)) / 100, at: (p.payment_received_at ?? p.created_at) as string };
   }).filter((c: { amountInr: number }) => c.amountInr > 0);
   const months = monthlyRevenue([...ledger.map((l: any) => ({ kind: l.kind, amountInr: l.amountInr, at: l.at })), ...commissions], gatewayFeePercent, new Date(), 12);
   const total = months.reduce((a, m) => ({ gross: a.gross + m.gross, net: a.net + m.net, gst: a.gst + m.gst, fee: a.fee + m.gatewayFee }), { gross: 0, net: 0, gst: 0, fee: 0 });

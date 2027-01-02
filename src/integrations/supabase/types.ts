@@ -535,6 +535,7 @@ export type Database = {
           is_paid: boolean
           is_published: boolean
           is_registration_open: boolean
+          online_fee_on_top: boolean
           organization_id: string
           registration_fee_inr: number
           rules_and_guidelines: string | null
@@ -572,6 +573,7 @@ export type Database = {
           is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
+          online_fee_on_top?: boolean
           organization_id: string
           registration_fee_inr?: number
           rules_and_guidelines?: string | null
@@ -608,6 +610,7 @@ export type Database = {
           is_paid?: boolean
           is_published?: boolean
           is_registration_open?: boolean
+          online_fee_on_top?: boolean
           organization_id?: string
           registration_fee_inr?: number
           rules_and_guidelines?: string | null
@@ -913,6 +916,7 @@ export type Database = {
           checkin_operator_id: string | null
           checkin_status: boolean
           checkin_timestamp: string | null
+          convenience_fee_inr: number | null
           created_at: string
           designation_or_grade: string | null
           email: string
@@ -962,6 +966,7 @@ export type Database = {
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
+          convenience_fee_inr?: number | null
           created_at?: string
           designation_or_grade?: string | null
           email: string
@@ -1010,6 +1015,7 @@ export type Database = {
           checkin_operator_id?: string | null
           checkin_status?: boolean
           checkin_timestamp?: string | null
+          convenience_fee_inr?: number | null
           created_at?: string
           designation_or_grade?: string | null
           email?: string

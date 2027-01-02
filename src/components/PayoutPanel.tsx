@@ -25,7 +25,7 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
   const d = q.data, s = d.summary;
   function csv() {
     const lines = [["#", "Date", "Amount (INR)", "Method", "UTR / Ref", "Note"].join(","), ...d.entries.map((e, i) => [i + 1, e.paidOn, e.amount, e.method.toUpperCase(), e.utr, `"${e.note.replace(/"/g, '""')}"`].join(",")),
-      "", `Online collected,${s.gross}`, `Gateway fee (${d.gatewayFeePercent}%),${s.gatewayFee}`, `Platform fee (${d.platformFeePercent}%),${s.platformFee}`, `Net payable,${s.netPayable}`, `Paid so far,${s.disbursed}`, `Balance due,${s.balance}`];
+      "", `Online fees collected,${s.gross}`, ...(d.coveredCount ? [`Convenience fee paid by participants,${d.convenienceCollected}`] : []), `Gateway fee (${d.gatewayFeePercent}%),${s.gatewayFee}`, `Platform fee (${d.platformFeePercent}%),${s.platformFee}`, `Net payable,${s.netPayable}`, `Paid so far,${s.disbursed}`, `Balance due,${s.balance}`];
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv" })); a.download = "payout-ledger.csv"; a.click();
   }
   return <section className="space-y-4 rounded-2xl border bg-card p-4">
@@ -33,9 +33,10 @@ export function PayoutPanel({ eventId }: { eventId: string }) {
       <h2 className="mr-auto flex items-center gap-2 font-display text-lg font-semibold"><Banknote className="size-5 text-primary" />Payout to organizer</h2>
       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLS[s.status]}`}>{PAYOUT_STATUS_LABEL[s.status]}</span>
     </div>
-    <p className="text-xs text-muted-foreground">Only fees paid online come to Utsara and are sent to your bank. Cash or counter money stays with you.</p>
+    <p className="text-xs text-muted-foreground">Only fees paid online come to Utsara and are sent to your bank. Cash or counter money stays with you.{d.coveredCount > 0 && " Where the participant paid the convenience fee, no charge is taken from your fee."}</p>
     <dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-3">
       <Row k={`Paid online (${d.onlinePayments})`} v={inr(s.gross)} />
+      {d.coveredCount > 0 && <Row k={`Convenience fee (${d.coveredCount} paid it)`} v={inr(d.convenienceCollected)} />}
       <Row k={`Payment charges (${d.gatewayFeePercent}%)`} v={"− " + inr(s.gatewayFee)} />
       {s.platformFee > 0 && <Row k={`Service fee (${d.platformFeePercent}%)`} v={"− " + inr(s.platformFee)} />}
       <Row k="Amount for you" v={inr(s.netPayable)} strong />

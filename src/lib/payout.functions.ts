@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireVerifiedStaff } from "./staff-data.functions";
+import { ratesFor } from "./convenience-fee";
 import { canRecordInstallment, payoutSummary, pickEventAccount, bankStatusAfterEdit, canPayToAccount, MAX_BANK_ACCOUNTS, type BankStatus } from "./payout-ledger";
 
 async function scope(context: any) {
@@ -16,20 +17,23 @@ const mask = (n: string) => n.length <= 4 ? n : "•".repeat(Math.min(8, n.lengt
 async function ledgerFor(db: any, eventId: string) {
   const [{ data: ev }, { data: ps }, { data: st }, { data: gl }, { data: entries }] = await Promise.all([
     db.from("events").select("id,title,organization_id,organizations(name)").eq("id", eventId).maybeSingle(),
-    db.from("participants").select("amount_paid_inr").eq("event_id", eventId).eq("payment_status", "paid").eq("payment_mode", "online"),
+    db.from("participants").select("amount_paid_inr,convenience_fee_inr").eq("event_id", eventId).eq("payment_status", "paid").eq("payment_mode", "online"),
     db.from("event_payout_settings").select("*").eq("event_id", eventId).maybeSingle(),
     db.from("platform_settings").select("default_gateway_fee_percent,default_platform_fee_percent").eq("id", "global_config").maybeSingle(),
     db.from("event_payouts").select("id,amount_inr,method,utr,paid_on,note,created_at").eq("event_id", eventId).order("paid_on").order("created_at"),
   ]);
   if (!ev) throw new Error("Event not found.");
   const onlineCollected = (ps ?? []).reduce((s: number, p: any) => s + Number(p.amount_paid_inr ?? 0), 0);
+  const covered = (ps ?? []).filter((p: any) => p.convenience_fee_inr != null);
+  const coveredFees = covered.reduce((s: number, p: any) => s + Number(p.amount_paid_inr ?? 0), 0);
+  const convenienceCollected = Math.round(covered.reduce((s: number, p: any) => s + Number(p.convenience_fee_inr), 0) * 100) / 100;
   const customFees = st?.gateway_fee_percent != null || st?.platform_fee_percent != null;
-  const gatewayFeePercent = Number(st?.gateway_fee_percent ?? gl?.default_gateway_fee_percent ?? 2.36), platformFeePercent = Number(st?.platform_fee_percent ?? gl?.default_platform_fee_percent ?? 0);
+  const { gateway: gatewayFeePercent, platform: platformFeePercent } = ratesFor(st, gl);
   const list: { id: string; amount: number; method: string; utr: string; paidOn: string; note: string }[] = (entries ?? []).map((e: any) => ({ id: e.id, amount: Number(e.amount_inr), method: e.method, utr: e.utr, paidOn: e.paid_on, note: e.note ?? "" }));
   return { event: { id: ev.id, title: ev.title, organizationId: ev.organization_id, organizationName: ev.organizations?.name ?? "" },
-    onlinePayments: (ps ?? []).length, customFees, gatewayFeePercent, platformFeePercent,
+    onlinePayments: (ps ?? []).length, customFees, coveredCount: covered.length, convenienceCollected, gatewayFeePercent, platformFeePercent,
     requestedAt: st?.requested_at ?? null, payoutAccountId: (st?.payout_account_id ?? null) as string | null, requestNote: st?.request_note ?? "",
-    summary: payoutSummary({ onlineCollected, gatewayFeePercent, platformFeePercent, entries: list }), entries: list };
+    summary: payoutSummary({ onlineCollected, coveredFees, gatewayFeePercent, platformFeePercent, entries: list }), entries: list };
 }
 
 async function requireAdmin(context: any) { const s = await scope(context); if (!s.platformAdmin) throw new Error("Platform administrator access is required."); return s; }
