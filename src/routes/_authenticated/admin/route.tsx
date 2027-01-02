@@ -74,7 +74,7 @@ function AdminShell() {
   const title = pathname.startsWith("/admin/events") ? "Events" : pathname.startsWith("/admin/certificates") ? "Designs" : pathname.startsWith("/admin/invoice") ? "Wallet" : here;
   const main = nav.filter((n) => n.to !== "/admin/my-events" && n.to !== "/admin/settings");
   const row = ({ to, label, icon: Icon }: (typeof nav)[number]) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className={navRow} activeProps={{ className: navRowOn }}><LiveIcon icon={Icon}/>{label}</Link>;
-  const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm";
+  const pill = "inline-flex h-9 items-center gap-2 rounded-full border border-frame-foreground/25 bg-frame-foreground/10 px-4 text-sm max-sm:px-3 max-sm:[&_svg]:hidden";
   const accountNav = <NavGroup title="Account">
     <Link to="/dashboard" hash="profile" hashScrollIntoView={false} className={navRow}><LiveIcon icon={UserCircle}/>My profile</Link>
     {canConfigure && row({ to: "/admin/settings", label: "Settings", icon: GearSix, show: true })}

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { FileText, CurrencyInr as IndianRupee, Info, DotsThreeVertical as MoreVertical, Lightning as Zap, ArrowLeft, ArrowRight, CaretRight, Certificate as Award, SealCheck as BadgeCheck, Buildings as Building2, CalendarDots as CalendarDays, Clock as Clock3, DownloadSimple as Download, CircleNotch as LoaderCircle, SignOut as LogOut, MapPin, PencilSimple as Pencil, Plus, QrCode, ShieldCheck, Ticket, SquaresFour, UserCircle, Users, X, Gauge } from "@phosphor-icons/react";
-import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn } from "@/components/AppFrame";
+import { AppFrame, FrameTitle, NavGroup, WorkspaceCard, navRow, navRowOn, switchTile } from "@/components/AppFrame";
 import { LiveIcon } from "@/components/LiveIcon";
 import { ListSkeleton, PageEnter } from "@/components/PageEnter";
 import { PageTitle } from "@/components/PageTitle";
@@ -90,10 +90,13 @@ function Dashboard() {
   const [activeOrg] = useActiveOrgId();
   const workspace = hostedQuery.data?.find((w) => w.id === activeOrg) ?? hostedQuery.data?.[0];
   const roles = data?.roles.map((r) => r.role as string) ?? (q.isError ? [] : undefined);
+  // Opens the organizer's own workspace; the SuperAdmin console has its own button.
+  const openOrganizer = () => { if (workspace) setActiveOrgId(workspace.id); };
   const jump = (id: View, label: string, Icon: typeof Ticket, n: number | null) => <Link to="/dashboard" {...(id === "all" ? {} : { hash: id })} hashScrollIntoView={false} activeOptions={{ includeHash: true }} aria-current={view === id ? "page" : undefined} className={`${navRow} ${view === id ? navRowOn : ""}`} onClick={() => setCert(null)}><LiveIcon icon={Icon}/>{label}{n != null && <span className="ml-auto text-xs tabular-nums text-frame-foreground/65">{n}</span>}</Link>;
 
-  return <><AppFrame onSignOut={() => void signOut()} left={<FrameTitle>My account</FrameTitle>}
-    right={<WalletPill roles={roles} className="border-frame-foreground/20 bg-frame-foreground/8 hover:bg-frame-foreground/15"/>} nav={<>
+  return <><AppFrame onSignOut={() => void signOut()} left={<FrameTitle className={roles?.length === 0 ? "" : "max-sm:hidden"}>My account</FrameTitle>}
+    right={<><WalletPill roles={roles} className="border-frame-foreground/20 bg-frame-foreground/8 hover:bg-frame-foreground/15"/>
+      {isStaff && <Link to="/admin" onClick={openOrganizer} title="Organizer dashboard" className={`${switchTile} rounded-lg ring-frame-foreground/60 transition-colors sm:h-9 sm:flex-row sm:gap-2 sm:rounded-full sm:border sm:border-frame-foreground/20 sm:bg-frame-foreground/8 sm:px-3 sm:text-sm sm:hover:bg-frame-foreground/15`}><LiveIcon icon={Gauge} className="size-6 sm:size-5"/>Organizer</Link>}</>} nav={<>
     {workspace && <Link to="/admin" onClick={() => setActiveOrgId(workspace.id)} aria-label={`Open ${workspace.name}`} className="mb-5 block rounded-xl outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-frame-foreground/60"><WorkspaceCard name={workspace.name} note={`${TIER_LABEL[workspace.tier] ?? workspace.tier} plan`}/></Link>}
     <NavGroup title="Overview">
       {jump("all", "Overview", SquaresFour, null)}
@@ -103,7 +106,7 @@ function Dashboard() {
     </NavGroup>
     <NavGroup title="Events">
       <Link to="/events" className={navRow}><LiveIcon icon={CalendarDays}/>Browse events</Link>
-      {isStaff && <Link to="/admin" className={navRow}><LiveIcon icon={Gauge}/>Organizer dashboard</Link>}
+      {isStaff && <Link to="/admin" onClick={openOrganizer} className={navRow}><LiveIcon icon={Gauge}/>Organizer dashboard</Link>}
     </NavGroup>
     <NavGroup title="Account">{jump("profile", "My profile", UserCircle, null)}</NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
     {screen !== "all" && <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><Link to="/dashboard" hashScrollIntoView={false} activeOptions={{ includeHash: true }} onClick={() => setCert(null)} className="font-medium hover:text-foreground">My account</Link><CaretRight className="size-3.5" />{cert && view !== "all" ? <button type="button" onClick={() => setCert(null)} className="font-medium hover:text-foreground">{VIEWS[view]}</button> : cert ? null : view !== "all" && <span aria-current="page" className="font-medium text-foreground">{VIEWS[view]}</span>}{cert && <>{view !== "all" && <CaretRight className="size-3.5" />}<span aria-current="page" className="font-medium text-foreground">{cert.c.eventTitle}</span></>}</nav>}
