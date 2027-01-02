@@ -300,36 +300,18 @@
 .live-icon > svg { grid-area: 1 / 1; width: 100%; height: 100%; transition: opacity 0.2s; }
 .live-icon > svg:last-child, :is(a, button, .live):hover > .live-icon > svg:first-child, .live:hover .live-icon > svg:first-child, [aria-current="page"] .live-icon > svg:first-child { opacity: 0; }
 :is(a, button, .live):hover > .live-icon > svg:last-child, .live:hover .live-icon > svg:last-child, [aria-current="page"] .live-icon > svg:last-child { opacity: 1; }
-.live-icon { --move: icon-hop; --time: 0.55s; }
-.live-icon[data-move="turn"] { --move: icon-turn; --time: 0.7s; }
-.live-icon[data-move="tilt"] { --move: icon-tilt; }
-.live-icon[data-move="swing"] { --move: icon-swing; --time: 0.7s; transform-origin: 50% 0; }
-.live-icon[data-move="focus"] { --move: icon-focus; }
-.live-icon[data-move="flip"] { --move: icon-flip; }
-.live-icon[data-move="bounce"] { --move: icon-bounce; --time: 0.7s; transform-origin: 50% 100%; }
-.live-icon[data-move="nod"] { --move: icon-nod; --time: 0.6s; transform-origin: 50% 100%; }
-.live-icon[data-move="wiggle"] { --move: icon-wiggle; }
-.live-icon[data-move="stamp"] { --move: icon-stamp; }
-.live-icon[data-move="draw"] { --move: icon-draw; --time: 0.6s; }
-.live-icon[data-move="open"] { --move: icon-open; --time: 0.6s; }
-.live-icon[data-move="slide"] { --move: icon-slide; }
-.live-icon[data-move="lift"] { --move: icon-lift; }
-/* Once per hover or tap, never in a loop. */
-:is(a, button, .live):hover > .live-icon, .live:hover .live-icon { animation: var(--move) var(--time) cubic-bezier(0.3, 1.2, 0.5, 1) 1; }
+:is(a, button, .live):hover > .live-icon, .live:hover .live-icon { animation: icon-hop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); }
+:is(a, button, .live):hover > .live-icon[data-move="turn"], .live:hover .live-icon[data-move="turn"] { animation-name: icon-turn; animation-duration: 0.7s; }
+:is(a, button, .live):hover > .live-icon[data-move="tilt"], .live:hover .live-icon[data-move="tilt"] { animation-name: icon-tilt; }
+:is(a, button, .live):hover > .live-icon[data-move="swing"], .live:hover .live-icon[data-move="swing"] { animation-name: icon-swing; animation-duration: 0.7s; transform-origin: 50% 0; }
+:is(a, button, .live):hover > .live-icon[data-move="focus"], .live:hover .live-icon[data-move="focus"] { animation-name: icon-focus; }
+:is(a, button, .live):hover > .live-icon[data-move="flip"], .live:hover .live-icon[data-move="flip"] { animation-name: icon-flip; }
 @keyframes icon-hop { 40% { transform: translateY(-3px) scale(1.08); } }
 @keyframes icon-turn { to { transform: rotate(120deg); } }
 @keyframes icon-tilt { 35% { transform: rotate(-14deg) scale(1.08); } 70% { transform: rotate(8deg); } }
 @keyframes icon-swing { 25% { transform: rotate(14deg); } 55% { transform: rotate(-9deg); } 80% { transform: rotate(4deg); } }
 @keyframes icon-focus { 45% { transform: scale(0.8); } 75% { transform: scale(1.1); } }
 @keyframes icon-flip { 50% { transform: rotateY(90deg); } }
-@keyframes icon-bounce { 15% { transform: scale(1.1, 0.88); } 40% { transform: translateY(-4px) scale(0.96, 1.06); } 65% { transform: scale(1.06, 0.93); } 82% { transform: translateY(-1px); } }
-@keyframes icon-nod { 25% { transform: rotate(-9deg) translateY(-1px); } 60% { transform: rotate(8deg) translateY(-1px); } 85% { transform: rotate(-2deg); } }
-@keyframes icon-wiggle { 18% { transform: rotate(-11deg); } 36% { transform: rotate(10deg); } 54% { transform: rotate(-7deg); } 72% { transform: rotate(5deg); } }
-@keyframes icon-stamp { 35% { transform: scale(1.18) rotate(-6deg); } 60% { transform: scale(0.88); } 82% { transform: scale(1.05); } }
-@keyframes icon-draw { 0% { clip-path: inset(-10% 100% -10% -10%); } 100% { clip-path: inset(-10%); } }
-@keyframes icon-open { 35% { transform: scaleX(0.55); } 70% { transform: scaleX(1.1); } }
-@keyframes icon-slide { 45% { transform: translateX(4px); } 75% { transform: translateX(-1px); } }
-@keyframes icon-lift { 30% { transform: translateY(2px); } 65% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .live-icon { animation: none !important; } }
 
 /* The signed-in top bar stays in view; the sheet keeps its round corners while it scrolls beneath. */

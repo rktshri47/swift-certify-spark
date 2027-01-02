@@ -1,73 +1,33 @@
-import { useEffect, useRef, useState } from "react";
-import { BlurWords } from "@/components/motion";
-import certificateArt from "@/assets/steps/certificate.webp";
-import createArt from "@/assets/steps/create.webp";
-import gateArt from "@/assets/steps/gate.webp";
+import { motion } from "motion/react";
+import { CheckCircle, LinkSimple, SealCheck } from "@phosphor-icons/react";
+import { BlurWords, Rise } from "@/components/motion";
 
-const STEPS = [
-  { art: createArt, title: "Create your event", text: "Add the details, your logo and partners. Share one link for registration." },
-  { art: gateArt, title: "Welcome people at the gate", text: "Scan each entry pass with any phone — works even with weak internet." },
-  { art: certificateArt, title: "Certificates, instantly", text: "Every attendee gets a print-ready certificate anyone can verify online." },
-];
-const ART = STEPS.map((s) => s.art);
+const ease = [0.2, 0.7, 0.2, 1] as const;
+const once = { once: true } as const;
 
-/** How far along the pictures are for a scroll position from 0 to 1: each rests a while, then changes into the next. */
-const REST = 0.16, CHANGE = (1 - REST * STEPS.length) / (STEPS.length - 1);
-function moment(p: number) {
-  const i = Math.min(STEPS.length - 1, Math.floor(p / (REST + CHANGE)));
-  return Math.min(STEPS.length - 1, i + Math.max(0, (p - i * (REST + CHANGE) - REST) / CHANGE));
+function CreateArt() {
+  return <div className="w-60 rounded-xl border bg-card p-4 shadow-lg">{[70, 92, 54].map((w, i) => <div key={w} className="mb-3 rounded-lg border bg-background px-3 py-2.5"><motion.div initial={{ width: 0 }} whileInView={{ width: `${w}%` }} viewport={once} transition={{ duration: 0.8, delay: 0.3 + i * 0.25, ease }} className="h-2 rounded-full bg-foreground/70"/></div>)}
+    <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={once} transition={{ delay: 1.2 }} className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"><LinkSimple weight="bold" className="size-4"/>Registration link<CheckCircle weight="fill" className="ml-auto size-4"/></motion.div></div>;
+}
+function GateArt() {
+  return <svg viewBox="0 0 260 170" className="w-64" aria-hidden>
+    {Array.from({ length: 7 }, (_, i) => <rect key={i} x={8 + i * 35} y="20" width="29" height="130" rx="7" fill={i === 4 ? "var(--ember)" : "var(--border)"} opacity={i === 4 ? 1 : 0.45}/>)}
+    <motion.path d="M8 118 C35 60 55 60 78 104 S115 140 128 92 S150 40 163 46 S195 130 212 104 S240 78 252 84" fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={once} transition={{ duration: 1.8, delay: 0.3, ease: "easeInOut" }}/>
+    <motion.circle cx="163" cy="46" r="7" fill="var(--ember)" stroke="var(--card)" strokeWidth="3" initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={once} transition={{ delay: 1.5 }}/></svg>;
+}
+function InstantArt() {
+  return <div className="relative h-44 w-60">{[0, 1, 2].map((i) => <motion.div key={i} initial={{ y: 60, opacity: 0 }} whileInView={{ y: i * 26, opacity: 1 }} viewport={once} transition={{ duration: 0.8, delay: 0.3 + i * 0.18, ease }} style={{ scale: 0.86 + i * 0.07 }} className="absolute inset-x-0 top-0 rounded-xl border bg-paper p-4 text-ink shadow-lg"><div className="flex items-center gap-3"><SealCheck weight="fill" className="size-9 text-ember"/><div className="flex-1"><div className="h-2.5 w-24 rounded-full bg-ink/75"/><div className="mt-2 h-1.5 w-32 rounded-full bg-ink/15"/></div></div><div className="mt-4 h-1.5 w-full rounded-full bg-ink/10"/><div className="mt-2 h-1.5 w-2/3 rounded-full bg-ink/10"/></motion.div>)}</div>;
 }
 
-/** The picture stays in place while the page scrolls past; its squares rearrange into the next step. */
+const STEPS = [
+  { art: CreateArt, title: "Create your event", text: "Add the details, your logo and partners. Share one link for registration." },
+  { art: GateArt, title: "Welcome people at the gate", text: "Scan each entry pass with any phone — works even with weak internet." },
+  { art: InstantArt, title: "Certificates, instantly", text: "Every attendee gets a print-ready certificate anyone can verify online." },
+];
+
 export function Steps() {
-  const track = useRef<HTMLElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [step, setStep] = useState(0);
-  const [live, setLive] = useState(false);
-
-  useEffect(() => {
-    const el = track.current, cv = canvas.current;
-    if (!el || !cv) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let morph: { draw: (at: number) => void; fit: (width: number) => void } | null = null, asked = false, gone = false, raf = 0;
-    const paint = () => {
-      raf = 0;
-      const box = el.getBoundingClientRect(), room = box.height - window.innerHeight;
-      const at = moment(Math.min(1, Math.max(0, -box.top / Math.max(1, room))));
-      setStep(Math.round(at));
-      morph?.draw(at);
-    };
-    const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const load = async () => {
-      if (asked || calm.matches) return;
-      asked = true;
-      try {
-        const { createPixelMorph } = await import("./pixel-morph");
-        const made = await createPixelMorph(cv, ART, window.innerWidth < 768 ? 2 : 1);
-        if (gone || calm.matches) return;
-        made.fit(cv.clientWidth); morph = made; paint(); setLive(true);
-      } catch { /* The plain pictures stay and fade from one to the next. */ }
-    };
-    const near = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { near.disconnect(); void load(); } }, { rootMargin: "800px 0px" });
-    const size = new ResizeObserver(() => { morph?.fit(cv.clientWidth); queue(); });
-    const calmed = () => { if (calm.matches) { morph = null; asked = false; setLive(false); } else void load(); queue(); };
-    near.observe(el); size.observe(cv); calm.addEventListener("change", calmed);
-    window.addEventListener("scroll", queue, { passive: true });
-    queue();
-    return () => { gone = true; cancelAnimationFrame(raf); near.disconnect(); size.disconnect(); calm.removeEventListener("change", calmed); window.removeEventListener("scroll", queue); };
-  }, []);
-
-  return <section ref={track} className="relative h-[320svh] bg-background">
-    <div className="sticky top-16 mx-auto grid h-[calc(100svh-4rem)] max-w-7xl content-center gap-x-16 gap-y-5 px-3 pb-16 sm:px-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[auto_auto] md:gap-y-10 md:pb-6">
-      <h2 className="text-center text-3xl font-semibold leading-[1.08] sm:text-4xl md:self-end md:text-left lg:text-5xl"><BlurWords text="Three simple steps, from first form to final" accent="certificate." accentClass="text-primary"/></h2>
-      <div aria-hidden className="relative mx-auto aspect-[4/3] w-full max-w-[min(100%,calc((100svh-24rem)*1.333))] md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-[min(100%,calc((100svh-9rem)*1.333))] md:self-center">
-        {STEPS.map(({ art, title }, i) => <img key={title} src={art} alt="" width={1000} height={750} decoding="async" className={`absolute inset-0 size-full transition-opacity duration-500 ${live ? "invisible" : ""} ${step === i ? "opacity-100" : "opacity-0"}`}/>)}
-        <canvas ref={canvas} className={`absolute inset-0 size-full ${live ? "" : "invisible"}`}/>
-      </div>
-      <ol className="grid text-center md:gap-2 md:self-start md:text-left">{STEPS.map(({ title, text }, i) => <li key={title} aria-current={step === i ? "step" : undefined} className={`px-4 transition-[opacity,border-color] duration-300 max-md:[grid-area:1/1] md:border-l-2 md:py-3 md:pl-6 ${step === i ? "md:border-ember" : "max-md:opacity-0"}`}>
-        <h3 className={`text-xl font-semibold transition-colors duration-300 ${step === i ? "" : "md:text-muted-foreground"}`}>{title}</h3>
-        <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground md:mx-0">{text}</p>
-      </li>)}</ol>
-    </div>
+  return <section className="bg-background px-4 py-16 sm:px-8 md:py-24">
+    <h2 className="mx-auto max-w-3xl text-center text-4xl font-semibold leading-[1.08] md:text-5xl"><BlurWords text="Three simple steps, from first form to final" accent="certificate." accentClass="text-primary"/></h2>
+    <ol className="mx-auto mt-14 grid max-w-7xl gap-3 md:grid-cols-3">{STEPS.map(({ art: Art, title, text }, i) => <li key={title}><Rise delay={i * 0.14} className="h-full"><div className="flex h-full flex-col rounded-2xl border bg-background text-center"><div className="grid h-72 place-items-center overflow-hidden px-5"><Art/></div><div className="px-7 pb-9"><h3 className="text-xl font-semibold">{title}</h3><p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">{text}</p></div></div></Rise></li>)}</ol>
   </section>;
 }
