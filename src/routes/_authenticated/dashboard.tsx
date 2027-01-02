@@ -105,7 +105,7 @@ function Dashboard() {
       <Link to="/events" className={navRow}><LiveIcon icon={CalendarDays}/>Browse events</Link>
       {isStaff && <Link to="/admin" className={navRow}><LiveIcon icon={Gauge}/>Organizer dashboard</Link>}
     </NavGroup>
-    <NavGroup title="Account">{jump("profile", "My profile", UserCircle, null)}</NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
+    <NavGroup title="Account">{jump("profile", "My profile", UserCircle, null)}</NavGroup></>}><main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-8"><PageEnter on={screen} lift>
     {screen !== "all" && <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"><Link to="/dashboard" hashScrollIntoView={false} activeOptions={{ includeHash: true }} onClick={() => setCert(null)} className="font-medium hover:text-foreground">My account</Link><CaretRight className="size-3.5" />{cert && view !== "all" ? <button type="button" onClick={() => setCert(null)} className="font-medium hover:text-foreground">{VIEWS[view]}</button> : cert ? null : view !== "all" && <span aria-current="page" className="font-medium text-foreground">{VIEWS[view]}</span>}{cert && <>{view !== "all" && <CaretRight className="size-3.5" />}<span aria-current="page" className="font-medium text-foreground">{cert.c.eventTitle}</span></>}</nav>}
     {screen === "all" && <section aria-label="Account profile" className="border-b pb-6">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
